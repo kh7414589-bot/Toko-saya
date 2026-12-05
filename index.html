@@ -692,6 +692,20 @@
 
     <div id="tabAdminPpob" class="hidden">
       <div class="card">
+        <h2>🤖 Pengaturan WhatsApp Gateway (Fonnte Auto-Kirim)</h2>
+        <p style="font-size:12px;color:#64748b;">Tempel <b>Token Fonnte</b> dari menu Perangkat → Token di md.fonnte.com. Jika terisi, setiap transaksi Pulsa & Token PLN langsung terkirim otomatis ke WhatsApp Admin (<b>081346657177</b>) tanpa perlu user klik Kirim manual.</p>
+        <div id="fonnteStatusBadge" style="margin-bottom:8px;"><span class="badge pending">Belum diatur (menggunakan wa.me manual)</span></div>
+        <label>Token Fonnte</label>
+        <input id="fonnteTokenInput" type="password" placeholder="Tempel Token Fonnte Anda di sini...">
+        <div class="flex" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
+          <button class="success" onclick="simpanFonnteConfig()">💾 Simpan Token Fonnte</button>
+          <button style="background:#0ea5e9;color:#fff;" onclick="tesKirimFonnte()">🧪 Tes Kirim WA ke Admin</button>
+          <button class="danger" onclick="hapusFonnteConfig()">🗑️ Hapus Token</button>
+        </div>
+        <div id="fonnteMsg"></div>
+      </div>
+
+      <div class="card">
         <div class="flex" style="justify-content:space-between;align-items:center;">
           <h2>➕ Kelola Produk Pulsa & Token PLN (Modal, Harga Jual & Komisi)</h2>
           <button class="small" style="background:#8b5cf6;color:#fff;" onclick="seedDefaultPpobProducts()">⚡ Isi Paket Default</button>
@@ -1087,6 +1101,8 @@ let adminWithdrawalsUnsub = null;
 let adminTopupsUnsub = null;
 let adminPpobUnsub = null;
 let ppobConfigUnsub = null;
+let waGatewayToken = '';
+let waGatewayUnsub = null;
 let ppobProductsUnsub = null;
 let qrisUnsub = null;
 let motivasiUnsub = null;
@@ -1353,8 +1369,10 @@ async function createBackupSnapshot(backupId, type){
   const qrisDoc = await db.collection('settings').doc('qris').get();
   const qrisData = qrisDoc.exists ? qrisDoc.data() : {};
   const ppobCfgDoc = await db.collection('settings').doc('ppobConfig').get();
+  const waGwDoc = await db.collection('settings').doc('waGateway').get();
+  const waGwData = waGwDoc.exists ? waGwDoc.data() : {};
   const ppobCfgData = ppobCfgDoc.exists ? ppobCfgDoc.data() : { pulsaAvailable: false, plnAvailable: false };
-  chunkWrites.push({ id: 'settings_adminSaldo', col: 'settings', items: [{ id: 'adminSaldo', data: adminSaldoData }, { id: 'qris', data: qrisData }, { id: 'ppobConfig', data: ppobCfgData }] });
+  chunkWrites.push({ id: 'settings_adminSaldo', col: 'settings', items: [{ id: 'adminSaldo', data: adminSaldoData }, { id: 'qris', data: qrisData }, { id: 'ppobConfig', data: ppobCfgData }, { id: 'waGateway', data: waGwData }] });
 
   const bRef = db.collection('backups').doc(backupId);
   await bRef.set({
@@ -2290,6 +2308,7 @@ function routeUser(){
   startMotivasiListener();
   startAnnouncementsListener();
   startPpobConfigListener();
+  startWaGatewayListener();
   startPpobProductsListener();
   startMaintenanceListener();
   if(currentUser.role === 'admin'){ show('pageAdmin', true); loadAdmin(); }
@@ -2302,6 +2321,7 @@ function logout(){
   if(adminTopupsUnsub){ adminTopupsUnsub(); adminTopupsUnsub = null; }
   if(adminPpobUnsub){ adminPpobUnsub(); adminPpobUnsub = null; }
   if(ppobConfigUnsub){ ppobConfigUnsub(); ppobConfigUnsub = null; }
+  if(waGatewayUnsub){ waGatewayUnsub(); waGatewayUnsub = null; }
   if(ppobProductsUnsub){ ppobProductsUnsub(); ppobProductsUnsub = null; }
   if(qrisUnsub){ qrisUnsub(); qrisUnsub = null; }
   if(motivasiUnsub){ motivasiUnsub(); motivasiUnsub = null; }
@@ -4881,6 +4901,65 @@ function buildPpobWaCode(type, opt, targetNumber){
   return type === 'pln' ? `Pln${rib}.${targetNumber}.9977` : `Sk${rib}.${targetNumber}.9977`;
 }
 
+function startWaGatewayListener(){
+  if(waGatewayUnsub) waGatewayUnsub();
+  waGatewayUnsub = db.collection('settings').doc('waGateway').onSnapshot(doc => {
+    const d = doc.exists ? doc.data() : {};
+    waGatewayToken = (d.fonnteToken || '').trim();
+    const inp = document.getElementById('fonnteTokenInput');
+    if(inp && document.activeElement !== inp) inp.value = waGatewayToken;
+    const badge = document.getElementById('fonnteStatusBadge');
+    if(badge){
+      badge.innerHTML = waGatewayToken
+        ? '<span class="badge approved">✅ Fonnte Aktif (Auto-Kirim WA ke Admin)</span>'
+        : '<span class="badge pending">Belum diatur (menggunakan wa.me manual)</span>';
+    }
+  }, err => console.warn('waGateway snapshot error', err));
+}
+
+async function simpanFonnteConfig(){
+  const token = (document.getElementById('fonnteTokenInput')?.value || '').trim();
+  if(!token) return log('Masukkan Token Fonnte terlebih dahulu.', 'fonnteMsg');
+  await db.collection('settings').doc('waGateway').set({ fonnteToken: token, updatedAt: Date.now() });
+  log('✅ Token Fonnte berhasil disimpan! Pengiriman WA otomatis aktif.', 'fonnteMsg', 'ok');
+}
+
+async function hapusFonnteConfig(){
+  if(!confirm('Hapus Token Fonnte?')) return;
+  await db.collection('settings').doc('waGateway').delete();
+  if(document.getElementById('fonnteTokenInput')) document.getElementById('fonnteTokenInput').value = '';
+  log('Token Fonnte dihapus.', 'fonnteMsg', 'info');
+}
+
+async function sendViaFonnte(target, message){
+  if(!waGatewayToken) return { ok: false, reason: 'no_token' };
+  try{
+    const form = new URLSearchParams();
+    form.append('target', target);
+    form.append('message', message);
+    form.append('countryCode', '62');
+    const res = await fetch('https://api.fonnte.com/send', {
+      method: 'POST',
+      headers: { 'Authorization': waGatewayToken },
+      body: form
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: !!(res.ok && data.status !== false), data };
+  }catch(e){
+    return { ok: false, reason: e.message };
+  }
+}
+
+async function tesKirimFonnte(){
+  const token = (document.getElementById('fonnteTokenInput')?.value || '').trim() || waGatewayToken;
+  if(!token) return log('Tempel dan simpan Token Fonnte terlebih dahulu.', 'fonnteMsg');
+  waGatewayToken = token;
+  log('⏳ Mengirim pesan tes ke WhatsApp Admin...', 'fonnteMsg', 'info');
+  const r = await sendViaFonnte(WA_ADMIN, 'TES KONEKSI FONNTE TOKO MODERN AFFILIATE - BERHASIL');
+  if(r.ok) log('✅ Pesan tes berhasil dikirim ke WhatsApp Admin (' + WA_ADMIN + ')!', 'fonnteMsg', 'ok');
+  else log('❌ Gagal mengirim tes: ' + (r.data?.reason || r.reason || 'Periksa token & status perangkat di Fonnte'), 'fonnteMsg');
+}
+
 async function ajukanPpob(type){
   const isAvail = type === 'pln' ? ppobConfig.plnAvailable : ppobConfig.pulsaAvailable;
   if(!isAvail) return alert('Layanan ini akan segera tersedia.');
@@ -4913,9 +4992,17 @@ async function ajukanPpob(type){
     createdAt: Date.now()
   });
   document.getElementById(type === 'pln' ? 'ppobMeter' : 'ppobPhone').value = '';
+  showUserAutoProcessingReply(`${opt.name} (${target})`);
+
+  if(waGatewayToken){
+    const gwRes = await sendViaFonnte(WA_ADMIN, waCode);
+    if(gwRes.ok){
+      log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih (Otomatis terkirim ke WhatsApp Admin: <b>${waCode}</b>)`, msgId, 'ok');
+      return;
+    }
+  }
   const waUrl = `https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(waCode)}`;
   window.open(waUrl, '_blank');
-  showUserAutoProcessingReply(`${opt.name} (${target})`);
   log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih. Kode WA (${waCode})! <a href="${waUrl}" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline;">Klik di sini jika WhatsApp belum terbuka</a>`, msgId, 'ok');
 }
 
@@ -5302,6 +5389,9 @@ window.ajukanPpob = ajukanPpob;
 window.eksekusiPpobBerhasil = eksekusiPpobBerhasil;
 window.eksekusiPpobGagal = eksekusiPpobGagal;
 window.transferSaldoAntarUser = transferSaldoAntarUser;
+window.simpanFonnteConfig = simpanFonnteConfig;
+window.hapusFonnteConfig = hapusFonnteConfig;
+window.tesKirimFonnte = tesKirimFonnte;
 
 </script>
 
