@@ -436,6 +436,8 @@
       <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Stockist</div></div>
     </div>
 
+    <div id="userAutoReplyBanner" class="hidden" style="margin-bottom:12px;"></div>
+
     <div class="tabbar">
       <button class="active" data-tab="tabBelanja" onclick="switchTab('tabBelanja')">🛒 Belanja</button>
       <button data-tab="tabKeranjang" onclick="switchTab('tabKeranjang')">🧺 Keranjang</button>
@@ -593,6 +595,7 @@
         <div class="admin-sound-bar">
           <button id="btnAdminSoundToggle" class="small btn-sound-on" onclick="toggleAdminTxSound()">🔔 Suara Notifikasi: AKTIF</button>
           <button class="small" style="background:#0ea5e9;color:#fff;" onclick="testAdminTxSound()">🔊 Tes Suara & Notifikasi</button>
+          <span id="adminAudioUnlockStatus" style="font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;padding:4px 8px;border-radius:6px;cursor:pointer;" onclick="testAdminTxSound()">🔇 Ketuk layar / tombol Tes untuk aktifkan suara</span>
         </div>
       </div>
       <button class="danger small" onclick="logout()">Keluar</button>
@@ -2874,6 +2877,7 @@ async function checkout(){
   currentUser.saldoUtama = buyer.saldoUtama - total;
   currentUser.totalItemsBought = (currentUser.totalItemsBought || 0) + totalQty;
   cart = []; localStorage.removeItem('cart');
+  showUserAutoProcessingReply('Belanja Produk ' + rupiah(total));
   if(hasTraining){
     alert('Terima Kasih sudah bergabung bersama kami\nTeam kami akan segera menghubungi anda untuk mengatur jadwal pertemuan nya, mohon menunggu');
   } else {
@@ -2969,7 +2973,8 @@ async function ajukanPenarikan(){
   );
   window.open(`https://wa.me/${WA_ADMIN}?text=${waText}`, '_blank');
 
-  log(`Permintaan penarikan ${rupiah(amount)} berhasil dikirim.`, 'tarikMsg', 'ok');
+  showUserAutoProcessingReply('Penarikan ' + rupiah(amount));
+  log('✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih', 'tarikMsg', 'ok');
   document.getElementById('tarikAmount').value = '';
   document.getElementById('tarikBank').value = '';
   document.getElementById('tarikRek').value = '';
@@ -3160,7 +3165,7 @@ let liveAdminCache = { orders: [], withdrawals: [], topups: [], ppobOrders: [] }
 function buildChimeWavDataUri(){
   try{
     const sampleRate = 22050;
-    const duration = 0.65;
+    const duration = 1.2;
     const numSamples = Math.floor(sampleRate * duration);
     const buffer = new ArrayBuffer(44 + numSamples * 2);
     const view = new DataView(buffer);
@@ -3179,10 +3184,12 @@ function buildChimeWavDataUri(){
     writeStr(36, 'data');
     view.setUint32(40, numSamples * 2, true);
     const notes = [
-      { f: 523.25, t0: 0.00, t1: 0.16 },
-      { f: 659.25, t0: 0.12, t1: 0.30 },
-      { f: 783.99, t0: 0.24, t1: 0.44 },
-      { f: 1046.50, t0: 0.36, t1: 0.64 }
+      { f: 880.00, t0: 0.00, t1: 0.18 },
+      { f: 1174.66, t0: 0.14, t1: 0.34 },
+      { f: 1318.51, t0: 0.28, t1: 0.52 },
+      { f: 880.00, t0: 0.58, t1: 0.76 },
+      { f: 1174.66, t0: 0.72, t1: 0.92 },
+      { f: 1318.51, t0: 0.86, t1: 1.18 }
     ];
     for(let i=0; i<numSamples; i++){
       const t = i / sampleRate;
@@ -3190,7 +3197,7 @@ function buildChimeWavDataUri(){
       for(const n of notes){
         if(t >= n.t0 && t <= n.t1){
           const env = Math.sin(Math.PI * (t - n.t0) / (n.t1 - n.t0));
-          val += Math.sin(2 * Math.PI * n.f * t) * env * 0.45;
+          val += (Math.sin(2 * Math.PI * n.f * t) * 0.7 + Math.sin(4 * Math.PI * n.f * t) * 0.25) * env;
         }
       }
       const s = Math.max(-1, Math.min(1, val));
@@ -3209,9 +3216,25 @@ function getTxWavAudio(){
     if(uri){
       txWavAudioEl = new Audio(uri);
       txWavAudioEl.preload = 'auto';
+      txWavAudioEl.volume = 1.0;
     }
   }
   return txWavAudioEl;
+}
+
+function updateAudioUnlockBadge(){
+  const el = document.getElementById('adminAudioUnlockStatus');
+  if(!el) return;
+  const ready = (txAudioCtx && txAudioCtx.state === 'running') || (txWavAudioEl && txWavAudioEl._unlocked);
+  if(ready){
+    el.textContent = '🔊 Suara Perangkat Siap';
+    el.style.color = '#065f46';
+    el.style.background = '#d1fae5';
+  } else {
+    el.textContent = '🔇 Ketuk layar / tombol Tes untuk aktifkan suara';
+    el.style.color = '#b45309';
+    el.style.background = '#fef3c7';
+  }
 }
 
 function updateAdminSoundButton(){
@@ -3224,6 +3247,7 @@ function updateAdminSoundButton(){
     btn.textContent = '🔕 Suara Notifikasi: NONAKTIF';
     btn.className = 'small btn-sound-off';
   }
+  updateAudioUnlockBadge();
 }
 
 function unlockTxAudio(){
@@ -3231,13 +3255,14 @@ function unlockTxAudio(){
     const AC = window.AudioContext || window.webkitAudioContext;
     if(AC){
       if(!txAudioCtx) txAudioCtx = new AC();
-      if(txAudioCtx.state === 'suspended') txAudioCtx.resume().catch(()=>{});
+      if(txAudioCtx.state === 'suspended') txAudioCtx.resume().then(updateAudioUnlockBadge).catch(()=>{});
     }
     const wav = getTxWavAudio();
     if(wav && wav.paused && !wav._unlocked){
       wav.muted = true;
-      wav.play().then(()=>{ wav.pause(); wav.currentTime = 0; wav.muted = false; wav._unlocked = true; }).catch(()=>{ wav.muted = false; });
+      wav.play().then(()=>{ wav.pause(); wav.currentTime = 0; wav.muted = false; wav._unlocked = true; updateAudioUnlockBadge(); }).catch(()=>{ wav.muted = false; });
     }
+    updateAudioUnlockBadge();
     return txAudioCtx;
   }catch(e){ return null; }
 }
@@ -3245,6 +3270,18 @@ function unlockTxAudio(){
 ['pointerdown', 'touchstart', 'mousedown', 'click', 'keydown'].forEach(evt => {
   document.addEventListener(evt, () => { unlockTxAudio(); }, { passive: true });
 });
+
+function showUserAutoProcessingReply(detailText = ''){
+  const msgTitle = 'TOKO MODERN AFILIATTE';
+  const msgBody = 'transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih';
+  const fullBody = detailText ? `${msgBody} (${detailText})` : msgBody;
+  triggerTxAlert('topup', msgTitle, fullBody, true);
+  const banner = document.getElementById('userAutoReplyBanner');
+  if(banner){
+    banner.classList.remove('hidden');
+    banner.innerHTML = `<div class="msg ok" style="border-left:5px solid #0ea5e9;"><b>${msgTitle}</b><br>${msgBody}${detailText ? `<br><small>${detailText}</small>` : ''}</div>`;
+  }
+}
 
 function requestDeviceNotificationPermission(){
   try{
@@ -3260,6 +3297,7 @@ function playTxNotificationSound(type = 'order', force = false){
     const wav = getTxWavAudio();
     if(wav){
       wav.muted = false;
+      wav.volume = 1.0;
       wav.currentTime = 0;
       const pr = wav.play();
       if(pr && pr.then) pr.catch(()=>{});
@@ -3267,29 +3305,36 @@ function playTxNotificationSound(type = 'order', force = false){
   }catch(e){}
   try{
     const ctx = unlockTxAudio();
-    if(ctx && ctx.state === 'running'){
-      const playToneSeq = (freqs, startOffset, dur) => {
-        freqs.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset + idx * dur);
-          gain.gain.setValueAtTime(0.001, ctx.currentTime + startOffset + idx * dur);
-          gain.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + startOffset + idx * dur + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + idx * dur + dur + 0.14);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(ctx.currentTime + startOffset + idx * dur);
-          osc.stop(ctx.currentTime + startOffset + idx * dur + dur + 0.16);
-        });
+    if(ctx){
+      const doPlayCtx = () => {
+        const playToneSeq = (freqs, startOffset, dur) => {
+          freqs.forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset + idx * dur);
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + startOffset + idx * dur);
+            gain.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime + startOffset + idx * dur + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + idx * dur + dur + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + startOffset + idx * dur);
+            osc.stop(ctx.currentTime + startOffset + idx * dur + dur + 0.2);
+          });
+        };
+        if(type === 'withdraw') playToneSeq([587.33, 880, 1174.66], 0, 0.12);
+        else if(type === 'topup') playToneSeq([523.25, 783.99, 1046.50], 0, 0.11);
+        else if(type === 'ppob') playToneSeq([659.25, 880, 1174.66, 1318.51], 0, 0.10);
+        else {
+          playToneSeq([880, 1174.66, 1318.51], 0, 0.10);
+          playToneSeq([880, 1174.66, 1318.51], 0.42, 0.10);
+        }
       };
-      if(type === 'withdraw') playToneSeq([587.33, 880], 0, 0.12);
-      else if(type === 'topup') playToneSeq([523.25, 783.99, 1046.50], 0, 0.10);
-      else if(type === 'ppob') playToneSeq([659.25, 880, 1174.66], 0, 0.09);
-      else playToneSeq([523.25, 659.25, 783.99, 1046.50], 0, 0.09);
+      if(ctx.state === 'running') doPlayCtx();
+      else ctx.resume().then(doPlayCtx).catch(()=>{});
     }
   }catch(e){}
-  try{ if(navigator.vibrate) navigator.vibrate([220, 100, 220]); }catch(e){}
+  try{ if(navigator.vibrate) navigator.vibrate([280, 100, 280, 100, 280]); }catch(e){}
 }
 
 function showTxToast(type, title, body){
@@ -4534,7 +4579,8 @@ async function ajukanTopupQris(){
   const prev = document.getElementById('topupProofPreview');
   if(prev) prev.style.display = 'none';
   topupProofData = null;
-  log('✅ Bukti Top Up dikirim! Menunggu persetujuan Admin.', 'topupMsg', 'ok');
+  showUserAutoProcessingReply('Top Up QRIS ' + rupiah(amount));
+  log('✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih', 'topupMsg', 'ok');
 }
 
 function startUserTopupListener(){
@@ -4869,7 +4915,8 @@ async function ajukanPpob(type){
   document.getElementById(type === 'pln' ? 'ppobMeter' : 'ppobPhone').value = '';
   const waUrl = `https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(waCode)}`;
   window.open(waUrl, '_blank');
-  log(`✅ Permintaan dikirim ke Admin & WhatsApp (${waCode})! <a href="${waUrl}" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline;">Klik di sini jika WhatsApp belum terbuka</a>`, msgId, 'ok');
+  showUserAutoProcessingReply(`${opt.name} (${target})`);
+  log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih. Kode WA (${waCode})! <a href="${waUrl}" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline;">Klik di sini jika WhatsApp belum terbuka</a>`, msgId, 'ok');
 }
 
 function startUserPpobListener(){
@@ -5162,6 +5209,7 @@ async function transferSaldoAntarUser(){
     document.getElementById('transferAmount').value = '';
     document.getElementById('transferNote').value = '';
     document.getElementById('transferToPhone').value = '';
+    showUserAutoProcessingReply(`Transfer ${rupiah(amount)} ke ${targetData.name}`);
     log(`✅ Berhasil transfer ${rupiah(amount)} ke ${targetData.name}!`, 'transferMsg', 'ok');
   }catch(e){
     log('Gagal transfer: ' + e.message, 'transferMsg');
