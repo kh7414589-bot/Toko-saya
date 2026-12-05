@@ -441,6 +441,7 @@
       <button data-tab="tabKeranjang" onclick="switchTab('tabKeranjang')">🧺 Keranjang</button>
       <button data-tab="tabPpob" onclick="switchTab('tabPpob')">📱 Pulsa & PLN</button>
       <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
+      <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
       <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
     </div>
@@ -511,6 +512,28 @@
       <div class="card">
         <h2>📜 Riwayat Top Up Anda</h2>
         <div id="userTopupHistory"></div>
+      </div>
+    </div>
+
+    <div id="tabTransfer" class="hidden">
+      <div class="card">
+        <h2>💸 Transfer Saldo ke Afiliator Lain</h2>
+        <p style="font-size:12px;color:#64748b;">Kirim Saldo Utama ke afiliator lain. Nominal transfer tidak boleh melebihi Saldo Utama yang Anda miliki.</p>
+        <div class="msg info" style="margin-bottom:10px;">Saldo Utama Anda saat ini: <b id="transferCurrentSaldo">Rp 0</b></div>
+        <label>Pilih Afiliator Tujuan</label>
+        <select id="transferToUserId"></select>
+        <label>Atau Ketik No HP Tujuan (opsional)</label>
+        <input id="transferToPhone" type="tel" placeholder="Contoh: 081234567890">
+        <label>Nominal Transfer (Rp)</label>
+        <input id="transferAmount" type="number" placeholder="Masukkan nominal transfer">
+        <label>Catatan (opsional)</label>
+        <input id="transferNote" placeholder="Contoh: Transfer saldo belanja">
+        <button class="success" style="margin-top:12px;" onclick="transferSaldoAntarUser()">💸 Kirim Saldo Sekarang</button>
+        <div id="transferMsg"></div>
+      </div>
+      <div class="card">
+        <h2>📜 Riwayat Transfer Saldo Anda</h2>
+        <div id="userTransferHistory"></div>
       </div>
     </div>
 
@@ -1022,7 +1045,7 @@ const db = firebase.firestore();
 const ADMIN_ID = 'ADMIN';
 const ADMIN_NAME = 'Affiliate System';
 const ADMIN_PHONE = '081111111111';
-const WA_ADMIN = '6285136574938';
+const WA_ADMIN = '6281346657177';
 const CLICK_WINDOW = 800;
 const MAX_BREADTH = 5;
 const BATCH_LIMIT = 400;
@@ -1123,13 +1146,14 @@ function switchTab(id){
   document.querySelectorAll('#'+page+' .tabbar button').forEach(b=>b.classList.toggle('active', b.dataset.tab===id));
 
   const tabsMap = {
-    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabKomisi','tabJaringan'],
+    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan'],
     pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
   if(id==='tabPpob'){ renderPpobOptions(); startUserPpobListener(); }
   if(id==='tabTopup'){ startUserTopupListener(); }
+  if(id==='tabTransfer'){ loadUserTransferTab(); }
   if(id==='tabAdminPpob'){ loadAdminPpobList(); renderAdminPpobProductsList(); }
   if(id==='tabAdminMotivasi'){ renderAdminMotivasiList(); }
   if(id==='tabAdminPengumuman'){ renderAdminAnnList(); }
@@ -2284,6 +2308,7 @@ function logout(){
   if(userPpobUnsub){ userPpobUnsub(); userPpobUnsub = null; }
   if(userTopupUnsub){ userTopupUnsub(); userTopupUnsub = null; }
   if(userWithdrawNotifUnsub){ userWithdrawNotifUnsub(); userWithdrawNotifUnsub = null; }
+  if(userTransferUnsub){ userTransferUnsub(); userTransferUnsub = null; }
   if(flyersUnsub){ flyersUnsub(); flyersUnsub = null; }
   if(userSelfUnsub){ userSelfUnsub(); userSelfUnsub = null; }
   localStorage.removeItem('session');
@@ -2716,7 +2741,8 @@ async function checkout(){
     const regDoc = await db.collection('users').doc(registrarId).get();
     if(!regDoc.exists) registrarId = buyerParentId || ADMIN_ID;
   }
-  const komisiAfiliasiTotal = Math.floor(total * 0.10);
+  const eligible10Total = cart.reduce((s,c) => (/pulsa|token|pln/i.test((c.name||'') + ' ' + (c.category||'')) ? s : s + c.price*(c.qty||1)), 0);
+  const komisiAfiliasiTotal = Math.floor(eligible10Total * 0.10);
 
   /* Rantai komisi tetap melewati user yang diblokir agar upline di atasnya tetap terakumulasi */
   const referralChain = [];
@@ -2879,6 +2905,8 @@ async function loadKomisi(){
   currentUser = { id: currentUser.id, ...data };
   saveSession(currentUser);
   document.getElementById('statSaldo').textContent = rupiah(currentUser.saldoUtama);
+  const tBal = document.getElementById('transferCurrentSaldo'); if(tBal) tBal.textContent = rupiah(currentUser.saldoUtama);
+  renderPpobAvailability();
   document.getElementById('statKomisiAfiliasi').textContent = rupiah(currentUser.komisiAfiliasi);
   document.getElementById('statKomisiReferral').textContent = rupiah(currentUser.komisiReferral);
   if(currentUser.role==='stockist') document.getElementById('statKomisiOmzet').textContent = rupiah(currentUser.komisiOmzet);
@@ -4691,28 +4719,40 @@ function startPpobConfigListener(){
 }
 
 function renderPpobAvailability(){
+  const userSaldo = currentUser ? (currentUser.saldoUtama || 0) : 0;
+  const pulsaOpt = ppobProductsList.find(o => o.id === selectedPulsaProdId);
+  const plnOpt = ppobProductsList.find(o => o.id === selectedPlnProdId);
+
   const btnP = document.getElementById('btnBeliPulsa');
   if(btnP){
-    if(ppobConfig.pulsaAvailable){
-      btnP.disabled = false;
-      btnP.className = 'success';
-      btnP.textContent = '⚡ Beli Pulsa Sekarang';
-    } else {
+    if(!ppobConfig.pulsaAvailable){
       btnP.disabled = true;
       btnP.className = 'btn-soon';
       btnP.textContent = '⏳ Akan Tersedia';
+    } else if(!pulsaOpt || userSaldo < (pulsaOpt.sellPrice || 0)){
+      btnP.disabled = true;
+      btnP.className = 'btn-soon';
+      btnP.textContent = !pulsaOpt ? '⚠️ Pilih Paket Pulsa' : `⚠️ Saldo Tidak Cukup (${rupiah(pulsaOpt.sellPrice||0)})`;
+    } else {
+      btnP.disabled = false;
+      btnP.className = 'success';
+      btnP.textContent = '⚡ Beli Pulsa Sekarang';
     }
   }
   const btnL = document.getElementById('btnBeliPln');
   if(btnL){
-    if(ppobConfig.plnAvailable){
-      btnL.disabled = false;
-      btnL.className = 'success';
-      btnL.textContent = '⚡ Beli Token PLN Sekarang';
-    } else {
+    if(!ppobConfig.plnAvailable){
       btnL.disabled = true;
       btnL.className = 'btn-soon';
       btnL.textContent = '⏳ Akan Tersedia';
+    } else if(!plnOpt || userSaldo < (plnOpt.sellPrice || 0)){
+      btnL.disabled = true;
+      btnL.className = 'btn-soon';
+      btnL.textContent = !plnOpt ? '⚠️ Pilih Paket Token' : `⚠️ Saldo Tidak Cukup (${rupiah(plnOpt.sellPrice||0)})`;
+    } else {
+      btnL.disabled = false;
+      btnL.className = 'success';
+      btnL.textContent = '⚡ Beli Token PLN Sekarang';
     }
   }
 
@@ -4778,6 +4818,23 @@ function renderPpobOptions(){
   }
 }
 
+function buildPpobWaCode(type, opt, targetNumber){
+  let rib = 0;
+  if(opt && opt.nominal){
+    rib = Math.round(opt.nominal / 1000);
+  } else if(opt && opt.name){
+    const m = String(opt.name).replace(/\./g, '').match(/(\d+)/);
+    if(m){
+      const val = parseInt(m[1], 10);
+      rib = val >= 1000 ? Math.round(val / 1000) : val;
+    }
+  }
+  if(!rib && opt && opt.sellPrice){
+    rib = Math.round(opt.sellPrice / 1000);
+  }
+  return type === 'pln' ? `Pln${rib}.${targetNumber}.9977` : `Sk${rib}.${targetNumber}.9977`;
+}
+
 async function ajukanPpob(type){
   const isAvail = type === 'pln' ? ppobConfig.plnAvailable : ppobConfig.pulsaAvailable;
   if(!isAvail) return alert('Layanan ini akan segera tersedia.');
@@ -4788,9 +4845,11 @@ async function ajukanPpob(type){
   const prodId = type === 'pln' ? selectedPlnProdId : selectedPulsaProdId;
   const opt = ppobProductsList.find(o => o.id === prodId);
   if(!opt) return log('Pilih paket terlebih dahulu.', msgId);
-  if((currentUser.saldoUtama || 0) < opt.sellPrice){
-    return log(`Saldo Utama tidak cukup. Harga ${rupiah(opt.sellPrice)}, saldo Anda ${rupiah(currentUser.saldoUtama || 0)}.`, msgId);
+  if((currentUser.saldoUtama || 0) < (opt.sellPrice || 0)){
+    renderPpobAvailability();
+    return log(`Saldo Utama tidak cukup. Harga ${rupiah(opt.sellPrice||0)}, saldo Anda ${rupiah(currentUser.saldoUtama || 0)}.`, msgId);
   }
+  const waCode = buildPpobWaCode(type, opt, target);
   await db.collection('ppobOrders').add({
     type,
     productId: opt.id,
@@ -4799,6 +4858,7 @@ async function ajukanPpob(type){
     userName: currentUser.name,
     userPhone: currentUser.phone,
     targetNumber: target,
+    waCode,
     modalPrice: opt.modalPrice || 0,
     harga: opt.sellPrice || 0,
     komisiPerChain: opt.komisiPerChain != null ? opt.komisiPerChain : PPOB_COMMISSION,
@@ -4807,7 +4867,9 @@ async function ajukanPpob(type){
     createdAt: Date.now()
   });
   document.getElementById(type === 'pln' ? 'ppobMeter' : 'ppobPhone').value = '';
-  log('✅ Permintaan dikirim ke Admin! Saldo akan terpotong otomatis saat transaksi berhasil.', msgId, 'ok');
+  const waUrl = `https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(waCode)}`;
+  window.open(waUrl, '_blank');
+  log(`✅ Permintaan dikirim ke Admin & WhatsApp (${waCode})! <a href="${waUrl}" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline;">Klik di sini jika WhatsApp belum terbuka</a>`, msgId, 'ok');
 }
 
 function startUserPpobListener(){
@@ -5004,6 +5066,109 @@ async function loadRekapPpobProfit(){
 }
 
 /* ============================================================
+   TRANSFER SALDO ANTAR USER / AFILIATOR
+   ============================================================ */
+let userTransferUnsub = null;
+
+async function loadUserTransferTab(){
+  if(!currentUser) return;
+  const balEl = document.getElementById('transferCurrentSaldo');
+  if(balEl) balEl.textContent = rupiah(currentUser.saldoUtama || 0);
+
+  const sel = document.getElementById('transferToUserId');
+  if(sel){
+    const snap = await db.collection('users').get();
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(u => u.id !== currentUser.id && (u.role === 'user' || u.role === 'stockist') && !u.blocked)
+      .sort((a,b) => (a.name||'').localeCompare(b.name||''));
+    sel.innerHTML = '<option value="">-- Pilih Afiliator Tujuan --</option>' +
+      list.map(u => `<option value="${u.id}">${u.name} (${u.phone}) — ${u.role}</option>`).join('');
+  }
+  startUserTransferHistoryListener();
+}
+
+function startUserTransferHistoryListener(){
+  if(userTransferUnsub) userTransferUnsub();
+  userTransferUnsub = db.collection('transfers').onSnapshot(snap => {
+    const el = document.getElementById('userTransferHistory');
+    if(!el || !currentUser) return;
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(t => t.fromUserId === currentUser.id || t.toUserId === currentUser.id)
+      .sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+    if(list.length === 0){
+      el.innerHTML = '<p style="color:#94a3b8;">Belum ada riwayat transfer saldo.</p>';
+      return;
+    }
+    el.innerHTML = '<table><tr><th>Tanggal</th><th>Arah</th><th>Lawan / Keterangan</th><th>Jumlah</th></tr>' +
+      list.map(t => {
+        const isOut = t.fromUserId === currentUser.id;
+        return `<tr>
+          <td>${new Date(t.createdAt||Date.now()).toLocaleString('id-ID')}</td>
+          <td><span class="badge ${isOut?'rejected':'approved'}">${isOut?'Keluar':'Masuk'}</span></td>
+          <td>${isOut ? ('Ke: ' + (t.toUserName || '-')) : ('Dari: ' + (t.fromUserName || 'Admin'))}<br><small>${t.ket || t.type || '-'}</small></td>
+          <td><b style="color:${isOut?'#dc2626':'#059669'};">${isOut?'-':'+'}${rupiah(t.amount||0)}</b></td>
+        </tr>`;
+      }).join('') + '</table>';
+  });
+}
+
+async function transferSaldoAntarUser(){
+  if(!currentUser) return;
+  let toId = document.getElementById('transferToUserId')?.value || '';
+  const toPhone = (document.getElementById('transferToPhone')?.value || '').trim();
+  const amount = parseInt(document.getElementById('transferAmount')?.value || '0', 10);
+  const note = (document.getElementById('transferNote')?.value || '').trim();
+
+  if(!amount || amount <= 0) return log('Masukkan nominal transfer yang valid (> 0).', 'transferMsg');
+
+  const senderRef = db.collection('users').doc(currentUser.id);
+  const senderSnap = await senderRef.get();
+  if(!senderSnap.exists) return log('Akun Anda tidak ditemukan.', 'transferMsg');
+  const senderSaldo = senderSnap.data().saldoUtama || 0;
+  if(amount > senderSaldo){
+    return log(`Nominal melebihi Saldo Utama Anda (${rupiah(senderSaldo)}).`, 'transferMsg');
+  }
+
+  let targetDoc = null;
+  if(toPhone){
+    const q = await db.collection('users').where('phone', '==', toPhone).get();
+    if(q.empty) return log('Nomor HP tujuan tidak ditemukan.', 'transferMsg');
+    targetDoc = q.docs[0];
+  } else if(toId){
+    targetDoc = await db.collection('users').doc(toId).get();
+  }
+  if(!targetDoc || !targetDoc.exists) return log('Pilih afiliator atau masukkan No HP tujuan.', 'transferMsg');
+  if(targetDoc.id === currentUser.id) return log('Tidak dapat transfer ke akun sendiri.', 'transferMsg');
+
+  const targetData = targetDoc.data();
+  try{
+    await db.runTransaction(async tx => {
+      const sDoc = await tx.get(senderRef);
+      const curBal = sDoc.data().saldoUtama || 0;
+      if(amount > curBal) throw new Error('Saldo Utama tidak mencukupi.');
+      tx.update(senderRef, { saldoUtama: firebase.firestore.FieldValue.increment(-amount) });
+      tx.update(targetDoc.ref, { saldoUtama: firebase.firestore.FieldValue.increment(amount) });
+    });
+    await db.collection('transfers').add({
+      type: 'Transfer Antar Afiliator',
+      fromUserId: currentUser.id,
+      fromUserName: currentUser.name,
+      toUserId: targetDoc.id,
+      toUserName: targetData.name || targetData.phone,
+      amount,
+      ket: note || `Transfer dari ${currentUser.name} ke ${targetData.name}`,
+      createdAt: Date.now()
+    });
+    document.getElementById('transferAmount').value = '';
+    document.getElementById('transferNote').value = '';
+    document.getElementById('transferToPhone').value = '';
+    log(`✅ Berhasil transfer ${rupiah(amount)} ke ${targetData.name}!`, 'transferMsg', 'ok');
+  }catch(e){
+    log('Gagal transfer: ' + e.message, 'transferMsg');
+  }
+}
+
+/* ============================================================
    EXPOSE FUNCTIONS
    ============================================================ */
 window.pilihRole = pilihRole;
@@ -5088,6 +5253,7 @@ window.togglePpobAvailability = togglePpobAvailability;
 window.ajukanPpob = ajukanPpob;
 window.eksekusiPpobBerhasil = eksekusiPpobBerhasil;
 window.eksekusiPpobGagal = eksekusiPpobGagal;
+window.transferSaldoAntarUser = transferSaldoAntarUser;
 
 </script>
 
