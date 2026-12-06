@@ -3015,6 +3015,7 @@ async function loadJaringan(){
 }
 
 function buildChainTableRows(rootParentId){
+  if(!rootParentId) return [];
   const rows = [];
   const queue = [{ id: rootParentId, chain: 0 }];
   const visited = new Set([rootParentId]);
@@ -5263,10 +5264,12 @@ async function loadUserTransferTab(){
   const sel = document.getElementById('transferToUserId');
   if(sel){
     const snap = await db.collection('users').get();
-    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
-      .filter(u => u.id !== currentUser.id && (u.role === 'user' || u.role === 'stockist') && !u.blocked)
+    const allAcc = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const downlineIds = new Set(getSubtreeIds(currentUser.id, allAcc).filter(id => id !== currentUser.id));
+    const list = allAcc
+      .filter(u => downlineIds.has(u.id) && (u.role === 'user' || u.role === 'stockist') && !u.blocked)
       .sort((a,b) => (a.name||'').localeCompare(b.name||''));
-    sel.innerHTML = '<option value="">-- Pilih Afiliator Tujuan --</option>' +
+    sel.innerHTML = '<option value="">-- Pilih Afiliator di Bawah Chain Anda --</option>' +
       list.map(u => `<option value="${u.id}">${u.name} (${u.phone}) — ${u.role}</option>`).join('');
   }
   startUserTransferHistoryListener();
