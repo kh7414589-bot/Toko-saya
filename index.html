@@ -1023,6 +1023,9 @@
     <label>Atau Ganti Video Produk dari Galeri (Tanpa Batas MB)</label>
     <input id="editProdVideoFile" type="file" accept="video/*">
     <div id="editProdVideoStatus" class="hint"></div>
+    <div id="editProdVideoActions" class="hidden" style="margin:6px 0 10px;display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="danger small" onclick="hapusVideoProdukEdit()">🗑️ Hapus Video Lama</button>
+    </div>
     <label>Tambah / Ubah Gambar Produk (bisa pilih banyak sekaligus)</label>
     <input id="editProdFile" type="file" accept="image/*" multiple>
     <div id="editProdPreviewGallery" class="multi-preview-grid"></div>
@@ -2491,7 +2494,8 @@ function renderAdminProductGrid(){
         <div class="p-meta">Penyedia: Admin<br><span class="badge active">${p.status||'active'}</span></div>
         ${renderLinkBtn(p)}
         <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">
-          <button class="warn small" onclick="openEditProduk('${p.id}')">✏️ Edit</button>
+          <button class="warn small" onclick="openEditProduk('${p.id}')">${(p.videoLink||p.hasVideoChunks) ? '✏️ Edit / Ganti Video' : '✏️ Edit'}</button>
+          ${(p.videoLink||p.hasVideoChunks) ? `<button class="danger small" onclick="hapusVideoProdukCepat('${p.id}')">🗑️ Hapus Video</button>` : ''}
           <button class="small" style="background:#0ea5e9;" onclick="openStokModal('${p.id}')">📦 Stok</button>
           <button class="danger small" onclick="hapusProduk('${p.id}')">Hapus</button>
         </div>
@@ -2534,12 +2538,43 @@ function openEditProduk(id){
   if(document.getElementById('editProdVideoFile')) document.getElementById('editProdVideoFile').value = '';
   editProdVideoFileObj = null;
   if(document.getElementById('editProdVideoStatus')) document.getElementById('editProdVideoStatus').textContent = p.hasVideoChunks ? '✅ Video galeri tersimpan.' : (p.videoLink ? '🔗 Link video tersimpan.' : '');
+  const vAct = document.getElementById('editProdVideoActions');
+  if(vAct) vAct.classList.toggle('hidden', !(p.hasVideoChunks || p.videoLink));
   document.getElementById('editProdFile').value = '';
   renderEditPreviewGallery();
   document.getElementById('editProdMsg').innerHTML = '';
   document.getElementById('editProdukModal').classList.remove('hidden');
 }
 function closeEditProduk(){ document.getElementById('editProdukModal').classList.add('hidden'); }
+
+async function hapusVideoProdukById(id){
+  const docRef = db.collection('products').doc(id);
+  const oldChunks = await docRef.collection('videoChunks').get();
+  for(const c of oldChunks.docs) await c.ref.delete();
+  await docRef.update({ videoLink: '', hasVideoChunks: false, videoChunkCount: 0 });
+}
+
+async function hapusVideoProdukEdit(){
+  const id = document.getElementById('editProdId').value;
+  if(!id) return;
+  if(!confirm('Hapus video produk ini?')) return;
+  try{
+    await hapusVideoProdukById(id);
+    if(document.getElementById('editProdVideoLink')) document.getElementById('editProdVideoLink').value = '';
+    if(document.getElementById('editProdVideoFile')) document.getElementById('editProdVideoFile').value = '';
+    editProdVideoFileObj = null;
+    if(document.getElementById('editProdVideoStatus')) document.getElementById('editProdVideoStatus').textContent = '✅ Video produk berhasil dihapus.';
+    const vAct = document.getElementById('editProdVideoActions');
+    if(vAct) vAct.classList.add('hidden');
+    await loadProduk();
+  }catch(e){ log('Gagal hapus video: ' + e.message, 'editProdMsg'); }
+}
+
+async function hapusVideoProdukCepat(id){
+  if(!confirm('Hapus video dari produk ini?')) return;
+  await hapusVideoProdukById(id);
+  await loadProduk();
+}
 
 document.addEventListener('change', async (e) => {
   if(e.target && e.target.id === 'editProdFile'){
@@ -4384,6 +4419,33 @@ function toEmbedUrl(url){
   return null;
 }
 
+function renderVideoBufferingOverlay(text = 'Sedang buffering video...'){
+  return `<div id="videoBufferingOverlay" style="position:absolute;inset:0;background:rgba(15,23,42,0.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:10px;z-index:5;">
+    <div class="spinner" style="border-color:rgba(255,255,255,.25);border-top-color:#38bdf8;"></div>
+    <div style="font-size:13px;color:#e2e8f0;font-weight:600;">${text}</div>
+  </div>`;
+}
+
+function attachVideoBufferingEvents(containerEl){
+  if(!containerEl) return;
+  const overlay = containerEl.querySelector('#videoBufferingOverlay');
+  const vid = containerEl.querySelector('video');
+  const ifr = containerEl.querySelector('iframe');
+  if(vid && overlay){
+    const showBuf = () => { overlay.style.display = 'flex'; };
+    const hideBuf = () => { overlay.style.display = 'none'; };
+    vid.addEventListener('loadstart', showBuf);
+    vid.addEventListener('waiting', showBuf);
+    vid.addEventListener('stalled', showBuf);
+    vid.addEventListener('canplay', hideBuf);
+    vid.addEventListener('playing', hideBuf);
+    vid.addEventListener('error', hideBuf);
+  }
+  if(ifr && overlay){
+    ifr.addEventListener('load', () => { overlay.style.display = 'none'; });
+  }
+}
+
 function openVideoModal(videoSrc, title='🎬 Pemutar Video'){
   const modal = document.getElementById('videoModal');
   const body = document.getElementById('videoModalBody');
@@ -4392,9 +4454,11 @@ function openVideoModal(videoSrc, title='🎬 Pemutar Video'){
   titleEl.textContent = title;
   const embed = toEmbedUrl(videoSrc);
   if(embed){
-    body.innerHTML = `<iframe src="${embed}" style="width:100%;height:340px;border:none;border-radius:10px;" allowfullscreen></iframe>`;
+    body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<iframe src="${embed}" style="width:100%;height:340px;border:none;border-radius:10px;background:#000;" allowfullscreen></iframe></div>`;
+    attachVideoBufferingEvents(body);
   } else if(videoSrc.startsWith('data:video') || /\.(mp4|webm|ogg|mov)(\?|$)/i.test(videoSrc)){
-    body.innerHTML = `<video src="${videoSrc}" controls autoplay style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
+    body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<video src="${videoSrc}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>`;
+    attachVideoBufferingEvents(body);
   } else {
     body.innerHTML = `<p style="margin-bottom:12px;">Buka tautan video promosi:</p><a href="${videoSrc}" target="_blank" rel="noopener" class="payfazz-btn">🎬 Buka Video di Tab Baru</a>`;
   }
@@ -4406,14 +4470,18 @@ async function playDocVideo(col, docId, title, fallbackLink){
   const body = document.getElementById('videoModalBody');
   const titleEl = document.getElementById('videoModalTitle');
   titleEl.textContent = title || '🎬 Pemutar Video';
-  body.innerHTML = '<div style="padding:30px;">⏳ Memuat video...</div>';
+  body.innerHTML = `<div style="padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;">
+    <div class="spinner" style="border-color:rgba(255,255,255,.25);border-top-color:#38bdf8;"></div>
+    <div style="font-size:13px;color:#e2e8f0;font-weight:600;">Sedang buffering video...</div>
+  </div>`;
   modal.classList.remove('hidden');
   try{
     const chunksSnap = await db.collection(col).doc(docId).collection('videoChunks').get();
     if(!chunksSnap.empty){
       const sorted = chunksSnap.docs.map(d => d.data()).sort((a,b) => a.index - b.index);
       const fullDataUrl = sorted.map(x => x.data).join('');
-      body.innerHTML = `<video src="${fullDataUrl}" controls autoplay style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
+      body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<video src="${fullDataUrl}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>`;
+      attachVideoBufferingEvents(body);
       return;
     }
   }catch(e){ console.warn('playDocVideo chunk err', e); }
@@ -5312,6 +5380,8 @@ window.updateTarikButtonState = updateTarikButtonState;
 window.daftarkanUser = daftarkanUser;
 window.openEditProduk = openEditProduk;
 window.closeEditProduk = closeEditProduk;
+window.hapusVideoProdukEdit = hapusVideoProdukEdit;
+window.hapusVideoProdukCepat = hapusVideoProdukCepat;
 window.simpanEditProduk = simpanEditProduk;
 window.removeAddImage = removeAddImage;
 window.removeEditImage = removeEditImage;
