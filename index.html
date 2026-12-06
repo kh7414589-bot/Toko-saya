@@ -448,36 +448,6 @@
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
     </div>
 
-    <div id="systemNormalNotice"></div>
-
-    <div class="marketing-banner">
-      <h3>💡 Ajak Teman Bergabung, Dapatkan Komisi</h3>
-      <p>Manakala user yang Anda daftarkan berbelanja (di posisi mana pun) → Anda tetap dapat 10% komisi referral afiliasi + Rp 1.000/pcs hingga 7 chain.</p>
-      <button class="btn-share" onclick="openShareModal()">📤 Bagikan Sekarang</button>
-    </div>
-
-    <!-- BANNER STATUS WAJIB BELANJA BULANAN -->
-    <div id="monthlyRuleBanner"></div>
-
-    <!-- GALERI FLYER PRESENTASI OTOMATIS DARI ADMIN -->
-    <div id="userMotivasiSection" class="card hidden">
-      <h2>🎬 Video Motivasi</h2>
-      <div id="userMotivasiGrid" class="motivasi-strip"></div>
-    </div>
-
-    <div id="userFlyerSection" class="card hidden">
-      <h2>🖼️ Flyer Presentasi & Promosi</h2>
-      <p style="font-size:12px;color:#64748b;margin-bottom:12px;">Klik gambar untuk memperbesar, simpan ke galeri, atau bagikan ke calon mitra Anda.</p>
-      <div id="userFlyerGrid" class="flyer-strip"></div>
-    </div>
-
-    <div class="stats" id="userStats">
-      <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div></div>
-      <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l">Komisi Pendaftar (10%)</div></div>
-      <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div></div>
-      <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Stockist</div></div>
-    </div>
-
     <div id="userAutoReplyBanner" class="hidden" style="margin-bottom:12px;"></div>
 
     <div id="tabBelanja">
@@ -616,6 +586,36 @@
         <div id="regMsg"></div>
       </div>
     </div>
+
+    <div id="systemNormalNotice"></div>
+
+    <div class="marketing-banner">
+      <h3>💡 Ajak Teman Bergabung, Dapatkan Komisi</h3>
+      <p>Dapatkan komisi <b>10%</b> dari <b>TRANSAKSI DIGITAL</b> user yang Anda daftarkan langsung secara <b>GRATIS</b> + komisi afiliasi hingga 7 chain.</p>
+      <button class="btn-share" onclick="openShareModal()">📤 Bagikan Sekarang</button>
+    </div>
+
+    <!-- BANNER STATUS WAJIB BELANJA BULANAN -->
+    <div id="monthlyRuleBanner"></div>
+
+    <!-- GALERI FLYER PRESENTASI OTOMATIS DARI ADMIN -->
+    <div id="userMotivasiSection" class="card hidden">
+      <h2>🎬 Video Motivasi</h2>
+      <div id="userMotivasiGrid" class="motivasi-strip"></div>
+    </div>
+
+    <div id="userFlyerSection" class="card hidden">
+      <h2>🖼️ Flyer Presentasi & Promosi</h2>
+      <p style="font-size:12px;color:#64748b;margin-bottom:12px;">Klik gambar untuk memperbesar, simpan ke galeri, atau bagikan ke calon mitra Anda.</p>
+      <div id="userFlyerGrid" class="flyer-strip"></div>
+    </div>
+
+    <div class="stats" id="userStats">
+      <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div></div>
+      <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l">Komisi Pendaftar (10%)</div></div>
+      <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div></div>
+      <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Stockist</div></div>
+    </div>
   </div>
 
   <!-- ===================== HALAMAN ADMIN (AFFILIATE SYSTEM) ===================== -->
@@ -644,44 +644,6 @@
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
       <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">📊 Rekap & Komisi</button>
       <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
-    </div>
-
-    <div class="marketing-banner">
-      <h3>📣 Rekrut Mitra Baru dengan Template Siap Pakai</h3>
-      <p>Posisi puncak tertinggi adalah <b>Affiliate System (Admin)</b>, di bawahnya langsung <b>Stockist</b>, dan di bawah Stockist adalah <b>User</b>.</p>
-      <button class="btn-share" onclick="openShareModal()">📤 Bagikan</button>
-    </div>
-
-    <!-- STATISTIK UTAMA & KOMISI ADMIN REAL-TIME -->
-    <div class="stats">
-      <div class="stat dark"><div class="v" id="admSaldoAdmin">Rp 0</div><div class="l">Saldo Penjualan Admin</div></div>
-      <div class="stat purple"><div class="v" id="admKomisiAdmin">Rp 0</div><div class="l">Total Komisi Admin</div></div>
-      <div class="stat green"><div class="v" id="admKomisiRefAdmin">Rp 0</div><div class="l">Komisi Afiliasi Admin (7 Chain)</div></div>
-      <div class="stat orange"><div class="v" id="admKomisiAfiAdmin">Rp 0</div><div class="l">Komisi Pendaftar Admin (10%)</div></div>
-    </div>
-
-    <div class="stats">
-      <div class="stat"><div class="v" id="admVisitorToday">0</div><div class="l">Pengunjung Hari Ini</div></div>
-      <div class="stat orange"><div class="v" id="admTotalStockist">0</div><div class="l">Total Stockist</div></div>
-      <div class="stat green"><div class="v" id="admTotalUser">0</div><div class="l">Total User</div></div>
-      <div class="stat"><div class="v" id="admPendingTarik">0</div><div class="l">Penarikan Pending</div></div>
-    </div>
-
-    <!-- CHAIN LANGSUNG NAMPAK DI HALAMAN ADMIN -->
-    <div class="card">
-      <h2>🌳 Struktur Chain Affiliate System (Admin → Stockist → User)</h2>
-      <div class="net-summary" id="admChainSummary">Memuat struktur chain...</div>
-      <div id="adminChainTree"></div>
-    </div>
-
-    <!-- ANTRIAN PERMINTAAN & TRANSAKSI REAL-TIME (LANGSUNG TAMPIL TANPA KLIK TAB) -->
-    <div id="adminLiveInboxCard" class="card live-inbox-card">
-      <div class="flex" style="justify-content:space-between;align-items:center;">
-        <h2 style="margin:0;border:none;padding:0;">🔔 Permintaan & Transaksi Masuk (Real-Time)</h2>
-        <span id="adminLiveBadgeCount" class="badge pending">0 Pending</span>
-      </div>
-      <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Semua permintaan Top Up QRIS, Pulsa/PLN, Penarikan Saldo, dan Belanja Produk langsung muncul otomatis di sini.</p>
-      <div id="adminLiveInboxList"><p style="color:#64748b;font-size:13px;">Memuat transaksi...</p></div>
     </div>
 
     <div id="tabAdminProduk">
@@ -991,6 +953,44 @@
         </div>
       </div>
     </div>
+
+    <div class="marketing-banner">
+      <h3>📣 Rekrut Mitra Baru dengan Template Siap Pakai</h3>
+      <p>Posisi puncak tertinggi adalah <b>Affiliate System (Admin)</b>, di bawahnya langsung <b>Stockist</b>, dan di bawah Stockist adalah <b>User</b>.</p>
+      <button class="btn-share" onclick="openShareModal()">📤 Bagikan</button>
+    </div>
+
+    <!-- STATISTIK UTAMA & KOMISI ADMIN REAL-TIME -->
+    <div class="stats">
+      <div class="stat dark"><div class="v" id="admSaldoAdmin">Rp 0</div><div class="l">Saldo Penjualan Admin</div></div>
+      <div class="stat purple"><div class="v" id="admKomisiAdmin">Rp 0</div><div class="l">Total Komisi Admin</div></div>
+      <div class="stat green"><div class="v" id="admKomisiRefAdmin">Rp 0</div><div class="l">Komisi Afiliasi Admin (7 Chain)</div></div>
+      <div class="stat orange"><div class="v" id="admKomisiAfiAdmin">Rp 0</div><div class="l">Komisi Pendaftar Admin (10%)</div></div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="v" id="admVisitorToday">0</div><div class="l">Pengunjung Hari Ini</div></div>
+      <div class="stat orange"><div class="v" id="admTotalStockist">0</div><div class="l">Total Stockist</div></div>
+      <div class="stat green"><div class="v" id="admTotalUser">0</div><div class="l">Total User</div></div>
+      <div class="stat"><div class="v" id="admPendingTarik">0</div><div class="l">Penarikan Pending</div></div>
+    </div>
+
+    <!-- CHAIN LANGSUNG NAMPAK DI HALAMAN ADMIN -->
+    <div class="card">
+      <h2>🌳 Struktur Chain Affiliate System (Admin → Stockist → User)</h2>
+      <div class="net-summary" id="admChainSummary">Memuat struktur chain...</div>
+      <div id="adminChainTree"></div>
+    </div>
+
+    <!-- ANTRIAN PERMINTAAN & TRANSAKSI REAL-TIME (LANGSUNG TAMPIL TANPA KLIK TAB) -->
+    <div id="adminLiveInboxCard" class="card live-inbox-card">
+      <div class="flex" style="justify-content:space-between;align-items:center;">
+        <h2 style="margin:0;border:none;padding:0;">🔔 Permintaan & Transaksi Masuk (Real-Time)</h2>
+        <span id="adminLiveBadgeCount" class="badge pending">0 Pending</span>
+      </div>
+      <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Semua permintaan Top Up QRIS, Pulsa/PLN, Penarikan Saldo, dan Belanja Produk langsung muncul otomatis di sini.</p>
+      <div id="adminLiveInboxList"><p style="color:#64748b;font-size:13px;">Memuat transaksi...</p></div>
+    </div>
   </div>
 
 </div>
@@ -1202,6 +1202,8 @@ function switchTab(id){
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
   if(id==='tabAdminMaintenance') loadBackups();
+  const activeTabEl = document.getElementById(id);
+  if(activeTabEl) activeTabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function log(msg, id='loginMsg', type='err'){
   const el = document.getElementById(id);
@@ -1899,7 +1901,7 @@ function generateAutoTemplate(key, prod){
       singkat:
 `💼 *${prodName}*\n${kategori ? kategori + ' • ' : ''}${harga}${descNote}\n${p.headline.charAt(0).toUpperCase() + p.headline.slice(1)}.\n\nKenapa worth it:\n${manfaatBullet}\n\n💡 Komisi pendaftar 10% + *${rupiah(refKomisi)}/pcs* hingga 7 chain afiliasi — tanpa stok, tanpa modal.\n\nMau coba jualan atau tanya dulu? Chat saya 👇\n📲 ${waLink}\n\n_${providerName}_`,
       medium:
-`💼 *${prodName}* ${kategori ? '('+kategori+')' : ''}\nHarga ${harga}${descNote}\nHalo kak 👋\n${p.headline.charAt(0).toUpperCase() + p.headline.slice(1)}. Masalahnya sering banget: ${p.masalah}.\n\n*${prodName}* ini cocok banget untuk ${p.target}.\n\n*Kenapa harus coba:*\n${manfaatCheck}\n\n*Komisi untuk mitra:*\n💰 Komisi Pendaftar 10% (tiap mitra yang Anda daftarkan belanja)\n💰 Komisi Afiliasi *${rupiah(refKomisi)}/pcs* hingga 7 chain\n💰 Bisa ditransfer mulai Rp 50.000\n💰 Transparan & tercatat di dashboard\n\n📲 Cara order / tanya dulu:\nChat saya: ${waLink}\n\n📞 ${nama} — ${waLink}\n\n_${providerName} — ${p.headline}_`,
+`💼 *${prodName}* ${kategori ? '('+kategori+')' : ''}\nHarga ${harga}${descNote}\nHalo kak 👋\n${p.headline.charAt(0).toUpperCase() + p.headline.slice(1)}. Masalahnya sering banget: ${p.masalah}.\n\n*${prodName}* ini cocok banget untuk ${p.target}.\n\n*Kenapa harus coba:*\n${manfaatCheck}\n\n*Komisi untuk mitra:*\n💰 Dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung secara GRATIS\n💰 Komisi Afiliasi *${rupiah(refKomisi)}/pcs* hingga 7 chain\n💰 Bisa ditransfer mulai Rp 50.000\n💰 Transparan & tercatat di dashboard\n\n📲 Cara order / tanya dulu:\nChat saya: ${waLink}\n\n📞 ${nama} — ${waLink}\n\n_${providerName} — ${p.headline}_`,
       story:
 `Awalnya aku juga ragu pas coba jualan *${prodName}*. 😅\n\nTapi sejak mulai, aku sadar: ${p.headline} itu beneran ngaruh.\n\n*Contoh masalah yang aku rasain dulu:*\n"${p.masalah}"\n\nSetelah coba produk ini:\n${manfaatBullet}\n\nDan yang paling bikin happy: setiap produk ini ada komisi pendaftar 10% + *${rupiah(refKomisi)}/pcs* hingga 7 chain — jadi teman-teman yang ikut order, aku juga dapat tambahan.\n\nHarga ${harga}${kategori ? ', kategori '+kategori : ''}.\n\nMau coba juga? Chat saya ya 👇\n📲 ${waLink}\n\n_${providerName}_`,
       antiRagu:
@@ -1912,7 +1914,7 @@ function generateAutoTemplate(key, prod){
     singkat:
 `${p.emoji} *${prodName}*\n${kategori ? kategori + ' • ' : ''}${harga}${descNote}\n${p.headline.charAt(0).toUpperCase() + p.headline.slice(1)}.\n\nKenapa worth it:\n${manfaatBullet}\n\n💡 Komisi pendaftar 10% + *${rupiah(refKomisi)}/pcs* hingga 7 chain afiliasi.\n\nMau coba atau tanya dulu? Chat saya 👇\n📲 ${waLink}\n\n_${providerName}_`,
     medium:
-`${p.emoji} *${prodName}* ${kategori ? '('+kategori+')' : ''}\nHarga ${harga}${descNote}\nHalo kak 👋\n${p.headline.charAt(0).toUpperCase() + p.headline.slice(1)}. Masalahnya sering banget: ${p.masalah}.\n\nUntungnya *${prodName}* ini cocok banget untuk ${p.target}.\n\n*Kenapa harus coba:*\n${manfaatCheck}\n\n*Komisi untuk mitra:*\n💰 Komisi Pendaftar 10% (tiap mitra yang Anda daftarkan belanja)\n💰 Komisi Afiliasi *${rupiah(refKomisi)}/pcs* hingga 7 chain\n💰 Bisa ditransfer mulai Rp 50.000\n💰 Transparan & tercatat di dashboard\n\n📲 Cara order / tanya dulu:\nChat saya: ${waLink}\n\n📞 ${nama} — ${waLink}\n\n_${providerName} — ${p.headline}_`,
+`${p.emoji} *${prodName}* ${kategori ? '('+kategori+')' : ''}\nHarga ${harga}${descNote}\nHalo kak 👋\n${p.headline.charAt(0).toUpperCase() + p.headline.slice(1)}. Masalahnya sering banget: ${p.masalah}.\n\nUntungnya *${prodName}* ini cocok banget untuk ${p.target}.\n\n*Kenapa harus coba:*\n${manfaatCheck}\n\n*Komisi untuk mitra:*\n💰 Dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung secara GRATIS\n💰 Komisi Afiliasi *${rupiah(refKomisi)}/pcs* hingga 7 chain\n💰 Bisa ditransfer mulai Rp 50.000\n💰 Transparan & tercatat di dashboard\n\n📲 Cara order / tanya dulu:\nChat saya: ${waLink}\n\n📞 ${nama} — ${waLink}\n\n_${providerName} — ${p.headline}_`,
     story:
 `Awalnya aku juga ragu pas coba *${prodName}*. 😅\n\nTapi sejak pakai, aku sadar: ${p.headline} itu beneran ngaruh.\n\n*Contoh masalah yang aku rasain dulu:*\n"${p.masalah}"\n\nSetelah coba produk ini:\n${manfaatBullet}\n\nDan yang paling bikin happy: setiap produk ini ada komisi pendaftar 10% + *${rupiah(refKomisi)}/pcs* hingga 7 chain — jadi teman-teman yang ikut order, aku juga dapat tambahan.\n\nHarga ${harga}${kategori ? ', kategori '+kategori : ''}.\n\nMau coba juga? Chat saya ya 👇\n📲 ${waLink}\n\n_${providerName}_`,
     antiRagu:
@@ -2889,7 +2891,7 @@ async function loadKomisi(){
   document.getElementById('komisiList').innerHTML = `
     <table>
       <tr><th>Jenis Komisi</th><th>Jumlah</th></tr>
-      <tr><td>Komisi Pendaftar (10% tiap user yang Anda daftarkan belanja)</td><td>${rupiah(currentUser.komisiAfiliasi)}</td></tr>
+      <tr><td>Dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung secara GRATIS</td><td>${rupiah(currentUser.komisiAfiliasi)}</td></tr>
       <tr><td>Komisi Afiliasi (Rp 1.000/produk s/d 7 chain)</td><td>${rupiah(currentUser.komisiReferral)}</td></tr>
       ${isStockist?`<tr><td>Komisi Omzet Stockist (1%)</td><td>${rupiah(currentUser.komisiOmzet)}</td></tr>`:''}
       <tr><td><b>Total Komisi Tersedia</b></td><td><b>${rupiah(totalKomisi)}</b></td></tr>
@@ -3114,7 +3116,7 @@ async function daftarkanUser(){
     saldoUtama:0, komisiAfiliasi:0, komisiReferral:0, komisiOmzet:0, omzetDitarik:0,
     totalItemsBought: 0, createdAt: Date.now()
   });
-  log(`✅ User <b>${name}</b> didaftarkan (komisi 10% saat ia belanja masuk ke Anda).<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
+  log(`✅ User <b>${name}</b> didaftarkan secara GRATIS (dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung).<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
   document.getElementById('regName').value=''; document.getElementById('regPhone').value='';
   await loadJaringan();
 }
