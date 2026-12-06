@@ -35,7 +35,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `bold ${Math.round(size * 0.24)}px "Segoe UI", sans-serif`;
-    ctx.fillText('🕶️', size / 2, size * 0.34);
+    ctx.fillText('💎', size / 2, size * 0.34);
 
     ctx.fillStyle = '#f5d061';
     ctx.font = `800 ${Math.round(size * 0.14)}px "Segoe UI", sans-serif`;
@@ -149,9 +149,41 @@
   .stat.dark { background: linear-gradient(135deg, #0f172a, #334155); }
   .stat .v { font-size: 20px; font-weight: 800; }
   .stat .l { font-size: 11px; opacity: .9; }
-  .tabbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-  .tabbar button { background: #e2e8f0; color: #334155; }
-  .tabbar button.active { background: #0ea5e9; color: #fff; }
+  .tabbar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 10px;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border-radius: 14px;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+  }
+  .tabbar button {
+    background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 10px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+  .tabbar button:hover {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #ffffff;
+  }
+  .tabbar button.active {
+    background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+    color: #ffffff;
+    border-color: #7dd3fc;
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.45);
+    transform: translateY(-1px);
+  }
   #loginTitle { cursor: pointer; user-select: none; transition: transform .1s; }
   #loginTitle:active { transform: scale(.97); }
   .role-btn { background: #e2e8f0; color: #334155; }
@@ -192,7 +224,7 @@
     color: white; border-radius: 14px; padding: 18px 20px; margin-bottom: 16px;
     box-shadow: 0 4px 20px rgba(14,165,233,.25); position: relative; overflow: hidden;
   }
-  .marketing-banner::before { content: '🕶️'; position: absolute; right: 10px; top: 10px; font-size: 60px; opacity: .12; }
+  .marketing-banner::before { content: '💎'; position: absolute; right: 10px; top: 10px; font-size: 60px; opacity: .12; }
   .marketing-banner h3 { color: white; font-size: 17px; margin-bottom: 8px; position: relative; }
   .marketing-banner p { font-size: 13px; opacity: .95; margin-bottom: 10px; line-height: 1.5; position: relative; }
   .marketing-banner ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin-bottom: 12px; position: relative; }
@@ -346,7 +378,7 @@
   <!-- ===================== HALAMAN LOGIN ===================== -->
   <div id="pageLogin" class="hidden">
     <div class="card" style="max-width:420px;margin:40px auto;">
-      <h1 id="loginTitle" style="text-align:center;">🕶️ TOKO MODERN AFFILIATE</h1>
+      <h1 id="loginTitle" style="text-align:center;">💎 TOKO MODERN AFFILIATE</h1>
       <p style="text-align:center;color:#64748b;font-size:13px;margin-bottom:10px;">Masuk / Daftar Akun</p>
 
       <label>Masuk Sebagai</label>
@@ -379,7 +411,7 @@
     </div>
 
     <div class="marketing-banner" style="max-width:420px;margin:0 auto 18px;">
-      <h3>🕶️ TOKO MODERN AFFILIATE</h3>
+      <h3>💎 TOKO MODERN AFFILIATE</h3>
       <p>Gabung program afiliasi kami & bangun penghasilan tambahan dari komunitas mitra.</p>
       <ul>
         <li>Komisi Referral Afiliasi 10%</li>
@@ -404,6 +436,16 @@
         <span id="userRoleBadge" class="badge"></span>
         <div style="margin-top:8px;"><button class="danger small" onclick="logout()">Keluar</button></div>
       </div>
+    </div>
+
+    <div class="tabbar">
+      <button class="active" data-tab="tabBelanja" onclick="switchTab('tabBelanja')">🛒 Belanja</button>
+      <button data-tab="tabKeranjang" onclick="switchTab('tabKeranjang')">🧺 Keranjang</button>
+      <button data-tab="tabPpob" onclick="switchTab('tabPpob')">📱 Pulsa & PLN</button>
+      <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
+      <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
+      <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
+      <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
     </div>
 
     <div id="systemNormalNotice"></div>
@@ -437,16 +479,6 @@
     </div>
 
     <div id="userAutoReplyBanner" class="hidden" style="margin-bottom:12px;"></div>
-
-    <div class="tabbar">
-      <button class="active" data-tab="tabBelanja" onclick="switchTab('tabBelanja')">🛒 Belanja</button>
-      <button data-tab="tabKeranjang" onclick="switchTab('tabKeranjang')">🧺 Keranjang</button>
-      <button data-tab="tabPpob" onclick="switchTab('tabPpob')">📱 Pulsa & PLN</button>
-      <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
-      <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
-      <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
-      <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
-    </div>
 
     <div id="tabBelanja">
       <div class="card">
@@ -601,6 +633,19 @@
       <button class="danger small" onclick="logout()">Keluar</button>
     </div>
 
+    <div class="tabbar">
+      <button class="active" data-tab="tabAdminProduk" onclick="switchTab('tabAdminProduk')">📦 Produk (Admin)</button>
+      <button data-tab="tabAdminPpob" onclick="switchTab('tabAdminPpob')">📱 Pulsa & PLN</button>
+      <button data-tab="tabAdminFlyer" onclick="switchTab('tabAdminFlyer')">🖼️ Flyer Presentasi</button>
+      <button data-tab="tabAdminMotivasi" onclick="switchTab('tabAdminMotivasi')">🎬 Video Motivasi</button>
+      <button data-tab="tabAdminPengumuman" onclick="switchTab('tabAdminPengumuman')">📢 Pengumuman</button>
+      <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Stockist & User</button>
+      <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
+      <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
+      <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">📊 Rekap & Komisi</button>
+      <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
+    </div>
+
     <div class="marketing-banner">
       <h3>📣 Rekrut Mitra Baru dengan Template Siap Pakai</h3>
       <p>Posisi puncak tertinggi adalah <b>Affiliate System (Admin)</b>, di bawahnya langsung <b>Stockist</b>, dan di bawah Stockist adalah <b>User</b>.</p>
@@ -637,19 +682,6 @@
       </div>
       <p style="font-size:12px;color:#475569;margin:6px 0 10px;">Semua permintaan Top Up QRIS, Pulsa/PLN, Penarikan Saldo, dan Belanja Produk langsung muncul otomatis di sini.</p>
       <div id="adminLiveInboxList"><p style="color:#64748b;font-size:13px;">Memuat transaksi...</p></div>
-    </div>
-
-    <div class="tabbar">
-      <button class="active" data-tab="tabAdminProduk" onclick="switchTab('tabAdminProduk')">📦 Produk (Admin)</button>
-      <button data-tab="tabAdminPpob" onclick="switchTab('tabAdminPpob')">📱 Pulsa & PLN</button>
-      <button data-tab="tabAdminFlyer" onclick="switchTab('tabAdminFlyer')">🖼️ Flyer Presentasi</button>
-      <button data-tab="tabAdminMotivasi" onclick="switchTab('tabAdminMotivasi')">🎬 Video Motivasi</button>
-      <button data-tab="tabAdminPengumuman" onclick="switchTab('tabAdminPengumuman')">📢 Pengumuman</button>
-      <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Stockist & User</button>
-      <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
-      <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
-      <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">📊 Rekap & Komisi</button>
-      <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
     </div>
 
     <div id="tabAdminProduk">
@@ -1024,22 +1056,12 @@
 
 <datalist id="kategoriList">
   <option value="Pelatihan"></option>
-  <option value="Kacamata Minus"></option>
-  <option value="Kacamata Plus"></option>
-  <option value="Kacamata Silinder"></option>
-  <option value="Kacamata Hitam"></option>
-  <option value="Kacamata Baca"></option>
-  <option value="Kacamata Anak"></option>
-  <option value="Kacamata Olahraga"></option>
-  <option value="Lensa Kontak"></option>
-  <option value="Frame Saja"></option>
-  <option value="Aksesoris"></option>
-  <option value="Elektronik"></option>
-  <option value="Fashion"></option>
-  <option value="Kecantikan"></option>
-  <option value="Kesehatan"></option>
-  <option value="Makanan"></option>
-  <option value="Rumah Tangga"></option>
+  <option value="Aplikasi & Software"></option>
+  <option value="E-Book & Modul"></option>
+  <option value="Template Digital"></option>
+  <option value="Kelas Online"></option>
+  <option value="Produk Digital"></option>
+  <option value="Layanan Digital"></option>
 </datalist>
 
 <script>
@@ -1800,132 +1822,58 @@ function getSenderName(){
 
 function detectProductType(prodName, kategori){
   const hay = ((prodName || '') + ' ' + (kategori || '')).toLowerCase();
-  if(/kacamata|glasses|spectacle|eyewear|optik|optical/.test(hay)){
-    if(/minus|rabun jauh|myopia|mio|nearsighted/.test(hay)) return 'minus';
-    if(/silinder|astigmat|cyl/.test(hay)) return 'silinder';
-    if(/plus|rabun dekat|baca|reading|presbiopi|add/.test(hay)) return 'baca';
-    if(/anak|kids|junior|balita/.test(hay)) return 'anak';
-    if(/olahraga|sport|renang|sepeda|running|futsal|basket|motor|outdoor|hiking|gym/.test(hay)) return 'olahraga';
-    if(/anti\s?radiasi|blue\s?ray|blueray|gaming|komputer|laptop/.test(hay)) return 'antiradiasi';
-    if(/hitam|sunglasses|sunglass|polarized|polarisir|uv|photochromic|aviator|wayfarer|cat.?eye|round|bulat|kotak|square|retro|vintage|fashion|stylish/.test(hay)) return 'sunglasses';
-    if(/frame|bingkai|rangka|titanium|tr90|acetate|metal|plastik/.test(hay)) return 'frame';
-    return 'kacamata-umum';
-  }
-  if(/lensa\s?kontak|softlens|contact\s?lens|soft\s?lens/.test(hay)) return 'lensa';
-  if(/frame|bingkai|rangka|temple|titanium|tr90|acetate/.test(hay)) return 'frame';
-  if(/aksesoris\s?kacamata|strap|tali\s?kacamata|kotak\s?kacamata|case|cleaning|cairan\s?lensa/.test(hay)) return 'aksesoris';
-  return 'non-kacamata';
+  if(/pelatihan|kelas|kursus|workshop|training|mentoring/.test(hay)) return 'pelatihan';
+  if(/aplikasi|software|app|bot|tools|sistem|web/.test(hay)) return 'aplikasi';
+  if(/ebook|e-book|modul|panduan|pdf|buku/.test(hay)) return 'ebook';
+  if(/template|desain|canva|preset|landing/.test(hay)) return 'template';
+  return 'digital-umum';
 }
 
 function getPersona(type, prodName, kategori){
-  const nama = (prodName || '').toLowerCase();
-  const bentuk = /aviator/.test(nama) ? 'aviator' :
-                 /wayfarer/.test(nama) ? 'wayfarer' :
-                 /cat.?eye/.test(nama) ? 'cat-eye' :
-                 /bulat|round/.test(nama) ? 'bulat' :
-                 /kotak|square/.test(nama) ? 'kotak' :
-                 /retro|vintage/.test(nama) ? 'retro' :
-                 /oversize|besar/.test(nama) ? 'oversize' : '';
-  const bahan = /titanium/.test(nama) ? 'titanium' :
-                /tr90/.test(nama) ? 'TR90' :
-                /acetate/.test(nama) ? 'acetate' :
-                /metal|stainless/.test(nama) ? 'metal' :
-                /plastik/.test(nama) ? 'plastik' : '';
-  const konteks = [bentuk, bahan].filter(Boolean).join(' ');
   const kat = (kategori || '').trim();
-
   const map = {
-    minus: {
-      headline: 'mata minus bukan halangan buat tampil pede & tetap produktif',
-      masalah: 'pandangan buram waktu nyetir, nonton, atau kerja di depan layar bikin cepat lelah',
-      manfaat: ['Lensa minus jernih & presisi','Frame ringan, nyaman dipakai seharian','Cocok untuk kerja, kuliah, & nyetir','Bisa request ukuran sesuai resep'],
-      target: 'pelajar, karyawan, driver, dan siapa pun yang butuh fokus ekstra',
-      emoji: '👓'
+    pelatihan: {
+      headline: 'belajar praktis langsung praktik, siap punya skill & penghasilan digital',
+      masalah: 'banyak yang ingin mulai usaha digital tapi bingung langkah awalnya dari mana',
+      manfaat: ['Materi terstruktur & mudah diikuti pemula','Dibimbing langsung langkah demi langkah','Bisa langsung dipraktikkan untuk hasilkan cuan','Tersedia komisi afiliasi hingga 7 chain'],
+      target: 'pemula, pelajar, karyawan, & pebisnis yang ingin naik level',
+      emoji: '🎓'
     },
-    silinder: {
-      headline: 'silinder bikin pandangan dobel? saatnya pakai yang pas',
-      masalah: 'mata silinder sering bikin pandangan kabur, garis jadi dobel, dan cepat pusing',
-      manfaat: ['Lensa silinder presisi, tidak bikin pusing','Frame kokoh & ringan','Nyaman dipakai harian','Cocok untuk aktivitas dalam & luar ruangan'],
-      target: 'yang sering pusing saat baca atau kerja di layar',
-      emoji: '🤓'
+    aplikasi: {
+      headline: 'kerja lebih cepat & otomatis dengan aplikasi digital siap pakai',
+      masalah: 'pekerjaan manual bikin habis waktu & usaha sulit berkembang cepat',
+      manfaat: ['Akses instan produk digital siap pakai','Hemat waktu & tenaga operasional','Cocok untuk kebutuhan bisnis maupun pribadi','Komisi pendaftar 10% & komisi hingga 7 chain'],
+      target: 'pebisnis online, admin toko, & afiliator digital',
+      emoji: '📱'
     },
-    baca: {
-      headline: 'baca jadi lebih jelas, mata nggak cepat lelah',
-      masalah: 'mata cepat lelah saat baca buku, Al-Quran, atau main HP jarak dekat',
-      manfaat: ['Bikin teks lebih jelas tanpa pegal','Ringan & tidak menekan hidung','Cocok untuk lansia & orang tua','Desain rapi, tetap stylish'],
-      target: 'orang tua, guru, penulis, & siapa pun yang hobi baca',
-      emoji: '📖'
+    ebook: {
+      headline: 'ilmu praktis dalam genggaman, baca kapan saja dari HP',
+      masalah: 'cari panduan yang jelas dan langsung ke inti sering bikin bingung',
+      manfaat: ['Format digital praktis dibaca di HP/laptop','Isi ringkas, jelas, & langsung bisa diterapkan','Akses cepat setelah transaksi berhasil','Mendukung komisi afiliasi hingga 7 chain'],
+      target: 'siapa pun yang ingin belajar cepat & praktis',
+      emoji: '📘'
     },
-    sunglasses: {
-      headline: `gaya maksimal${konteks ? ' model '+konteks : ''}, mata terlindungi dari sinar UV`,
-      masalah: 'sinar matahari bikin silau, mata cepat lelah, & risiko kerusakan jangka panjang',
-      manfaat: ['Lensa UV protection','Desain stylish untuk OOTD','Ringan & nyaman dipakai harian','Cocok untuk jalan, nyetir, & liburan'],
-      target: 'yang aktif di luar ruangan & suka tampil kece',
-      emoji: '😎'
+    template: {
+      headline: 'hemat waktu desain & langsung siap pakai untuk promosi',
+      masalah: 'bikin materi promosi dari nol butuh waktu lama & skill desain',
+      manfaat: ['Tinggal edit & langsung pakai','Tampilan modern & profesional','Cocok untuk jualan online & konten harian','Komisi pendaftar 10% & komisi hingga 7 chain'],
+      target: 'konten kreator, pebisnis online, & afiliator',
+      emoji: '🎨'
     },
-    anak: {
-      headline: 'mata buah hati terlindungi sejak dini',
-      masalah: 'anak aktif butuh kacamata yang kuat, ringan, dan tidak mudah patah',
-      manfaat: ['Frame lentur & aman untuk anak','Ringan, tidak bikin hidung pegal','Desain lucu & disukai anak','Cocok untuk sekolah & main'],
-      target: 'orang tua yang peduli kesehatan mata anak',
-      emoji: '🧒'
-    },
-    olahraga: {
-      headline: 'tetap fokus & aman saat beraktivitas fisik',
-      masalah: 'kacamata biasa gampang lepas & tidak nyaman dipakai saat olahraga',
-      manfaat: ['Grip kuat, tidak mudah lepas','Lensa tahan benturan','Ringan & sirkulasi udara baik','Cocok untuk sepeda, lari, & futsal'],
-      target: 'yang aktif olahraga & butuh kacamata tangguh',
-      emoji: '🏃'
-    },
-    lensa: {
-      headline: 'mata tetap bebas, tampilan tetap maksimal',
-      masalah: 'kacamata kadang bikin kurang leluasa saat olahraga atau tampil formal',
-      manfaat: ['Nyaman dipakai seharian','Tidak membatasi pandangan','Praktis untuk aktivitas & gaya','Tersedia berbagai pilihan warna'],
-      target: 'yang ingin tampil beda tanpa kacamata',
-      emoji: '👁️'
-    },
-    frame: {
-      headline: `ganti frame${konteks ? ' model '+konteks : ''}, ganti gaya, tetap nyaman`,
-      masalah: 'frame lama sudah bosan atau mulai longgar & tidak nyaman',
-      manfaat: ['Bahan ringan & kuat','Desain modern & trendi','Cocok untuk lensa minus, plus, & silinder','Nyaman dipakai harian'],
-      target: 'yang ingin tampil segar dengan gaya baru',
-      emoji: '🕶️'
-    },
-    aksesoris: {
-      headline: 'kacamata kesayangan makin awet & terawat',
-      masalah: 'kacamata sering lecet, kotor, atau hilang karena tidak dirawat',
-      manfaat: ['Bikin kacamata lebih awet','Praktis dibawa ke mana-mana','Melindungi dari gores & debu','Cocok untuk hadiah'],
-      target: 'pemilik kacamata yang peduli perawatan',
-      emoji: '🧴'
-    },
-    antiradiasi: {
-      headline: 'mata nyaman meski layar seharian',
-      masalah: 'kerja & main HP seharian bikin mata perih, kering, dan cepat lelah',
-      manfaat: ['Filter sinar biru dari layar','Mengurangi mata lelah & kering','Cocok untuk gamer, desainer, & pekerja kantor','Lensa bening, tetap stylish'],
-      target: 'pekerja kantor, gamer, & yang sering di depan layar',
-      emoji: '💻'
-    },
-    'kacamata-umum': {
-      headline: `kacamata nyaman untuk aktivitas harian${konteks ? ' model '+konteks : ''}`,
-      masalah: 'mata butuh perlindungan ekstra saat beraktivitas, kerja, atau tampil formal',
-      manfaat: ['Desain modern & ringan','Nyaman dipakai seharian','Cocok untuk pria & wanita','Bisa dipakai di segala suasana'],
-      target: 'siapa pun yang ingin tampil nyaman & percaya diri',
-      emoji: '👓'
-    },
-    'non-kacamata': {
-      headline: `peluang cuan dari jualan ${prodName || 'produk ini'}`,
-      masalah: `banyak orang butuh ${prodName || 'produk ini'} tapi bingung cari yang kualitasnya oke & harga masuk akal`,
+    'digital-umum': {
+      headline: `peluang cuan dari produk digital ${prodName || 'pilihan'}`,
+      masalah: `banyak orang butuh ${prodName || 'produk digital ini'} untuk menunjang aktivitas & usaha online`,
       manfaat: [
-        `Produk ${kat ? 'kategori '+kat : 'pilihan'} yang siap dijual ulang`,
-        'Komisi pendaftar 10% & komisi Rp 1.000 s/d 7 chain otomatis masuk saldo',
-        'Tanpa stok, tanpa modal, tanpa risiko',
-        'Cocok untuk pemula yang mau mulai jualan online'
+        `Produk ${kat ? 'kategori '+kat : 'digital pilihan'} yang langsung siap digunakan`,
+        'Komisi pendaftar 10% & komisi afiliasi hingga 7 chain otomatis masuk saldo',
+        'Tanpa stok fisik, tanpa ongkir, praktis 100% digital',
+        'Cocok untuk pemula yang ingin berpenghasilan dari HP'
       ],
-      target: `reseller, dropshipper, & siapa pun yang ingin cari penghasilan tambahan dari jualan ${prodName || 'produk ini'}`,
-      emoji: '💼'
+      target: `reseller, afiliator, & siapa pun yang ingin penghasilan tambahan dari produk digital`,
+      emoji: '💎'
     }
   };
-  return map[type] || map['non-kacamata'];
+  return map[type] || map['digital-umum'];
 }
 
 function generateAutoTemplate(key, prod){
@@ -1946,7 +1894,7 @@ function generateAutoTemplate(key, prod){
   const manfaatBullet = p.manfaat.map(m => '• ' + m).join('\n');
   const manfaatCheck = p.manfaat.map(m => '✅ ' + m).join('\n');
 
-  if(tipe === 'non-kacamata'){
+  if(tipe === 'digital-umum'){
     const templates = {
       singkat:
 `💼 *${prodName}*\n${kategori ? kategori + ' • ' : ''}${harga}${descNote}\n${p.headline.charAt(0).toUpperCase() + p.headline.slice(1)}.\n\nKenapa worth it:\n${manfaatBullet}\n\n💡 Komisi pendaftar 10% + *${rupiah(refKomisi)}/pcs* hingga 7 chain afiliasi — tanpa stok, tanpa modal.\n\nMau coba jualan atau tanya dulu? Chat saya 👇\n📲 ${waLink}\n\n_${providerName}_`,
@@ -3064,7 +3012,7 @@ function renderChainTableHTML(rows, isAdminView, searchInputId){
         <th>No HP</th>
         <th>Chain</th>
         <th>Pembimbing</th>
-        <th>Slot</th>
+        <th>Kapasitas</th>
         <th>Status</th>
         ${isAdminView ? '<th>Aksi</th>' : ''}
       </tr>`;
@@ -4286,7 +4234,7 @@ function renderRunningTextBanner(){
   const activeAnns = announcementList.filter(a => a.active !== false).map(a => `📢 PENGUMUMAN: ${a.text}`);
   const parts = [...activeAnns, ...latestPpobTexts, ...latestCommissionTexts];
   if(parts.length === 0){
-    el.textContent = '🕶️ TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1 Item Produk/Pulsa/Token PLN per Bulan (Akumulasi) untuk Tarik Komisi';
+    el.textContent = '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1 Item Produk/Pulsa/Token PLN per Bulan (Akumulasi) untuk Tarik Komisi';
   } else {
     el.textContent = parts.join('   •   ');
   }
@@ -4307,18 +4255,32 @@ function startRunningText(){
         if(o.registrarId && o.registrarId !== ADMIN_ID && (o.komisiAfiliasiTotal||0) > 0){
           msgs.push(`🎉 ${nameMap[o.registrarId] || 'Afiliator'} mendapat komisi ${rupiah(o.komisiAfiliasiTotal)}`);
         }
+        Object.entries(o.referralBonusPerChain || {}).forEach(([uid, amt]) => {
+          if(uid && uid !== ADMIN_ID && (amt||0) > 0){
+            msgs.push(`🎉 ${nameMap[uid] || 'Afiliator'} mendapat komisi ${rupiah(amt)}`);
+          }
+        });
         if(o.stockistId && o.stockistId !== ADMIN_ID && (o.komisiOmzetTotal||0) > 0){
           msgs.push(`🎉 ${nameMap[o.stockistId] || 'Stockist'} mendapat komisi omzet ${rupiah(o.komisiOmzetTotal)}`);
         }
       });
-      latestCommissionTexts = msgs.slice(0, 20);
+      latestCommissionTexts = msgs.slice(0, 25);
       renderRunningTextBanner();
     }, err => console.warn('runText orders error', err));
   }
   if(!runTextPpobUnsub){
     runTextPpobUnsub = db.collection('ppobOrders').onSnapshot(snap => {
-      const done = snap.docs.map(d => d.data()).filter(x => x.status === 'Berhasil').sort((a,b) => (b.completedAt||b.createdAt||0) - (a.completedAt||a.createdAt||0)).slice(0, 10);
-      latestPpobTexts = done.map(x => `✅ ${x.userName || 'Afiliator'} berhasil transaksi ${x.productName || (x.type==='pln'?'Token PLN':'Pulsa')} (${rupiah(x.harga||0)})`);
+      const done = snap.docs.map(d => d.data()).filter(x => x.status === 'Berhasil').sort((a,b) => (b.completedAt||b.createdAt||0) - (a.completedAt||a.createdAt||0)).slice(0, 12);
+      const pMsgs = [];
+      done.forEach(x => {
+        pMsgs.push(`✅ ${x.userName || 'Afiliator'} berhasil transaksi ${x.productName || (x.type==='pln'?'Token PLN':'Pulsa')} (${rupiah(x.harga||0)})`);
+        (x.komisiRecipients || []).forEach(r => {
+          if(r.userId && r.userId !== ADMIN_ID && (r.amount||0) > 0){
+            pMsgs.push(`🎉 ${r.userName || 'Afiliator'} mendapat komisi ${rupiah(r.amount)}`);
+          }
+        });
+      });
+      latestPpobTexts = pMsgs.slice(0, 25);
       renderRunningTextBanner();
     }, err => console.warn('runText ppob error', err));
   }
@@ -5133,9 +5095,10 @@ async function eksekusiPpobBerhasil(id){
 
   const allUsersSnap = await db.collection('users').get();
   const allUsers = allUsersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-  let currId = uSnap.data().parentId;
+  let currId = uSnap.data().parentId || ADMIN_ID;
   let memberKomisiPaid = 0;
   let adminKomisiRef = 0;
+  const komisiRecipients = [];
   for(let depth = 1; depth <= 7 && currId && komisiPerChain > 0; depth++){
     if(currId === ADMIN_ID){
       adminKomisiRef += komisiPerChain;
@@ -5145,7 +5108,8 @@ async function eksekusiPpobBerhasil(id){
     if(!upline) break;
     await db.collection('users').doc(upline.id).update({ komisiReferral: firebase.firestore.FieldValue.increment(komisiPerChain) });
     memberKomisiPaid += komisiPerChain;
-    currId = upline.parentId;
+    komisiRecipients.push({ userId: upline.id, userName: upline.name || 'Afiliator', amount: komisiPerChain, chain: depth });
+    currId = upline.parentId || ADMIN_ID;
   }
 
   const totalKomisiDistributed = memberKomisiPaid + adminKomisiRef;
@@ -5160,11 +5124,13 @@ async function eksekusiPpobBerhasil(id){
   await db.collection('ppobOrders').doc(id).update({
     status: 'Berhasil',
     replyMessage,
+    komisiRecipients,
     totalKomisiDistributed,
     keuntunganBersih,
     completedAt: Date.now()
   });
   loadAdminPpobList();
+  loadRekapPpobProfit();
 }
 
 async function eksekusiPpobGagal(id){
@@ -5182,12 +5148,26 @@ async function loadRekapPpobProfit(){
   const el = document.getElementById('rekapPpobProfit');
   if(!el) return;
   const snap = await db.collection('ppobOrders').get();
-  const list = snap.docs.map(d => d.data());
+  const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
   const okList = list.filter(x => x.status === 'Berhasil');
   const totalOmzet = okList.reduce((s, x) => s + (x.harga||0), 0);
   const totalModal = okList.reduce((s, x) => s + (x.modalPrice||0), 0);
   const totalKomisi = okList.reduce((s, x) => s + (x.totalKomisiDistributed||0), 0);
   const totalNet = okList.reduce((s, x) => s + (x.keuntunganBersih != null ? x.keuntunganBersih : PPOB_PROFIT), 0);
+  let tableHtml = '';
+  if(list.length > 0){
+    tableHtml = '<div style="margin-top:12px;overflow:auto;"><table><tr><th>Tanggal</th><th>Afiliator</th><th>Paket</th><th>Tujuan</th><th>Jual</th><th>Komisi 7 Chain</th><th>Laba Bersih</th><th>Status</th></tr>' +
+      list.map(x => `<tr>
+        <td>${new Date(x.createdAt||Date.now()).toLocaleString('id-ID')}</td>
+        <td>${x.userName || '-'}</td>
+        <td>${x.productName || (x.type==='pln'?'Token PLN':'Pulsa')}</td>
+        <td>${x.targetNumber || '-'}</td>
+        <td>${rupiah(x.harga||0)}</td>
+        <td>${rupiah(x.totalKomisiDistributed||0)}</td>
+        <td><b style="color:#059669;">${x.keuntunganBersih != null ? rupiah(x.keuntunganBersih) : '-'}</b></td>
+        <td><span class="badge ${x.status==='Berhasil'?'approved':(x.status==='Gagal'?'rejected':'pending')}">${x.status}</span></td>
+      </tr>`).join('') + '</table></div>';
+  }
   el.innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;">
       <div class="stat"><div class="v">${okList.length}</div><div class="l">Transaksi Berhasil</div></div>
@@ -5196,6 +5176,7 @@ async function loadRekapPpobProfit(){
       <div class="stat purple"><div class="v">${rupiah(totalKomisi)}</div><div class="l">Total Komisi 7 Chain</div></div>
       <div class="stat green"><div class="v">${rupiah(totalNet)}</div><div class="l">Laba Bersih Masuk Saldo Admin</div></div>
     </div>
+    ${tableHtml}
   `;
 }
 
