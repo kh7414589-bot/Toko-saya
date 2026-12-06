@@ -448,6 +448,7 @@
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
     </div>
 
+    <div id="eomReminderBanner" class="hidden" style="margin-bottom:12px;"></div>
     <div id="userAutoReplyBanner" class="hidden" style="margin-bottom:12px;"></div>
 
     <div id="tabBelanja">
@@ -1523,7 +1524,66 @@ function getTotalKomisiUser(u){
   return (u.komisiAfiliasi || 0) + (u.komisiReferral || 0) + (u.role === 'stockist' ? (u.komisiOmzet || 0) : 0);
 }
 
+const EOM_REMINDER_MSG = 'ANDA BELUM MELAKUKAN TRANSAKI BULANAN 1 ITEM UNTUK BULAN INI SEBAGAI SYARAT UNTUK PENARIKAN KOMISI ANDA, SILAHKAN TRANSAKSI SALAH SATU ITEM PRODUCK TOKO MODERN\nTERIMA KASIH';
+let eomReminderAudioPending = false;
+
+function getDaysBeforeEndOfMonth(){
+  const now = new Date();
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return lastDay - now.getDate();
+}
+
+function checkEndOfMonthObligationReminder(){
+  const bannerEl = document.getElementById('eomReminderBanner');
+  if(!currentUser || currentUser.role === 'admin'){
+    if(bannerEl) bannerEl.classList.add('hidden');
+    return;
+  }
+  const st = getMonthlyShoppingStatus(currentUser);
+  const daysBeforeEnd = getDaysBeforeEndOfMonth();
+  const isEomWindow = (daysBeforeEnd >= 1 && daysBeforeEnd <= 3);
+
+  if(st.eligible || !isEomWindow){
+    if(bannerEl) bannerEl.classList.add('hidden');
+    eomReminderAudioPending = false;
+    return;
+  }
+
+  if(bannerEl){
+    bannerEl.classList.remove('hidden');
+    bannerEl.innerHTML = `<div class="msg err" style="border-left:5px solid #dc2626;background:#fef2f2;">
+      <b>⚠️ PENGINGAT H-${daysBeforeEnd} AKHIR BULAN</b><br>
+      <div style="white-space:pre-line;margin:4px 0 8px;font-weight:700;">${EOM_REMINDER_MSG}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="small success" onclick="switchTab('tabBelanja')">🛒 Belanja Produk</button>
+        <button class="small" style="background:#0ea5e9;color:#fff;" onclick="switchTab('tabPpob')">📱 Pulsa / Token PLN</button>
+      </div>
+    </div>`;
+  }
+
+  const todayKey = getLocalDateStr();
+  const lastNotified = localStorage.getItem('eomReminderLastDate') || '';
+  if(lastNotified !== todayKey){
+    localStorage.setItem('eomReminderLastDate', todayKey);
+    requestDeviceNotificationPermission();
+    triggerTxAlert('withdraw', `⚠️ Pengingat H-${daysBeforeEnd} Akhir Bulan`, EOM_REMINDER_MSG, true);
+    eomReminderAudioPending = true;
+  }
+}
+
+document.addEventListener('pointerdown', () => {
+  if(eomReminderAudioPending && currentUser && currentUser.role !== 'admin'){
+    eomReminderAudioPending = false;
+    playTxNotificationSound('withdraw', true);
+  }
+}, { passive: true });
+
+setInterval(() => {
+  if(currentUser && currentUser.role !== 'admin') checkEndOfMonthObligationReminder();
+}, 60000);
+
 function renderMonthlyRuleStatus(){
+  checkEndOfMonthObligationReminder();
   const banner = document.getElementById('monthlyRuleBanner');
   const box = document.getElementById('tarikStatusBox');
   if(!currentUser || currentUser.role === 'admin') return;
