@@ -448,6 +448,16 @@
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
     </div>
 
+    <div id="userAturanWrap" style="margin-bottom:14px;">
+      <button type="button" id="btnToggleAturan" onclick="toggleAturanBox()" style="width:100%;background:linear-gradient(135deg,#0f172a,#1e293b);color:#fbbf24;border:1px solid #38bdf8;padding:11px 14px;border-radius:10px;font-weight:800;font-size:13px;display:flex;justify-content:space-between;align-items:center;">
+        <span>📜 WAJIB BACA ATURAN INI</span>
+        <span id="aturanArrow">▼ Buka</span>
+      </button>
+      <div id="userAturanBody" class="card hidden" style="margin-top:8px;border-left:5px solid #0ea5e9;background:#f8fafc;">
+        <div id="userAturanContent" style="white-space:pre-line;font-size:13px;line-height:1.65;color:#1e293b;"></div>
+      </div>
+    </div>
+
     <div id="eomReminderBanner" class="hidden" style="margin-bottom:12px;"></div>
     <div id="userAutoReplyBanner" class="hidden" style="margin-bottom:12px;"></div>
 
@@ -772,6 +782,17 @@
     </div>
 
     <div id="tabAdminPengumuman" class="hidden">
+      <div class="card">
+        <h2>📜 Edit Aturan "Wajib Baca Aturan Ini" (Tampil di User & Stockist)</h2>
+        <p style="font-size:12px;color:#64748b;">Ubah teks aturan di bawah ini kapan saja; perubahan langsung tampil di tombol <b>Wajib Baca Aturan Ini</b> pada dashboard User & Stockist.</p>
+        <textarea id="adminAturanText" rows="10" style="font-size:12px;line-height:1.55;"></textarea>
+        <div class="flex" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
+          <button class="success" onclick="simpanAturanAdmin()">💾 Simpan Perubahan Aturan</button>
+          <button class="warn" onclick="resetAturanDefault()">🔄 Reset Teks Default</button>
+        </div>
+        <div id="adminAturanMsg"></div>
+      </div>
+
       <div class="card">
         <h2>📢 Buat Pengumuman Running Text</h2>
         <p style="font-size:12px;color:#64748b;">Semua pengumuman aktif akan tampil bergantian di running text dashboard User & Stockist bersama notifikasi komisi & transaksi live.</p>
@@ -1133,6 +1154,18 @@ let ppobProductsUnsub = null;
 let qrisUnsub = null;
 let motivasiUnsub = null;
 let announcementsUnsub = null;
+let aturanUnsub = null;
+const DEFAULT_ATURAN_TEXT = `APLIKASI TOKO MODERN AFILIATTE
+Keuntungan Bergabung 
+- Daftar Gratis ( jadi kamu bisa daftarkan orang lain sebanyak banyaknya tanpa takut di suruh bayar) 
+- Aplikasi ini tidak menjanjikan anda akan Sukses dalam Waktu singkat, namun jika anda jalankan aturan yang berlaku di aplikasi ini maka Kesuksesan pasti akan datang kepada anda
+- Tidak ada yang di rugikan disini
+- Anda hanya di wajibkan minimal 1x Isi Pulsa atau Token PLN setiap bulannya untuk di pakai sendiri ( Bukan Untuk Di jual) 
+- Komisi Referral Afiliasi 10% , artinya anda akan mendapatkan 10% komisi dari transaksi digital Afiliator yang anda daftarkan langsung tanpa ada batasan chain ( Ini lebih besar potensinya bisa sampai ribuan% ) 
+- Komisi Afiliator sampai ratusan juta dari transaksi digital Afiliator di bawah bimbingan anda sampai chain ke tujuh
+- Inti nya anda tidak di suruh jualan, akan tetapi setiap bulan anda hanya di wajibkan pindah belanja yang tadinya belanja Token atau Pulsa di tempat lain sekarang belanja bisa langsung dari APLIKASI ini ( Lebih Simple)`;
+let currentAturanText = DEFAULT_ATURAN_TEXT;
+
 let runTextOrdersUnsub = null;
 let runTextPpobUnsub = null;
 let userPpobUnsub = null;
@@ -1418,9 +1451,11 @@ async function createBackupSnapshot(backupId, type){
   const qrisData = qrisDoc.exists ? qrisDoc.data() : {};
   const ppobCfgDoc = await db.collection('settings').doc('ppobConfig').get();
   const waGwDoc = await db.collection('settings').doc('waGateway').get();
+  const aturanDoc = await db.collection('settings').doc('aturanAplikasi').get();
+  const aturanData = aturanDoc.exists ? aturanDoc.data() : { content: DEFAULT_ATURAN_TEXT };
   const waGwData = waGwDoc.exists ? waGwDoc.data() : {};
   const ppobCfgData = ppobCfgDoc.exists ? ppobCfgDoc.data() : { pulsaAvailable: false, plnAvailable: false };
-  chunkWrites.push({ id: 'settings_adminSaldo', col: 'settings', items: [{ id: 'adminSaldo', data: adminSaldoData }, { id: 'qris', data: qrisData }, { id: 'ppobConfig', data: ppobCfgData }, { id: 'waGateway', data: waGwData }] });
+  chunkWrites.push({ id: 'settings_adminSaldo', col: 'settings', items: [{ id: 'adminSaldo', data: adminSaldoData }, { id: 'qris', data: qrisData }, { id: 'ppobConfig', data: ppobCfgData }, { id: 'waGateway', data: waGwData }, { id: 'aturanAplikasi', data: aturanData }] });
 
   const bRef = db.collection('backups').doc(backupId);
   await bRef.set({
@@ -2340,6 +2375,7 @@ function routeUser(){
   startQrisListener();
   startMotivasiListener();
   startAnnouncementsListener();
+  startAturanListener();
   startPpobConfigListener();
   startWaGatewayListener();
   startPpobProductsListener();
@@ -2359,6 +2395,7 @@ function logout(){
   if(qrisUnsub){ qrisUnsub(); qrisUnsub = null; }
   if(motivasiUnsub){ motivasiUnsub(); motivasiUnsub = null; }
   if(announcementsUnsub){ announcementsUnsub(); announcementsUnsub = null; }
+  if(aturanUnsub){ aturanUnsub(); aturanUnsub = null; }
   if(runTextOrdersUnsub){ runTextOrdersUnsub(); runTextOrdersUnsub = null; }
   if(runTextPpobUnsub){ runTextPpobUnsub(); runTextPpobUnsub = null; }
   if(userPpobUnsub){ userPpobUnsub(); userPpobUnsub = null; }
@@ -4465,6 +4502,44 @@ function renderAdminAnnList(){
 async function togglePengumuman(id, active){
   await db.collection('announcements').doc(id).update({ active });
 }
+function toggleAturanBox(){
+  const body = document.getElementById('userAturanBody');
+  const arr = document.getElementById('aturanArrow');
+  if(!body) return;
+  const hidden = body.classList.toggle('hidden');
+  if(arr) arr.textContent = hidden ? '▼ Buka' : '▲ Tutup';
+}
+
+function startAturanListener(){
+  const uc = document.getElementById('userAturanContent');
+  if(uc && !uc.textContent) uc.textContent = currentAturanText;
+  const adm = document.getElementById('adminAturanText');
+  if(adm && !adm.value) adm.value = currentAturanText;
+
+  if(aturanUnsub) aturanUnsub();
+  aturanUnsub = db.collection('settings').doc('aturanAplikasi').onSnapshot(doc => {
+    currentAturanText = (doc.exists && doc.data().content) ? doc.data().content : DEFAULT_ATURAN_TEXT;
+    const uc2 = document.getElementById('userAturanContent');
+    if(uc2) uc2.textContent = currentAturanText;
+    const adm2 = document.getElementById('adminAturanText');
+    if(adm2 && document.activeElement !== adm2) adm2.value = currentAturanText;
+  }, err => console.warn('aturanAplikasi snapshot error', err));
+}
+
+async function simpanAturanAdmin(){
+  const txt = (document.getElementById('adminAturanText')?.value || '').trim();
+  if(!txt) return log('Teks aturan tidak boleh kosong.', 'adminAturanMsg');
+  await db.collection('settings').doc('aturanAplikasi').set({ content: txt, updatedAt: Date.now() });
+  log('✅ Aturan berhasil disimpan dan langsung diperbarui di halaman User & Stockist.', 'adminAturanMsg', 'ok');
+}
+
+async function resetAturanDefault(){
+  if(!confirm('Kembalikan teks aturan ke bawaan awal?')) return;
+  await db.collection('settings').doc('aturanAplikasi').set({ content: DEFAULT_ATURAN_TEXT, updatedAt: Date.now() });
+  if(document.getElementById('adminAturanText')) document.getElementById('adminAturanText').value = DEFAULT_ATURAN_TEXT;
+  log('✅ Teks aturan dikembalikan ke default.', 'adminAturanMsg', 'ok');
+}
+
 async function hapusPengumuman(id){
   if(!confirm('Hapus pengumuman ini?')) return;
   await db.collection('announcements').doc(id).delete();
@@ -5555,6 +5630,9 @@ window.hapusMotivasi = hapusMotivasi;
 window.tambahPengumumanAdmin = tambahPengumumanAdmin;
 window.togglePengumuman = togglePengumuman;
 window.hapusPengumuman = hapusPengumuman;
+window.toggleAturanBox = toggleAturanBox;
+window.simpanAturanAdmin = simpanAturanAdmin;
+window.resetAturanDefault = resetAturanDefault;
 window.simpanQrisAdmin = simpanQrisAdmin;
 window.hapusQrisAdmin = hapusQrisAdmin;
 window.ajukanTopupQris = ajukanTopupQris;
