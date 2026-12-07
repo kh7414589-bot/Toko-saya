@@ -453,7 +453,7 @@
         <span>📜 WAJIB BACA ATURAN INI</span>
         <span id="aturanArrow">▼ Buka</span>
       </button>
-      <div id="userAturanBody" class="card hidden" style="margin-top:8px;border-left:5px solid #0ea5e9;background:#f8fafc;">
+      <div id="userAturanBody" class="card hidden" style="margin-top:8px;background:linear-gradient(135deg,#0f172a 0%,#1e1b4b 55%,#0c4a6e 100%);border:2px solid #38bdf8;box-shadow:0 10px 28px rgba(14,165,233,0.25);color:#f8fafc;">
         <div id="userAturanContent" style="white-space:pre-line;font-size:13px;line-height:1.65;color:#1e293b;"></div>
       </div>
     </div>
@@ -472,6 +472,7 @@
     <div id="tabKeranjang" class="hidden">
       <div class="card">
         <h2>Keranjang Belanja</h2>
+        <div id="userDeliveredCodesBox"></div>
         <div id="cartTrainingNotice"></div>
         <div id="cartList"></div>
         <div style="margin-top:12px;text-align:right;">
@@ -675,6 +676,14 @@
         <label>Komisi Afiliasi per Produk (Rp) <span style="color:#dc2626;">*</span></label>
         <input id="pRef" type="number" value="1000" placeholder="Default: 1000">
         <div class="hint">Komisi ini dibayarkan Rp 1.000/produk (sesuai nilai di atas) hingga chain ke-7 per produk terjual.</div>
+        <label>🔑 5 Kode Akses Produk (Otomatis Terkirim 1x ke Pembeli & Terhapus Setelah Terkirim, kecuali Pulsa/Token)</label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:8px;">
+          <input id="pCode1" placeholder="Kode Akses 1">
+          <input id="pCode2" placeholder="Kode Akses 2">
+          <input id="pCode3" placeholder="Kode Akses 3">
+          <input id="pCode4" placeholder="Kode Akses 4">
+          <input id="pCode5" placeholder="Kode Akses 5">
+        </div>
         <label>Link Produk (opsional)</label>
         <input id="pLink" placeholder="https://... (mis. link marketplace/referensi)">
         <div class="hint">Jika diisi, tombol 🔗 Link akan muncul di kartu produk.</div>
@@ -1040,6 +1049,14 @@
     <label>Komisi Afiliasi per Produk (Rp) <span style="color:#dc2626;">*</span></label>
     <input id="editProdRef" type="number" placeholder="Default: 1000">
     <div class="hint">Berlaku hingga chain ke-7 per produk terjual.</div>
+    <label>🔑 Kode Akses Produk (Maks. 5 Kode Tersedia)</label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:8px;">
+      <input id="editProdCode1" placeholder="Kode Akses 1">
+      <input id="editProdCode2" placeholder="Kode Akses 2">
+      <input id="editProdCode3" placeholder="Kode Akses 3">
+      <input id="editProdCode4" placeholder="Kode Akses 4">
+      <input id="editProdCode5" placeholder="Kode Akses 5">
+    </div>
     <label>Link Produk</label><input id="editProdLink" placeholder="https://...">
     <label>Link Video Produk (opsional)</label><input id="editProdVideoLink" placeholder="https://...">
     <label>Atau Ganti Video Produk dari Galeri (Tanpa Batas MB)</label>
@@ -2608,6 +2625,7 @@ function renderAdminProductGrid(){
         ${renderDescHTML(p)}
         ${renderStockBadge(p)}
         ${renderRefBadge(p)}
+        ${Array.isArray(p.accessCodes) ? `<span class="stock-badge" style="background:#fef3c7;color:#92400e;">🔑 Sisa Kode Akses: ${p.accessCodes.length}</span>` : ''}
         <div class="p-meta">Penyedia: Admin<br><span class="badge active">${p.status||'active'}</span></div>
         ${renderLinkBtn(p)}
         <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">
@@ -2651,6 +2669,8 @@ function openEditProduk(id){
   document.getElementById('editProdStock').value = (p.stock !== undefined && p.stock !== null) ? p.stock : 0;
   document.getElementById('editProdRef').value = p.referralPerProduct != null ? p.referralPerProduct : DEFAULT_REFERRAL;
   document.getElementById('editProdLink').value = p.link || '';
+  const curCodes = Array.isArray(p.accessCodes) ? p.accessCodes : [];
+  [1,2,3,4,5].forEach((i, idx) => { const el = document.getElementById('editProdCode'+i); if(el) el.value = curCodes[idx] || ''; });
   if(document.getElementById('editProdVideoLink')) document.getElementById('editProdVideoLink').value = p.videoLink || '';
   if(document.getElementById('editProdVideoFile')) document.getElementById('editProdVideoFile').value = '';
   editProdVideoFileObj = null;
@@ -2721,9 +2741,10 @@ async function simpanEditProduk(){
   if(!ref || ref <= 0) return log('Komisi afiliasi wajib diisi (> 0).', 'editProdMsg');
   if(editImagesData.length === 0) return log('Minimal 1 gambar produk.', 'editProdMsg');
   try{
+    const accessCodes = [1,2,3,4,5].map(i => (document.getElementById('editProdCode'+i)?.value || '').trim()).filter(Boolean);
     const videoLink = (document.getElementById('editProdVideoLink')?.value || '').trim();
     const updateData = {
-      name, price, category, description, availability, stock, link, videoLink,
+      name, price, category, description, availability, stock, link, videoLink, accessCodes,
       referralPerProduct: ref, supplierId: ADMIN_ID,
       image: editImagesData[0],
       images: editImagesData
@@ -2857,10 +2878,24 @@ async function checkout(){
   const totalQty = cart.reduce((s,c)=>s+(c.qty||1),0);
   if((buyer.saldoUtama||0) < total) return alert('Saldo utama tidak mencukupi. Saldo: '+rupiah(buyer.saldoUtama));
 
+  const deliveredCodes = [];
+  const productCodeUpdates = [];
   for(const item of cart){
-    const fresh = produkList.find(p=>p.id===item.id);
+    const pSnap = await db.collection('products').doc(item.id).get();
+    const fresh = pSnap.exists ? { id: pSnap.id, ...pSnap.data() } : produkList.find(p=>p.id===item.id);
     if(fresh && fresh.availability !== 'po' && fresh.stock !== undefined && fresh.stock !== null){
       if(fresh.stock < (item.qty||1)) return alert(`Stok ${fresh.name} tidak cukup. Tersedia: ${fresh.stock}`);
+    }
+    const isDigitalNonPpob = !/pulsa|token|pln/i.test(((fresh?.name||item.name||'') + ' ' + (fresh?.category||item.category||'')));
+    if(isDigitalNonPpob && fresh && Array.isArray(fresh.accessCodes) && fresh.accessCodes.length > 0){
+      const q = item.qty || 1;
+      if(fresh.accessCodes.length < q){
+        return alert(`Stok kode akses ${fresh.name} hanya tersisa ${fresh.accessCodes.length}.`);
+      }
+      const assigned = fresh.accessCodes.slice(0, q);
+      const remaining = fresh.accessCodes.slice(q);
+      deliveredCodes.push({ productId: item.id, productName: fresh.name || item.name, codes: assigned });
+      productCodeUpdates.push({ ref: db.collection('products').doc(item.id), remaining });
     }
   }
 
@@ -2925,6 +2960,7 @@ async function checkout(){
     referralBonusPerChain, totalReferralDistributed,
     stockistId, komisiOmzetTotal,
     adminNetPenjualan, adminKomisiAfiliasi, adminKomisiReferral,
+    deliveredCodes,
     status: 'paid', createdAt: Date.now()
   }});
 
@@ -2967,6 +3003,9 @@ async function checkout(){
     }
   }
 
+  productCodeUpdates.forEach(upd => {
+    ops.push({ type: 'update', ref: upd.ref, data: { accessCodes: upd.remaining } });
+  });
   try{
     let batch = db.batch(), count = 0;
     for(const op of ops){
@@ -3004,11 +3043,32 @@ async function checkout(){
   currentUser.saldoUtama = buyer.saldoUtama - total;
   currentUser.totalItemsBought = (currentUser.totalItemsBought || 0) + totalQty;
   cart = []; localStorage.removeItem('cart');
-  showUserAutoProcessingReply('Belanja Produk ' + rupiah(total));
-  if(hasTraining){
-    alert('Terima Kasih sudah bergabung bersama kami\nTeam kami akan segera menghubungi anda untuk mengatur jadwal pertemuan nya, mohon menunggu');
+  const allCodesFlat = deliveredCodes.flatMap(dc => dc.codes.map(c => `${dc.productName}: ${c}`));
+  if(allCodesFlat.length > 0){
+    const codeMsg = allCodesFlat.join(' | ');
+    const fullSuccessMsg = `✅ Transaksi Berhasil! Kode akses Anda adalah: ${codeMsg}`;
+    triggerTxAlert('order', '✅ Transaksi Berhasil!', `Kode akses Anda adalah: ${codeMsg}`, true);
+    const banner = document.getElementById('userAutoReplyBanner');
+    if(banner){
+      banner.classList.remove('hidden');
+      banner.innerHTML = `<div class="msg ok" style="border-left:5px solid #10b981;"><b>✅ Transaksi Berhasil!</b><br>Kode akses Anda adalah: <b style="font-size:15px;color:#0f172a;background:#fef08a;padding:2px 6px;border-radius:4px;">${codeMsg}</b></div>`;
+    }
+    const delBox = document.getElementById('userDeliveredCodesBox');
+    if(delBox){
+      delBox.innerHTML = `<div class="msg ok" style="margin-bottom:12px;"><b>🔑 Kode Akses Produk Anda:</b><br><b style="font-size:15px;color:#0f172a;">${codeMsg}</b></div>`;
+    }
+    if(hasTraining){
+      alert('Terima Kasih sudah bergabung bersama kami\nTeam kami akan segera menghubungi anda untuk mengatur jadwal pertemuan nya, mohon menunggu\n\nKode akses Anda adalah: ' + codeMsg);
+    } else {
+      alert(fullSuccessMsg);
+    }
   } else {
-    alert('✅ Checkout berhasil! Saldo terpotong & poin belanja bulanan Anda bertambah.');
+    showUserAutoProcessingReply('Belanja Produk ' + rupiah(total));
+    if(hasTraining){
+      alert('Terima Kasih sudah bergabung bersama kami\nTeam kami akan segera menghubungi anda untuk mengatur jadwal pertemuan nya, mohon menunggu');
+    } else {
+      alert('✅ Checkout berhasil! Saldo terpotong & poin belanja bulanan Anda bertambah.');
+    }
   }
   loadUser();
   } finally {
@@ -4177,7 +4237,7 @@ async function loadRekapFull(){
   const ordSnap = await db.collection('orders').get();
   const orders = ordSnap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>b.createdAt-a.createdAt);
   let komisiHtml = `<p style="font-size:12px;color:#64748b;margin-bottom:8px;">Total transaksi: <b>${orders.length}</b></p>`;
-  komisiHtml += '<table><tr><th>Tanggal</th><th>Pembeli</th><th>Produk</th><th>Total Belanja</th><th>Komisi Admin</th><th>Bersih Admin</th><th>Aksi</th></tr>';
+  komisiHtml += '<table><tr><th>Tanggal</th><th>Pembeli</th><th>Produk</th><th>Total Belanja</th><th>Komisi Admin</th><th>Bersih Admin</th><th>Kode Akses Terkirim</th><th>Aksi</th></tr>';
   orders.forEach(o=>{
     const prodNames = (o.items||[]).map(i=>`${i.name} (${i.qty||1}x)`).join(', ');
     const komAdm = (o.adminKomisiAfiliasi||0) + (o.adminKomisiReferral||0);
@@ -4188,6 +4248,7 @@ async function loadRekapFull(){
       <td>${rupiah(o.total)}</td>
       <td><b style="color:#6d28d9;">${rupiah(komAdm)}</b></td>
       <td><b style="color:#059669;">${rupiah(o.adminNetPenjualan||0)}</b></td>
+      <td>${(o.deliveredCodes||[]).length ? o.deliveredCodes.map(dc => `<b>${dc.productName}:</b> ${(dc.codes||[]).join(', ')}`).join('<br>') : '-'}</td>
       <td><button class="danger small" onclick="hapusOrder('${o.id}')">Hapus</button></td>
     </tr>`;
   });
@@ -4282,8 +4343,10 @@ async function tambahProdukAdmin(){
   if(!ref || ref <= 0) return log('Komisi afiliasi wajib (> 0).', 'prodMsg');
   if(pImagesData.length === 0) return log('Minimal 1 gambar wajib di-upload.', 'prodMsg');
 
+  const accessCodes = [1,2,3,4,5].map(i => (document.getElementById('pCode'+i)?.value || '').trim()).filter(Boolean);
   const videoLink = (document.getElementById('pVideoLink')?.value || '').trim();
   const docRef = await db.collection('products').add({
+    accessCodes,
     name, price,
     image: pImagesData[0],
     images: pImagesData,
@@ -4309,6 +4372,7 @@ async function tambahProdukAdmin(){
   document.getElementById('pStock').value = '0';
   document.getElementById('pRef').value = '1000';
   document.getElementById('pLink').value = '';
+  [1,2,3,4,5].forEach(i => { const el = document.getElementById('pCode'+i); if(el) el.value = ''; });
   document.getElementById('pFile').value = '';
   pImagesData = [];
   renderAddPreviewGallery();
@@ -4510,9 +4574,35 @@ function toggleAturanBox(){
   if(arr) arr.textContent = hidden ? '▼ Buka' : '▲ Tutup';
 }
 
+function renderAturanFormatted(el, text){
+  if(!el) return;
+  const palette = [
+    { bg: 'rgba(16,185,129,0.16)', border: '#34d399', text: '#ecfdf5' },
+    { bg: 'rgba(56,189,248,0.16)', border: '#38bdf8', text: '#f0f9ff' },
+    { bg: 'rgba(251,191,36,0.16)', border: '#fbbf24', text: '#fffbeb' },
+    { bg: 'rgba(244,114,182,0.16)', border: '#f472b6', text: '#fdf2f8' },
+    { bg: 'rgba(167,139,250,0.16)', border: '#a78bfa', text: '#f5f3ff' }
+  ];
+  const lines = String(text || '').split(/\r?\n/).filter(l => l.trim() !== '');
+  let bulletIdx = 0;
+  el.innerHTML = lines.map((line, i) => {
+    const t = line.trim();
+    const safe = t.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    if(i === 0){
+      return `<div style="text-align:center;font-size:16px;font-weight:900;color:#fbbf24;letter-spacing:0.5px;margin-bottom:4px;">💎 ${safe}</div>`;
+    }
+    if(i === 1 || !t.startsWith('-')){
+      return `<div style="text-align:center;font-size:13px;font-weight:700;color:#38bdf8;margin-bottom:10px;">✨ ${safe}</div>`;
+    }
+    const col = palette[bulletIdx % palette.length];
+    bulletIdx++;
+    return `<div style="background:${col.bg};border-left:4px solid ${col.border};color:${col.text};padding:9px 11px;border-radius:8px;margin-bottom:7px;font-size:12.5px;line-height:1.55;">${safe}</div>`;
+  }).join('');
+}
+
 function startAturanListener(){
   const uc = document.getElementById('userAturanContent');
-  if(uc && !uc.textContent) uc.textContent = currentAturanText;
+  if(uc && !uc.innerHTML) renderAturanFormatted(uc, currentAturanText);
   const adm = document.getElementById('adminAturanText');
   if(adm && !adm.value) adm.value = currentAturanText;
 
@@ -4520,7 +4610,7 @@ function startAturanListener(){
   aturanUnsub = db.collection('settings').doc('aturanAplikasi').onSnapshot(doc => {
     currentAturanText = (doc.exists && doc.data().content) ? doc.data().content : DEFAULT_ATURAN_TEXT;
     const uc2 = document.getElementById('userAturanContent');
-    if(uc2) uc2.textContent = currentAturanText;
+    if(uc2) renderAturanFormatted(uc2, currentAturanText);
     const adm2 = document.getElementById('adminAturanText');
     if(adm2 && document.activeElement !== adm2) adm2.value = currentAturanText;
   }, err => console.warn('aturanAplikasi snapshot error', err));
