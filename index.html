@@ -466,7 +466,7 @@
         <div id="cartList"></div>
         <div style="margin-top:12px;text-align:right;">
           <b>Total: <span id="cartTotal">Rp 0</span></b>
-          <div style="margin-top:8px;"><button class="success" onclick="checkout()">✅ Checkout</button></div>
+          <div style="margin-top:8px;"><button id="btnCheckoutNow" class="success" onclick="checkout()">✅ Checkout</button></div>
         </div>
       </div>
     </div>
@@ -511,7 +511,7 @@
         <img id="topupProofPreview" class="flyer-preview" style="display:none;max-width:220px;margin-top:8px;">
         <label>Catatan (opsional)</label>
         <input id="topupNote" placeholder="Contoh: Transfer dari Dana a.n Budi">
-        <button class="success" style="margin-top:12px;" onclick="ajukanTopupQris()">📤 Kirim Bukti Top Up</button>
+        <button id="btnAjukanTopup" class="success" style="margin-top:12px;" onclick="ajukanTopupQris()">📤 Kirim Bukti Top Up</button>
         <div id="topupMsg"></div>
       </div>
       <div class="card">
@@ -533,7 +533,7 @@
         <input id="transferAmount" type="number" placeholder="Masukkan nominal transfer">
         <label>Catatan (opsional)</label>
         <input id="transferNote" placeholder="Contoh: Transfer saldo belanja">
-        <button class="success" style="margin-top:12px;" onclick="transferSaldoAntarUser()">💸 Kirim Saldo Sekarang</button>
+        <button id="btnKirimTransfer" class="success" style="margin-top:12px;" onclick="transferSaldoAntarUser()">💸 Kirim Saldo Sekarang</button>
         <div id="transferMsg"></div>
       </div>
       <div class="card">
@@ -1138,6 +1138,26 @@ let runTextPpobUnsub = null;
 let userPpobUnsub = null;
 let userTopupUnsub = null;
 let userWithdrawNotifUnsub = null;
+let isCheckoutBusy = false;
+let isPpobBusy = false;
+let isTopupBusy = false;
+let isTransferBusy = false;
+let isTarikBusy = false;
+
+function normalizePhone(phone){
+  let d = String(phone || '').replace(/[^0-9]/g, '');
+  if(d.startsWith('62')) d = '0' + d.slice(2);
+  return d;
+}
+
+async function isPhoneAlreadyRegistered(phone){
+  const norm = normalizePhone(phone);
+  if(!norm) return false;
+  if(norm === normalizePhone(ADMIN_PHONE)) return true;
+  const snap = await db.collection('users').get();
+  return snap.docs.some(d => normalizePhone(d.data().phone) === norm);
+}
+
 
 
 /* ============================================================
@@ -2770,7 +2790,12 @@ function renderCart(){
 function delCart(i){ cart.splice(i,1); localStorage.setItem('cart', JSON.stringify(cart)); renderCart(); }
 
 async function checkout(){
+  if(isCheckoutBusy) return;
   if(cart.length===0) return alert('Keranjang kosong.');
+  const btn = document.getElementById('btnCheckoutNow');
+  isCheckoutBusy = true;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ Memproses Transaksi...'; }
+  try{
 
   const buyerDoc = await db.collection('users').doc(currentUser.id).get();
   if(!buyerDoc.exists) return alert('Akun tidak ditemukan.');
@@ -2949,6 +2974,10 @@ async function checkout(){
     alert('✅ Checkout berhasil! Saldo terpotong & poin belanja bulanan Anda bertambah.');
   }
   loadUser();
+  } finally {
+    isCheckoutBusy = false;
+    if(btn){ btn.disabled = false; btn.textContent = '✅ Checkout'; }
+  }
 }
 
 /* ============================================================
@@ -2999,6 +3028,7 @@ async function loadKomisi(){
    PENARIKAN SALDO & KOMISI (WAJIB BELANJA MIN 1 ITEM/BULAN)
    ============================================================ */
 async function ajukanPenarikan(){
+  if(isTarikBusy) return;
   if(currentUser.blocked) return log('❌ Akun Anda diblokir.', 'tarikMsg');
   const source = document.getElementById('tarikSource').value || 'komisi';
   const amount = parseInt(document.getElementById('tarikAmount').value||'0');
@@ -3021,6 +3051,10 @@ async function ajukanPenarikan(){
   const biaya = 5000;
   const bersih = amount - biaya;
 
+  const btnTarik = document.getElementById('btnAjukanTarik');
+  isTarikBusy = true;
+  if(btnTarik){ btnTarik.disabled = true; btnTarik.textContent = '⏳ Memproses...'; }
+  try{
   await db.collection('withdrawals').add({
     userId: currentUser.id, userName: currentUser.name,
     userPhone: currentUser.phone, userRole: currentUser.role,
@@ -3046,6 +3080,10 @@ async function ajukanPenarikan(){
   document.getElementById('tarikPemilik').value = '';
 
   loadRiwayatTarik();
+  } finally {
+    isTarikBusy = false;
+    if(btnTarik){ btnTarik.disabled = false; btnTarik.textContent = '📤 Ajukan Penarikan'; }
+  }
 }
 
 async function loadRiwayatTarik(){
@@ -3199,6 +3237,7 @@ async function daftarkanUser(){
   const parentId = document.getElementById('regParent').value;
 
   if(!name || !phone) return log('Nama dan No HP wajib.', 'regMsg');
+  if(await isPhoneAlreadyRegistered(phone)) return log('❌ Nomor HP sudah terdaftar! Tidak boleh mendaftarkan nomor HP yang sama 2x.', 'regMsg');
   if(!parentId) return log('Pilih tempat penempatan.', 'regMsg');
   const subtreeIds = getSubtreeIds(currentUser.id, userList);
   if(!subtreeIds.includes(parentId)) return log('Parent tidak valid.', 'regMsg');
@@ -4252,6 +4291,7 @@ async function adminTambahUser(){
   const role = document.getElementById('aRegRole').value;
   const parentId = document.getElementById('aRegParent').value;
   if(!name || !phone) return log('Nama & HP wajib.', 'aRegMsg');
+  if(await isPhoneAlreadyRegistered(phone)) return log('❌ Nomor HP sudah terdaftar! Tidak boleh mendaftarkan nomor HP yang sama 2x.', 'aRegMsg');
   if(!parentId) return log('Tambahkan Stockist terlebih dahulu sebelum menambah User.', 'aRegMsg');
   if(parentId !== ADMIN_ID && countChildren(parentId, userList) >= MAX_BREADTH) return log('Parent sudah penuh (maks 5).', 'aRegMsg');
 
@@ -4671,11 +4711,16 @@ async function hapusQrisAdmin(){
 }
 
 async function ajukanTopupQris(){
+  if(isTopupBusy) return;
   if(!currentUser) return;
   const amount = parseInt(document.getElementById('topupAmount')?.value || '0');
   const note = (document.getElementById('topupNote')?.value || '').trim();
   if(!amount || amount < 1000) return log('Masukkan nominal top up minimal Rp 1.000.', 'topupMsg');
   if(!topupProofData) return log('Upload foto bukti pembayaran QRIS terlebih dahulu.', 'topupMsg');
+  const btnTopup = document.getElementById('btnAjukanTopup');
+  isTopupBusy = true;
+  if(btnTopup){ btnTopup.disabled = true; btnTopup.textContent = '⏳ Memproses...'; }
+  try{
   await db.collection('topups').add({
     userId: currentUser.id,
     userName: currentUser.name,
@@ -4694,6 +4739,10 @@ async function ajukanTopupQris(){
   topupProofData = null;
   showUserAutoProcessingReply('Top Up QRIS ' + rupiah(amount));
   log('✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih', 'topupMsg', 'ok');
+  } finally {
+    isTopupBusy = false;
+    if(btnTopup){ btnTopup.disabled = false; btnTopup.textContent = '📤 Kirim Bukti Top Up'; }
+  }
 }
 
 function startUserTopupListener(){
@@ -5054,6 +5103,7 @@ async function tesKirimFonnte(){
 }
 
 async function ajukanPpob(type){
+  if(isPpobBusy) return;
   const isAvail = type === 'pln' ? ppobConfig.plnAvailable : ppobConfig.pulsaAvailable;
   if(!isAvail) return alert('Layanan ini akan segera tersedia.');
   if(!currentUser) return;
@@ -5067,6 +5117,10 @@ async function ajukanPpob(type){
     renderPpobAvailability();
     return log(`Saldo Utama tidak cukup. Harga ${rupiah(opt.sellPrice||0)}, saldo Anda ${rupiah(currentUser.saldoUtama || 0)}.`, msgId);
   }
+  const btnEl = document.getElementById(type === 'pln' ? 'btnBeliPln' : 'btnBeliPulsa');
+  isPpobBusy = true;
+  if(btnEl){ btnEl.disabled = true; btnEl.textContent = '⏳ Memproses Transaksi...'; }
+  try{
   const waCode = buildPpobWaCode(type, opt, target);
   await db.collection('ppobOrders').add({
     type,
@@ -5097,6 +5151,10 @@ async function ajukanPpob(type){
   const waUrl = `https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(waCode)}`;
   window.open(waUrl, '_blank');
   log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih. Kode WA (${waCode})! <a href="${waUrl}" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline;">Klik di sini jika WhatsApp belum terbuka</a>`, msgId, 'ok');
+  } finally {
+    isPpobBusy = false;
+    renderPpobAvailability();
+  }
 }
 
 function startUserPpobListener(){
@@ -5361,6 +5419,7 @@ function startUserTransferHistoryListener(){
 }
 
 async function transferSaldoAntarUser(){
+  if(isTransferBusy) return;
   if(!currentUser) return;
   let toId = document.getElementById('transferToUserId')?.value || '';
   const toPhone = (document.getElementById('transferToPhone')?.value || '').trim();
@@ -5389,6 +5448,9 @@ async function transferSaldoAntarUser(){
   if(targetDoc.id === currentUser.id) return log('Tidak dapat transfer ke akun sendiri.', 'transferMsg');
 
   const targetData = targetDoc.data();
+  const btnTrf = document.getElementById('btnKirimTransfer');
+  isTransferBusy = true;
+  if(btnTrf){ btnTrf.disabled = true; btnTrf.textContent = '⏳ Memproses Transfer...'; }
   try{
     await db.runTransaction(async tx => {
       const sDoc = await tx.get(senderRef);
@@ -5414,6 +5476,9 @@ async function transferSaldoAntarUser(){
     log(`✅ Berhasil transfer ${rupiah(amount)} ke ${targetData.name}!`, 'transferMsg', 'ok');
   }catch(e){
     log('Gagal transfer: ' + e.message, 'transferMsg');
+  } finally {
+    isTransferBusy = false;
+    if(btnTrf){ btnTrf.disabled = false; btnTrf.textContent = '💸 Kirim Saldo Sekarang'; }
   }
 }
 
