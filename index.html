@@ -480,6 +480,11 @@
           <div style="margin-top:8px;"><button id="btnCheckoutNow" class="success" onclick="checkout()">✅ Checkout</button></div>
         </div>
       </div>
+      <div class="card">
+        <h2>🔑 Riwayat Pembelian & Kode Akses Produk Anda</h2>
+        <p style="font-size:12px;color:#64748b;">Semua produk yang sudah Anda beli beserta kode aksesnya tersimpan permanen di sini.</p>
+        <div id="userOrderHistoryBox"><p style="color:#94a3b8;">Memuat riwayat pembelian...</p></div>
+      </div>
     </div>
 
     <div id="tabPpob" class="hidden">
@@ -938,6 +943,11 @@
       <div class="card">
         <h2>Rekap Transaksi & Komisi per Belanja</h2>
         <div id="rekapKomisi"></div>
+      </div>
+      <div class="card">
+        <h2>🔑 Rekap Semua Kode Akses Produk Terkirim</h2>
+        <p style="font-size:12px;color:#64748b;">Kode akses yang sudah terkirim ke pembeli otomatis terhapus dari stok produk, namun tetap terekap permanen di sini.</p>
+        <div id="rekapKodeAksesBox"></div>
       </div>
       <div class="card">
         <h2>Rekap Pengunjung</h2>
@@ -2419,6 +2429,7 @@ function logout(){
   if(userTopupUnsub){ userTopupUnsub(); userTopupUnsub = null; }
   if(userWithdrawNotifUnsub){ userWithdrawNotifUnsub(); userWithdrawNotifUnsub = null; }
   if(userTransferUnsub){ userTransferUnsub(); userTransferUnsub = null; }
+  if(userOrderHistoryUnsub){ userOrderHistoryUnsub(); userOrderHistoryUnsub = null; }
   if(flyersUnsub){ flyersUnsub(); flyersUnsub = null; }
   if(userSelfUnsub){ userSelfUnsub(); userSelfUnsub = null; }
   localStorage.removeItem('session');
@@ -2508,6 +2519,7 @@ async function loadUser(){
   startUserPpobListener();
   startUserTopupListener();
   startUserWithdrawNotifListener();
+  startUserOrderHistoryListener();
   startRunningText();
 }
 
@@ -2816,6 +2828,33 @@ function addCart(pid){
     alert('SAYA INGIN IKUT KELAS PELATIHAN PEMBUATAN APLIKASI SEHARI.');
   }
 }
+function startUserOrderHistoryListener(){
+  if(!currentUser || currentUser.role === 'admin') return;
+  if(userOrderHistoryUnsub) userOrderHistoryUnsub();
+  userOrderHistoryUnsub = db.collection('orders').where('userId', '==', currentUser.id).onSnapshot(snap => {
+    const el = document.getElementById('userOrderHistoryBox');
+    if(!el) return;
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+    if(list.length === 0){
+      el.innerHTML = '<p style="color:#94a3b8;">Belum ada riwayat pembelian produk.</p>';
+      return;
+    }
+    el.innerHTML = '<table><tr><th>Tanggal</th><th>Produk</th><th>Total</th><th>🔑 Kode Akses Anda</th></tr>' +
+      list.map(o => {
+        const prodNames = (o.items||[]).map(i => `${i.name} (${i.qty||1}x)`).join(', ');
+        const codesHtml = (o.deliveredCodes||[]).length
+          ? o.deliveredCodes.map(dc => `<div><b>${dc.productName}:</b> <span style="background:#fef08a;color:#0f172a;padding:2px 6px;border-radius:4px;font-weight:800;">${(dc.codes||[]).join(', ')}</span></div>`).join('')
+          : '<span style="color:#94a3b8;">-</span>';
+        return `<tr>
+          <td>${new Date(o.createdAt||Date.now()).toLocaleString('id-ID')}</td>
+          <td>${prodNames}</td>
+          <td><b>${rupiah(o.total||0)}</b></td>
+          <td>${codesHtml}</td>
+        </tr>`;
+      }).join('') + '</table>';
+  }, err => console.warn('userOrderHistory error', err));
+}
+
 function renderCart(){
   const el = document.getElementById('cartList');
   const noticeEl = document.getElementById('cartTrainingNotice');
@@ -3665,6 +3704,7 @@ function renderAdminLiveInbox(){
         <div>
           <b>🛒 Pembelian Produk — ${o.userName || o.buyerName || 'Afiliator'}</b>
           <div style="font-size:12px;color:#334155;">${prodNames} • Total: <b>${rupiah(o.total || o.totalHarga || 0)}</b></div>
+          ${(o.deliveredCodes||[]).length ? `<div style="font-size:11px;color:#0f172a;background:#fef08a;padding:2px 6px;border-radius:4px;margin-top:3px;display:inline-block;">🔑 Kode Terkirim: ${o.deliveredCodes.map(dc => dc.productName+': '+(dc.codes||[]).join(', ')).join(' | ')}</div>` : ''}
           <div style="font-size:10px;color:#64748b;">${new Date(o.createdAt||Date.now()).toLocaleString('id-ID')}</div>
         </div>
         <span class="badge approved">Lunas</span>
@@ -4237,15 +4277,17 @@ async function loadRekapFull(){
   const ordSnap = await db.collection('orders').get();
   const orders = ordSnap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>b.createdAt-a.createdAt);
   let komisiHtml = `<p style="font-size:12px;color:#64748b;margin-bottom:8px;">Total transaksi: <b>${orders.length}</b></p>`;
-  komisiHtml += '<table><tr><th>Tanggal</th><th>Pembeli</th><th>Produk</th><th>Total Belanja</th><th>Komisi Admin</th><th>Bersih Admin</th><th>Kode Akses Terkirim</th><th>Aksi</th></tr>';
+  komisiHtml += '<table><tr><th>Tanggal</th><th>Pembeli</th><th>Produk</th><th>Total Belanja</th><th>Komisi Pendaftar (10%)</th><th>Komisi Admin</th><th>Bersih Admin</th><th>Kode Akses Terkirim</th><th>Aksi</th></tr>';
   orders.forEach(o=>{
     const prodNames = (o.items||[]).map(i=>`${i.name} (${i.qty||1}x)`).join(', ');
     const komAdm = (o.adminKomisiAfiliasi||0) + (o.adminKomisiReferral||0);
+    const regTarget = o.registrarId === ADMIN_ID ? ADMIN_NAME + ' (Admin)' : ((userList.find(u=>u.id===o.registrarId)||{}).name || 'Afiliator');
     komisiHtml += `<tr>
       <td>${new Date(o.createdAt).toLocaleString('id-ID')}</td>
       <td>${o.userName}</td>
       <td>${prodNames}</td>
       <td>${rupiah(o.total)}</td>
+      <td><b>${rupiah(o.komisiAfiliasiTotal||0)}</b><br><small style="color:#64748b;">→ ${regTarget}</small></td>
       <td><b style="color:#6d28d9;">${rupiah(komAdm)}</b></td>
       <td><b style="color:#059669;">${rupiah(o.adminNetPenjualan||0)}</b></td>
       <td>${(o.deliveredCodes||[]).length ? o.deliveredCodes.map(dc => `<b>${dc.productName}:</b> ${(dc.codes||[]).join(', ')}`).join('<br>') : '-'}</td>
@@ -4254,6 +4296,32 @@ async function loadRekapFull(){
   });
   komisiHtml += '</table>';
   document.getElementById('rekapKomisi').innerHTML = komisiHtml;
+
+  const kodeBox = document.getElementById('rekapKodeAksesBox');
+  if(kodeBox){
+    const codeRows = [];
+    orders.forEach(o => {
+      (o.deliveredCodes || []).forEach(dc => {
+        codeRows.push({
+          date: o.createdAt,
+          buyer: o.userName || '-',
+          product: dc.productName || '-',
+          codes: (dc.codes || []).join(', ')
+        });
+      });
+    });
+    if(codeRows.length === 0){
+      kodeBox.innerHTML = '<p style="color:#94a3b8;">Belum ada kode akses produk yang terkirim.</p>';
+    } else {
+      kodeBox.innerHTML = '<table><tr><th>Tanggal</th><th>Pembeli</th><th>Produk</th><th>🔑 Kode Akses Terkirim</th></tr>' +
+        codeRows.map(r => `<tr>
+          <td>${new Date(r.date||Date.now()).toLocaleString('id-ID')}</td>
+          <td>${r.buyer}</td>
+          <td>${r.product}</td>
+          <td><span style="background:#fef08a;color:#0f172a;padding:2px 8px;border-radius:4px;font-weight:800;">${r.codes}</span></td>
+        </tr>`).join('') + '</table>';
+    }
+  }
 
   const vSnap = await db.collection('visitors').get();
   const visitors = vSnap.docs.map(d=>({id:d.id, ...d.data()})).sort((a,b)=>b.date.localeCompare(a.date)).slice(0, 30);
@@ -5538,6 +5606,7 @@ async function loadRekapPpobProfit(){
    TRANSFER SALDO ANTAR USER / AFILIATOR
    ============================================================ */
 let userTransferUnsub = null;
+let userOrderHistoryUnsub = null;
 
 async function loadUserTransferTab(){
   if(!currentUser) return;
