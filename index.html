@@ -301,6 +301,20 @@
   .live-inbox-item.ppob { border-left-color: #a855f7; }
   .live-inbox-item.withdraw { border-left-color: #f59e0b; }
   .live-inbox-item.order { border-left-color: #10b981; }
+    .prod-title-box { border-radius: 8px; padding: 6px 9px; margin-bottom: 5px; font-weight: 800; font-size: 13px; overflow: hidden; }
+  .prod-title-0 { background: linear-gradient(90deg, #0ea5e9, #2563eb); color: #fff; box-shadow: 0 3px 10px rgba(14,165,233,0.35); }
+  .prod-title-1 { background: #0f172a; color: #fbbf24; border: 1.5px solid #fbbf24; animation: titlePulseBlink 1.5s infinite; }
+  .prod-title-2 { background: linear-gradient(135deg, #065f46, #10b981); color: #fff; }
+  .prod-title-3 { background: linear-gradient(135deg, #6d28d9, #db2777); color: #fff; box-shadow: 0 3px 10px rgba(109,40,217,0.35); }
+  .prod-title-4 { background: linear-gradient(135deg, #ea580c, #f59e0b); color: #fff; animation: titlePulseBlink 1.8s infinite; }
+  .prod-title-5 { background: linear-gradient(135deg, #1e1b4b, #312e81); color: #38bdf8; border: 1.5px solid #38bdf8; }
+  .prod-title-marquee { white-space: nowrap; overflow: hidden; }
+  .prod-title-marquee span { display: inline-block; padding-left: 100%; animation: prodMarquee 7s linear infinite; }
+  @keyframes titlePulseBlink { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.72; transform: scale(0.985); } }
+  @keyframes prodMarquee { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+  .qna-card { border: 1px solid #cbd5e1; border-left: 5px solid #0ea5e9; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #fff; transition: all .3s; }
+  .qna-card.baku { border-left-color: #10b981; background: #f0fdf4; }
+  .qna-card.highlight { box-shadow: 0 0 0 4px #fbbf24; background: #fef9c3; }
   .btn-soon, button:disabled.btn-soon { background: #94a3b8 !important; color: #ffffff !important; cursor: not-allowed !important; opacity: 0.9 !important; }
   .qris-box { text-align: center; background: #f8fafc; border: 2px dashed #94a3b8; border-radius: 12px; padding: 14px; margin: 10px 0; }
   .qris-box img { max-width: 240px; width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; }
@@ -351,18 +365,20 @@
       <span style="font-size:11px;">Calon mitra akan diarahkan ke nomor WA Anda.</span></div>
     </div>
 
-    <label>1. Pilih Produk (opsional)</label>
-    <select id="shareProductSelect" onchange="onShareProductChange()"></select>
-    <div class="input-hint">Template akan otomatis menyesuaikan judul produk yang dipilih.</div>
+    <div id="shareProductWrap" class="hidden">
+      <label>Pilih Produk</label>
+      <select id="shareProductSelect" onchange="onShareProductChange()"></select>
+      <div class="input-hint">Template akan otomatis menyesuaikan judul produk yang dipilih.</div>
+    </div>
 
-    <label>2. Pilih Template</label>
+    <label>Pilih Template</label>
     <div id="templateSelector" class="tpl-grid"></div>
 
-    <label>3. Preview</label>
+    <label>Preview Pesan</label>
     <div id="templatePreview" class="preview-box"></div>
 
     <label>4. Nomor WA Tujuan (opsional)</label>
-    <input id="waTargetNumber" placeholder="08xxx atau 628xxx" style="margin-bottom:0;">
+    <div class="flex" style="gap:6px;"><input id="waTargetNumber" placeholder="08xxx atau 628xxx" style="flex:1;margin-bottom:0;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('waTargetNumber')">📒 Kontak</button></div>
     <div class="input-hint">
       💡 Kosongkan jika ingin <b>pilih kontak sendiri</b> di WhatsApp, atau isi nomor untuk <b>langsung kirim</b>.
     </div>
@@ -446,6 +462,7 @@
       <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
       <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
+      <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
     </div>
 
     <div id="userAturanWrap" style="margin-bottom:14px;">
@@ -493,7 +510,7 @@
         <h2>📱 Beli Pulsa All Operator</h2>
         <p style="font-size:12px;color:#64748b;">Pilih paket pulsa yang tersedia. Saldo Utama otomatis berkurang saat transaksi berhasil diproses Admin, dan tidak terpotong jika gagal.</p>
         <label>Nomor HP Tujuan</label>
-        <input id="ppobPhone" type="tel" placeholder="Contoh: 081234567890">
+        <div class="flex" style="gap:6px;"><input id="ppobPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ppobPhone')">📒 Kontak</button></div>
         <div id="pulsaGrid" class="ppob-grid"></div>
         <button id="btnBeliPulsa" class="btn-soon" style="margin-top:8px;" disabled onclick="ajukanPpob('pulsa')">⏳ Akan Tersedia</button>
         <div id="pulsaMsg"></div>
@@ -544,7 +561,7 @@
         <label>Pilih Afiliator Tujuan</label>
         <select id="transferToUserId"></select>
         <label>Atau Ketik No HP Tujuan (opsional)</label>
-        <input id="transferToPhone" type="tel" placeholder="Contoh: 081234567890">
+        <div class="flex" style="gap:6px;"><input id="transferToPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('transferToPhone')">📒 Kontak</button></div>
         <label>Nominal Transfer (Rp)</label>
         <input id="transferAmount" type="number" placeholder="Masukkan nominal transfer">
         <label>Catatan (opsional)</label>
@@ -595,12 +612,28 @@
 
         <h3 style="margin-top:18px;">Daftarkan User Baru</h3>
         <label>Nama</label><input id="regName">
-        <label>No HP</label><input id="regPhone">
+        <label>No HP</label><div class="flex" style="gap:6px;"><input id="regPhone" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('regPhone')">📒 Kontak</button></div>
         <label>Ditempatkan di bawah</label>
         <select id="regParent"></select>
         <div class="hint">Pilih titik penempatan (boleh diri sendiri atau salah satu user di chain afiliasi Anda).</div>
         <button style="margin-top:10px;" onclick="daftarkanUser()">Daftarkan</button>
         <div id="regMsg"></div>
+      </div>
+    </div>
+
+    <div id="tabQna" class="hidden">
+      <div class="card">
+        <h2>❓ Tanya Jawab Umum (User & Admin)</h2>
+        <p style="font-size:12px;color:#64748b;">Ajukan pertanyaan umum seputar sistem atau produk. Jika pertanyaan serupa sudah pernah ditanyakan dan dijawab, sistem otomatis mengarahkan Anda ke jawaban yang tersedia.</p>
+        <label>Tulis Pertanyaan Anda</label>
+        <textarea id="qnaQuestionInput" placeholder="Contoh: Bagaimana cara menarik komisi bulanan?"></textarea>
+        <button class="success" style="margin-top:8px;" onclick="ajukanPertanyaanQna()">📤 Kirim Pertanyaan</button>
+        <div id="qnaMsg"></div>
+      </div>
+      <div class="card">
+        <h2>📚 Daftar Tanya Jawab Baku (Terlihat oleh Semua User)</h2>
+        <input id="qnaSearchInput" placeholder="🔍 Cari pertanyaan atau jawaban..." oninput="renderUserQnaList()" style="margin-bottom:10px;">
+        <div id="userQnaList"><p style="color:#94a3b8;">Memuat tanya jawab...</p></div>
       </div>
     </div>
 
@@ -656,6 +689,7 @@
       <button data-tab="tabAdminFlyer" onclick="switchTab('tabAdminFlyer')">🖼️ Flyer Presentasi</button>
       <button data-tab="tabAdminMotivasi" onclick="switchTab('tabAdminMotivasi')">🎬 Video Motivasi</button>
       <button data-tab="tabAdminPengumuman" onclick="switchTab('tabAdminPengumuman')">📢 Pengumuman</button>
+      <button data-tab="tabAdminQna" onclick="switchTab('tabAdminQna')">❓ Tanya Jawab</button>
       <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Stockist & User</button>
       <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
@@ -795,6 +829,18 @@
       </div>
     </div>
 
+    <div id="tabAdminQna" class="hidden">
+      <div class="card">
+        <h2>❓ Tanya Jawab Umum — Jawab Pertanyaan User</h2>
+        <p style="font-size:12px;color:#64748b;">Setiap pertanyaan yang sudah Anda jawab akan menjadi <b>baku (permanen tidak terhapus)</b> dan terlihat oleh seluruh user.</p>
+        <div id="adminQnaPendingList"></div>
+      </div>
+      <div class="card">
+        <h2>📚 Tanya Jawab Baku (Permanen)</h2>
+        <div id="adminQnaAnsweredList"></div>
+      </div>
+    </div>
+
     <div id="tabAdminPengumuman" class="hidden">
       <div class="card">
         <h2>📜 Edit Aturan "Wajib Baca Aturan Ini" (Tampil di User & Stockist)</h2>
@@ -848,7 +894,7 @@
         <h2>Tambah Stockist / User</h2>
         <p style="font-size:12px;color:#64748b;"><b>Stockist</b> ditempatkan langsung di bawah <b>Affiliate System (Admin)</b>. <b>User</b> ditempatkan di bawah <b>Stockist</b> (atau User di bawah Stockist).</p>
         <label>Nama</label><input id="aRegName">
-        <label>No HP</label><input id="aRegPhone">
+        <label>No HP</label><div class="flex" style="gap:6px;"><input id="aRegPhone" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('aRegPhone')">📒 Kontak</button></div>
         <label>Alamat</label><input id="aRegAddress">
         <label>Peran</label>
         <select id="aRegRole" onchange="populateAdminParentSelect()">
@@ -1198,6 +1244,15 @@ let runTextPpobUnsub = null;
 let userPpobUnsub = null;
 let userTopupUnsub = null;
 let userWithdrawNotifUnsub = null;
+let txAudioCtx = null;
+let txWavAudioEl = null;
+let adminTxSoundEnabled = localStorage.getItem('adminTxSound') !== 'off';
+let liveAdminCache = { orders: [], withdrawals: [], topups: [], ppobOrders: [] };
+let userTransferUnsub = null;
+let userOrderHistoryUnsub = null;
+let qnaList = [];
+let qnaUnsub = null;
+let userInfoNotifUnsubs = [];
 let isCheckoutBusy = false;
 let isPpobBusy = false;
 let isTopupBusy = false;
@@ -1271,8 +1326,8 @@ function switchTab(id){
   document.querySelectorAll('#'+page+' .tabbar button').forEach(b=>b.classList.toggle('active', b.dataset.tab===id));
 
   const tabsMap = {
-    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan'],
-    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
+    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan','tabQna'],
+    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
@@ -1282,6 +1337,8 @@ function switchTab(id){
   if(id==='tabAdminPpob'){ loadAdminPpobList(); renderAdminPpobProductsList(); }
   if(id==='tabAdminMotivasi'){ renderAdminMotivasiList(); }
   if(id==='tabAdminPengumuman'){ renderAdminAnnList(); }
+  if(id==='tabAdminQna'){ renderAdminQnaLists(); }
+  if(id==='tabQna'){ renderUserQnaList(); }
   if(id==='tabAdminSaldo'){ loadHistoriTransfer(); loadAdminStats(); loadAdminTopups(); }
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
@@ -1444,7 +1501,7 @@ async function cadangkanSekarang(type = 'manual'){
 }
 
 async function createBackupSnapshot(backupId, type){
-  const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'visitors', 'flyers'];
+  const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'qna', 'visitors', 'flyers'];
   const counts = {};
   const chunkWrites = [];
 
@@ -1535,7 +1592,7 @@ async function pulihkanBackup(backupId){
       (ch.items || []).forEach(it => byCol[ch.col].push(it));
     });
 
-    const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'visitors', 'flyers'];
+    const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'qna', 'visitors', 'flyers'];
     for(const col of collections){
       const existing = await db.collection(col).get();
       let batch = db.batch(), cnt = 0;
@@ -1983,7 +2040,7 @@ function getPersona(type, prodName, kategori){
       headline: 'belajar praktis langsung praktik, siap punya skill & penghasilan digital',
       masalah: 'banyak yang ingin mulai usaha digital tapi bingung langkah awalnya dari mana',
       manfaat: ['Materi terstruktur & mudah diikuti pemula','Dibimbing langsung langkah demi langkah','Bisa langsung dipraktikkan untuk hasilkan cuan','Tersedia komisi afiliasi hingga 7 chain'],
-      target: 'pemula, pelajar, karyawan, & pebisnis yang ingin naik level',
+      target: 'pemula, pelajar, karyawan, & pebisnis yang ingin berkembang bersama',
       emoji: '🎓'
     },
     aplikasi: {
@@ -2025,7 +2082,25 @@ function getPersona(type, prodName, kategori){
 
 function generateAutoTemplate(key, prod){
   if(!prod){
-    return `⚠️ *Pilih produk dulu* di dropdown atas supaya template bisa disesuaikan otomatis dengan nama & jenis produknya.`;
+    const wa = getSenderWaNumber();
+    const waLink = wa ? `wa.me/${wa}` : '';
+    const nama = getSenderName();
+    const storeUrl = (window.location && /^https?:/i.test(window.location.href))
+      ? (window.location.origin + window.location.pathname)
+      : '';
+    const linkLine = storeUrl ? `🌐 *Link Toko Modern:* ${storeUrl}` : `🌐 *Aplikasi Toko Modern Affiliate*`;
+    const waInfo = waLink ? `📲 *Hubungi WhatsApp saya (${waLink})* untuk mendapatkan *Kode Akses* masuk aplikasi!` : `📲 Hubungi saya untuk mendapatkan *Kode Akses* masuk aplikasi!`;
+    const senderLine = nama ? `(${nama})` : '';
+    const recTemplates = {
+      singkat: `💎 *TOKO MODERN AFFILIATE*\nAplikasi belanja produk digital & transaksi harian (Pulsa, Token PLN, Aplikasi, Template, & Pelatihan) yang mengubah pengeluaran rutin Anda menjadi penghasilan!\n\n✅ *Bergabung GRATIS 100%* (tanpa modal, tanpa risiko)\n✅ *Tidak wajib jualan* — cukup pindah belanja Pulsa/Token PLN atau produk digital min. 1x/bulan untuk dipakai sendiri\n✅ *Komisi 10%* dari transaksi digital afiliator yang Anda daftarkan langsung\n✅ *Komisi Afiliasi hingga 7 Chain* dari transaksi afiliator di bawah bimbingan Anda\n\n${linkLine}\n${waInfo} ${senderLine}`.trim(),
+
+      medium: `🚀 *APA ITU TOKO MODERN AFFILIATE?*\nEkosistem aplikasi produk digital & layanan harian (Pulsa, Token PLN, Aplikasi Usaha, Template Desain, & Kelas Pelatihan) dengan sistem afiliasi transparan.\n\n*Keuntungan Bergabung di Toko Modern:*\n1️⃣ *Bergabung GRATIS* — Anda bisa mendaftarkan orang lain sebanyak-banyaknya tanpa biaya\n2️⃣ *Tanpa Modal & Tidak Ada yang Dirugikan* — tidak ada stok barang atau target jualan yang memberatkan\n3️⃣ *Praktis & Simpel* — cukup pindah belanja Pulsa/Token PLN rutin min. 1 item/bulan untuk keperluan sendiri\n4️⃣ *Komisi 10% Langsung* dari setiap transaksi digital afiliator yang Anda daftarkan secara gratis\n5️⃣ *Komisi Afiliasi hingga 7 Chain* dari transaksi digital afiliator di bawah bimbingan Anda\n\n${linkLine}\n${waInfo} ${senderLine}`.trim(),
+
+      story: `Jujur dulu aku juga mikir, mana ada aplikasi afiliasi yang daftarnya gratis dan nggak nyuruh jualan? 😅\n\nTapi pas kenal *TOKO MODERN AFFILIATE*, konsepnya masuk akal banget:\n• Setiap bulan kita tetap beli Pulsa & Token PLN kan? Di sini cukup pindah tempat belanjanya aja ke aplikasi ini (min. 1x sebulan).\n• *Bergabung GRATIS*, tanpa modal, dan nggak ada yang dirugikan.\n• Setiap teman yang ikut pakai & transaksi digital, kita dapat *Komisi 10%* dari yang kita daftarkan langsung, plus *Komisi Afiliasi hingga 7 Chain* di bawah bimbingan kita.\n\nKami nggak janjiin sukses instan, tapi kalau dibangun dari sekarang, hasilnya pasti terasa ke depan.\n\n${linkLine}\n${waInfo} ${senderLine}`.trim(),
+
+      antiRagu: `🤔 *"Ini beneran gratis atau harus keluar modal dulu?"*\n\n100% *BERGABUNG GRATIS*, tanpa biaya pendaftaran & tanpa modal stok barang!\n\nDi *TOKO MODERN AFFILIATE*, Anda tidak dipaksa jualan. Cukup alihkan belanja Pulsa, Token PLN, atau produk digital kebutuhan sendiri minimal 1 item per bulan di aplikasi ini.\n\n*Keuntungan bergabung:*\n✅ Komisi 10% dari transaksi digital afiliator yang Anda daftarkan langsung secara GRATIS\n✅ Komisi Afiliasi hingga 7 Chain dari transaksi afiliator di bawah bimbingan Anda\n✅ Saldo & riwayat komisi tercatat transparan di aplikasi\n\n${linkLine}\n${waInfo} ${senderLine}`.trim()
+    };
+    return recTemplates[key] || recTemplates.singkat;
   }
   const wa = getSenderWaNumber();
   const waLink = wa ? `wa.me/${wa}` : '';
@@ -2074,6 +2149,8 @@ function generateAutoTemplate(key, prod){
 async function openShareModal(productId){
   if(!currentUser){ alert('Silakan login terlebih dahulu.'); return; }
   _selectedShareProductId = productId || '';
+  const prodWrap = document.getElementById('shareProductWrap');
+  if(prodWrap) prodWrap.classList.toggle('hidden', !_selectedShareProductId);
   const senderNameEl = document.getElementById('senderName');
   const senderPhoneEl = document.getElementById('senderPhone');
   if(senderNameEl) senderNameEl.textContent = getSenderName();
@@ -2084,7 +2161,7 @@ async function openShareModal(productId){
   const sel = document.getElementById('shareProductSelect');
   if(sel){
     const list = produkList.filter(p => p.status !== 'rejected');
-    sel.innerHTML = '<option value="">— Pilih Produk (wajib untuk template) —</option>' +
+    sel.innerHTML = '<option value="">💎 Tentang Toko Modern Affiliate (Rekrutmen & Keuntungan)</option>' +
       list.map(p => `<option value="${p.id}" ${p.id===_selectedShareProductId?'selected':''}>${p.name} — ${rupiah(p.price)}</option>`).join('');
   }
   document.getElementById('shareModal').classList.remove('hidden');
@@ -2109,7 +2186,7 @@ async function getShareTemplates(){
   return keys.map(k => ({
     key: k.key, title: k.title, subtitle: k.subtitle,
     text: generateAutoTemplate(k.key, prod),
-    source: prod ? 'otomatis' : 'pilih-produk'
+    source: prod ? 'produk' : 'toko-modern'
   }));
 }
 async function renderTemplateSelector(){
@@ -2138,7 +2215,6 @@ async function updateTemplatePreview(){
 }
 async function kirimKeWA(){
   if(!currentUser){ alert('Login dulu.'); return; }
-  if(!_selectedShareProductId){ alert('Pilih produk dulu supaya template sesuai.'); return; }
   const templates = await getShareTemplates();
   const t = templates[_selectedTemplateIdx];
   if(!t) return;
@@ -2403,6 +2479,7 @@ function routeUser(){
   startMotivasiListener();
   startAnnouncementsListener();
   startAturanListener();
+  startQnaListener();
   startPpobConfigListener();
   startWaGatewayListener();
   startPpobProductsListener();
@@ -2430,6 +2507,8 @@ function logout(){
   if(userWithdrawNotifUnsub){ userWithdrawNotifUnsub(); userWithdrawNotifUnsub = null; }
   if(userTransferUnsub){ userTransferUnsub(); userTransferUnsub = null; }
   if(userOrderHistoryUnsub){ userOrderHistoryUnsub(); userOrderHistoryUnsub = null; }
+  if(qnaUnsub){ qnaUnsub(); qnaUnsub = null; }
+  userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} }); userInfoNotifUnsubs = [];
   if(flyersUnsub){ flyersUnsub(); flyersUnsub = null; }
   if(userSelfUnsub){ userSelfUnsub(); userSelfUnsub = null; }
   localStorage.removeItem('session');
@@ -2520,6 +2599,7 @@ async function loadUser(){
   startUserTopupListener();
   startUserWithdrawNotifListener();
   startUserOrderHistoryListener();
+  startUserInfoNotifications();
   startRunningText();
 }
 
@@ -2587,6 +2667,18 @@ function setCategoryFilter(c){
   renderProductGrid();
 }
 
+function renderUniqueProductTitleHTML(p, idx){
+  const safeName = String(p.name || 'Produk').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let hash = idx || 0;
+  for(let i=0;i<(p.id||'').length;i++) hash += p.id.charCodeAt(i);
+  const styleIdx = hash % 6;
+  const isMarquee = (styleIdx === 2 || styleIdx === 5);
+  if(isMarquee){
+    return `<div class="prod-title-box prod-title-${styleIdx} prod-title-marquee"><span>✨ ${safeName} ✨</span></div>`;
+  }
+  return `<div class="prod-title-box prod-title-${styleIdx}">${safeName}</div>`;
+}
+
 function renderProductGrid(){
   const visible = produkList.filter(p => !p.status || p.status === 'active');
   renderCategoryFilter(visible);
@@ -2594,13 +2686,13 @@ function renderProductGrid(){
   const grid = document.getElementById('productGrid');
   if(!grid) return;
   if(filtered.length===0){ grid.innerHTML = '<p style="color:#94a3b8;">Belum ada produk.</p>'; return; }
-  grid.innerHTML = filtered.map(p=>{
+  grid.innerHTML = filtered.map((p, idx)=>{
     const isPO = p.availability === 'po';
     const outOfStock = (!isPO && p.stock !== undefined && p.stock !== null && p.stock <= 0);
     return `<div class="product-card">
       ${renderProductMediaHTML(p)}
       <div class="p-body">
-        <b>${p.name}</b><br>
+        ${renderUniqueProductTitleHTML(p, idx)}
         ${renderAvailBadge(p)} ${renderCatBadge(p)}
         <div class="p-price">${rupiah(p.price)}</div>
         ${renderDescHTML(p)}
@@ -2627,11 +2719,11 @@ function renderAdminProductGrid(){
   const ag = document.getElementById('adminProductGrid');
   if(!ag) return;
   if(produkList.length===0){ ag.innerHTML = '<p style="color:#94a3b8;">Belum ada produk.</p>'; return; }
-  ag.innerHTML = produkList.map(p=>{
+  ag.innerHTML = produkList.map((p, idx)=>{
     return `<div class="product-card">
       ${renderProductMediaHTML(p)}
       <div class="p-body">
-        <b>${p.name}</b><br>
+        ${renderUniqueProductTitleHTML(p, idx)}
         ${renderAvailBadge(p)} ${renderCatBadge(p)}
         <div class="p-price">${rupiah(p.price)}</div>
         ${renderDescHTML(p)}
@@ -3398,10 +3490,6 @@ async function daftarkanUser(){
 /* ============================================================
    NOTIFIKASI SUARA & PERANGKAT REAL-TIME (ADMIN & USER)
    ============================================================ */
-let txAudioCtx = null;
-let txWavAudioEl = null;
-let adminTxSoundEnabled = localStorage.getItem('adminTxSound') !== 'off';
-let liveAdminCache = { orders: [], withdrawals: [], topups: [], ppobOrders: [] };
 
 function buildChimeWavDataUri(){
   try{
@@ -5605,8 +5693,6 @@ async function loadRekapPpobProfit(){
 /* ============================================================
    TRANSFER SALDO ANTAR USER / AFILIATOR
    ============================================================ */
-let userTransferUnsub = null;
-let userOrderHistoryUnsub = null;
 
 async function loadUserTransferTab(){
   if(!currentUser) return;
@@ -5717,6 +5803,354 @@ async function transferSaldoAntarUser(){
 }
 
 /* ============================================================
+   TANYA JAWAB UMUM (Q&A BAKU) & NOTIFIKASI SUARA INFO ADMIN
+   ============================================================ */
+function normalizeQnaText(s){
+  return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function findSimilarQna(questionText){
+  const norm = normalizeQnaText(questionText);
+  if(!norm) return null;
+  const words = norm.split(' ').filter(w => w.length >= 3);
+  for(const item of qnaList){
+    const existingNorm = item.normalizedQuestion || normalizeQnaText(item.question);
+    if(!existingNorm) continue;
+    if(existingNorm === norm) return item;
+    if(norm.length >= 12 && (existingNorm.includes(norm) || norm.includes(existingNorm))) return item;
+    if(words.length >= 2){
+      const exWords = new Set(existingNorm.split(' ').filter(w => w.length >= 3));
+      const overlap = words.filter(w => exWords.has(w)).length;
+      const ratio = overlap / Math.max(words.length, exWords.size || 1);
+      if(ratio >= 0.7) return item;
+    }
+  }
+  return null;
+}
+
+function startQnaListener(){
+  if(qnaUnsub) qnaUnsub();
+  let qnaInitDone = false;
+  const seenQnaIds = new Set();
+  qnaUnsub = db.collection('qna').onSnapshot(snap => {
+    const prevMap = {};
+    qnaList.forEach(x => { prevMap[x.id] = x; });
+    qnaList = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+
+    if(!qnaInitDone){
+      qnaList.forEach(x => seenQnaIds.add(x.id));
+      qnaInitDone = true;
+    } else if(currentUser && currentUser.role === 'admin'){
+      qnaList.forEach(x => {
+        if(!seenQnaIds.has(x.id) && x.status === 'pending'){
+          seenQnaIds.add(x.id);
+          triggerTxAlert('ppob', '❓ Pertanyaan Baru dari User!', `${x.userName || 'User'}: ${x.question}`);
+        }
+      });
+    }
+    renderUserQnaList();
+    renderAdminQnaLists();
+  }, err => console.warn('qna snapshot error', err));
+}
+
+async function ajukanPertanyaanQna(){
+  if(!currentUser) return;
+  const inp = document.getElementById('qnaQuestionInput');
+  const q = (inp?.value || '').trim();
+  if(q.length < 5) return log('Tulis pertanyaan minimal 5 karakter.', 'qnaMsg');
+
+  const existing = findSimilarQna(q);
+  if(existing){
+    log(`⚠️ Pertanyaan serupa sudah pernah ditanyakan! Mengarahkan Anda ke: "<b>${existing.question}</b>"`, 'qnaMsg');
+    renderUserQnaList();
+    setTimeout(() => {
+      const targetEl = document.getElementById('qnaItem_' + existing.id);
+      if(targetEl){
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl.classList.add('highlight');
+        setTimeout(() => targetEl.classList.remove('highlight'), 4000);
+      }
+    }, 150);
+    return;
+  }
+
+  await db.collection('qna').add({
+    question: q,
+    normalizedQuestion: normalizeQnaText(q),
+    answer: '',
+    userId: currentUser.id,
+    userName: currentUser.name,
+    status: 'pending',
+    createdAt: Date.now()
+  });
+  if(inp) inp.value = '';
+  log('✅ Pertanyaan berhasil dikirim ke Admin. Setelah dijawab akan tampil untuk semua user.', 'qnaMsg', 'ok');
+}
+
+function renderUserQnaList(){
+  const el = document.getElementById('userQnaList');
+  if(!el) return;
+  const search = (document.getElementById('qnaSearchInput')?.value || '').trim().toLowerCase();
+  const visible = qnaList.filter(x => x.status === 'answered' || (currentUser && x.userId === currentUser.id));
+  const filtered = search
+    ? visible.filter(x => (x.question||'').toLowerCase().includes(search) || (x.answer||'').toLowerCase().includes(search))
+    : visible;
+  if(filtered.length === 0){
+    el.innerHTML = '<p style="color:#94a3b8;">Belum ada pertanyaan yang sesuai.</p>';
+    return;
+  }
+  el.innerHTML = filtered.map(item => `
+    <div id="qnaItem_${item.id}" class="qna-card ${item.status==='answered'?'baku':''}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
+        <span class="badge ${item.status==='answered'?'approved':'pending'}">${item.status==='answered'?'✅ Baku (Terjawab)':'⏳ Menunggu Jawaban Admin'}</span>
+        <small style="color:#64748b;">Oleh: ${item.userName || 'Afiliator'} • ${new Date(item.createdAt||Date.now()).toLocaleDateString('id-ID')}</small>
+      </div>
+      <div style="font-weight:800;font-size:13.5px;color:#0f172a;margin-bottom:6px;">❓ ${String(item.question||'').replace(/</g,'&lt;')}</div>
+      ${item.status === 'answered'
+        ? `<div style="background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #bbf7d0;font-size:13px;color:#065f46;"><b>🛡️ Jawaban Admin:</b><br>${String(item.answer||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`
+        : `<div style="font-size:12px;color:#b45309;">Sedang menunggu jawaban dari Admin...</div>`
+      }
+    </div>
+  `).join('');
+}
+
+function renderAdminQnaLists(){
+  const pendEl = document.getElementById('adminQnaPendingList');
+  const ansEl = document.getElementById('adminQnaAnsweredList');
+  if(!pendEl || !ansEl) return;
+
+  const pend = qnaList.filter(x => x.status !== 'answered');
+  const ans = qnaList.filter(x => x.status === 'answered');
+
+  pendEl.innerHTML = pend.length === 0
+    ? '<p style="color:#94a3b8;">Tidak ada pertanyaan baru yang menunggu jawaban.</p>'
+    : pend.map(x => `
+      <div class="qna-card">
+        <div style="font-size:12px;color:#64748b;margin-bottom:4px;">Dari: <b>${x.userName||'Afiliator'}</b> • ${new Date(x.createdAt||Date.now()).toLocaleString('id-ID')}</div>
+        <div style="font-weight:800;font-size:14px;margin-bottom:8px;">❓ ${String(x.question||'').replace(/</g,'&lt;')}</div>
+        <textarea id="qnaReply_${x.id}" placeholder="Tulis jawaban resmi (setelah dijawab akan baku & tampil untuk semua user)..."></textarea>
+        <button class="success small" style="margin-top:6px;" onclick="jawabQnaAdmin('${x.id}')">✅ Jawab & Jadikan Baku</button>
+      </div>
+    `).join('');
+
+  ansEl.innerHTML = ans.length === 0
+    ? '<p style="color:#94a3b8;">Belum ada tanya jawab baku.</p>'
+    : ans.map(x => `
+      <div class="qna-card baku">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <span class="badge approved">🔒 Baku (Terlihat Semua User)</span>
+          <div style="display:flex;gap:6px;">
+            <button class="warn tiny" onclick="editQnaAdmin('${x.id}')">✏️ Edit</button>
+            <button class="danger tiny" onclick="hapusQnaAdmin('${x.id}')">🗑️ Hapus</button>
+          </div>
+          <small style="color:#64748b;">${new Date(x.answeredAt||x.createdAt||Date.now()).toLocaleString('id-ID')}</small>
+        </div>
+        <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">❓ ${String(x.question||'').replace(/</g,'&lt;')}</div>
+        <div style="font-size:13px;color:#065f46;background:#fff;padding:8px;border-radius:6px;border:1px solid #bbf7d0;"><b>Jawaban Admin:</b> ${String(x.answer||'').replace(/</g,'&lt;')}</div>
+      </div>
+    `).join('');
+}
+
+async function editQnaAdmin(id){
+  const item = qnaList.find(x => x.id === id);
+  if(!item) return;
+  const newQ = prompt('Edit Pertanyaan:', item.question || '');
+  if(newQ === null) return;
+  const newA = prompt('Edit Jawaban Admin:', item.answer || '');
+  if(newA === null) return;
+  if(!newQ.trim() || !newA.trim()) return alert('Pertanyaan dan jawaban tidak boleh kosong.');
+  await db.collection('qna').doc(id).update({
+    question: newQ.trim(),
+    normalizedQuestion: normalizeQnaText(newQ.trim()),
+    answer: newA.trim(),
+    updatedAt: Date.now()
+  });
+}
+
+async function hapusQnaAdmin(id){
+  if(!confirm('Hapus tanya jawab ini?')) return;
+  await db.collection('qna').doc(id).delete();
+}
+
+async function jawabQnaAdmin(id){
+  const ans = (document.getElementById('qnaReply_' + id)?.value || '').trim();
+  if(!ans) return alert('Tulis jawaban terlebih dahulu.');
+  await db.collection('qna').doc(id).update({
+    answer: ans,
+    status: 'answered',
+    answeredAt: Date.now()
+  });
+}
+
+function startUserInfoNotifications(){
+  userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} });
+  userInfoNotifUnsubs = [];
+  if(!currentUser || currentUser.role === 'admin') return;
+  requestDeviceNotificationPermission();
+
+  const watchAdded = (col, titleFn, bodyFn, type='topup') => {
+    let init = false;
+    const seen = new Set();
+    const unsub = db.collection(col).onSnapshot(snap => {
+      if(!init){
+        snap.docs.forEach(d => seen.add(d.id));
+        init = true;
+      } else {
+        snap.docChanges().forEach(ch => {
+          if(ch.type === 'added' && !seen.has(ch.doc.id)){
+            seen.add(ch.doc.id);
+            const data = ch.doc.data() || {};
+            triggerTxAlert(type, titleFn(data), bodyFn(data), true);
+          }
+        });
+      }
+    }, err => console.warn('info notif error', col, err));
+    userInfoNotifUnsubs.push(unsub);
+  };
+
+  watchAdded('announcements', () => '📢 Pengumuman Baru dari Admin!', d => d.text || 'Cek pengumuman terbaru.', 'topup');
+  watchAdded('motivasi', () => '🎬 Video Motivasi Baru!', d => d.title || 'Tonton video motivasi terbaru di dashboard.', 'ppob');
+  watchAdded('products', () => '🛍️ Produk Baru Ditambahkan!', d => `${d.name || 'Produk Baru'} (${rupiah(d.price||0)})`, 'order');
+  watchAdded('flyers', () => '🖼️ Flyer Promosi Baru!', d => d.title || 'Cek flyer promosi terbaru di dashboard.', 'topup');
+
+  let qnaNotifInit = false;
+  const qnaStatusMap = {};
+  const qnaInfoUnsub = db.collection('qna').onSnapshot(snap => {
+    if(!qnaNotifInit){
+      snap.docs.forEach(d => { qnaStatusMap[d.id] = d.data().status; });
+      qnaNotifInit = true;
+    } else {
+      snap.docs.forEach(d => {
+        const data = d.data() || {};
+        if(qnaStatusMap[d.id] !== 'answered' && data.status === 'answered'){
+          triggerTxAlert('order', '❓ Jawaban Baru di Tanya Jawab!', `${data.question} → ${data.answer}`, true);
+        }
+        qnaStatusMap[d.id] = data.status;
+      });
+    }
+  }, err => console.warn('qna info notif error', err));
+  userInfoNotifUnsubs.push(qnaInfoUnsub);
+}
+
+/* ============================================================
+   BUKU KONTAK (NATIVE CONTACT PICKER + BUKU KONTAK LOKAL & VCF)
+   ============================================================ */
+let _activeContactTargetInput = '';
+
+function getSavedContacts(){
+  try{ return JSON.parse(localStorage.getItem('tokoModernSavedContacts') || '[]'); }
+  catch(e){ return []; }
+}
+function setSavedContacts(list){
+  localStorage.setItem('tokoModernSavedContacts', JSON.stringify(list));
+}
+function cleanContactPhone(raw){
+  let d = String(raw || '').replace(/[^0-9]/g, '');
+  if(d.startsWith('62')) d = '0' + d.slice(2);
+  return d;
+}
+
+async function pickContactForInput(inputId){
+  _activeContactTargetInput = inputId;
+  if(navigator.contacts && navigator.contacts.select){
+    try{
+      const picked = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+      if(picked && picked.length && picked[0].tel && picked[0].tel.length){
+        const phone = cleanContactPhone(picked[0].tel[0]);
+        const name = (picked[0].name && picked[0].name[0]) ? picked[0].name[0] : 'Kontak';
+        const inp = document.getElementById(inputId);
+        if(inp) inp.value = phone;
+        const saved = getSavedContacts();
+        if(phone && !saved.some(c => c.phone === phone)){
+          saved.unshift({ name, phone });
+          setSavedContacts(saved.slice(0, 300));
+        }
+        return;
+      }
+    }catch(e){
+      console.warn('Native contact picker fallback:', e);
+    }
+  }
+  openContactBookModal(inputId);
+}
+
+function openContactBookModal(inputId){
+  _activeContactTargetInput = inputId;
+  const s = document.getElementById('contactBookSearch');
+  if(s) s.value = '';
+  renderContactBookList();
+  document.getElementById('contactBookModal').classList.remove('hidden');
+}
+
+function closeContactBookModal(){
+  document.getElementById('contactBookModal').classList.add('hidden');
+}
+
+function selectContactToInput(phone){
+  const inp = document.getElementById(_activeContactTargetInput);
+  if(inp) inp.value = cleanContactPhone(phone);
+  closeContactBookModal();
+}
+
+function saveNewLocalContact(){
+  const name = (document.getElementById('newContactName')?.value || '').trim();
+  const phone = cleanContactPhone(document.getElementById('newContactPhone')?.value || '');
+  if(!name || !phone) return alert('Nama & No HP wajib diisi.');
+  const saved = getSavedContacts().filter(c => c.phone !== phone);
+  saved.unshift({ name, phone });
+  setSavedContacts(saved.slice(0, 300));
+  document.getElementById('newContactName').value = '';
+  document.getElementById('newContactPhone').value = '';
+  renderContactBookList();
+}
+
+function deleteLocalContact(phone){
+  const saved = getSavedContacts().filter(c => c.phone !== phone);
+  setSavedContacts(saved);
+  renderContactBookList();
+}
+
+function renderContactBookList(){
+  const el = document.getElementById('contactBookList');
+  if(!el) return;
+  const q = (document.getElementById('contactBookSearch')?.value || '').trim().toLowerCase();
+  const saved = getSavedContacts().map(c => ({ ...c, source: 'Tersimpan' }));
+
+  let visibleUsers = [];
+  if(currentUser && currentUser.role === 'admin'){
+    visibleUsers = userList;
+  } else if(currentUser){
+    const dlIds = new Set(getSubtreeIds(currentUser.id, userList).filter(id => id !== currentUser.id));
+    visibleUsers = userList.filter(u => dlIds.has(u.id));
+  }
+  const combined = [...saved];
+  visibleUsers.forEach(u => {
+    const ph = cleanContactPhone(u.phone);
+    if(ph && !combined.some(c => c.phone === ph)){
+      combined.push({ name: u.name || ph, phone: ph, source: 'Chain Bawah' });
+    }
+  });
+
+  const filtered = q ? combined.filter(c => (c.name||'').toLowerCase().includes(q) || (c.phone||'').includes(q)) : combined;
+  if(filtered.length === 0){
+    el.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada kontak. Tambahkan di atas atau impor file .vcf dari HP Anda.</p>';
+    return;
+  }
+  el.innerHTML = filtered.map(c => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid #e2e8f0;gap:8px;">
+      <div>
+        <b style="font-size:13px;">${String(c.name||'').replace(/</g,'&lt;')}</b>
+        <div style="font-size:12px;color:#475569;">${c.phone} <span class="badge active" style="font-size:9px;">${c.source}</span></div>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="success small" onclick="selectContactToInput('${c.phone}')">Pilih</button>
+        ${c.source === 'Tersimpan' ? `<button type="button" class="danger tiny" onclick="deleteLocalContact('${c.phone}')">✕</button>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ============================================================
    EXPOSE FUNCTIONS
    ============================================================ */
 window.pilihRole = pilihRole;
@@ -5792,6 +6226,16 @@ window.hapusPengumuman = hapusPengumuman;
 window.toggleAturanBox = toggleAturanBox;
 window.simpanAturanAdmin = simpanAturanAdmin;
 window.resetAturanDefault = resetAturanDefault;
+window.ajukanPertanyaanQna = ajukanPertanyaanQna;
+window.jawabQnaAdmin = jawabQnaAdmin;
+window.editQnaAdmin = editQnaAdmin;
+window.hapusQnaAdmin = hapusQnaAdmin;
+window.pickContactForInput = pickContactForInput;
+window.openContactBookModal = openContactBookModal;
+window.closeContactBookModal = closeContactBookModal;
+window.selectContactToInput = selectContactToInput;
+window.saveNewLocalContact = saveNewLocalContact;
+window.deleteLocalContact = deleteLocalContact;
 window.simpanQrisAdmin = simpanQrisAdmin;
 window.hapusQrisAdmin = hapusQrisAdmin;
 window.ajukanTopupQris = ajukanTopupQris;
@@ -5821,6 +6265,30 @@ window.tesKirimFonnte = tesKirimFonnte;
       <button class="btn-close" onclick="closeVideoModal()">✕</button>
     </div>
     <div id="videoModalBody" style="text-align:center;"></div>
+  </div>
+</div>
+
+
+<!-- MODAL BUKU KONTAK -->
+<div id="contactBookModal" class="share-modal hidden">
+  <div class="share-content" style="max-width:480px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;border:none;padding:0;">📒 Buku Kontak</h2>
+      <button class="btn-close" onclick="closeContactBookModal()">✕</button>
+    </div>
+    <input id="contactBookSearch" placeholder="🔍 Cari nama atau nomor HP..." oninput="renderContactBookList()" style="margin-bottom:10px;">
+    <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px;">
+      <b style="font-size:12px;">➕ Tambah Kontak Baru / Import File Kontak (.vcf)</b>
+      <div class="flex" style="gap:6px;margin-top:6px;">
+        <input id="newContactName" placeholder="Nama" style="flex:1;">
+        <input id="newContactPhone" type="tel" placeholder="No HP" style="flex:1;">
+        <button type="button" class="success small" onclick="saveNewLocalContact()">Simpan</button>
+      </div>
+      <div style="margin-top:6px;font-size:11px;color:#64748b;">
+        💡 Untuk membuka <b>buku kontak telepon HP</b> secara langsung, akses aplikasi lewat link website (HTTPS) di Chrome Android. Di mode lokal/TrebEdit, Anda bisa simpan kontak cepat di atas atau pilih dari daftar di bawah.
+      </div>
+    </div>
+    <div id="contactBookList" style="max-height:280px;overflow-y:auto;"></div>
   </div>
 </div>
 
