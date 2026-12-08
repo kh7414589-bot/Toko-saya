@@ -149,16 +149,28 @@
   .stat.dark { background: linear-gradient(135deg, #0f172a, #334155); }
   .stat .v { font-size: 20px; font-weight: 800; }
   .stat .l { font-size: 11px; opacity: .9; }
+  .menu-app-box {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    border-radius: 16px;
+    border: 1.5px solid rgba(56, 189, 248, 0.45);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+  .menu-app-title {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    color: #fbbf24;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
   .tabbar {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
     gap: 8px;
-    margin-bottom: 16px;
-    padding: 10px;
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-    border-radius: 14px;
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+    margin-bottom: 0;
   }
   .tabbar button {
     background: rgba(255, 255, 255, 0.08);
@@ -454,6 +466,8 @@
       </div>
     </div>
 
+    <div class="menu-app-box">
+      <div class="menu-app-title">💎 MENU APLIKASI</div>
     <div class="tabbar">
       <button class="active" data-tab="tabBelanja" onclick="switchTab('tabBelanja')">🛒 Belanja</button>
       <button data-tab="tabKeranjang" onclick="switchTab('tabKeranjang')">🧺 Keranjang</button>
@@ -463,6 +477,7 @@
       <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
+    </div>
     </div>
 
     <div id="userAturanWrap" style="margin-bottom:14px;">
@@ -683,6 +698,8 @@
       <button class="danger small" onclick="logout()">Keluar</button>
     </div>
 
+    <div class="menu-app-box">
+      <div class="menu-app-title">💎 MENU APLIKASI</div>
     <div class="tabbar">
       <button class="active" data-tab="tabAdminProduk" onclick="switchTab('tabAdminProduk')">📦 Produk (Admin)</button>
       <button data-tab="tabAdminPpob" onclick="switchTab('tabAdminPpob')">📱 Pulsa & PLN</button>
@@ -695,6 +712,7 @@
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
       <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">📊 Rekap & Komisi</button>
       <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
+    </div>
     </div>
 
     <div id="tabAdminProduk">
@@ -5853,6 +5871,39 @@ function startQnaListener(){
   }, err => console.warn('qna snapshot error', err));
 }
 
+function matchSystemQnaAnswer(questionText){
+  const q = normalizeQnaText(questionText);
+  if(!q) return null;
+  if(/\b(daftar|pendaftaran|gratis|biaya|modal|gabung|bergabung|kode akses login|cara masuk|registrasi)\b/.test(q) && !/kode akses produk/.test(q)){
+    return 'Pendaftaran di TOKO MODERN AFFILIATE 100% GRATIS tanpa modal dan tanpa stok barang. Untuk masuk, hubungi pembimbing/pengirim Anda atau Admin melalui WhatsApp untuk mendapatkan Kode Akses yang terikat pada perangkat.';
+  }
+  if(/\b(10%|10 persen|komisi pendaftar|referral|daftarkan)\b/.test(q)){
+    return 'Anda mendapatkan Komisi Referral Afiliasi sebesar 10% dari setiap transaksi digital (selain Pulsa & Token PLN) milik afiliator yang Anda daftarkan langsung secara GRATIS, tanpa batasan jumlah orang.';
+  }
+  if(/\b(7 chain|tujuh chain|chain|kedalaman|kapasitas|melebar|pembimbing|upline|downline)\b/.test(q)){
+    return 'Komisi Afiliasi dibagikan sesuai nominal yang ditetapkan Admin pada tiap produk hingga kedalaman 7 chain ke atas (maksimal 5 afiliator melebar per titik, kedalaman tidak terbatas).';
+  }
+  if(/\b(tarik|penarikan|withdraw|cair|pencairan|minimal|wajib belanja|bulanan|1 item|sebulan|akhir bulan)\b/.test(q)){
+    return 'Penarikan komisi maupun saldo minimal Rp 50.000 (biaya transfer Rp 5.000). Khusus penarikan komisi, berlaku syarat wajib belanja minimal 1 item produk/Pulsa/Token PLN per bulan (akumulasi) untuk dipakai sendiri. Sistem juga mengirim pengingat pada H-3, H-2, dan H-1 sebelum akhir bulan jika kewajiban bulanan belum terpenuhi.';
+  }
+  if(/\b(pulsa|token|pln|listrik|ppob)\b/.test(q)){
+    return 'Untuk transaksi Pulsa All Operator dan Token PLN, Saldo Utama hanya terpotong otomatis apabila transaksi berhasil diproses Admin, dan tidak terpotong jika transaksi gagal. Transaksi Pulsa & Token PLN yang berhasil sudah terhitung sebagai kewajiban belanja bulanan 1 item.';
+  }
+  if(/\b(top up|topup|qris|isi saldo|transfer saldo|kirim saldo)\b/.test(q)){
+    return 'Pengisian Saldo Utama dapat dilakukan melalui menu Top Up QRIS dengan memindai QRIS Admin lalu mengunggah bukti transfer. Saldo Utama juga bisa ditransfer ke sesama afiliator di menu Transfer Saldo (tidak melebihi saldo yang dimiliki).';
+  }
+  if(/\b(kode akses|akses produk|produk digital|pelatihan|video|beli produk)\b/.test(q)){
+    return 'Untuk produk digital selain Pulsa & Token, setelah pembelian berhasil dengan saldo yang cukup, sistem langsung mengirimkan Kode Akses produk yang tersedia ke akun pembeli (dan tetap terekap permanen di riwayat pembeli maupun rekap Admin).';
+  }
+  if(/\b(stockist|omzet|1%)\b/.test(q)){
+    return 'Stockist ditempatkan langsung di bawah Affiliate System (Admin) dan mendapatkan tambahan Komisi Omzet sebesar 1% dari total belanja afiliator di bawah chain-nya.';
+  }
+  if(/\b(toko modern|sistem|system|aturan|keuntungan|cara kerja|mlm|jualan)\b/.test(q)){
+    return 'TOKO MODERN AFFILIATE adalah aplikasi produk digital & layanan harian (Pulsa, Token PLN, Aplikasi, Template, & Pelatihan) dengan pendaftaran GRATIS. Anda tidak wajib jualan—cukup pindah belanja kebutuhan digital minimal 1 item/bulan, bangun sistem afiliasi Anda, dan dapatkan komisi 10% dari transaksi afiliator langsung serta komisi hingga 7 chain.';
+  }
+  return null;
+}
+
 async function ajukanPertanyaanQna(){
   if(!currentUser) return;
   const inp = document.getElementById('qnaQuestionInput');
@@ -5874,17 +5925,44 @@ async function ajukanPertanyaanQna(){
     return;
   }
 
+  const autoAns = matchSystemQnaAnswer(q);
+  if(autoAns){
+    const docRef = await db.collection('qna').add({
+      question: q,
+      normalizedQuestion: normalizeQnaText(q),
+      answer: autoAns,
+      answeredBy: 'system',
+      userId: currentUser.id,
+      userName: currentUser.name,
+      status: 'answered',
+      createdAt: Date.now(),
+      answeredAt: Date.now()
+    });
+    if(inp) inp.value = '';
+    log('✅ Pertanyaan terkait sistem langsung dijawab otomatis oleh sistem (Baku) dan dapat diedit Admin kapan saja.', 'qnaMsg', 'ok');
+    setTimeout(() => {
+      const targetEl = document.getElementById('qnaItem_' + docRef.id);
+      if(targetEl){
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        targetEl.classList.add('highlight');
+        setTimeout(() => targetEl.classList.remove('highlight'), 4000);
+      }
+    }, 250);
+    return;
+  }
+
   await db.collection('qna').add({
     question: q,
     normalizedQuestion: normalizeQnaText(q),
     answer: '',
+    answeredBy: '',
     userId: currentUser.id,
     userName: currentUser.name,
     status: 'pending',
     createdAt: Date.now()
   });
   if(inp) inp.value = '';
-  log('✅ Pertanyaan berhasil dikirim ke Admin. Setelah dijawab akan tampil untuk semua user.', 'qnaMsg', 'ok');
+  log('✅ Pertanyaan di luar sistem berhasil dikirim ke Admin untuk dijawab manual.', 'qnaMsg', 'ok');
 }
 
 function renderUserQnaList(){
@@ -5907,7 +5985,7 @@ function renderUserQnaList(){
       </div>
       <div style="font-weight:800;font-size:13.5px;color:#0f172a;margin-bottom:6px;">❓ ${String(item.question||'').replace(/</g,'&lt;')}</div>
       ${item.status === 'answered'
-        ? `<div style="background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #bbf7d0;font-size:13px;color:#065f46;"><b>🛡️ Jawaban Admin:</b><br>${String(item.answer||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`
+        ? `<div style="background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #bbf7d0;font-size:13px;color:#065f46;"><b>${item.answeredBy==='system' ? '🤖 Jawaban Otomatis Sistem (Aturan Toko Modern)' : '🛡️ Jawaban Admin'}:</b><br>${String(item.answer||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`
         : `<div style="font-size:12px;color:#b45309;">Sedang menunggu jawaban dari Admin...</div>`
       }
     </div>
