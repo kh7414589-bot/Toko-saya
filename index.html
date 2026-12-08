@@ -505,6 +505,7 @@
       <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
+        <button data-tab="tabFasilitasGratis" onclick="switchTab('tabFasilitasGratis')">🎁 Fasilitas Gratis</button>
     </div>
     </div>
 
@@ -680,6 +681,14 @@
       </div>
     </div>
 
+    <div id="tabFasilitasGratis" class="hidden">
+      <div class="card">
+        <h2>🎁 Fasilitas Aplikasi Gratis untuk Afiliator</h2>
+        <p style="font-size:12px;color:#64748b;">Klik tombol di bawah untuk langsung membuka aplikasi atau fasilitas gratis yang disediakan Admin.</p>
+        <div id="userFreeLinksList"><p style="color:#94a3b8;">Memuat fasilitas gratis...</p></div>
+      </div>
+    </div>
+
     <div id="systemNormalNotice"></div>
 
     <div class="marketing-banner">
@@ -735,6 +744,7 @@
       <button data-tab="tabAdminMotivasi" onclick="switchTab('tabAdminMotivasi')">🎬 Video Motivasi</button>
       <button data-tab="tabAdminPengumuman" onclick="switchTab('tabAdminPengumuman')">📢 Pengumuman</button>
       <button data-tab="tabAdminQna" onclick="switchTab('tabAdminQna')">❓ Tanya Jawab</button>
+        <button data-tab="tabAdminFreeLinks" onclick="switchTab('tabAdminFreeLinks')">🎁 Fasilitas Gratis</button>
       <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Stockist & User</button>
       <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
@@ -872,6 +882,22 @@
       <div class="card">
         <h2>Daftar Video Motivasi</h2>
         <div id="adminMotivasiList"></div>
+      </div>
+    </div>
+
+    <div id="tabAdminFreeLinks" class="hidden">
+      <div class="card">
+        <h2>🎁 Tambah Fasilitas Link Aplikasi Gratis (Untuk Semua User)</h2>
+        <label>Judul Aplikasi Gratis</label>
+        <input id="flTitle" placeholder="Contoh: Kalkulator Bisnis Gratis">
+        <label>Link URL Aplikasi</label>
+        <input id="flUrl" placeholder="https://...">
+        <button class="success" style="margin-top:10px;" onclick="tambahFreeLinkAdmin()">➕ Tambah Fasilitas Gratis</button>
+        <div id="flMsg"></div>
+      </div>
+      <div class="card">
+        <h2>Daftar Fasilitas Gratis Aktif</h2>
+        <div id="adminFreeLinksList"></div>
       </div>
     </div>
 
@@ -1301,6 +1327,10 @@ let qnaUnsub = null;
 let userInfoNotifUnsubs = [];
 let userActiveHeartbeatTimer = null;
 let adminUserActivityFilter = 'all';
+let freeLinksList = [];
+let freeLinksUnsub = null;
+const videoMemoryCache = {};
+const loadedVideoUrls = new Set();
 let isCheckoutBusy = false;
 let isPpobBusy = false;
 let isTopupBusy = false;
@@ -1374,8 +1404,8 @@ function switchTab(id){
   document.querySelectorAll('#'+page+' .tabbar button').forEach(b=>b.classList.toggle('active', b.dataset.tab===id));
 
   const tabsMap = {
-    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan','tabQna'],
-    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
+    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis'],
+    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
@@ -1387,6 +1417,8 @@ function switchTab(id){
   if(id==='tabAdminPengumuman'){ renderAdminAnnList(); }
   if(id==='tabAdminQna'){ renderAdminQnaLists(); }
   if(id==='tabQna'){ renderUserQnaList(); }
+  if(id==='tabFasilitasGratis'){ renderUserFreeLinks(); }
+  if(id==='tabAdminFreeLinks'){ renderAdminFreeLinks(); }
   if(id==='tabAdminSaldo'){ loadHistoriTransfer(); loadAdminStats(); loadAdminTopups(); }
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
@@ -1549,7 +1581,7 @@ async function cadangkanSekarang(type = 'manual'){
 }
 
 async function createBackupSnapshot(backupId, type){
-  const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'qna', 'visitors', 'flyers'];
+  const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'qna', 'freeLinks', 'visitors', 'flyers'];
   const counts = {};
   const chunkWrites = [];
 
@@ -1640,7 +1672,7 @@ async function pulihkanBackup(backupId){
       (ch.items || []).forEach(it => byCol[ch.col].push(it));
     });
 
-    const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'qna', 'visitors', 'flyers'];
+    const collections = ['users', 'products', 'orders', 'withdrawals', 'transfers', 'topups', 'ppobProducts', 'ppobOrders', 'announcements', 'motivasi', 'qna', 'freeLinks', 'visitors', 'flyers'];
     for(const col of collections){
       const existing = await db.collection(col).get();
       let batch = db.batch(), cnt = 0;
@@ -2528,6 +2560,7 @@ function routeUser(){
   startAnnouncementsListener();
   startAturanListener();
   startQnaListener();
+  startFreeLinksListener();
   startPpobConfigListener();
   startWaGatewayListener();
   startPpobProductsListener();
@@ -2556,6 +2589,7 @@ function logout(){
   if(userTransferUnsub){ userTransferUnsub(); userTransferUnsub = null; }
   if(userOrderHistoryUnsub){ userOrderHistoryUnsub(); userOrderHistoryUnsub = null; }
   if(qnaUnsub){ qnaUnsub(); qnaUnsub = null; }
+  if(freeLinksUnsub){ freeLinksUnsub(); freeLinksUnsub = null; }
   userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} }); userInfoNotifUnsubs = [];
   if(userActiveHeartbeatTimer){ clearInterval(userActiveHeartbeatTimer); userActiveHeartbeatTimer = null; }
   if(flyersUnsub){ flyersUnsub(); flyersUnsub = null; }
@@ -4963,6 +4997,52 @@ function toEmbedUrl(url){
   return null;
 }
 
+function dataUrlToBlob(dataUrl){
+  const parts = dataUrl.split(',');
+  const mimeMatch = parts[0].match(/:(.*?);/);
+  const mime = mimeMatch ? mimeMatch[1] : 'video/mp4';
+  const binStr = atob(parts[1]);
+  const len = binStr.length;
+  const arr = new Uint8Array(len);
+  for(let i = 0; i < len; i++) arr[i] = binStr.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+function openVideoCacheDB(){
+  return new Promise((resolve, reject) => {
+    if(!window.indexedDB) return resolve(null);
+    const req = indexedDB.open('tokoModernVideoCacheDB', 1);
+    req.onupgradeneeded = () => {
+      const dbObj = req.result;
+      if(!dbObj.objectStoreNames.contains('videos')) dbObj.createObjectStore('videos');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function idbGetVideoBlob(key){
+  try{
+    const idb = await openVideoCacheDB();
+    if(!idb) return null;
+    return await new Promise(resolve => {
+      const tx = idb.transaction('videos', 'readonly');
+      const req = tx.objectStore('videos').get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  }catch(e){ return null; }
+}
+
+async function idbSaveVideoBlob(key, blob){
+  try{
+    const idb = await openVideoCacheDB();
+    if(!idb) return;
+    const tx = idb.transaction('videos', 'readwrite');
+    tx.objectStore('videos').put(blob, key);
+  }catch(e){}
+}
+
 function renderVideoBufferingOverlay(text = 'Sedang buffering video...'){
   return `<div id="videoBufferingOverlay" style="position:absolute;inset:0;background:rgba(15,23,42,0.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:10px;z-index:5;">
     <div class="spinner" style="border-color:rgba(255,255,255,.25);border-top-color:#38bdf8;"></div>
@@ -4970,14 +5050,17 @@ function renderVideoBufferingOverlay(text = 'Sedang buffering video...'){
   </div>`;
 }
 
-function attachVideoBufferingEvents(containerEl){
+function attachVideoBufferingEvents(containerEl, cacheUrlKey){
   if(!containerEl) return;
   const overlay = containerEl.querySelector('#videoBufferingOverlay');
   const vid = containerEl.querySelector('video');
   const ifr = containerEl.querySelector('iframe');
   if(vid && overlay){
     const showBuf = () => { overlay.style.display = 'flex'; };
-    const hideBuf = () => { overlay.style.display = 'none'; };
+    const hideBuf = () => {
+      overlay.style.display = 'none';
+      if(cacheUrlKey) loadedVideoUrls.add(cacheUrlKey);
+    };
     vid.addEventListener('loadstart', showBuf);
     vid.addEventListener('waiting', showBuf);
     vid.addEventListener('stalled', showBuf);
@@ -4986,7 +5069,10 @@ function attachVideoBufferingEvents(containerEl){
     vid.addEventListener('error', hideBuf);
   }
   if(ifr && overlay){
-    ifr.addEventListener('load', () => { overlay.style.display = 'none'; });
+    ifr.addEventListener('load', () => {
+      overlay.style.display = 'none';
+      if(cacheUrlKey) loadedVideoUrls.add(cacheUrlKey);
+    });
   }
 }
 
@@ -4997,12 +5083,13 @@ function openVideoModal(videoSrc, title='🎬 Pemutar Video'){
   if(!modal || !body) return;
   titleEl.textContent = title;
   const embed = toEmbedUrl(videoSrc);
+  const alreadyLoaded = loadedVideoUrls.has(videoSrc);
   if(embed){
-    body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<iframe src="${embed}" style="width:100%;height:340px;border:none;border-radius:10px;background:#000;" allowfullscreen></iframe></div>`;
-    attachVideoBufferingEvents(body);
-  } else if(videoSrc.startsWith('data:video') || /\.(mp4|webm|ogg|mov)(\?|$)/i.test(videoSrc)){
-    body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<video src="${videoSrc}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>`;
-    attachVideoBufferingEvents(body);
+    body.innerHTML = `<div style="position:relative;">${alreadyLoaded ? '' : renderVideoBufferingOverlay('Sedang buffering video...')}<iframe src="${embed}" style="width:100%;height:340px;border:none;border-radius:10px;background:#000;" allowfullscreen></iframe></div>`;
+    if(!alreadyLoaded) attachVideoBufferingEvents(body, videoSrc);
+  } else if(videoSrc.startsWith('data:video') || videoSrc.startsWith('blob:') || /\.(mp4|webm|ogg|mov)(\?|$)/i.test(videoSrc)){
+    body.innerHTML = `<div style="position:relative;">${alreadyLoaded ? '' : renderVideoBufferingOverlay('Sedang buffering video...')}<video src="${videoSrc}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>`;
+    if(!alreadyLoaded) attachVideoBufferingEvents(body, videoSrc);
   } else {
     body.innerHTML = `<p style="margin-bottom:12px;">Buka tautan video promosi:</p><a href="${videoSrc}" target="_blank" rel="noopener" class="payfazz-btn">🎬 Buka Video di Tab Baru</a>`;
   }
@@ -5014,6 +5101,26 @@ async function playDocVideo(col, docId, title, fallbackLink){
   const body = document.getElementById('videoModalBody');
   const titleEl = document.getElementById('videoModalTitle');
   titleEl.textContent = title || '🎬 Pemutar Video';
+  const cacheKey = col + '_' + docId;
+
+  // 1. Cek cache memori (klik kedua langsung muncul tanpa buffering!)
+  if(videoMemoryCache[cacheKey]){
+    body.innerHTML = `<video src="${videoMemoryCache[cacheKey]}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
+    modal.classList.remove('hidden');
+    return;
+  }
+
+  // 2. Cek cache IndexedDB lokal perangkat (tetap cepat meski tutup/buka ulang aplikasi)
+  const cachedBlob = await idbGetVideoBlob(cacheKey);
+  if(cachedBlob){
+    const blobUrl = URL.createObjectURL(cachedBlob);
+    videoMemoryCache[cacheKey] = blobUrl;
+    body.innerHTML = `<video src="${blobUrl}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
+    modal.classList.remove('hidden');
+    return;
+  }
+
+  // 3. Jika belum pernah diputar, tampilkan buffering saat mengunduh chunk pertama kali
   body.innerHTML = `<div style="padding:40px 20px;display:flex;flex-direction:column;align-items:center;gap:12px;">
     <div class="spinner" style="border-color:rgba(255,255,255,.25);border-top-color:#38bdf8;"></div>
     <div style="font-size:13px;color:#e2e8f0;font-weight:600;">Sedang buffering video...</div>
@@ -5024,8 +5131,12 @@ async function playDocVideo(col, docId, title, fallbackLink){
     if(!chunksSnap.empty){
       const sorted = chunksSnap.docs.map(d => d.data()).sort((a,b) => a.index - b.index);
       const fullDataUrl = sorted.map(x => x.data).join('');
-      body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<video src="${fullDataUrl}" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>`;
-      attachVideoBufferingEvents(body);
+      const blob = dataUrlToBlob(fullDataUrl);
+      const blobUrl = URL.createObjectURL(blob);
+      videoMemoryCache[cacheKey] = blobUrl;
+      idbSaveVideoBlob(cacheKey, blob);
+      body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<video src="${blobUrl}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>`;
+      attachVideoBufferingEvents(body, blobUrl);
       return;
     }
   }catch(e){ console.warn('playDocVideo chunk err', e); }
@@ -6194,6 +6305,7 @@ function startUserInfoNotifications(){
   watchAdded('motivasi', () => '🎬 Video Motivasi Baru!', d => d.title || 'Tonton video motivasi terbaru di dashboard.', 'ppob');
   watchAdded('products', () => '🛍️ Produk Baru Ditambahkan!', d => `${d.name || 'Produk Baru'} (${rupiah(d.price||0)})`, 'order');
   watchAdded('flyers', () => '🖼️ Flyer Promosi Baru!', d => d.title || 'Cek flyer promosi terbaru di dashboard.', 'topup');
+  watchAdded('freeLinks', () => '🎁 Fasilitas Aplikasi Gratis Baru!', d => d.title || 'Buka menu Fasilitas Gratis sekarang.', 'order');
 
   let qnaNotifInit = false;
   const qnaStatusMap = {};
@@ -6333,6 +6445,90 @@ function renderContactBookList(){
 }
 
 /* ============================================================
+   FASILITAS LINK APLIKASI GRATIS (ADMIN -> USER & STOCKIST)
+   ============================================================ */
+function startFreeLinksListener(){
+  if(freeLinksUnsub) freeLinksUnsub();
+  freeLinksUnsub = db.collection('freeLinks').onSnapshot(snap => {
+    freeLinksList = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+    renderUserFreeLinks();
+    renderAdminFreeLinks();
+  }, err => console.warn('freeLinks error', err));
+}
+
+function normalizeUrl(url){
+  const u = String(url || '').trim();
+  if(!u) return '';
+  return /^https?:\/\//i.test(u) ? u : ('https://' + u);
+}
+
+function renderUserFreeLinks(){
+  const el = document.getElementById('userFreeLinksList');
+  if(!el) return;
+  if(freeLinksList.length === 0){
+    el.innerHTML = '<p style="color:#94a3b8;">Belum ada fasilitas link gratis dari Admin.</p>';
+    return;
+  }
+  el.innerHTML = '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;">' +
+    freeLinksList.map(item => `
+      <div style="border:1.5px solid #38bdf8;border-radius:12px;padding:14px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+        <div>
+          <span class="badge approved" style="margin-bottom:6px;display:inline-block;">🎁 FASILITAS GRATIS</span>
+          <div style="font-size:15px;font-weight:800;color:#fbbf24;">${String(item.title||'Aplikasi Gratis').replace(/</g,'&lt;')}</div>
+        </div>
+        <a href="${normalizeUrl(item.url)}" target="_blank" rel="noopener" style="display:block;text-align:center;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:10px 12px;border-radius:8px;text-decoration:none;font-weight:800;font-size:13px;">🚀 Buka Aplikasi Gratis</a>
+      </div>
+    `).join('') + '</div>';
+}
+
+function renderAdminFreeLinks(){
+  const el = document.getElementById('adminFreeLinksList');
+  if(!el) return;
+  if(freeLinksList.length === 0){
+    el.innerHTML = '<p style="color:#94a3b8;">Belum ada fasilitas gratis ditambahkan.</p>';
+    return;
+  }
+  el.innerHTML = freeLinksList.map(item => `
+    <div style="border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div>
+        <b style="font-size:14px;">🎁 ${String(item.title||'').replace(/</g,'&lt;')}</b>
+        <div style="font-size:12px;color:#0284c7;word-break:break-all;">${String(item.url||'').replace(/</g,'&lt;')}</div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="warn small" onclick="editFreeLinkAdmin('${item.id}')">✏️ Edit</button>
+        <button class="danger small" onclick="hapusFreeLinkAdmin('${item.id}')">🗑️ Hapus</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function tambahFreeLinkAdmin(){
+  const title = (document.getElementById('flTitle')?.value || '').trim();
+  const url = (document.getElementById('flUrl')?.value || '').trim();
+  if(!title || !url) return log('Judul aplikasi dan Link URL wajib diisi.', 'flMsg');
+  await db.collection('freeLinks').add({ title, url: normalizeUrl(url), createdAt: Date.now() });
+  document.getElementById('flTitle').value = '';
+  document.getElementById('flUrl').value = '';
+  log('✅ Fasilitas link gratis berhasil ditambahkan dan langsung tampil di menu User.', 'flMsg', 'ok');
+}
+
+async function editFreeLinkAdmin(id){
+  const item = freeLinksList.find(x => x.id === id);
+  if(!item) return;
+  const newTitle = prompt('Edit Judul Aplikasi Gratis:', item.title || '');
+  if(newTitle === null) return;
+  const newUrl = prompt('Edit Link URL:', item.url || '');
+  if(newUrl === null) return;
+  if(!newTitle.trim() || !newUrl.trim()) return alert('Judul dan Link URL tidak boleh kosong.');
+  await db.collection('freeLinks').doc(id).update({ title: newTitle.trim(), url: normalizeUrl(newUrl.trim()) });
+}
+
+async function hapusFreeLinkAdmin(id){
+  if(!confirm('Hapus fasilitas gratis ini?')) return;
+  await db.collection('freeLinks').doc(id).delete();
+}
+
+/* ============================================================
    EXPOSE FUNCTIONS
    ============================================================ */
 window.pilihRole = pilihRole;
@@ -6413,6 +6609,9 @@ window.jawabQnaAdmin = jawabQnaAdmin;
 window.editQnaAdmin = editQnaAdmin;
 window.hapusQnaAdmin = hapusQnaAdmin;
 window.setAdminActivityFilter = setAdminActivityFilter;
+window.tambahFreeLinkAdmin = tambahFreeLinkAdmin;
+window.editFreeLinkAdmin = editFreeLinkAdmin;
+window.hapusFreeLinkAdmin = hapusFreeLinkAdmin;
 window.pickContactForInput = pickContactForInput;
 window.openContactBookModal = openContactBookModal;
 window.closeContactBookModal = closeContactBookModal;
