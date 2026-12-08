@@ -1299,6 +1299,8 @@ let userOrderHistoryUnsub = null;
 let qnaList = [];
 let qnaUnsub = null;
 let userInfoNotifUnsubs = [];
+let userActiveHeartbeatTimer = null;
+let adminUserActivityFilter = 'all';
 let isCheckoutBusy = false;
 let isPpobBusy = false;
 let isTopupBusy = false;
@@ -2531,7 +2533,7 @@ function routeUser(){
   startPpobProductsListener();
   startMaintenanceListener();
   if(currentUser.role === 'admin'){ show('pageAdmin', true); loadAdmin(); }
-  else { show('pageUser', true); startUserSelfListener(); loadUser(); }
+  else { show('pageUser', true); trackUserLoginActivity(); startUserSelfListener(); loadUser(); }
 }
 function logout(){
   if(adminSaldoUnsub){ adminSaldoUnsub(); adminSaldoUnsub = null; }
@@ -2555,6 +2557,7 @@ function logout(){
   if(userOrderHistoryUnsub){ userOrderHistoryUnsub(); userOrderHistoryUnsub = null; }
   if(qnaUnsub){ qnaUnsub(); qnaUnsub = null; }
   userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} }); userInfoNotifUnsubs = [];
+  if(userActiveHeartbeatTimer){ clearInterval(userActiveHeartbeatTimer); userActiveHeartbeatTimer = null; }
   if(flyersUnsub){ flyersUnsub(); flyersUnsub = null; }
   if(userSelfUnsub){ userSelfUnsub(); userSelfUnsub = null; }
   localStorage.removeItem('session');
@@ -3531,7 +3534,13 @@ async function daftarkanUser(){
     saldoUtama:0, komisiAfiliasi:0, komisiReferral:0, komisiOmzet:0, omzetDitarik:0,
     totalItemsBought: 0, createdAt: Date.now()
   });
-  log(`✅ User <b>${name}</b> didaftarkan secara GRATIS (dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung).<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
+  await db.collection('announcements').add({
+    text: `🎉 SELAMAT! ${currentUser.name} baru saja mendaftarkan ${name} bergabung di TOKO MODERN AFFILIATE!`,
+    active: true,
+    autoType: 'recruitment',
+    createdAt: Date.now()
+  });
+    log(`✅ User <b>${name}</b> didaftarkan secara GRATIS (dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung).<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
   document.getElementById('regName').value=''; document.getElementById('regPhone').value='';
   await loadJaringan();
 }
@@ -4040,9 +4049,68 @@ function renderAdminTree(){
   el.innerHTML = renderChainTableHTML(rows, true, 'adminChainSearch');
 }
 
+function trackUserLoginActivity(){
+  if(!currentUser || currentUser.role === 'admin' || !currentUser.id) return;
+  const now = Date.now();
+  const sessKey = 'loginTracked_' + currentUser.id;
+  const upd = { lastActiveAt: now };
+  if(!sessionStorage.getItem(sessKey)){
+    sessionStorage.setItem(sessKey, '1');
+    upd.lastLoginAt = now;
+    upd.loginCount = firebase.firestore.FieldValue.increment(1);
+  }
+  db.collection('users').doc(currentUser.id).update(upd).catch(()=>{});
+  if(userActiveHeartbeatTimer) clearInterval(userActiveHeartbeatTimer);
+  userActiveHeartbeatTimer = setInterval(() => {
+    if(currentUser && currentUser.role !== 'admin' && currentUser.id){
+      db.collection('users').doc(currentUser.id).update({ lastActiveAt: Date.now() }).catch(()=>{});
+    }
+  }, 120000);
+}
+
+function getUserActivityStatus(u){
+  const loginCount = u.loginCount || 0;
+  const lastTs = u.lastActiveAt || u.lastLoginAt || 0;
+  if(!lastTs){
+    return { code: 'inactive', label: '🔴 Tidak Aktif', detail: 'Belum pernah login', badgeClass: 'blocked', lastText: '-' };
+  }
+  const daysAgo = Math.floor((Date.now() - lastTs) / 86400000);
+  const lastText = new Date(lastTs).toLocaleString('id-ID');
+  if(daysAgo <= 3 || (daysAgo <= 7 && loginCount >= 3)){
+    return { code: 'active', label: '🟢 Aktif (Sering Login)', detail: `${loginCount}x login`, badgeClass: 'approved', lastText };
+  }
+  if(daysAgo <= 14){
+    return { code: 'rare', label: '🟡 Jarang Login', detail: `${loginCount}x login (${daysAgo} hr lalu)`, badgeClass: 'pending', lastText };
+  }
+  return { code: 'inactive', label: '🔴 Tidak Aktif', detail: `${loginCount}x login (${daysAgo} hr lalu)`, badgeClass: 'blocked', lastText };
+}
+
+function setAdminActivityFilter(f){
+  adminUserActivityFilter = f;
+  renderAdminTable();
+}
+
 function renderAdminTable(){
-  let html = '<table><tr><th>Nama</th><th>No HP</th><th>Peran</th><th>Saldo</th><th>Komisi</th><th>Belanja Bln</th><th>Kode</th><th>Parent</th><th>Pendaftar</th><th>Status</th><th>Aksi</th></tr>';
-  userList.forEach(u=>{
+  let cntActive = 0, cntRare = 0, cntInactive = 0;
+  userList.forEach(u => {
+    const act = getUserActivityStatus(u);
+    if(act.code === 'active') cntActive++;
+    else if(act.code === 'rare') cntRare++;
+    else cntInactive++;
+  });
+  const filteredUsers = adminUserActivityFilter === 'all'
+    ? userList
+    : userList.filter(u => getUserActivityStatus(u).code === adminUserActivityFilter);
+
+  let html = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
+    <button class="small ${adminUserActivityFilter==='all'?'':'warn'}" style="${adminUserActivityFilter==='all'?'background:#0ea5e9;color:#fff;':''}" onclick="setAdminActivityFilter('all')">Semua (${userList.length})</button>
+    <button class="small ${adminUserActivityFilter==='active'?'success':''}" style="${adminUserActivityFilter!=='active'?'background:#e2e8f0;color:#0f172a;':''}" onclick="setAdminActivityFilter('active')">🟢 Aktif (${cntActive})</button>
+    <button class="small ${adminUserActivityFilter==='rare'?'warn':''}" style="${adminUserActivityFilter!=='rare'?'background:#e2e8f0;color:#0f172a;':''}" onclick="setAdminActivityFilter('rare')">🟡 Jarang Login (${cntRare})</button>
+    <button class="small ${adminUserActivityFilter==='inactive'?'danger':''}" style="${adminUserActivityFilter!=='inactive'?'background:#e2e8f0;color:#0f172a;':''}" onclick="setAdminActivityFilter('inactive')">🔴 Tidak Aktif (${cntInactive})</button>
+  </div>`;
+  html += '<table><tr><th>Nama</th><th>No HP</th><th>Peran</th><th>Keaktifan</th><th>Login & Terakhir Aktif</th><th>Saldo</th><th>Komisi</th><th>Belanja Bln</th><th>Kode</th><th>Parent</th><th>Pendaftar</th><th>Status</th><th>Aksi</th></tr>';
+  filteredUsers.forEach(u=>{
+    const act = getUserActivityStatus(u);
     const totalKomisi = getTotalKomisiUser(u);
     const st = getMonthlyShoppingStatus(u);
     let parentName = ADMIN_NAME;
@@ -4057,6 +4125,8 @@ function renderAdminTable(){
       <td>${u.name}</td>
       <td>${u.phone}</td>
       <td><span class="badge ${u.role}">${u.role}</span></td>
+      <td><span class="badge ${act.badgeClass}">${act.label}</span></td>
+      <td><b>${act.detail}</b><br><small style="color:#64748b;">${act.lastText}</small></td>
       <td>${rupiah(u.saldoUtama)}</td>
       <td>${rupiah(totalKomisi)}</td>
       <td>${st.eligible ? `<span class="badge approved">${st.bought}/${st.required}</span>` : `<span class="badge pending">Kurang ${st.shortfall} (${st.bought}/${st.required})</span>`}</td>
@@ -6342,6 +6412,7 @@ window.ajukanPertanyaanQna = ajukanPertanyaanQna;
 window.jawabQnaAdmin = jawabQnaAdmin;
 window.editQnaAdmin = editQnaAdmin;
 window.hapusQnaAdmin = hapusQnaAdmin;
+window.setAdminActivityFilter = setAdminActivityFilter;
 window.pickContactForInput = pickContactForInput;
 window.openContactBookModal = openContactBookModal;
 window.closeContactBookModal = closeContactBookModal;
