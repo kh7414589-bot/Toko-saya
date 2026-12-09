@@ -6747,10 +6747,58 @@ function formatWaLink(wa){
   return 'https://wa.me/' + num;
 }
 
-function shareFreePromo(id){
+async function copyImageToClipboardPng(dataUri){
+  if(!navigator.clipboard || !window.ClipboardItem) return false;
+  try{
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUri; });
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    c.getContext('2d').drawImage(img, 0, 0);
+    const pngBlob = await new Promise(res => c.toBlob(res, 'image/png'));
+    if(!pngBlob) return false;
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+    return true;
+  }catch(e){ return false; }
+}
+
+async function hubungiWaFreeLink(id){
   const item = freeLinksList.find(x => x.id === id);
   if(!item) return;
-  const lines = ['🎁 *' + (item.title || 'PROMO FASILITAS GRATIS') + '*'];
+  const waHref = formatWaLink(item.whatsapp);
+  if(!waHref) return;
+  const imgs = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : []);
+  const msgLines = [
+    'Halo, saya mendapatkan informasi jualan ini dari *TOKO MODERN* (Kode: *TOKO MODERN*).',
+    '',
+    '🛍️ *' + (item.title || 'Produk Promosi') + '*'
+  ];
+  if(item.price) msgLines.push('💰 Harga: ' + item.price);
+  if(item.address) msgLines.push('📍 Alamat: ' + item.address);
+  if(imgs.length) msgLines.push('🖼️ Foto jualan terlampir.');
+  msgLines.push('', 'Mohon info lebih lanjut ya. Terima kasih!');
+  const waText = msgLines.join('\n');
+
+  if(imgs.length){
+    try{
+      const a = document.createElement('a');
+      a.href = imgs[0];
+      const safeName = (item.title || 'produk-toko-modern').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      a.download = safeName + '.jpg';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }catch(e){}
+    await copyImageToClipboardPng(imgs[0]);
+  }
+  window.open(waHref + '?text=' + encodeURIComponent(waText), '_blank');
+}
+
+async function shareFreePromo(id){
+  const item = freeLinksList.find(x => x.id === id);
+  if(!item) return;
+  const imgs = Array.isArray(item.images) ? item.images : (item.image ? [item.image] : []);
+  const lines = ['🎁 *' + (item.title || 'PROMO FASILITAS GRATIS') + '*', '🏷️ Sumber: *TOKO MODERN*'];
   if(item.price) lines.push('💰 Harga: ' + item.price);
   if(item.address) lines.push('📍 Alamat: ' + item.address);
   if(item.description) lines.push('\n' + item.description);
@@ -6758,6 +6806,17 @@ function shareFreePromo(id){
   if(item.videoLink) lines.push('🎬 Video: ' + normalizeUrl(item.videoLink));
   if(item.url) lines.push('🔗 Link: ' + normalizeUrl(item.url));
   const text = lines.join('\n');
+  if(imgs.length && navigator.share){
+    try{
+      const file = await dataUriToFile(imgs[0], 'promo-toko-modern.jpg');
+      if(navigator.canShare && navigator.canShare({ files: [file] })){
+        await navigator.share({ title: item.title || 'Fasilitas Gratis Toko Modern', text, files: [file] });
+        return;
+      }
+    }catch(err){
+      if(err && err.name === 'AbortError') return;
+    }
+  }
   if(navigator.share){
     navigator.share({ title: item.title || 'Fasilitas Gratis Toko Modern', text }).catch(()=>{});
   }else{
@@ -6800,7 +6859,7 @@ function renderUserFreeLinks(){
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${webUrl ? `<a href="${webUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:800;font-size:13px;">🚀 Buka Link / Aplikasi</a>` : ''}
           ${vidUrl ? `<button type="button" class="small" style="width:100%;background:#7c3aed;color:#fff;padding:9px 12px;font-weight:700;" onclick="openVideoModal('${vidUrl.replace(/'/g,"\\'")}','${String(item.title||'Video Promosi').replace(/'/g,"\\'")}')">🎬 Tonton Video</button>` : ''}
-          ${waHref ? `<a href="${waHref}" target="_blank" rel="noopener" style="display:block;text-align:center;background:#16a34a;color:#fff;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:800;font-size:13px;">💬 Hubungi WhatsApp</a>` : ''}
+          ${waHref ? `<button type="button" class="small" style="width:100%;background:#16a34a;color:#fff;padding:9px 12px;font-weight:800;font-size:13px;" onclick="hubungiWaFreeLink('${item.id}')">💬 Hubungi WhatsApp (Kode: TOKO MODERN)</button>` : ''}
           <button type="button" class="small" style="width:100%;background:#0284c7;color:#fff;padding:8px 12px;font-weight:700;" onclick="shareFreePromo('${item.id}')">📤 Bagikan Promosi</button>
         </div>
       </div>`;
@@ -7014,6 +7073,7 @@ window.handleFreeLinkFiles = handleFreeLinkFiles;
 window.removeFreeLinkPreviewImage = removeFreeLinkPreviewImage;
 window.openFreeLinkLightbox = openFreeLinkLightbox;
 window.shareFreePromo = shareFreePromo;
+window.hubungiWaFreeLink = hubungiWaFreeLink;
 window.batalEditFreeLinkAdmin = batalEditFreeLinkAdmin;
 window.toggleProductCard = toggleProductCard;
 window.openEditUserModal = openEditUserModal;
