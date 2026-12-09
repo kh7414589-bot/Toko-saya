@@ -907,6 +907,12 @@
         </div>
         <label>Link Video Promosi (opsional)</label>
         <input id="flVideoUrl" placeholder="https://youtube.com/... atau link video lainnya (opsional)">
+        <label>Atau Upload Video dari Galeri (Tanpa Batasan Kuota, opsional)</label>
+        <div class="flex" style="gap:6px;align-items:center;flex-wrap:wrap;">
+          <input id="flVideoFile" type="file" accept="video/*" onchange="handleFreeLinkVideoFile(this)" style="flex:1;margin-bottom:0;">
+          <button type="button" id="flClearVideoBtn" class="danger small hidden" onclick="hapusVideoFreeLinkEdit()">🗑️ Hapus Video</button>
+        </div>
+        <div id="flVideoProgress" style="font-size:12px;color:#0284c7;margin-top:4px;"></div>
         <label>Link Website / Link Lainnya (opsional)</label>
         <input id="flUrl" placeholder="https://... (opsional)">
         <label>Deskripsi Promosi (opsional)</label>
@@ -1352,6 +1358,7 @@ let adminUserActivityFilter = 'all';
 let freeLinksList = [];
 let freeLinksUnsub = null;
 let flImagesData = [];
+let flVideoFileObj = null;
 let editingFreeLinkId = null;
 const foldedProductIds = new Set();
 const videoMemoryCache = {};
@@ -6683,6 +6690,29 @@ function normalizeUrl(url){
   return /^https?:\/\//i.test(u) ? u : ('https://' + u);
 }
 
+function handleFreeLinkVideoFile(input){
+  flVideoFileObj = (input && input.files && input.files[0]) ? input.files[0] : null;
+  const prog = document.getElementById('flVideoProgress');
+  if(prog) prog.textContent = flVideoFileObj ? ('🎬 Video siap diupload: ' + flVideoFileObj.name + ' (' + Math.round(flVideoFileObj.size/1024/1024*10)/10 + ' MB)') : '';
+}
+
+async function hapusVideoFreeLinkEdit(){
+  flVideoFileObj = null;
+  const fEl = document.getElementById('flVideoFile');
+  if(fEl) fEl.value = '';
+  const prog = document.getElementById('flVideoProgress');
+  if(editingFreeLinkId){
+    if(!confirm('Hapus video upload dari promosi ini?')) return;
+    const docRef = db.collection('freeLinks').doc(editingFreeLinkId);
+    const oldChunks = await docRef.collection('videoChunks').get();
+    for(const c of oldChunks.docs) await c.ref.delete();
+    await docRef.update({ hasVideoChunks: false, videoChunkCount: 0 });
+    const btn = document.getElementById('flClearVideoBtn');
+    if(btn) btn.classList.add('hidden');
+  }
+  if(prog) prog.textContent = '🗑️ Video dihapus.';
+}
+
 function compressFreeLinkImage(file){
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -6858,7 +6888,7 @@ function renderUserFreeLinks(){
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${webUrl ? `<a href="${webUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:800;font-size:13px;">🚀 Buka Link / Aplikasi</a>` : ''}
-          ${vidUrl ? `<button type="button" class="small" style="width:100%;background:#7c3aed;color:#fff;padding:9px 12px;font-weight:700;" onclick="openVideoModal('${vidUrl.replace(/'/g,"\\'")}','${String(item.title||'Video Promosi').replace(/'/g,"\\'")}')">🎬 Tonton Video</button>` : ''}
+          ${(item.hasVideoChunks || vidUrl) ? `<button type="button" class="small" style="width:100%;background:#7c3aed;color:#fff;padding:9px 12px;font-weight:700;" onclick="playDocVideo('freeLinks','${item.id}','${String(item.title||'Video Promosi').replace(/'/g,"\\'")}','${vidUrl.replace(/'/g,"\\'")}')">🎬 Tonton Video</button>` : ''}
           ${waHref ? `<button type="button" class="small" style="width:100%;background:#16a34a;color:#fff;padding:9px 12px;font-weight:800;font-size:13px;" onclick="hubungiWaFreeLink('${item.id}')">💬 Hubungi WhatsApp (Kode: TOKO MODERN)</button>` : ''}
           <button type="button" class="small" style="width:100%;background:#0284c7;color:#fff;padding:8px 12px;font-weight:700;" onclick="shareFreePromo('${item.id}')">📤 Bagikan Promosi</button>
         </div>
@@ -6884,6 +6914,7 @@ function renderAdminFreeLinks(){
           ${item.price ? `<div style="font-size:12px;color:#059669;font-weight:700;">💰 ${String(item.price).replace(/</g,'&lt;')}</div>` : ''}
           ${item.address ? `<div style="font-size:12px;color:#475569;">📍 ${String(item.address).replace(/</g,'&lt;')}</div>` : ''}
           ${item.whatsapp ? `<div style="font-size:12px;color:#16a34a;">📱 WA: ${String(item.whatsapp).replace(/</g,'&lt;')}</div>` : ''}
+          ${item.hasVideoChunks ? `<div style="font-size:11px;color:#0284c7;font-weight:700;">🎬 Video Upload Galeri (${item.videoChunkCount || 0} bagian)</div>` : ''}
           ${item.videoLink ? `<div style="font-size:11px;color:#7c3aed;word-break:break-all;">🎬 ${String(item.videoLink).replace(/</g,'&lt;')}</div>` : ''}
           ${item.url ? `<div style="font-size:11px;color:#0284c7;word-break:break-all;">🔗 ${String(item.url).replace(/</g,'&lt;')}</div>` : ''}
           ${imgs.length ? `<div style="font-size:11px;color:#64748b;">🖼️ ${imgs.length} foto</div>` : ''}
@@ -6900,9 +6931,14 @@ function renderAdminFreeLinks(){
 function resetFreeLinkForm(){
   editingFreeLinkId = null;
   flImagesData = [];
-  ['flTitle','flPrice','flAddress','flWa','flVideoUrl','flUrl','flDesc'].forEach(id => {
+  flVideoFileObj = null;
+  ['flTitle','flPrice','flAddress','flWa','flVideoUrl','flUrl','flDesc','flVideoFile'].forEach(id => {
     const el = document.getElementById(id); if(el) el.value = '';
   });
+  const prog = document.getElementById('flVideoProgress');
+  if(prog) prog.textContent = '';
+  const clearVidBtn = document.getElementById('flClearVideoBtn');
+  if(clearVidBtn) clearVidBtn.classList.add('hidden');
   renderFreeLinkPreviewGrid();
   const h = document.getElementById('flFormHeading');
   if(h) h.innerHTML = '🎁 Tambah Fasilitas Gratis &amp; Promosi Marketing';
@@ -6940,17 +6976,21 @@ async function tambahFreeLinkAdmin(){
   };
 
   try{
+    let targetId = editingFreeLinkId;
     if(editingFreeLinkId){
       payload.updatedAt = Date.now();
       await db.collection('freeLinks').doc(editingFreeLinkId).update(payload);
-      resetFreeLinkForm();
-      log('✅ Perubahan fasilitas promosi berhasil disimpan!', 'flMsg', 'ok');
     }else{
       payload.createdAt = Date.now();
-      await db.collection('freeLinks').add(payload);
-      resetFreeLinkForm();
-      log('✅ Fasilitas promosi gratis berhasil ditambahkan dan langsung tampil di menu User.', 'flMsg', 'ok');
+      const ref = await db.collection('freeLinks').add(payload);
+      targetId = ref.id;
     }
+    if(flVideoFileObj && targetId){
+      await uploadVideoChunksToDoc('freeLinks', targetId, flVideoFileObj, 'flVideoProgress');
+    }
+    const wasEdit = !!editingFreeLinkId;
+    resetFreeLinkForm();
+    log(wasEdit ? '✅ Perubahan fasilitas promosi berhasil disimpan!' : '✅ Fasilitas promosi gratis berhasil ditambahkan dan langsung tampil di menu User.', 'flMsg', 'ok');
   }catch(e){
     log('❌ Gagal menyimpan: ' + e.message, 'flMsg');
   }
@@ -6960,6 +7000,9 @@ function editFreeLinkAdmin(id){
   const item = freeLinksList.find(x => x.id === id);
   if(!item) return;
   editingFreeLinkId = id;
+  flVideoFileObj = null;
+  const fEl = document.getElementById('flVideoFile');
+  if(fEl) fEl.value = '';
   document.getElementById('flTitle').value = item.title || '';
   document.getElementById('flPrice').value = item.price || '';
   document.getElementById('flAddress').value = item.address || '';
@@ -6969,6 +7012,10 @@ function editFreeLinkAdmin(id){
   document.getElementById('flDesc').value = item.description || '';
   flImagesData = Array.isArray(item.images) ? [...item.images] : (item.image ? [item.image] : []);
   renderFreeLinkPreviewGrid();
+  const prog = document.getElementById('flVideoProgress');
+  if(prog) prog.textContent = item.hasVideoChunks ? `✅ Tersimpan video galeri (${item.videoChunkCount || 0} bagian). Pilih file baru untuk mengganti.` : '';
+  const clearVidBtn = document.getElementById('flClearVideoBtn');
+  if(clearVidBtn) clearVidBtn.classList.toggle('hidden', !item.hasVideoChunks);
   const h = document.getElementById('flFormHeading');
   if(h) h.textContent = '✏️ Edit Fasilitas Gratis & Promosi Marketing';
   const btn = document.getElementById('flSubmitBtn');
@@ -6980,6 +7027,10 @@ function editFreeLinkAdmin(id){
 
 async function hapusFreeLinkAdmin(id){
   if(!confirm('Hapus fasilitas gratis ini?')) return;
+  try{
+    const chunks = await db.collection('freeLinks').doc(id).collection('videoChunks').get();
+    for(const c of chunks.docs) await c.ref.delete();
+  }catch(e){}
   await db.collection('freeLinks').doc(id).delete();
 }
 
@@ -7074,6 +7125,8 @@ window.removeFreeLinkPreviewImage = removeFreeLinkPreviewImage;
 window.openFreeLinkLightbox = openFreeLinkLightbox;
 window.shareFreePromo = shareFreePromo;
 window.hubungiWaFreeLink = hubungiWaFreeLink;
+window.handleFreeLinkVideoFile = handleFreeLinkVideoFile;
+window.hapusVideoFreeLinkEdit = hapusVideoFreeLinkEdit;
 window.batalEditFreeLinkAdmin = batalEditFreeLinkAdmin;
 window.toggleProductCard = toggleProductCard;
 window.openEditUserModal = openEditUserModal;
