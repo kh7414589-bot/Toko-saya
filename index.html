@@ -3482,7 +3482,7 @@ function renderChainTableHTML(rows, isAdminView, searchInputId){
         <td>${r.uplineName}</td>
         <td>${r.slots}/5</td>
         <td>${u.blocked ? '<span class="badge blocked">BLOCKED</span>' : '<span class="badge approved">AKTIF</span>'}</td>
-        ${isAdminView ? `<td><button class="danger tiny" onclick="hapusUser('${u.id}')">Hapus</button></td>` : ''}
+        ${isAdminView ? `<td><button class="warn tiny" onclick="openEditUserModal('${u.id}')">✏️ Edit</button> <button class="danger tiny" onclick="hapusUser('${u.id}')">Hapus</button></td>` : ''}
       </tr>`;
     });
   }
@@ -4695,6 +4695,41 @@ async function hapusProduk(id){
   if(!confirm('Hapus produk ini?')) return;
   await db.collection('products').doc(id).delete();
   await loadProduk();
+}
+
+function openEditUserModal(uid){
+  const u = userList.find(x => x.id === uid);
+  if(!u) return;
+  document.getElementById('editUsrId').value = u.id;
+  document.getElementById('editUsrName').value = u.name || '';
+  document.getElementById('editUsrPhone').value = u.phone || '';
+  document.getElementById('editUsrResetDev').checked = false;
+  document.getElementById('editUsrMsg').innerHTML = '';
+  document.getElementById('editUserModal').classList.remove('hidden');
+}
+
+function closeEditUserModal(){
+  document.getElementById('editUserModal').classList.add('hidden');
+}
+
+async function simpanEditUserAdmin(){
+  const uid = document.getElementById('editUsrId').value;
+  const name = (document.getElementById('editUsrName').value || '').trim();
+  const phone = (document.getElementById('editUsrPhone').value || '').trim();
+  const resetDev = document.getElementById('editUsrResetDev').checked;
+  if(!name || !phone) return log('Nama dan No HP wajib diisi.', 'editUsrMsg');
+  const existing = userList.find(x => x.id === uid);
+  if(existing && normalizePhone(phone) !== normalizePhone(existing.phone)){
+    if(await isPhoneAlreadyRegistered(phone)){
+      return log('❌ Nomor HP tersebut sudah digunakan oleh akun lain!', 'editUsrMsg');
+    }
+  }
+  const upd = { name, phone };
+  if(resetDev) upd.deviceId = '';
+  await db.collection('users').doc(uid).update(upd);
+  log('✅ Data berhasil diperbarui!', 'editUsrMsg', 'ok');
+  await loadAdmin();
+  setTimeout(closeEditUserModal, 500);
 }
 
 async function adminTambahUser(){
@@ -6275,6 +6310,39 @@ async function jawabQnaAdmin(id){
   });
 }
 
+let dailyPromoAudioPending = false;
+
+function checkDailyProductPromoNotification(){
+  if(!currentUser || currentUser.role === 'admin') return;
+  if(!produkList || produkList.length === 0) return;
+  const todayKey = getLocalDateStr();
+  const lastPromoDate = localStorage.getItem('dailyProductPromoDate') || '';
+  if(lastPromoDate === todayKey) return;
+
+  const activeProds = produkList.filter(p => !p.status || p.status === 'active');
+  if(activeProds.length === 0) return;
+
+  const now = new Date();
+  const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+  const prod = activeProds[dayOfYear % activeProds.length];
+  localStorage.setItem('dailyProductPromoDate', todayKey);
+
+  const descShort = prod.description ? String(prod.description).replace(/\r?\n+/g, ' ').slice(0, 90) : 'Cek produk digital unggulan di Toko Modern Affiliate hari ini!';
+  triggerTxAlert('order', `🛍️ Info Produk Pilihan Hari Ini: ${prod.name}`, `${rupiah(prod.price || 0)} — ${descShort}`, true);
+  dailyPromoAudioPending = true;
+}
+
+document.addEventListener('pointerdown', () => {
+  if(dailyPromoAudioPending && currentUser && currentUser.role !== 'admin'){
+    dailyPromoAudioPending = false;
+    playTxNotificationSound('order', true);
+  }
+}, { passive: true });
+
+setInterval(() => {
+  if(currentUser && currentUser.role !== 'admin') checkDailyProductPromoNotification();
+}, 60000);
+
 function startUserInfoNotifications(){
   userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} });
   userInfoNotifUnsubs = [];
@@ -6303,9 +6371,43 @@ function startUserInfoNotifications(){
 
   watchAdded('announcements', () => '📢 Pengumuman Baru dari Admin!', d => d.text || 'Cek pengumuman terbaru.', 'topup');
   watchAdded('motivasi', () => '🎬 Video Motivasi Baru!', d => d.title || 'Tonton video motivasi terbaru di dashboard.', 'ppob');
-  watchAdded('products', () => '🛍️ Produk Baru Ditambahkan!', d => `${d.name || 'Produk Baru'} (${rupiah(d.price||0)})`, 'order');
   watchAdded('flyers', () => '🖼️ Flyer Promosi Baru!', d => d.title || 'Cek flyer promosi terbaru di dashboard.', 'topup');
   watchAdded('freeLinks', () => '🎁 Fasilitas Aplikasi Gratis Baru!', d => d.title || 'Buka menu Fasilitas Gratis sekarang.', 'order');
+
+  // Watcher khusus Produk Baru (mendeteksi baik saat online live maupun produk baru yang ditambahkan saat user offline)
+  let prodNotifInit = false;
+  const seenProdIds = new Set();
+  const storedSeen = (() => {
+    try{ return JSON.parse(localStorage.getItem('tokoModernSeenProdIds') || 'null'); }
+    catch(e){ return null; }
+  })();
+  const prodInfoUnsub = db.collection('products').onSnapshot(snap => {
+    const allIds = snap.docs.map(d => d.id);
+    if(!prodNotifInit){
+      if(Array.isArray(storedSeen)){
+        const storedSet = new Set(storedSeen);
+        const newlyAddedOffline = snap.docs.filter(d => !storedSet.has(d.id));
+        if(newlyAddedOffline.length > 0){
+          const latest = newlyAddedOffline[newlyAddedOffline.length - 1].data() || {};
+          triggerTxAlert('order', '🛍️ Produk Baru Tersedia di Toko Modern!', `${latest.name || 'Produk Baru'} (${rupiah(latest.price||0)})`, true);
+        }
+      }
+      allIds.forEach(id => seenProdIds.add(id));
+      localStorage.setItem('tokoModernSeenProdIds', JSON.stringify(allIds));
+      prodNotifInit = true;
+      setTimeout(checkDailyProductPromoNotification, 1500);
+    } else {
+      snap.docChanges().forEach(ch => {
+        if(ch.type === 'added' && !seenProdIds.has(ch.doc.id)){
+          seenProdIds.add(ch.doc.id);
+          const data = ch.doc.data() || {};
+          triggerTxAlert('order', '🛍️ Produk Baru Ditambahkan!', `${data.name || 'Produk Baru'} (${rupiah(data.price||0)})`, true);
+        }
+      });
+      localStorage.setItem('tokoModernSeenProdIds', JSON.stringify(allIds));
+    }
+  }, err => console.warn('prod info notif error', err));
+  userInfoNotifUnsubs.push(prodInfoUnsub);
 
   let qnaNotifInit = false;
   const qnaStatusMap = {};
@@ -6612,6 +6714,9 @@ window.setAdminActivityFilter = setAdminActivityFilter;
 window.tambahFreeLinkAdmin = tambahFreeLinkAdmin;
 window.editFreeLinkAdmin = editFreeLinkAdmin;
 window.hapusFreeLinkAdmin = hapusFreeLinkAdmin;
+window.openEditUserModal = openEditUserModal;
+window.closeEditUserModal = closeEditUserModal;
+window.simpanEditUserAdmin = simpanEditUserAdmin;
 window.pickContactForInput = pickContactForInput;
 window.openContactBookModal = openContactBookModal;
 window.closeContactBookModal = closeContactBookModal;
@@ -6671,6 +6776,33 @@ window.tesKirimFonnte = tesKirimFonnte;
       </div>
     </div>
     <div id="contactBookList" style="max-height:280px;overflow-y:auto;"></div>
+  </div>
+</div>
+
+
+<!-- MODAL EDIT USER / STOCKIST ADMIN -->
+<div id="editUserModal" class="share-modal hidden">
+  <div class="share-content" style="max-width:420px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;border:none;padding:0;">✏️ Edit Data User / Stockist</h2>
+      <button class="btn-close" onclick="closeEditUserModal()">✕</button>
+    </div>
+    <input type="hidden" id="editUsrId">
+    <label>Nama Lengkap</label>
+    <input id="editUsrName" placeholder="Nama user / stockist">
+    <label>Nomor HP / WhatsApp</label>
+    <div class="flex" style="gap:6px;">
+      <input id="editUsrPhone" type="tel" placeholder="08xxxxxxxxxx" style="flex:1;">
+      <button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('editUsrPhone')">📒 Kontak</button>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-top:10px;cursor:pointer;">
+      <input id="editUsrResetDev" type="checkbox" style="width:auto;margin:0;"> Reset ikatan perangkat (agar bisa login di HP baru)
+    </label>
+    <div class="flex" style="margin-top:14px;gap:8px;">
+      <button class="success" style="flex:1;" onclick="simpanEditUserAdmin()">💾 Simpan</button>
+      <button style="flex:1;background:#e2e8f0;color:#334155;" onclick="closeEditUserModal()">Batal</button>
+    </div>
+    <div id="editUsrMsg"></div>
   </div>
 </div>
 
