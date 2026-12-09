@@ -509,6 +509,7 @@
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
         <button data-tab="tabFasilitasGratis" onclick="switchTab('tabFasilitasGratis')">🎁 Fasilitas Gratis</button>
+        <button data-tab="tabGrupChat" onclick="switchTab('tabGrupChat')">💬 Grup Chat <span id="chatUnreadUserBadge" class="hidden" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;margin-left:3px;">0</span></button>
     </div>
     </div>
 
@@ -692,6 +693,28 @@
       </div>
     </div>
 
+    <div id="tabGrupChat" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h2 style="margin:0;border:none;padding:0;">💬 Grup Chat Silaturahmi</h2>
+            <p style="font-size:12px;color:#64748b;margin:2px 0 0 0;">Ruang diskusi &amp; silaturahmi sesama User, Stockist, dan Admin.</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="playChatPingSound()">🔊 Tes Ping</button>
+            <button type="button" id="btnMuteChatPingUser" class="small" style="background:#10b981;color:#fff;" onclick="toggleChatPingMute()">🔔 Ping: AKTIF</button>
+          </div>
+        </div>
+        <div id="groupChatBoxUser" style="height:360px;overflow-y:auto;background:#0f172a;border:1.5px solid #38bdf8;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <p style="color:#94a3b8;text-align:center;margin:auto;">Memuat pesan grup...</p>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <input id="chatInputUser" placeholder="Tulis pesan silaturahmi untuk semua..." style="flex:1;margin-bottom:0;" onkeydown="if(event.key==='Enter'){kirimPesanGrupChat('chatInputUser');}">
+          <button type="button" class="success" style="white-space:nowrap;" onclick="kirimPesanGrupChat('chatInputUser')">📤 Kirim</button>
+        </div>
+      </div>
+    </div>
+
     <div id="systemNormalNotice"></div>
 
     <div class="marketing-banner">
@@ -748,6 +771,7 @@
       <button data-tab="tabAdminPengumuman" onclick="switchTab('tabAdminPengumuman')">📢 Pengumuman</button>
       <button data-tab="tabAdminQna" onclick="switchTab('tabAdminQna')">❓ Tanya Jawab</button>
         <button data-tab="tabAdminFreeLinks" onclick="switchTab('tabAdminFreeLinks')">🎁 Fasilitas Gratis</button>
+        <button data-tab="tabAdminGrupChat" onclick="switchTab('tabAdminGrupChat')">💬 Grup Chat <span id="chatUnreadAdminBadge" class="hidden" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;margin-left:3px;">0</span></button>
       <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Stockist & User</button>
       <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
@@ -926,6 +950,29 @@
       <div class="card">
         <h2>Daftar Fasilitas Gratis &amp; Promosi Aktif</h2>
         <div id="adminFreeLinksList"></div>
+      </div>
+    </div>
+
+    <div id="tabAdminGrupChat" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h2 style="margin:0;border:none;padding:0;">💬 Grup Chat Silaturahmi (Admin, Stockist &amp; User)</h2>
+            <p style="font-size:12px;color:#64748b;margin:2px 0 0 0;">Terhubung real-time dengan seluruh User dan Stockist. Bunyi "ping" otomatis berbunyi saat ada pesan masuk.</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="playChatPingSound()">🔊 Tes Ping</button>
+            <button type="button" id="btnMuteChatPingAdmin" class="small" style="background:#10b981;color:#fff;" onclick="toggleChatPingMute()">🔔 Ping: AKTIF</button>
+            <button type="button" class="danger small" onclick="bersihkanGrupChatAdmin()">🧹 Bersihkan Chat</button>
+          </div>
+        </div>
+        <div id="groupChatBoxAdmin" style="height:360px;overflow-y:auto;background:#0f172a;border:1.5px solid #38bdf8;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;">
+          <p style="color:#94a3b8;text-align:center;margin:auto;">Memuat pesan grup...</p>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <input id="chatInputAdmin" placeholder="Tulis pesan sebagai Admin untuk seluruh grup..." style="flex:1;margin-bottom:0;" onkeydown="if(event.key==='Enter'){kirimPesanGrupChat('chatInputAdmin');}">
+          <button type="button" class="success" style="white-space:nowrap;" onclick="kirimPesanGrupChat('chatInputAdmin')">📤 Kirim</button>
+        </div>
       </div>
     </div>
 
@@ -1361,6 +1408,11 @@ let flImagesData = [];
 let flVideoFileObj = null;
 let editingFreeLinkId = null;
 const foldedProductIds = new Set();
+let groupChatList = [];
+let groupChatUnsub = null;
+let groupChatInitialized = false;
+let chatUnreadCount = 0;
+let chatPingMuted = localStorage.getItem('chatPingMuted') === '1';
 const videoMemoryCache = {};
 const loadedVideoUrls = new Set();
 let isCheckoutBusy = false;
@@ -1444,8 +1496,8 @@ function switchTab(id){
   document.querySelectorAll('#'+page+' .tabbar button').forEach(b=>b.classList.toggle('active', b.dataset.tab===id));
 
   const tabsMap = {
-    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis'],
-    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
+    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis','tabGrupChat'],
+    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminGrupChat','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
@@ -1459,6 +1511,12 @@ function switchTab(id){
   if(id==='tabQna'){ renderUserQnaList(); }
   if(id==='tabFasilitasGratis'){ renderUserFreeLinks(); }
   if(id==='tabAdminFreeLinks'){ renderAdminFreeLinks(); }
+  if(id==='tabGrupChat' || id==='tabAdminGrupChat'){
+    chatUnreadCount = 0;
+    updateChatUnreadBadges();
+    renderGroupChat();
+    scrollGroupChatToBottom();
+  }
   if(id==='tabAdminSaldo'){ loadHistoriTransfer(); loadAdminStats(); loadAdminTopups(); }
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
@@ -2659,6 +2717,7 @@ function routeUser(){
   startAturanListener();
   startQnaListener();
   startFreeLinksListener();
+  startGroupChatListener();
   startPpobConfigListener();
   startWaGatewayListener();
   startPpobProductsListener();
@@ -2688,6 +2747,8 @@ function logout(){
   if(userOrderHistoryUnsub){ userOrderHistoryUnsub(); userOrderHistoryUnsub = null; }
   if(qnaUnsub){ qnaUnsub(); qnaUnsub = null; }
   if(freeLinksUnsub){ freeLinksUnsub(); freeLinksUnsub = null; }
+  if(groupChatUnsub){ groupChatUnsub(); groupChatUnsub = null; }
+  groupChatInitialized = false;
   userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} }); userInfoNotifUnsubs = [];
   if(userActiveHeartbeatTimer){ clearInterval(userActiveHeartbeatTimer); userActiveHeartbeatTimer = null; }
   if(flyersUnsub){ flyersUnsub(); flyersUnsub = null; }
@@ -7035,6 +7096,186 @@ async function hapusFreeLinkAdmin(id){
 }
 
 /* ============================================================
+   GRUP CHAT SILATURAHMI (USER, STOCKIST & ADMIN + BUNYI PING)
+   ============================================================ */
+function playChatPingSound(){
+  if(chatPingMuted) return;
+  try{
+    const ctx = unlockTxAudio();
+    if(ctx && ctx.state === 'running'){
+      const now = ctx.currentTime;
+      [[1318.5, 0, 0.18], [1760.0, 0.09, 0.28]].forEach(([freq, offset, dur]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.32, now + offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      });
+    } else {
+      const wav = getTxWavAudio();
+      if(wav){ wav.currentTime = 0; wav.play().catch(()=>{}); }
+    }
+    if(navigator.vibrate) navigator.vibrate([80, 40, 80]);
+  }catch(e){}
+}
+
+function updateChatMuteButtons(){
+  ['btnMuteChatPingUser', 'btnMuteChatPingAdmin'].forEach(id => {
+    const btn = document.getElementById(id);
+    if(!btn) return;
+    btn.textContent = chatPingMuted ? '🔕 Ping: BISU' : '🔔 Ping: AKTIF';
+    btn.style.background = chatPingMuted ? '#64748b' : '#10b981';
+  });
+}
+
+function toggleChatPingMute(){
+  chatPingMuted = !chatPingMuted;
+  localStorage.setItem('chatPingMuted', chatPingMuted ? '1' : '0');
+  updateChatMuteButtons();
+  if(!chatPingMuted) playChatPingSound();
+}
+
+function updateChatUnreadBadges(){
+  ['chatUnreadUserBadge', 'chatUnreadAdminBadge'].forEach(id => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    if(chatUnreadCount > 0){
+      el.textContent = chatUnreadCount > 99 ? '99+' : String(chatUnreadCount);
+      el.classList.remove('hidden');
+    }else{
+      el.classList.add('hidden');
+    }
+  });
+}
+
+function isViewingGroupChatTab(){
+  const u = document.getElementById('tabGrupChat');
+  const a = document.getElementById('tabAdminGrupChat');
+  return (u && !u.classList.contains('hidden')) || (a && !a.classList.contains('hidden'));
+}
+
+function scrollGroupChatToBottom(){
+  ['groupChatBoxUser', 'groupChatBoxAdmin'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.scrollTop = el.scrollHeight;
+  });
+}
+
+function startGroupChatListener(){
+  if(groupChatUnsub) groupChatUnsub();
+  groupChatInitialized = false;
+  updateChatMuteButtons();
+  groupChatUnsub = db.collection('groupChat').orderBy('createdAt', 'desc').limit(100).onSnapshot(snap => {
+    const prevIds = new Set(groupChatList.map(m => m.id));
+    groupChatList = snap.docs.map(d => ({ id: d.id, ...d.data() })).reverse();
+
+    if(groupChatInitialized && currentUser){
+      const newlyAdded = snap.docChanges()
+        .filter(ch => ch.type === 'added')
+        .map(ch => ({ id: ch.doc.id, ...ch.doc.data() }))
+        .filter(m => !prevIds.has(m.id) && m.senderId !== currentUser.id);
+
+      if(newlyAdded.length > 0){
+        const lastMsg = newlyAdded[newlyAdded.length - 1];
+        playChatPingSound();
+        if(!isViewingGroupChatTab()){
+          chatUnreadCount += newlyAdded.length;
+          updateChatUnreadBadges();
+        }
+        if(typeof showToastNotif === 'function'){
+          showToastNotif('💬 Pesan Grup dari ' + (lastMsg.senderName || 'User'), lastMsg.text || '');
+        }
+        try{
+          if('Notification' in window && Notification.permission === 'granted' && document.hidden){
+            new Notification('💬 Grup Chat Toko Modern — ' + (lastMsg.senderName || 'User'), { body: lastMsg.text || '' });
+          }
+        }catch(e){}
+      }
+    }
+    groupChatInitialized = true;
+    renderGroupChat();
+    scrollGroupChatToBottom();
+  }, err => console.warn('groupChat listener err', err));
+}
+
+function renderGroupChat(){
+  const html = groupChatList.length === 0
+    ? '<p style="color:#94a3b8;text-align:center;margin:auto;">Belum ada pesan. Mulailah menyapa teman-teman Anda! 👋</p>'
+    : groupChatList.map(m => {
+        const isMe = currentUser && m.senderId === currentUser.id;
+        const isAdmin = m.senderRole === 'admin';
+        const isStockist = m.senderRole === 'stockist';
+        const roleBadge = isAdmin
+          ? '<span style="background:#f59e0b;color:#0f172a;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;">👑 ADMIN</span>'
+          : (isStockist
+            ? '<span style="background:#8b5cf6;color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;">🏪 STOCKIST</span>'
+            : '<span style="background:#0284c7;color:#fff;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;">👤 USER</span>');
+        const dt = m.createdAt ? new Date(m.createdAt) : new Date();
+        const jam = dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+        const safeName = String(m.senderName || 'User').replace(/</g,'&lt;');
+        const safeText = String(m.text || '').replace(/</g,'&lt;').replace(/\n/g,'<br>');
+        const canDel = currentUser && currentUser.role === 'admin';
+        return `
+          <div style="display:flex;flex-direction:column;align-items:${isMe?'flex-end':'flex-start'};">
+            <div style="max-width:84%;background:${isMe?'linear-gradient(135deg,#059669,#10b981)':'#1e293b'};border:1px solid ${isMe?'#34d399':'#334155'};color:#f8fafc;border-radius:12px;padding:8px 11px;box-shadow:0 2px 6px rgba(0,0,0,0.2);">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+                ${roleBadge}
+                <b style="font-size:12px;color:${isMe?'#ecfdf5':'#fbbf24'};">${safeName}</b>
+                <span style="font-size:10px;opacity:.75;">${jam}</span>
+                ${canDel ? `<button type="button" onclick="hapusPesanGrupChat('${m.id}')" style="background:none;border:none;color:#fca5a5;font-size:11px;padding:0 2px;cursor:pointer;" title="Hapus pesan">🗑️</button>` : ''}
+              </div>
+              <div style="font-size:13px;line-height:1.45;word-break:break-word;">${safeText}</div>
+            </div>
+          </div>`;
+      }).join('');
+
+  ['groupChatBoxUser', 'groupChatBoxAdmin'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = html;
+  });
+}
+
+async function kirimPesanGrupChat(inputId){
+  if(!currentUser) return alert('Silakan login terlebih dahulu.');
+  const inp = document.getElementById(inputId);
+  if(!inp) return;
+  const text = inp.value.trim();
+  if(!text) return;
+  inp.value = '';
+  try{
+    await db.collection('groupChat').add({
+      senderId: currentUser.id,
+      senderName: currentUser.name || 'User',
+      senderRole: currentUser.role || 'user',
+      text,
+      createdAt: Date.now()
+    });
+    scrollGroupChatToBottom();
+  }catch(e){
+    alert('Gagal mengirim pesan: ' + e.message);
+  }
+}
+
+async function hapusPesanGrupChat(id){
+  if(!currentUser || currentUser.role !== 'admin') return;
+  if(!confirm('Hapus pesan ini dari grup?')) return;
+  await db.collection('groupChat').doc(id).delete();
+}
+
+async function bersihkanGrupChatAdmin(){
+  if(!currentUser || currentUser.role !== 'admin') return;
+  if(!confirm('Hapus seluruh riwayat chat grup?')) return;
+  const snap = await db.collection('groupChat').get();
+  for(const d of snap.docs) await d.ref.delete();
+}
+
+/* ============================================================
    EXPOSE FUNCTIONS
    ============================================================ */
 window.pilihRole = pilihRole;
@@ -7127,6 +7368,11 @@ window.shareFreePromo = shareFreePromo;
 window.hubungiWaFreeLink = hubungiWaFreeLink;
 window.handleFreeLinkVideoFile = handleFreeLinkVideoFile;
 window.hapusVideoFreeLinkEdit = hapusVideoFreeLinkEdit;
+window.playChatPingSound = playChatPingSound;
+window.toggleChatPingMute = toggleChatPingMute;
+window.kirimPesanGrupChat = kirimPesanGrupChat;
+window.hapusPesanGrupChat = hapusPesanGrupChat;
+window.bersihkanGrupChatAdmin = bersihkanGrupChatAdmin;
 window.batalEditFreeLinkAdmin = batalEditFreeLinkAdmin;
 window.toggleProductCard = toggleProductCard;
 window.openEditUserModal = openEditUserModal;
