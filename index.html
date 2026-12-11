@@ -77,7 +77,8 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f0f4f8; color: #1e293b; padding-bottom: 90px; }
   .running-text { background: #0f172a; color: #38bdf8; padding: 6px 0; overflow: hidden; white-space: nowrap; font-size: 13px; }
-  .running-text span { display: inline-block; padding-left: 100%; animation: marquee 25s linear infinite; }
+  .running-text span { display: inline-block; padding-left: 100%; animation: marquee 40s linear infinite; }
+  .running-text:hover span, .running-text:active span { animation-play-state: paused; }
   @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
   .container { max-width: 1100px; margin: 20px auto; padding: 0 15px; }
   .card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
@@ -5027,11 +5028,14 @@ function renderRunningTextBanner(){
   if(!el) return;
   const activeAnns = announcementList.filter(a => a.active !== false).map(a => `📢 PENGUMUMAN: ${a.text}`);
   const parts = [...activeAnns, ...latestPpobTexts, ...latestCommissionTexts];
-  if(parts.length === 0){
-    el.textContent = '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1 Item Produk/Pulsa/Token PLN per Bulan (Akumulasi) untuk Tarik Komisi';
-  } else {
-    el.textContent = parts.join('   •   ');
+  const nextText = parts.length === 0
+    ? '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1 Item Produk/Pulsa/Token PLN per Bulan (Akumulasi) untuk Tarik Komisi'
+    : parts.join('   •   ');
+  if(el.textContent !== nextText){
+    el.textContent = nextText;
   }
+  const dur = Math.max(38, Math.round(nextText.length * 0.16));
+  el.style.animationDuration = `${dur}s`;
 }
 
 function startRunningText(){
