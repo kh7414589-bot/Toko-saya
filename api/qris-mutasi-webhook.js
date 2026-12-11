@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+const crypto = require('crypto');
 
 function base64UrlEncode(input) {
   return Buffer.from(input)
@@ -52,7 +52,6 @@ function parseIndonesianAmount(body) {
   const rawText = String(
     (body && (body.text || body.message || body.notification || body.title)) || ''
   );
-  // Cari format rupiah seperti "Rp 100.247", "Rp100.247", "IDR 100,247", atau angka bertitik ribuan
   const matches = rawText.match(/(?:rp|idr)?\s*([1-9][0-9]{0,2}(?:[.,][0-9]{3})+|[1-9][0-9]{4,})/gi);
   if (!matches) return 0;
   for (const m of matches) {
@@ -74,7 +73,7 @@ function readStrField(field) {
   return (field && field.stringValue) ? field.stringValue : '';
 }
 
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     return res.status(200).json({ ok: true, service: 'Toko Modern QRIS Mutasi Webhook' });
   }
@@ -86,8 +85,8 @@ export default async function handler(req, res) {
     const expectedSecret = process.env.QRIS_WEBHOOK_SECRET || '';
     const providedSecret =
       req.headers['x-webhook-secret'] ||
-      req.query?.secret ||
-      req.body?.secret ||
+      (req.query && req.query.secret) ||
+      (req.body && req.body.secret) ||
       '';
 
     if (expectedSecret && providedSecret !== expectedSecret) {
@@ -109,7 +108,6 @@ export default async function handler(req, res) {
     const accessToken = await getGoogleAccessToken(sa);
     const baseFirestore = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
 
-    // Query semua topups berstatus pending
     const queryRes = await fetch(`${baseFirestore}:runQuery`, {
       method: 'POST',
       headers: {
@@ -154,7 +152,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const topupPath = matchedDoc.name; // projects/.../documents/topups/{id}
+    const topupPath = matchedDoc.name;
     const fields = matchedDoc.fields || {};
     const userId = readStrField(fields.userId);
     const userName = readStrField(fields.userName);
@@ -167,7 +165,6 @@ export default async function handler(req, res) {
     const transferDocId = `auto_qris_${now}_${Math.floor(Math.random() * 10000)}`;
     const transferPath = `projects/${projectId}/databases/(default)/documents/transfers/${transferDocId}`;
 
-    // Commit atomik: setujui topup + tambah saldoUtama user + catat riwayat transfer
     const commitRes = await fetch(`${baseFirestore}:commit`, {
       method: 'POST',
       headers: {
@@ -232,4 +229,4 @@ export default async function handler(req, res) {
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
   }
-}
+};
