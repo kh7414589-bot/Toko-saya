@@ -365,6 +365,13 @@
   .video-modal-box { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: flex; align-items: center; justify-content: center; z-index: 10060; padding: 16px; }
   .video-modal-inner { background: #0f172a; color: #fff; border-radius: 14px; padding: 16px; max-width: 680px; width: 100%; max-height: 92vh; overflow-y: auto; }
 
+  .admin-fold-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; margin-bottom: 10px; border-bottom: 1px dashed #cbd5e1; }
+  .admin-fold-title { font-size: 13px; font-weight: 800; color: #1e3a8a; display: none; flex: 1; }
+  .admin-fold-btn { background: #e0f2fe !important; color: #0369a1 !important; border: 1px solid #bae6fd !important; padding: 4px 10px !important; font-size: 11px !important; font-weight: 700 !important; border-radius: 999px !important; cursor: pointer; white-space: nowrap; }
+  .card.admin-card-collapsed > *:not(.admin-fold-bar) { display: none !important; }
+  .card.admin-card-collapsed .admin-fold-bar { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
+  .card.admin-card-collapsed .admin-fold-title { display: block; }
+  .card.admin-card-collapsed .admin-fold-btn { background: #dbeafe !important; color: #1e40af !important; }
 </style>
 </head>
 <body>
@@ -503,7 +510,7 @@
     <div class="tabbar">
       <button class="active" data-tab="tabBelanja" onclick="switchTab('tabBelanja')">🛒 Belanja</button>
       <button data-tab="tabKeranjang" onclick="switchTab('tabKeranjang')">🧺 Keranjang</button>
-      <button data-tab="tabPpob" onclick="switchTab('tabPpob')">📱 Pulsa & PLN</button>
+      <button data-tab="tabPpob" onclick="switchTab('tabPpob')">📱 Pulsa, Data & PLN</button>
       <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
       <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
       <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
@@ -557,12 +564,22 @@
       <div id="userPpobNotice"></div>
       <div class="card">
         <h2>📱 Beli Pulsa All Operator</h2>
-        <p style="font-size:12px;color:#64748b;">Pilih paket pulsa yang tersedia. Saldo Utama otomatis berkurang saat transaksi berhasil diproses Admin, dan tidak terpotong jika gagal.</p>
+        <p style="font-size:12px;color:#64748b;">Khusus pengisian pulsa reguler semua operator. Saldo Utama otomatis berkurang saat transaksi berhasil, dan tidak terpotong jika gagal.</p>
         <label>Nomor HP Tujuan</label>
         <div class="flex" style="gap:6px;"><input id="ppobPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ppobPhone')">📒 Kontak</button></div>
         <div id="pulsaGrid" class="ppob-grid"></div>
         <button id="btnBeliPulsa" class="btn-soon" style="margin-top:8px;" disabled onclick="ajukanPpob('pulsa')">⏳ Akan Tersedia</button>
         <div id="pulsaMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>🌐 Beli Paket Data / Kuota Internet</h2>
+        <p style="font-size:12px;color:#64748b;">Khusus pembelian paket kuota internet. Pastikan nomor HP tujuan aktif dan sesuai operator.</p>
+        <label>Nomor HP Tujuan (Paket Data)</label>
+        <div class="flex" style="gap:6px;"><input id="ppobDataPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ppobDataPhone')">📒 Kontak</button></div>
+        <div id="dataGrid" class="ppob-grid"></div>
+        <button id="btnBeliData" class="btn-soon" style="margin-top:8px;" disabled onclick="ajukanPpob('data')">⏳ Akan Tersedia</button>
+        <div id="dataMsg"></div>
       </div>
 
       <div class="card">
@@ -576,7 +593,7 @@
       </div>
 
       <div class="card">
-        <h2>📜 Riwayat Transaksi Pulsa & Token PLN</h2>
+        <h2>📜 Riwayat Transaksi Pulsa, Paket Data & Token PLN</h2>
         <div id="userPpobHistory"></div>
       </div>
     </div>
@@ -585,6 +602,10 @@
       <div class="card">
         <h2>💳 Top Up Saldo Utama via QRIS</h2>
         <p style="font-size:12px;color:#64748b;">Pilih <b>Top Up Otomatis (Kode Unik)</b> agar saldo langsung masuk setelah transfer persis nominalnya, atau gunakan upload bukti manual.</p>
+        <div style="background:#fef2f2;border:2px solid #ef4444;border-radius:10px;padding:12px;color:#991b1b;font-size:12px;line-height:1.5;margin:10px 0;">
+          <b>⚠️ PERINGATAN TRANSFER QRIS:</b><br>
+          Wajib transfer <b>PERSIS sesuai nominal beserta 3 digit kode uniknya</b> (contoh: <b>Rp 50.347</b>). Jika nominal transfer salah / tidak sesuai kode unik, verifikasi tidak dapat diproses otomatis dan <b>akan diproses manual dalam 2x24 jam</b>.
+        </div>
         <div id="userQrisDisplay" class="qris-box"><p style="color:#94a3b8;">Memuat QRIS Admin...</p></div>
 
         <label>Nominal Top Up (Rp)</label>
@@ -600,6 +621,9 @@
             <button type="button" class="small" style="background:#f59e0b;color:#0f172a;font-weight:800;" onclick="salinNominalTopupAuto()">📋 Salin Nominal</button>
           </div>
           <div id="autoTopupExpiryText" style="font-size:11px;color:#94a3b8;">Berlaku 2 jam. Setelah transfer pas, saldo otomatis bertambah.</div>
+          <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.16);border:1px solid #f87171;font-size:11px;color:#fecaca;">
+            ⚠️ <b>Perhatian:</b> Jangan bulatkan nominal! Jika transfer tidak sesuai kode unik di atas, proses pengecekan manual memakan waktu <b>2x24 jam</b>.
+          </div>
         </div>
 
         <hr style="border:none;border-top:1px dashed #cbd5e1;margin:16px 0;">
@@ -775,7 +799,10 @@
         <p style="font-size:13px;color:#64748b;">TOKO MODERN AFFILIATE • Penyedia Barang & Puncak Chain Tertinggi</p>
         <div class="admin-sound-bar">
           <button id="btnAdminSoundToggle" class="small btn-sound-on" onclick="toggleAdminTxSound()">🔔 Suara Notifikasi: AKTIF</button>
+          <button id="btnAdminBgKeepAlive" class="small" style="background:#475569;color:#fff;" onclick="toggleBgAudioKeepAlive()">📡 Siaga Suara Background: OFF</button>
           <button class="small" style="background:#0ea5e9;color:#fff;" onclick="testAdminTxSound()">🔊 Tes Suara & Notifikasi</button>
+          <button class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllAdminCards(false)">📂 Buka Semua</button>
+          <button class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllAdminCards(true)">🔽 Lipat Semua</button>
           <span id="adminAudioUnlockStatus" style="font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;padding:4px 8px;border-radius:6px;cursor:pointer;" onclick="testAdminTxSound()">🔇 Ketuk layar / tombol Tes untuk aktifkan suara</span>
         </div>
       </div>
@@ -786,7 +813,7 @@
       <div class="menu-app-title">💎 MENU APLIKASI</div>
     <div class="tabbar">
       <button class="active" data-tab="tabAdminProduk" onclick="switchTab('tabAdminProduk')">📦 Produk (Admin)</button>
-      <button data-tab="tabAdminPpob" onclick="switchTab('tabAdminPpob')">📱 Pulsa & PLN</button>
+      <button data-tab="tabAdminPpob" onclick="switchTab('tabAdminPpob')">📱 Pulsa, Data & PLN</button>
       <button data-tab="tabAdminFlyer" onclick="switchTab('tabAdminFlyer')">🖼️ Flyer Presentasi</button>
       <button data-tab="tabAdminMotivasi" onclick="switchTab('tabAdminMotivasi')">🎬 Video Motivasi</button>
       <button data-tab="tabAdminPengumuman" onclick="switchTab('tabAdminPengumuman')">📢 Pengumuman</button>
@@ -870,6 +897,7 @@
         <label>Jenis Layanan</label>
         <select id="ppobProdType">
           <option value="pulsa">📱 Pulsa All Operator</option>
+          <option value="data">🌐 Paket Data / Kuota</option>
           <option value="pln">⚡ Token PLN</option>
         </select>
         <label>Nama Paket / Nominal</label>
@@ -899,6 +927,13 @@
                 <div id="adminStatusPulsaBadge" style="margin-top:4px;"><span class="badge pending">⏳ Akan Tersedia</span></div>
               </div>
               <button id="btnTogglePulsaAvail" class="success small" onclick="togglePpobAvailability('pulsa')">✅ Buka Layanan</button>
+            </div>
+            <div style="flex:1;min-width:220px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-size:12px;font-weight:700;">🌐 Paket Data / Kuota</div>
+                <div id="adminStatusDataBadge" style="margin-top:4px;"><span class="badge pending">⏳ Akan Tersedia</span></div>
+              </div>
+              <button id="btnToggleDataAvail" class="success small" onclick="togglePpobAvailability('data')">✅ Buka Layanan</button>
             </div>
             <div style="flex:1;min-width:220px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <div>
@@ -1372,6 +1407,13 @@ const PLN_OPTIONS = [
   { label: '100rb', nominal: 100000, harga: 104000 },
   { label: '500rb', nominal: 500000, harga: 504000 }
 ];
+const DATA_OPTIONS = [
+  { label: '1GB / 3 Hari', nominal: 10000, harga: 12000 },
+  { label: '3GB / 7 Hari', nominal: 20000, harga: 22000 },
+  { label: '5GB / 30 Hari', nominal: 35000, harga: 37000 },
+  { label: '10GB / 30 Hari', nominal: 50000, harga: 53000 },
+  { label: '25GB / 30 Hari', nominal: 85000, harga: 88000 }
+];
 let motivasiList = [];
 let announcementList = [];
 let latestCommissionTexts = [];
@@ -1381,9 +1423,10 @@ let topupProofData = null;
 let pVideoFileObj = null;
 let editProdVideoFileObj = null;
 let mVideoFileObj = null;
-let ppobConfig = { pulsaAvailable: false, plnAvailable: false };
+let ppobConfig = { pulsaAvailable: false, dataAvailable: false, plnAvailable: false };
 let ppobProductsList = [];
 let selectedPulsaProdId = '';
+let selectedDataProdId = '';
 let selectedPlnProdId = '';
 let adminWithdrawalsUnsub = null;
 let adminTopupsUnsub = null;
@@ -3924,9 +3967,63 @@ function requestDeviceNotificationPermission(){
   }catch(e){}
 }
 
+let bgKeepAliveAudioEl = null;
+let bgKeepAliveEnabled = false;
+function buildSilentKeepAliveWavUri(){
+  try{
+    const sr = 8000, dur = 1.0, len = Math.floor(sr * dur);
+    const buf = new ArrayBuffer(44 + len * 2);
+    const v = new DataView(buf);
+    const ws = (off, s) => { for(let i=0;i<s.length;i++) v.setUint8(off+i, s.charCodeAt(i)); };
+    ws(0,'RIFF'); v.setUint32(4, 36 + len*2, true); ws(8,'WAVE'); ws(12,'fmt ');
+    v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+    v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+    ws(36,'data'); v.setUint32(40,len*2,true);
+    const bytes = new Uint8Array(buf); let bin = '';
+    for(let i=0;i<bytes.length;i++) bin += String.fromCharCode(bytes[i]);
+    return 'data:audio/wav;base64,' + btoa(bin);
+  }catch(e){ return ''; }
+}
+function toggleBgAudioKeepAlive(){
+  const btn = document.getElementById('btnAdminBgKeepAlive');
+  if(!bgKeepAliveEnabled){
+    try{
+      if(!bgKeepAliveAudioEl){
+        const uri = buildSilentKeepAliveWavUri();
+        if(uri){
+          bgKeepAliveAudioEl = new Audio(uri);
+          bgKeepAliveAudioEl.loop = true;
+          bgKeepAliveAudioEl.volume = 0.01;
+        }
+      }
+      if(bgKeepAliveAudioEl){
+        bgKeepAliveAudioEl.play().then(()=>{
+          bgKeepAliveEnabled = true;
+          if(btn){ btn.textContent = '📡 Siaga Suara Background: ON'; btn.style.background = '#059669'; }
+          requestDeviceNotificationPermission();
+        }).catch(()=>{ alert('Ketuk layar terlebih dahulu agar browser mengizinkan audio background.'); });
+      }
+    }catch(e){}
+  } else {
+    bgKeepAliveEnabled = false;
+    if(bgKeepAliveAudioEl){ bgKeepAliveAudioEl.pause(); }
+    if(btn){ btn.textContent = '📡 Siaga Suara Background: OFF'; btn.style.background = '#475569'; }
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden) unlockTxAudio();
+});
+
 function playTxNotificationSound(type = 'order', force = false){
   if(!force && currentUser && currentUser.role === 'admin' && !adminTxSoundEnabled) return;
   try{
+    const uri = buildChimeWavDataUri();
+    if(uri){
+      const a = new Audio(uri);
+      a.volume = 1.0;
+      const pr2 = a.play();
+      if(pr2 && pr2.then) pr2.catch(()=>{});
+    }
     const wav = getTxWavAudio();
     if(wav){
       wav.muted = false;
@@ -3991,7 +4088,14 @@ function showTxToast(type, title, body){
 function showDeviceNotification(title, body){
   try{
     if('Notification' in window && Notification.permission === 'granted'){
-      new Notification(title, { body, tag: 'tokomodern-tx-' + Date.now() });
+      new Notification(title, {
+        body,
+        tag: 'tokomodern-tx-' + Date.now(),
+        renotify: true,
+        silent: false,
+        requireInteraction: true,
+        vibrate: [280, 100, 280]
+      });
     }
   }catch(e){}
 }
@@ -5710,15 +5814,16 @@ function startPpobProductsListener(){
 }
 
 async function seedDefaultPpobProducts(){
-  if(!confirm('Isi daftar paket default Pulsa & Token PLN? Anda dapat mengedit harga modal, jual, dan komisi kapan saja.')) return;
+  if(!confirm('Isi daftar paket default Pulsa, Paket Data & Token PLN? Anda dapat mengedit harga modal, jual, dan komisi kapan saja.')) return;
   const defaults = [
     ...PULSA_OPTIONS.map(o => ({ type: 'pulsa', name: 'Pulsa ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
+    ...DATA_OPTIONS.map(o => ({ type: 'data', name: 'Paket Data ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
     ...PLN_OPTIONS.map(o => ({ type: 'pln', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + 1500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() }))
   ];
   for(const item of defaults){
     await db.collection('ppobProducts').add(item);
   }
-  log('✅ Paket default Pulsa & Token PLN berhasil ditambahkan.', 'ppobProdMsg', 'ok');
+  log('✅ Paket default Pulsa, Paket Data & Token PLN berhasil ditambahkan.', 'ppobProdMsg', 'ok');
 }
 
 async function tambahPpobProductAdmin(){
@@ -5772,7 +5877,7 @@ function renderAdminPpobProductsList(){
     ppobProductsList.map(p => {
       const estNet = (p.sellPrice||0) - (p.modalPrice||0) - ((p.komisiPerChain||0) * 7);
       return `<tr>
-        <td>${p.type==='pln'?'⚡ Token PLN':'📱 Pulsa'}</td>
+        <td>${p.type==='pln'?'⚡ Token PLN':(p.type==='data'?'🌐 Paket Data':'📱 Pulsa')}</td>
         <td><b>${p.name}</b></td>
         <td>${rupiah(p.modalPrice||0)}</td>
         <td><b>${rupiah(p.sellPrice||0)}</b></td>
@@ -5792,6 +5897,7 @@ function startPpobConfigListener(){
     const d = doc.exists ? doc.data() : {};
     ppobConfig = {
       pulsaAvailable: !!d.pulsaAvailable,
+      dataAvailable: !!d.dataAvailable,
       plnAvailable: !!d.plnAvailable
     };
     renderPpobAvailability();
@@ -5801,6 +5907,7 @@ function startPpobConfigListener(){
 function renderPpobAvailability(){
   const userSaldo = currentUser ? (currentUser.saldoUtama || 0) : 0;
   const pulsaOpt = ppobProductsList.find(o => o.id === selectedPulsaProdId);
+  const dataOpt = ppobProductsList.find(o => o.id === selectedDataProdId);
   const plnOpt = ppobProductsList.find(o => o.id === selectedPlnProdId);
 
   const btnP = document.getElementById('btnBeliPulsa');
@@ -5836,6 +5943,23 @@ function renderPpobAvailability(){
     }
   }
 
+  const btnD = document.getElementById('btnBeliData');
+  if(btnD){
+    if(!ppobConfig.dataAvailable){
+      btnD.disabled = true;
+      btnD.className = 'btn-soon';
+      btnD.textContent = '⏳ Akan Tersedia';
+    } else if(!dataOpt || userSaldo < (dataOpt.sellPrice || 0)){
+      btnD.disabled = true;
+      btnD.className = 'btn-soon';
+      btnD.textContent = !dataOpt ? '⚠️ Pilih Paket Data' : `⚠️ Saldo Tidak Cukup (${rupiah(dataOpt.sellPrice||0)})`;
+    } else {
+      btnD.disabled = false;
+      btnD.className = 'success';
+      btnD.textContent = '🌐 Beli Paket Data Sekarang';
+    }
+  }
+
   const badgeP = document.getElementById('adminStatusPulsaBadge');
   const tglP = document.getElementById('btnTogglePulsaAvail');
   if(badgeP && tglP){
@@ -5854,17 +5978,27 @@ function renderPpobAvailability(){
     tglL.className = ppobConfig.plnAvailable ? 'danger small' : 'success small';
     tglL.textContent = ppobConfig.plnAvailable ? '🔒 Tutup (Akan Tersedia)' : '✅ Buka (Sudah Tersedia)';
   }
+  const badgeD = document.getElementById('adminStatusDataBadge');
+  const tglD = document.getElementById('btnToggleDataAvail');
+  if(badgeD && tglD){
+    badgeD.innerHTML = ppobConfig.dataAvailable
+      ? '<span class="badge approved">✅ Sudah Tersedia</span>'
+      : '<span class="badge pending">⏳ Akan Tersedia (Nonaktif)</span>';
+    tglD.className = ppobConfig.dataAvailable ? 'danger small' : 'success small';
+    tglD.textContent = ppobConfig.dataAvailable ? '🔒 Tutup (Akan Tersedia)' : '✅ Buka (Sudah Tersedia)';
+  }
 }
 
 async function togglePpobAvailability(type){
-  const field = type === 'pln' ? 'plnAvailable' : 'pulsaAvailable';
+  const field = type === 'pln' ? 'plnAvailable' : (type === 'data' ? 'dataAvailable' : 'pulsaAvailable');
   const nextVal = !ppobConfig[field];
   await db.collection('settings').doc('ppobConfig').set({ [field]: nextVal }, { merge: true });
 }
 
 function renderPpobOptions(){
   renderPpobAvailability();
-  const pulsaList = ppobProductsList.filter(p => p.type !== 'pln' && p.active !== false);
+  const pulsaList = ppobProductsList.filter(p => p.type !== 'pln' && p.type !== 'data' && p.active !== false);
+  const dataList = ppobProductsList.filter(p => p.type === 'data' && p.active !== false);
   const plnList = ppobProductsList.filter(p => p.type === 'pln' && p.active !== false);
 
   const pg = document.getElementById('pulsaGrid');
@@ -5875,6 +6009,21 @@ function renderPpobOptions(){
       if(!pulsaList.some(x => x.id === selectedPulsaProdId)) selectedPulsaProdId = pulsaList[0].id;
       pg.innerHTML = pulsaList.map(o => `
         <div class="ppob-item ${selectedPulsaProdId===o.id?'active':''}" onclick="selectedPulsaProdId='${o.id}';renderPpobOptions();">
+          <div class="nom">${o.name}</div>
+          <div class="hrg">${rupiah(o.sellPrice)}</div>
+        </div>
+      `).join('');
+    }
+  }
+
+  const dg = document.getElementById('dataGrid');
+  if(dg){
+    if(dataList.length === 0){
+      dg.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada paket data yang ditambahkan Admin.</p>';
+    } else {
+      if(!dataList.some(x => x.id === selectedDataProdId)) selectedDataProdId = dataList[0].id;
+      dg.innerHTML = dataList.map(o => `
+        <div class="ppob-item ${selectedDataProdId===o.id?'active':''}" onclick="selectedDataProdId='${o.id}';renderPpobOptions();">
           <div class="nom">${o.name}</div>
           <div class="hrg">${rupiah(o.sellPrice)}</div>
         </div>
@@ -5912,7 +6061,7 @@ function buildPpobWaCode(type, opt, targetNumber){
   if(!rib && opt && opt.sellPrice){
     rib = Math.round(opt.sellPrice / 1000);
   }
-  return type === 'pln' ? `Pln${rib}.${targetNumber}.9977` : `Sk${rib}.${targetNumber}.9977`;
+  return type === 'pln' ? `Pln${rib}.${targetNumber}.9977` : (type === 'data' ? `Data${rib}.${targetNumber}.9977` : `Sk${rib}.${targetNumber}.9977`);
 }
 
 function startWaGatewayListener(){
@@ -5976,20 +6125,21 @@ async function tesKirimFonnte(){
 
 async function ajukanPpob(type){
   if(isPpobBusy) return;
-  const isAvail = type === 'pln' ? ppobConfig.plnAvailable : ppobConfig.pulsaAvailable;
+  const isAvail = type === 'pln' ? ppobConfig.plnAvailable : (type === 'data' ? ppobConfig.dataAvailable : ppobConfig.pulsaAvailable);
   if(!isAvail) return alert('Layanan ini akan segera tersedia.');
   if(!currentUser) return;
-  const msgId = type === 'pln' ? 'plnMsg' : 'pulsaMsg';
-  const target = (document.getElementById(type === 'pln' ? 'ppobMeter' : 'ppobPhone')?.value || '').trim();
+  const msgId = type === 'pln' ? 'plnMsg' : (type === 'data' ? 'dataMsg' : 'pulsaMsg');
+  const inputId = type === 'pln' ? 'ppobMeter' : (type === 'data' ? 'ppobDataPhone' : 'ppobPhone');
+  const target = (document.getElementById(inputId)?.value || '').trim();
   if(!target) return log(type === 'pln' ? 'Masukkan Nomor Meter PLN!' : 'Masukkan Nomor HP tujuan!', msgId);
-  const prodId = type === 'pln' ? selectedPlnProdId : selectedPulsaProdId;
+  const prodId = type === 'pln' ? selectedPlnProdId : (type === 'data' ? selectedDataProdId : selectedPulsaProdId);
   const opt = ppobProductsList.find(o => o.id === prodId);
   if(!opt) return log('Pilih paket terlebih dahulu.', msgId);
   if((currentUser.saldoUtama || 0) < (opt.sellPrice || 0)){
     renderPpobAvailability();
     return log(`Saldo Utama tidak cukup. Harga ${rupiah(opt.sellPrice||0)}, saldo Anda ${rupiah(currentUser.saldoUtama || 0)}.`, msgId);
   }
-  const btnEl = document.getElementById(type === 'pln' ? 'btnBeliPln' : 'btnBeliPulsa');
+  const btnEl = document.getElementById(type === 'pln' ? 'btnBeliPln' : (type === 'data' ? 'btnBeliData' : 'btnBeliPulsa'));
   isPpobBusy = true;
   if(btnEl){ btnEl.disabled = true; btnEl.textContent = '⏳ Memproses Transaksi...'; }
   try{
@@ -6010,7 +6160,7 @@ async function ajukanPpob(type){
     replyMessage: '',
     createdAt: Date.now()
   });
-  document.getElementById(type === 'pln' ? 'ppobMeter' : 'ppobPhone').value = '';
+  document.getElementById(inputId).value = '';
   showUserAutoProcessingReply(`${opt.name} (${target})`);
 
   if(waGatewayToken){
@@ -6066,7 +6216,7 @@ function startUserPpobListener(){
       histEl.innerHTML = '<table><tr><th>Tanggal</th><th>Paket</th><th>Tujuan</th><th>Harga</th><th>Status & Balasan</th></tr>' +
         list.map(p => `<tr>
           <td>${new Date(p.createdAt).toLocaleString('id-ID')}</td>
-          <td>${p.productName || (p.type==='pln'?'Token PLN':'Pulsa')}</td>
+          <td>${p.productName || (p.type==='pln'?'Token PLN':(p.type==='data'?'Paket Data':'Pulsa'))}</td>
           <td>${p.targetNumber}</td>
           <td>${rupiah(p.harga||0)}</td>
           <td><span class="badge ${p.status==='Berhasil'?'approved':(p.status==='Gagal'?'rejected':'pending')}">${p.status}</span>${p.replyMessage?`<br><small>${p.replyMessage}</small>`:''}</td>
@@ -6120,7 +6270,7 @@ async function loadAdminPpobList(){
     list.map(p => `<tr>
       <td>${new Date(p.createdAt).toLocaleString('id-ID')}</td>
       <td>${p.userName}<br><small>${p.userPhone}</small></td>
-      <td>${p.productName || (p.type==='pln'?'⚡ Token PLN':'📱 Pulsa')}</td>
+      <td>${p.productName || (p.type==='pln'?'⚡ Token PLN':(p.type==='data'?'🌐 Paket Data':'📱 Pulsa'))}</td>
       <td><b>${p.targetNumber}</b></td>
       <td>${rupiah(p.harga||0)}<br><small>Modal: ${rupiah(p.modalPrice||0)}</small></td>
       <td><b style="color:#059669;">${p.keuntunganBersih != null ? rupiah(p.keuntunganBersih) : '-'}</b></td>
@@ -6180,7 +6330,7 @@ async function eksekusiPpobBerhasil(id){
     komisiReferral: firebase.firestore.FieldValue.increment(adminKomisiRef)
   }, { merge: true });
 
-  const label = p.productName || (p.type === 'pln' ? 'Token PLN' : 'Pulsa');
+  const label = p.productName || (p.type === 'pln' ? 'Token PLN' : (p.type === 'data' ? 'Paket Data' : 'Pulsa'));
   const replyMessage = `Transaksi ${label} Harga ${rupiah(sellPrice)} ke ${p.targetNumber} Telah berhasil. Saldo otomatis berkurang ${rupiah(sellPrice)}.${sn.trim() ? ' SN/Token: ' + sn.trim() : ''}`;
   await db.collection('ppobOrders').doc(id).update({
     status: 'Berhasil',
@@ -6199,7 +6349,7 @@ async function eksekusiPpobGagal(id){
   if(!doc.exists) return;
   const p = doc.data();
   if(p.status !== 'Pending') return;
-  const label = p.productName || (p.type === 'pln' ? 'Token PLN' : 'Pulsa');
+  const label = p.productName || (p.type === 'pln' ? 'Token PLN' : (p.type === 'data' ? 'Paket Data' : 'Pulsa'));
   const replyMessage = `Transaksi ${label} ke ${p.targetNumber} Gagal. Saldo Anda tidak terpotong.`;
   await db.collection('ppobOrders').doc(id).update({ status: 'Gagal', replyMessage, completedAt: Date.now() });
   loadAdminPpobList();
@@ -7501,6 +7651,38 @@ window.simpanFonnteConfig = simpanFonnteConfig;
 window.hapusFonnteConfig = hapusFonnteConfig;
 window.tesKirimFonnte = tesKirimFonnte;
 
+
+function toggleAdminCard(btn){
+  const card = btn?.closest('.card');
+  if(!card) return;
+  const collapsed = card.classList.toggle('admin-card-collapsed');
+  btn.textContent = collapsed ? '▶️ Buka' : '🔽 Lipat / Tutup';
+}
+function toggleAllAdminCards(collapse){
+  document.querySelectorAll('#pageAdmin > div[id^="tabAdmin"] .card').forEach(card => {
+    const btn = card.querySelector('.admin-fold-btn');
+    if(!btn) return;
+    card.classList.toggle('admin-card-collapsed', !!collapse);
+    btn.textContent = collapse ? '▶️ Buka' : '🔽 Lipat / Tutup';
+  });
+}
+function initAdminCollapsibleCards(){
+  document.querySelectorAll('#pageAdmin > div[id^="tabAdmin"] .card').forEach(card => {
+    if(card.querySelector('.admin-fold-bar')) return;
+    const h2 = card.querySelector('h2, h3');
+    const title = h2 ? h2.textContent.trim() : 'Menu Admin';
+    const bar = document.createElement('div');
+    bar.className = 'admin-fold-bar';
+    bar.innerHTML = `<span class="admin-fold-title"></span><button type="button" class="admin-fold-btn" onclick="toggleAdminCard(this)">🔽 Lipat / Tutup</button>`;
+    bar.querySelector('.admin-fold-title').textContent = title;
+    card.prepend(bar);
+  });
+}
+if(document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', initAdminCollapsibleCards);
+} else {
+  initAdminCollapsibleCards();
+}
 </script>
 
 <!-- MODAL PEMUTAR VIDEO UNIVERSAL -->
