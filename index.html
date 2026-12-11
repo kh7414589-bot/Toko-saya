@@ -7659,7 +7659,7 @@ function toggleAdminCard(btn){
   btn.textContent = collapsed ? '▶️ Buka' : '🔽 Lipat / Tutup';
 }
 function toggleAllAdminCards(collapse){
-  document.querySelectorAll('#pageAdmin > div[id^="tabAdmin"] .card').forEach(card => {
+  document.querySelectorAll('#pageAdmin > div[id^="tabAdmin"] .card, #pageAdmin > .card:not(:first-child)').forEach(card => {
     const btn = card.querySelector('.admin-fold-btn');
     if(!btn) return;
     card.classList.toggle('admin-card-collapsed', !!collapse);
@@ -7667,7 +7667,7 @@ function toggleAllAdminCards(collapse){
   });
 }
 function initAdminCollapsibleCards(){
-  document.querySelectorAll('#pageAdmin > div[id^="tabAdmin"] .card').forEach(card => {
+  document.querySelectorAll('#pageAdmin > div[id^="tabAdmin"] .card, #pageAdmin > .card:not(:first-child)').forEach(card => {
     if(card.querySelector('.admin-fold-bar')) return;
     const h2 = card.querySelector('h2, h3');
     const title = h2 ? h2.textContent.trim() : 'Menu Admin';
