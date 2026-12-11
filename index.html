@@ -583,16 +583,36 @@
     <div id="tabTopup" class="hidden">
       <div class="card">
         <h2>💳 Top Up Saldo Utama via QRIS</h2>
-        <p style="font-size:12px;color:#64748b;">Scan kode QRIS di bawah ini, lalu unggah bukti transfer agar Admin memverifikasi penambahan Saldo Utama Anda.</p>
+        <p style="font-size:12px;color:#64748b;">Pilih <b>Top Up Otomatis (Kode Unik)</b> agar saldo langsung masuk setelah transfer persis nominalnya, atau gunakan upload bukti manual.</p>
         <div id="userQrisDisplay" class="qris-box"><p style="color:#94a3b8;">Memuat QRIS Admin...</p></div>
+
         <label>Nominal Top Up (Rp)</label>
         <input id="topupAmount" type="number" placeholder="Contoh: 100000">
-        <label>Upload Bukti Pembayaran QRIS</label>
-        <input id="topupProofFile" type="file" accept="image/*">
-        <img id="topupProofPreview" class="flyer-preview" style="display:none;max-width:220px;margin-top:8px;">
-        <label>Catatan (opsional)</label>
-        <input id="topupNote" placeholder="Contoh: Transfer dari Dana a.n Budi">
-        <button id="btnAjukanTopup" class="success" style="margin-top:12px;" onclick="ajukanTopupQris()">📤 Kirim Bukti Top Up</button>
+
+        <button id="btnBuatTopupAuto" class="success" style="margin-top:8px;width:100%;background:linear-gradient(135deg,#0284c7,#059669);" onclick="buatTagihanTopupOtomatis()">⚡ Buat Tagihan QRIS Otomatis (Kode Unik)</button>
+
+        <div id="autoTopupBillBox" class="hidden" style="margin-top:12px;background:linear-gradient(135deg,#0f172a,#1e293b);border:2px solid #fbbf24;border-radius:12px;padding:14px;color:#f8fafc;">
+          <div style="font-size:12px;color:#fbbf24;font-weight:800;">⚡ TAGIHAN TOP UP OTOMATIS AKTIF</div>
+          <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">Transfer <b>PERSIS</b> sampai 3 digit terakhir ke QRIS di atas:</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(255,255,255,0.08);padding:10px 12px;border-radius:8px;margin:8px 0;">
+            <b id="autoTopupExactText" style="font-size:22px;color:#34d399;letter-spacing:0.5px;">Rp 0</b>
+            <button type="button" class="small" style="background:#f59e0b;color:#0f172a;font-weight:800;" onclick="salinNominalTopupAuto()">📋 Salin Nominal</button>
+          </div>
+          <div id="autoTopupExpiryText" style="font-size:11px;color:#94a3b8;">Berlaku 2 jam. Setelah transfer pas, saldo otomatis bertambah.</div>
+        </div>
+
+        <hr style="border:none;border-top:1px dashed #cbd5e1;margin:16px 0;">
+        <details>
+          <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#475569;">📤 Atau Kirim Bukti Transfer Manual (Verifikasi Admin)</summary>
+          <div style="margin-top:10px;">
+            <label>Upload Bukti Pembayaran QRIS</label>
+            <input id="topupProofFile" type="file" accept="image/*">
+            <img id="topupProofPreview" class="flyer-preview" style="display:none;max-width:220px;margin-top:8px;">
+            <label>Catatan (opsional)</label>
+            <input id="topupNote" placeholder="Contoh: Transfer dari Dana a.n Budi">
+            <button id="btnAjukanTopup" class="success" style="margin-top:12px;" onclick="ajukanTopupQris()">📤 Kirim Bukti Top Up Manual</button>
+          </div>
+        </details>
         <div id="topupMsg"></div>
       </div>
       <div class="card">
@@ -1413,6 +1433,7 @@ let groupChatUnsub = null;
 let groupChatInitialized = false;
 let chatUnreadCount = 0;
 let chatPingMuted = localStorage.getItem('chatPingMuted') === '1';
+let lastAutoTopupExact = 0;
 const videoMemoryCache = {};
 const loadedVideoUrls = new Set();
 let isCheckoutBusy = false;
@@ -5486,6 +5507,77 @@ async function hapusQrisAdmin(){
   log('QRIS Admin dihapus.', 'adminQrisMsg', 'info');
 }
 
+async function buatTagihanTopupOtomatis(){
+  if(isTopupBusy) return;
+  if(!currentUser) return;
+  const baseAmount = parseInt(document.getElementById('topupAmount')?.value || '0');
+  if(!baseAmount || baseAmount < 10000) return log('Nominal Top Up Otomatis minimal Rp 10.000.', 'topupMsg');
+  const btn = document.getElementById('btnBuatTopupAuto');
+  isTopupBusy = true;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ Membuat kode unik...'; }
+  try{
+    const now = Date.now();
+    const pendingSnap = await db.collection('topups').where('status', '==', 'pending').get();
+    const usedAmounts = new Set(
+      pendingSnap.docs
+        .map(d => d.data())
+        .filter(x => !x.expiresAt || x.expiresAt > now)
+        .map(x => Number(x.exactAmount || x.amount || 0))
+    );
+    let uniqueCode = 0;
+    let exactAmount = 0;
+    for(let attempt = 0; attempt < 200; attempt++){
+      const code = Math.floor(101 + Math.random() * 898);
+      const candidate = baseAmount + code;
+      if(!usedAmounts.has(candidate)){
+        uniqueCode = code;
+        exactAmount = candidate;
+        break;
+      }
+    }
+    if(!exactAmount){
+      return log('Antrean kode unik sedang penuh, coba ubah nominal sedikit (misal tambah Rp 1.000).', 'topupMsg');
+    }
+    const expiresAt = now + (2 * 60 * 60 * 1000);
+    await db.collection('topups').add({
+      userId: currentUser.id,
+      userName: currentUser.name,
+      userPhone: currentUser.phone,
+      userRole: currentUser.role,
+      baseAmount,
+      uniqueCode,
+      exactAmount,
+      amount: exactAmount,
+      mode: 'auto_qris',
+      note: 'QRIS Otomatis (Kode Unik ' + uniqueCode + ')',
+      status: 'pending',
+      createdAt: now,
+      expiresAt
+    });
+    lastAutoTopupExact = exactAmount;
+    const box = document.getElementById('autoTopupBillBox');
+    const exactEl = document.getElementById('autoTopupExactText');
+    const expEl = document.getElementById('autoTopupExpiryText');
+    if(box) box.classList.remove('hidden');
+    if(exactEl) exactEl.textContent = rupiah(exactAmount);
+    if(expEl) expEl.textContent = 'Berlaku sampai ' + new Date(expiresAt).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' }) + '. Saldo otomatis masuk setelah transfer pas.';
+    document.getElementById('topupAmount').value = '';
+    log('✅ Tagihan QRIS Otomatis dibuat: Transfer PERSIS ' + rupiah(exactAmount), 'topupMsg', 'ok');
+  }catch(e){
+    log('❌ Gagal membuat tagihan: ' + e.message, 'topupMsg');
+  }finally{
+    isTopupBusy = false;
+    if(btn){ btn.disabled = false; btn.textContent = '⚡ Buat Tagihan QRIS Otomatis (Kode Unik)'; }
+  }
+}
+
+function salinNominalTopupAuto(){
+  if(!lastAutoTopupExact) return;
+  const val = String(lastAutoTopupExact);
+  if(navigator.clipboard) navigator.clipboard.writeText(val).then(() => alert('Nominal ' + val + ' disalin! Tempelkan saat membayar QRIS.')).catch(() => prompt('Salin nominal:', val));
+  else prompt('Salin nominal:', val);
+}
+
 async function ajukanTopupQris(){
   if(isTopupBusy) return;
   if(!currentUser) return;
@@ -5563,7 +5655,7 @@ async function loadAdminTopups(){
     list.map(t => `<tr>
       <td>${new Date(t.createdAt).toLocaleString('id-ID')}</td>
       <td>${t.userName} (${t.userRole})<br><small>${t.userPhone}</small></td>
-      <td><b>${rupiah(t.amount)}</b><br><small>${t.note||'-'}</small></td>
+      <td><b>${rupiah(t.exactAmount || t.amount)}</b>${t.mode==='auto_qris' ? ' <span class="badge approved">⚡ Auto</span>' : ''}<br><small>${t.note||'-'}</small></td>
       <td>${t.proofImage ? `<img src="${t.proofImage}" style="width:52px;height:52px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="openLightbox('${t.proofImage}')">` : '-'}</td>
       <td><span class="badge ${t.status}">${t.status}</span></td>
       <td>
@@ -7386,6 +7478,8 @@ window.saveNewLocalContact = saveNewLocalContact;
 window.deleteLocalContact = deleteLocalContact;
 window.simpanQrisAdmin = simpanQrisAdmin;
 window.hapusQrisAdmin = hapusQrisAdmin;
+window.buatTagihanTopupOtomatis = buatTagihanTopupOtomatis;
+window.salinNominalTopupAuto = salinNominalTopupAuto;
 window.ajukanTopupQris = ajukanTopupQris;
 window.approveTopup = approveTopup;
 window.rejectTopup = rejectTopup;
