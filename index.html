@@ -375,7 +375,7 @@
 </head>
 <body>
 
-<div class="running-text"><span id="runText">Memuat info komisi...</span></div>
+<div id="runningTextBar" class="running-text hidden"><span id="runText">Memuat info komisi...</span></div>
 
 <div id="txNotifContainer" class="tx-notif-container"></div>
 
@@ -1460,6 +1460,8 @@ let motivasiList = [];
 let announcementList = [];
 let latestCommissionTexts = [];
 let latestPpobTexts = [];
+let latestTopupTexts = [];
+let runTextTopupsUnsub = null;
 let adminQrisData = null;
 let topupProofData = null;
 let pVideoFileObj = null;
@@ -2676,6 +2678,7 @@ function cekLoginState(){
     }catch(e){}
   }, 350);
 }
+let clickCount = 0, clickTimer = null;
 document.addEventListener('DOMContentLoaded', () => {
   const title = document.getElementById('loginTitle');
   title.addEventListener('click', () => {
@@ -2963,6 +2966,7 @@ function startUserSelfListener(){
 
 function routeUser(){
   show('loadingScreen', false);
+  show('runningTextBar', true);
   show('pageLogin', false);
   showFloatingShare();
   show('pageUser', false);
@@ -2983,6 +2987,8 @@ function routeUser(){
   else { show('pageUser', true); trackUserLoginActivity(); startUserSelfListener(); loadUser(); }
 }
 function logout(){
+  show('runningTextBar', false);
+  if(runTextTopupsUnsub){ runTextTopupsUnsub(); runTextTopupsUnsub = null; }
   if(adminSaldoUnsub){ adminSaldoUnsub(); adminSaldoUnsub = null; }
   if(adminOrdersUnsub){ adminOrdersUnsub(); adminOrdersUnsub = null; }
   if(adminWithdrawalsUnsub){ adminWithdrawalsUnsub(); adminWithdrawalsUnsub = null; }
@@ -5362,7 +5368,7 @@ function renderRunningTextBanner(){
   const el = document.getElementById('runText');
   if(!el) return;
   const activeAnns = announcementList.filter(a => a.active !== false).map(a => `📢 PENGUMUMAN: ${a.text}`);
-  const parts = [...activeAnns, ...latestPpobTexts, ...latestCommissionTexts];
+  const parts = [...activeAnns, ...latestTopupTexts, ...latestPpobTexts, ...latestCommissionTexts];
   const nextText = parts.length === 0
     ? '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1 Item Produk/Pulsa/Token PLN per Bulan (Akumulasi) untuk Tarik Komisi'
     : parts.join('   •   ');
@@ -5400,6 +5406,17 @@ function startRunningText(){
       latestCommissionTexts = msgs.slice(0, 25);
       renderRunningTextBanner();
     }, err => console.warn('runText orders error', err));
+  }
+  if(!runTextTopupsUnsub){
+    runTextTopupsUnsub = db.collection('topups').onSnapshot(snap => {
+      const doneTopups = snap.docs
+        .map(d => d.data())
+        .filter(x => x.status === 'approved')
+        .sort((a, b) => (b.approvedAt || b.createdAt || 0) - (a.approvedAt || a.createdAt || 0))
+        .slice(0, 15);
+      latestTopupTexts = doneTopups.map(t => `💳 ${t.userName || 'Mitra'} baru saja Top Up Saldo ${rupiah(t.exactAmount || t.amount || 0)}`);
+      renderRunningTextBanner();
+    }, err => console.warn('runText topups error', err));
   }
   if(!runTextPpobUnsub){
     runTextPpobUnsub = db.collection('ppobOrders').onSnapshot(snap => {
