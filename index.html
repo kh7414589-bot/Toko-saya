@@ -877,13 +877,15 @@
     <div id="tabAdminPpob" class="hidden">
       <div class="card">
         <h2>🤖 Pengaturan WhatsApp Gateway (Fonnte Auto-Kirim)</h2>
-        <p style="font-size:12px;color:#64748b;">Tempel <b>Token Fonnte</b> dari menu Perangkat → Token di md.fonnte.com. Jika terisi, setiap transaksi Pulsa & Token PLN langsung terkirim otomatis ke WhatsApp Admin (<b>081346657177</b>) tanpa perlu user klik Kirim manual.</p>
+        <p style="font-size:12px;color:#64748b;">Tempel <b>Token Fonnte</b> dari menu Perangkat → Token di md.fonnte.com (terhubung dengan WA <b>081346657177</b>). Setiap transaksi Pulsa, Paket Data & Token PLN akan otomatis diteruskan ke <b>Nomor WA Center NJ Pulsa</b> tanpa perlu user klik Kirim manual.</p>
         <div id="fonnteStatusBadge" style="margin-bottom:8px;"><span class="badge pending">Belum diatur (menggunakan wa.me manual)</span></div>
         <label>Token Fonnte</label>
         <input id="fonnteTokenInput" type="password" placeholder="Tempel Token Fonnte Anda di sini...">
+        <label style="margin-top:8px;">Nomor WA Center NJ Pulsa (Tujuan Eksekusi Otomatis)</label>
+        <input id="fonnteCenterInput" type="tel" value="6282229999020" placeholder="Contoh: 6282229999020 atau 082229999020">
         <div class="flex" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
-          <button class="success" onclick="simpanFonnteConfig()">💾 Simpan Token Fonnte</button>
-          <button style="background:#0ea5e9;color:#fff;" onclick="tesKirimFonnte()">🧪 Tes Kirim WA ke Admin</button>
+          <button class="success" onclick="simpanFonnteConfig()">💾 Simpan Pengaturan Fonnte</button>
+          <button style="background:#0ea5e9;color:#fff;" onclick="tesKirimFonnte()">🧪 Tes Kirim ke WA Admin</button>
           <button class="danger" onclick="hapusFonnteConfig()">🗑️ Hapus Token</button>
         </div>
         <div id="fonnteMsg"></div>
@@ -892,7 +894,10 @@
       <div class="card">
         <div class="flex" style="justify-content:space-between;align-items:center;">
           <h2>➕ Kelola Produk Pulsa & Token PLN (Modal, Harga Jual & Komisi)</h2>
-          <button class="small" style="background:#8b5cf6;color:#fff;" onclick="seedDefaultPpobProducts()">⚡ Isi Paket Default</button>
+          <div class="flex" style="gap:6px;flex-wrap:wrap;">
+            <button class="small" style="background:#0ea5e9;color:#fff;" onclick="seedNjPulsaDataProducts()">🌐 Isi Paket Data NJ Pulsa</button>
+            <button class="small" style="background:#8b5cf6;color:#fff;" onclick="seedDefaultPpobProducts()">⚡ Isi Paket Default</button>
+          </div>
         </div>
         <label>Jenis Layanan</label>
         <select id="ppobProdType">
@@ -900,8 +905,10 @@
           <option value="data">🌐 Paket Data / Kuota</option>
           <option value="pln">⚡ Token PLN</option>
         </select>
+        <label>Kode Produk Server (Opsional, contoh: TDF1 / AXDM14G3)</label>
+        <input id="ppobProdCode" placeholder="Kosongkan jika otomatis, atau isi kode NJ Pulsa misal: TDF1">
         <label>Nama Paket / Nominal</label>
-        <input id="ppobProdName" placeholder="Contoh: Pulsa 10.000 atau Token PLN 20.000">
+        <input id="ppobProdName" placeholder="Contoh: Telkomsel Data Flash 1GB 30 Hari">
         <label>Harga Modal Admin (Rp)</label>
         <input id="ppobProdModal" type="number" placeholder="Contoh: 10500">
         <label>Harga Jual ke User/Stockist (Rp)</label>
@@ -1386,6 +1393,7 @@ const ADMIN_ID = 'ADMIN';
 const ADMIN_NAME = 'Affiliate System';
 const ADMIN_PHONE = '081111111111';
 const WA_ADMIN = '6281346657177';
+const DEFAULT_NJ_PULSA_CENTER = '6282229999020';
 const CLICK_WINDOW = 800;
 const MAX_BREADTH = 5;
 const BATCH_LIMIT = 400;
@@ -1408,11 +1416,23 @@ const PLN_OPTIONS = [
   { label: '500rb', nominal: 500000, harga: 504000 }
 ];
 const DATA_OPTIONS = [
-  { label: '1GB / 3 Hari', nominal: 10000, harga: 12000 },
-  { label: '3GB / 7 Hari', nominal: 20000, harga: 22000 },
-  { label: '5GB / 30 Hari', nominal: 35000, harga: 37000 },
-  { label: '10GB / 30 Hari', nominal: 50000, harga: 53000 },
-  { label: '25GB / 30 Hari', nominal: 85000, harga: 88000 }
+  { kodeProduk: 'TDF1', label: 'Telkomsel Data Flash 1GB 30 Hari', modal: 15000, harga: 17000 },
+  { kodeProduk: 'TDF2', label: 'Telkomsel Data Flash 2GB 30 Hari', modal: 26000, harga: 28000 },
+  { kodeProduk: 'TDF3', label: 'Telkomsel Data Flash 3GB 30 Hari', modal: 37000, harga: 39000 },
+  { kodeProduk: 'TDF4', label: 'Telkomsel Data Flash 4GB 30 Hari', modal: 47000, harga: 49000 },
+  { kodeProduk: 'TDF5', label: 'Telkomsel Data Flash 5GB 30 Hari', modal: 52000, harga: 54000 },
+  { kodeProduk: 'TDF6', label: 'Telkomsel Data Flash 6GB 30 Hari', modal: 62000, harga: 64000 },
+  { kodeProduk: 'TDF7', label: 'Telkomsel Data Flash 7GB 30 Hari', modal: 73000, harga: 75000 },
+  { kodeProduk: 'TDF8', label: 'Telkomsel Data Flash 8GB 30 Hari', modal: 79000, harga: 81000 },
+  { kodeProduk: 'TDF9', label: 'Telkomsel Data Flash 9GB 30 Hari', modal: 83000, harga: 85000 },
+  { kodeProduk: 'TDF10', label: 'Telkomsel Data Flash 10GB 30 Hari', modal: 86000, harga: 88000 },
+  { kodeProduk: 'AXDM2C', label: 'Axis Data Mini 15GB Reguler 1 Hari', modal: 10000, harga: 12000 },
+  { kodeProduk: 'AXDM14G3', label: 'Axis Data Mini 18GB Reguler 2 Hari', modal: 15000, harga: 17000 },
+  { kodeProduk: 'AXDM17G3', label: 'Axis Data Mini 25GB Reguler 3 Hari', modal: 21000, harga: 23000 },
+  { kodeProduk: 'AXDM3G14', label: 'Axis Data Mini (AXDM3G14)', modal: 24900, harga: 26900 },
+  { kodeProduk: 'AXDM30G3', label: 'Axis Data Mini 30GB Reguler 3 Hari', modal: 25900, harga: 27900 },
+  { kodeProduk: 'AXDM32G5', label: 'Axis Data Mini 45GB Reguler 5 Hari', modal: 35000, harga: 37000 },
+  { kodeProduk: 'AXDM15G14', label: 'Axis Data Mini 15GB Reguler 14 Hari', modal: 38700, harga: 40700 }
 ];
 let motivasiList = [];
 let announcementList = [];
@@ -1433,6 +1453,7 @@ let adminTopupsUnsub = null;
 let adminPpobUnsub = null;
 let ppobConfigUnsub = null;
 let waGatewayToken = '';
+let waCenterNumber = DEFAULT_NJ_PULSA_CENTER;
 let waGatewayUnsub = null;
 let ppobProductsUnsub = null;
 let qrisUnsub = null;
@@ -5813,38 +5834,66 @@ function startPpobProductsListener(){
   }, err => console.warn('ppobProducts error', err));
 }
 
+async function seedNjPulsaDataProducts(){
+  if(!confirm('Tambahkan/perbarui 17 Paket Data NJ Pulsa (Telkomsel Data Flash TDF1-TDF10 & Axis Data Mini AXDM)? Harga Jual = Modal + Rp 2.000, Komisi = Rp 100/chain (7 chain).')) return;
+  let added = 0;
+  for(const o of DATA_OPTIONS){
+    const existing = ppobProductsList.find(p => p.type === 'data' && p.kodeProduk === o.kodeProduk);
+    const payload = {
+      type: 'data',
+      kodeProduk: o.kodeProduk,
+      name: o.label,
+      modalPrice: o.modal,
+      sellPrice: o.harga,
+      komisiPerChain: 100,
+      active: true
+    };
+    if(existing){
+      await db.collection('ppobProducts').doc(existing.id).update(payload);
+    } else {
+      await db.collection('ppobProducts').add({ ...payload, createdAt: Date.now() });
+      added++;
+    }
+  }
+  log(`✅ Paket Data NJ Pulsa selesai disinkronkan (${added} baru ditambahkan, sisanya diperbarui).`, 'ppobProdMsg', 'ok');
+}
+
 async function seedDefaultPpobProducts(){
-  if(!confirm('Isi daftar paket default Pulsa, Paket Data & Token PLN? Anda dapat mengedit harga modal, jual, dan komisi kapan saja.')) return;
+  if(!confirm('Isi daftar paket default Pulsa, Paket Data NJ Pulsa & Token PLN? Anda dapat mengedit harga modal, jual, dan komisi kapan saja.')) return;
   const defaults = [
-    ...PULSA_OPTIONS.map(o => ({ type: 'pulsa', name: 'Pulsa ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
-    ...DATA_OPTIONS.map(o => ({ type: 'data', name: 'Paket Data ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
-    ...PLN_OPTIONS.map(o => ({ type: 'pln', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + 1500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() }))
+    ...PULSA_OPTIONS.map(o => ({ type: 'pulsa', kodeProduk: '', name: 'Pulsa ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
+    ...DATA_OPTIONS.map(o => ({ type: 'data', kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
+    ...PLN_OPTIONS.map(o => ({ type: 'pln', kodeProduk: '', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + 1500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() }))
   ];
   for(const item of defaults){
     await db.collection('ppobProducts').add(item);
   }
-  log('✅ Paket default Pulsa, Paket Data & Token PLN berhasil ditambahkan.', 'ppobProdMsg', 'ok');
+  log('✅ Paket default Pulsa, Paket Data NJ Pulsa & Token PLN berhasil ditambahkan.', 'ppobProdMsg', 'ok');
 }
 
 async function tambahPpobProductAdmin(){
   const type = document.getElementById('ppobProdType')?.value || 'pulsa';
+  const kodeProduk = (document.getElementById('ppobProdCode')?.value || '').trim().toUpperCase();
   const name = (document.getElementById('ppobProdName')?.value || '').trim();
   const modalPrice = parseInt(document.getElementById('ppobProdModal')?.value || '0');
   const sellPrice = parseInt(document.getElementById('ppobProdSell')?.value || '0');
   const komisiPerChain = parseInt(document.getElementById('ppobProdKomisi')?.value || '0');
   if(!name || !sellPrice) return log('Nama paket & harga jual wajib diisi.', 'ppobProdMsg');
   await db.collection('ppobProducts').add({
-    type, name, modalPrice, sellPrice, komisiPerChain, active: true, createdAt: Date.now()
+    type, kodeProduk, name, modalPrice, sellPrice, komisiPerChain, active: true, createdAt: Date.now()
   });
+  if(document.getElementById('ppobProdCode')) document.getElementById('ppobProdCode').value = '';
   document.getElementById('ppobProdName').value = '';
   document.getElementById('ppobProdModal').value = '';
   document.getElementById('ppobProdSell').value = '';
-  log('✅ Produk Pulsa/PLN berhasil disimpan.', 'ppobProdMsg', 'ok');
+  log('✅ Produk PPOB berhasil disimpan.', 'ppobProdMsg', 'ok');
 }
 
 async function editPpobProduct(id){
   const item = ppobProductsList.find(x => x.id === id);
   if(!item) return;
+  const kodeProduk = prompt('Kode Produk Server (opsional, misal TDF1):', item.kodeProduk || '');
+  if(kodeProduk === null) return;
   const name = prompt('Nama Paket:', item.name || '');
   if(name === null) return;
   const modalStr = prompt('Harga Modal Admin (Rp):', String(item.modalPrice || 0));
@@ -5854,6 +5903,7 @@ async function editPpobProduct(id){
   const komStr = prompt('Komisi Afiliasi per Chain (7 Chain) (Rp):', String(item.komisiPerChain || 0));
   if(komStr === null) return;
   await db.collection('ppobProducts').doc(id).update({
+    kodeProduk: kodeProduk.trim().toUpperCase(),
     name: name.trim() || item.name,
     modalPrice: parseInt(modalStr || '0'),
     sellPrice: parseInt(sellStr || '0'),
@@ -5878,7 +5928,7 @@ function renderAdminPpobProductsList(){
       const estNet = (p.sellPrice||0) - (p.modalPrice||0) - ((p.komisiPerChain||0) * 7);
       return `<tr>
         <td>${p.type==='pln'?'⚡ Token PLN':(p.type==='data'?'🌐 Paket Data':'📱 Pulsa')}</td>
-        <td><b>${p.name}</b></td>
+        <td><b>${p.name}</b>${p.kodeProduk ? ` <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10px;">${p.kodeProduk}</span>` : ''}</td>
         <td>${rupiah(p.modalPrice||0)}</td>
         <td><b>${rupiah(p.sellPrice||0)}</b></td>
         <td>${rupiah(p.komisiPerChain||0)} (×7)</td>
@@ -6048,6 +6098,9 @@ function renderPpobOptions(){
 }
 
 function buildPpobWaCode(type, opt, targetNumber){
+  if(opt && opt.kodeProduk && String(opt.kodeProduk).trim()){
+    return `${String(opt.kodeProduk).trim()}.${targetNumber}.9977`;
+  }
   let rib = 0;
   if(opt && opt.nominal){
     rib = Math.round(opt.nominal / 1000);
@@ -6064,17 +6117,28 @@ function buildPpobWaCode(type, opt, targetNumber){
   return type === 'pln' ? `Pln${rib}.${targetNumber}.9977` : (type === 'data' ? `Data${rib}.${targetNumber}.9977` : `Sk${rib}.${targetNumber}.9977`);
 }
 
+function normalizeWaNumber62(raw){
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  if(!digits) return '';
+  if(digits.startsWith('0')) return '62' + digits.slice(1);
+  if(digits.startsWith('62')) return digits;
+  return '62' + digits;
+}
+
 function startWaGatewayListener(){
   if(waGatewayUnsub) waGatewayUnsub();
   waGatewayUnsub = db.collection('settings').doc('waGateway').onSnapshot(doc => {
     const d = doc.exists ? doc.data() : {};
     waGatewayToken = (d.fonnteToken || '').trim();
+    waCenterNumber = normalizeWaNumber62(d.centerNumber || DEFAULT_NJ_PULSA_CENTER) || DEFAULT_NJ_PULSA_CENTER;
     const inp = document.getElementById('fonnteTokenInput');
     if(inp && document.activeElement !== inp) inp.value = waGatewayToken;
+    const cInp = document.getElementById('fonnteCenterInput');
+    if(cInp && document.activeElement !== cInp) cInp.value = waCenterNumber;
     const badge = document.getElementById('fonnteStatusBadge');
     if(badge){
       badge.innerHTML = waGatewayToken
-        ? '<span class="badge approved">✅ Fonnte Aktif (Auto-Kirim WA ke Admin)</span>'
+        ? `<span class="badge approved">✅ Fonnte Aktif (Auto-Kirim ke Center NJ Pulsa: ${waCenterNumber})</span>`
         : '<span class="badge pending">Belum diatur (menggunakan wa.me manual)</span>';
     }
   }, err => console.warn('waGateway snapshot error', err));
@@ -6082,9 +6146,12 @@ function startWaGatewayListener(){
 
 async function simpanFonnteConfig(){
   const token = (document.getElementById('fonnteTokenInput')?.value || '').trim();
+  const centerRaw = (document.getElementById('fonnteCenterInput')?.value || '').trim();
+  const center = normalizeWaNumber62(centerRaw || DEFAULT_NJ_PULSA_CENTER) || DEFAULT_NJ_PULSA_CENTER;
   if(!token) return log('Masukkan Token Fonnte terlebih dahulu.', 'fonnteMsg');
-  await db.collection('settings').doc('waGateway').set({ fonnteToken: token, updatedAt: Date.now() });
-  log('✅ Token Fonnte berhasil disimpan! Pengiriman WA otomatis aktif.', 'fonnteMsg', 'ok');
+  await db.collection('settings').doc('waGateway').set({ fonnteToken: token, centerNumber: center, updatedAt: Date.now() });
+  waCenterNumber = center;
+  log(`✅ Pengaturan Fonnte disimpan! Transaksi PPOB otomatis dikirim ke Center NJ Pulsa (${center}).`, 'fonnteMsg', 'ok');
 }
 
 async function hapusFonnteConfig(){
@@ -6163,14 +6230,18 @@ async function ajukanPpob(type){
   document.getElementById(inputId).value = '';
   showUserAutoProcessingReply(`${opt.name} (${target})`);
 
+  const isManualPln = (type === 'pln');
+  const targetWa = isManualPln ? WA_ADMIN : (waCenterNumber || DEFAULT_NJ_PULSA_CENTER);
+  const waText = isManualPln ? `[MANUAL TOKEN PLN] ${opt.name} | Meter: ${target} | Kode: ${waCode}` : waCode;
   if(waGatewayToken){
-    const gwRes = await sendViaFonnte(WA_ADMIN, waCode);
+    const gwRes = await sendViaFonnte(targetWa, waText);
     if(gwRes.ok){
-      log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih (Otomatis terkirim ke WhatsApp Admin: <b>${waCode}</b>)`, msgId, 'ok');
+      const destLabel = isManualPln ? 'WhatsApp Admin (Proses Manual Token PLN)' : 'Center NJ Pulsa';
+      log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih (Otomatis terkirim ke ${destLabel}: <b>${waCode}</b>)`, msgId, 'ok');
       return;
     }
   }
-  const waUrl = `https://wa.me/${WA_ADMIN}?text=${encodeURIComponent(waCode)}`;
+  const waUrl = `https://wa.me/${targetWa}?text=${encodeURIComponent(waText)}`;
   window.open(waUrl, '_blank');
   log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih. Kode WA (${waCode})! <a href="${waUrl}" target="_blank" style="color:#059669;font-weight:700;text-decoration:underline;">Klik di sini jika WhatsApp belum terbuka</a>`, msgId, 'ok');
   } finally {
