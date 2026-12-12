@@ -80,7 +80,7 @@ function parseNjPulsaReply(message) {
   const msg = String(message || '').trim();
   const isFail = /\b(gagal|failed|salah|gangguan|batal|refund|close|ditolak)\b/i.test(msg);
   const isSuccess = !isFail && /\b(sukses|berhasil|success)\b/i.test(msg);
-  const snMatch = msg.match(/(?:SN|S\/N|Ref|Token)\s*[:=\-]?\s*([A-Za-z0-9\-\/]+)/i);
+  const snMatch = msg.match(/(?:SN\/Ref|S\/N|SN|Ref|Token)\s*[:=\-]?\s*([A-Za-z0-9\-]+)/i);
   const sn = snMatch ? snMatch[1].trim() : '';
   const numbers = (msg.match(/(?:\+?62|0)?8[0-9]{7,12}|[0-9]{10,13}/g) || [])
     .map(n => normalizePhoneDigits(n))
@@ -133,6 +133,7 @@ module.exports = async function handler(req, res) {
     const projectId = sa.project_id;
     const accessToken = await getGoogleAccessToken(sa);
     const baseUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)`;
+    const docPrefix = `projects/${projectId}/databases/(default)/documents`;
     const headers = { Authorization: `Bearer ${accessToken}` };
 
     let body = req.body || {};
@@ -146,7 +147,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true, ignored: true, reason: 'No sender or message' });
     }
 
-    // Cek nomor Center NJ Pulsa dari Firestore settings/waGateway
     const gwDoc = await firestoreGetDoc(baseUrl, headers, 'settings/waGateway');
     const configuredCenter = normalize62(readStrField(gwDoc?.fields?.centerNumber) || DEFAULT_CENTER) || DEFAULT_CENTER;
 
@@ -159,7 +159,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true, ignored: true, reason: 'Pesan bukan status Sukses/Gagal', message });
     }
 
-    // Ambil semua ppobOrders berstatus Pending
     const pendingDocs = await firestoreRunQuery(baseUrl, headers, {
       from: [{ collectionId: 'ppobOrders' }],
       where: {
@@ -176,7 +175,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: true, matched: false, reason: 'Tidak ada pesanan PPOB Pending' });
     }
 
-    // Urutkan dari yang paling lama dibuat (FIFO) agar cocok dengan balasan pertama
     pendingDocs.sort((a, b) => readNumField(a.fields?.createdAt) - readNumField(b.fields?.createdAt));
 
     const matchedDoc = pendingDocs.find(doc => {
@@ -211,19 +209,20 @@ module.exports = async function handler(req, res) {
           update: {
             name: orderName,
             fields: {
-              ...f,
               status: { stringValue: 'Gagal' },
               replyMessage: { stringValue: replyMessage },
               completedAt: { integerValue: String(nowMs) },
               autoCompletedBy: { stringValue: 'fonnte-webhook' }
             }
+          },
+          updateMask: {
+            fieldPaths: ['status', 'replyMessage', 'completedAt', 'autoCompletedBy']
           }
         }
       ]);
       return res.status(200).json({ ok: true, matched: true, status: 'Gagal', orderId: orderName.split('/').pop() });
     }
 
-    // Jika Sukses: potong saldo user & bagikan komisi 7 chain
     const userDoc = await firestoreGetDoc(baseUrl, headers, `users/${userId}`);
     if (!userDoc) {
       return res.status(200).json({ ok: false, error: `User ${userId} tidak ditemukan` });
@@ -233,7 +232,6 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ ok: false, error: `Saldo user ${userId} tidak cukup (${currentSaldo} < ${sellPrice})` });
     }
 
-    // Ambil semua user untuk traversal 7 chain ke atas
     const allUserDocs = await firestoreRunQuery(baseUrl, headers, {
       from: [{ collectionId: 'users' }],
       limit: 5000
@@ -250,22 +248,16 @@ module.exports = async function handler(req, res) {
     const komisiRecipients = [];
     const writes = [];
 
-    // Potong saldo user & tambah totalItemsBought
-    writes.push({
-      transform: {
-        document: `${baseUrl}/documents/users/${userId}`,
-        fieldTransforms: [
-          { fieldPath: 'saldoUtama', increment: { integerValue: String(-sellPrice) } },
-          { fieldPath: 'totalItemsBought', increment: { integerValue: '1' } }
-        ]
-      }
-    });
     writes.push({
       update: {
-        name: `${baseUrl}/documents/users/${userId}`,
+        name: `${docPrefix}/users/${userId}`,
         fields: { lastShoppedAt: { integerValue: String(nowMs) } }
       },
-      updateMask: { fieldPaths: ['lastShoppedAt'] }
+      updateMask: { fieldPaths: ['lastShoppedAt'] },
+      updateTransforms: [
+        { fieldPath: 'saldoUtama', increment: { integerValue: String(-sellPrice) } },
+        { fieldPath: 'totalItemsBought', increment: { integerValue: '1' } }
+      ]
     });
 
     for (let depth = 1; depth <= 7 && currId && komisiPerChain > 0; depth++) {
@@ -278,7 +270,7 @@ module.exports = async function handler(req, res) {
       const uplineName = readStrField(uplineDoc.fields?.name) || 'Afiliator';
       writes.push({
         transform: {
-          document: `${baseUrl}/documents/users/${currId}`,
+          document: `${docPrefix}/users/${currId}`,
           fieldTransforms: [
             { fieldPath: 'komisiReferral', increment: { integerValue: String(komisiPerChain) } }
           ]
@@ -303,7 +295,7 @@ module.exports = async function handler(req, res) {
 
     writes.push({
       transform: {
-        document: `${baseUrl}/documents/settings/adminSaldo`,
+        document: `${docPrefix}/settings/adminSaldo`,
         fieldTransforms: [
           { fieldPath: 'saldo', increment: { integerValue: String(keuntunganBersih) } },
           { fieldPath: 'komisiReferral', increment: { integerValue: String(adminKomisiRef) } }
