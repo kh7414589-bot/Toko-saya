@@ -802,7 +802,7 @@
 
     <div class="stats" id="userStats">
       <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div></div>
-      <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l">Komisi Pendaftar (10%)</div></div>
+      <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l" style="font-size:11px;line-height:1.3;">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div></div>
       <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div></div>
       <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Stockist</div></div>
     </div>
@@ -912,7 +912,7 @@
         <div class="flex" style="justify-content:space-between;align-items:center;">
           <h2>➕ Kelola Produk Pulsa & Token PLN (Modal, Harga Jual & Komisi)</h2>
           <div class="flex" style="gap:6px;flex-wrap:wrap;">
-            <button class="small" style="background:#0ea5e9;color:#fff;" onclick="seedNjPulsaDataProducts()">🌐 Isi Paket Data NJ Pulsa</button>
+            <button class="small" style="background:#0ea5e9;color:#fff;" onclick="seedNjPulsaDataProducts()">🌐 Sync Produk NJ Pulsa (Data & by.U)</button>
             <button class="small" style="background:#8b5cf6;color:#fff;" onclick="seedDefaultPpobProducts()">⚡ Isi Paket Default</button>
           </div>
         </div>
@@ -922,7 +922,9 @@
           <option value="data">🌐 Paket Data / Kuota</option>
           <option value="pln">⚡ Token PLN</option>
         </select>
-        <label>Kode Produk Server (Opsional, contoh: TDF1 / AXDM14G3)</label>
+        <label>Kategori Produk (contoh: TSEL DATA MINI / Telkomsel by.U)</label>
+        <input id="ppobProdCategory" placeholder="Contoh: TSEL DATA MINI, Telkomsel by.U, Axis Data Mini">
+        <label>Kode Produk Server (Opsional, contoh: TDMN1 / SB5 / TDF1)</label>
         <input id="ppobProdCode" placeholder="Kosongkan jika otomatis, atau isi kode NJ Pulsa misal: TDF1">
         <label>Nama Paket / Nominal</label>
         <input id="ppobProdName" placeholder="Contoh: Telkomsel Data Flash 1GB 30 Hari">
@@ -1424,12 +1426,12 @@ const VIDEO_CHUNK_LEN = 550000;
 const PPOB_COMMISSION = 100;
 const PPOB_PROFIT = 1500;
 const PULSA_OPTIONS = [
-  { label: '5rb', nominal: 5000, harga: 7000 },
-  { label: '10rb', nominal: 10000, harga: 12000 },
-  { label: '20rb', nominal: 20000, harga: 22000 },
-  { label: '25rb', nominal: 25000, harga: 27000 },
-  { label: '50rb', nominal: 50000, harga: 52000 },
-  { label: '100rb', nominal: 100000, harga: 102000 }
+  { label: '5K', nominal: 5000, harga: 7000 },
+  { label: '10K', nominal: 10000, harga: 12000 },
+  { label: '20K', nominal: 20000, harga: 22000 },
+  { label: '25K', nominal: 25000, harga: 27000 },
+  { label: '50K', nominal: 50000, harga: 52000 },
+  { label: '100K', nominal: 100000, harga: 102000 }
 ];
 const PLN_OPTIONS = [
   { label: '20rb', nominal: 20000, harga: 24000 },
@@ -1437,24 +1439,53 @@ const PLN_OPTIONS = [
   { label: '100rb', nominal: 100000, harga: 104000 },
   { label: '500rb', nominal: 500000, harga: 504000 }
 ];
+const BYU_PULSA_OPTIONS = [
+  { category: 'Telkomsel by.U', kodeProduk: 'SB5', label: 'Telkomsel by.U 5.000', modal: 5400, harga: 6900 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB10', label: 'Telkomsel by.U 10.000', modal: 10350, harga: 11850 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB15', label: 'Telkomsel by.U 15.000', modal: 14975, harga: 16475 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB20', label: 'Telkomsel by.U 20.000', modal: 19975, harga: 21475 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB25', label: 'Telkomsel by.U 25.000', modal: 24950, harga: 26450 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB30', label: 'Telkomsel by.U 30.000', modal: 29900, harga: 31400 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB35', label: 'Telkomsel by.U 35.000', modal: 34900, harga: 36400 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB40', label: 'Telkomsel by.U 40.000', modal: 39800, harga: 41300 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB45', label: 'Telkomsel by.U 45.000', modal: 44900, harga: 46400 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB50', label: 'Telkomsel by.U 50.000', modal: 49850, harga: 51350 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB55', label: 'Telkomsel by.U 55.000', modal: 54900, harga: 56400 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB60', label: 'Telkomsel by.U 60.000', modal: 59800, harga: 61300 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB65', label: 'Telkomsel by.U 65.000', modal: 64800, harga: 66300 },
+  { category: 'Telkomsel by.U', kodeProduk: 'SB70', label: 'Telkomsel by.U 70.000', modal: 69700, harga: 71200 }
+];
 const DATA_OPTIONS = [
-  { kodeProduk: 'TDF1', label: 'Telkomsel Data Flash 1GB 30 Hari', modal: 15000, harga: 17000 },
-  { kodeProduk: 'TDF2', label: 'Telkomsel Data Flash 2GB 30 Hari', modal: 26000, harga: 28000 },
-  { kodeProduk: 'TDF3', label: 'Telkomsel Data Flash 3GB 30 Hari', modal: 37000, harga: 39000 },
-  { kodeProduk: 'TDF4', label: 'Telkomsel Data Flash 4GB 30 Hari', modal: 47000, harga: 49000 },
-  { kodeProduk: 'TDF5', label: 'Telkomsel Data Flash 5GB 30 Hari', modal: 52000, harga: 54000 },
-  { kodeProduk: 'TDF6', label: 'Telkomsel Data Flash 6GB 30 Hari', modal: 62000, harga: 64000 },
-  { kodeProduk: 'TDF7', label: 'Telkomsel Data Flash 7GB 30 Hari', modal: 73000, harga: 75000 },
-  { kodeProduk: 'TDF8', label: 'Telkomsel Data Flash 8GB 30 Hari', modal: 79000, harga: 81000 },
-  { kodeProduk: 'TDF9', label: 'Telkomsel Data Flash 9GB 30 Hari', modal: 83000, harga: 85000 },
-  { kodeProduk: 'TDF10', label: 'Telkomsel Data Flash 10GB 30 Hari', modal: 86000, harga: 88000 },
-  { kodeProduk: 'AXDM2C', label: 'Axis Data Mini 15GB Reguler 1 Hari', modal: 10000, harga: 12000 },
-  { kodeProduk: 'AXDM14G3', label: 'Axis Data Mini 18GB Reguler 2 Hari', modal: 15000, harga: 17000 },
-  { kodeProduk: 'AXDM17G3', label: 'Axis Data Mini 25GB Reguler 3 Hari', modal: 21000, harga: 23000 },
-  { kodeProduk: 'AXDM3G14', label: 'Axis Data Mini (AXDM3G14)', modal: 24900, harga: 26900 },
-  { kodeProduk: 'AXDM30G3', label: 'Axis Data Mini 30GB Reguler 3 Hari', modal: 25900, harga: 27900 },
-  { kodeProduk: 'AXDM32G5', label: 'Axis Data Mini 45GB Reguler 5 Hari', modal: 35000, harga: 37000 },
-  { kodeProduk: 'AXDM15G14', label: 'Axis Data Mini 15GB Reguler 14 Hari', modal: 38700, harga: 40700 }
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF1', label: 'Telkomsel Data Flash 1GB 30 Hari', modal: 15000, harga: 17000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF2', label: 'Telkomsel Data Flash 2GB 30 Hari', modal: 26000, harga: 28000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF3', label: 'Telkomsel Data Flash 3GB 30 Hari', modal: 37000, harga: 39000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF4', label: 'Telkomsel Data Flash 4GB 30 Hari', modal: 47000, harga: 49000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF5', label: 'Telkomsel Data Flash 5GB 30 Hari', modal: 52000, harga: 54000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF6', label: 'Telkomsel Data Flash 6GB 30 Hari', modal: 62000, harga: 64000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF7', label: 'Telkomsel Data Flash 7GB 30 Hari', modal: 73000, harga: 75000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF8', label: 'Telkomsel Data Flash 8GB 30 Hari', modal: 79000, harga: 81000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF9', label: 'Telkomsel Data Flash 9GB 30 Hari', modal: 83000, harga: 85000 },
+  { category: 'Telkomsel Data Flash', kodeProduk: 'TDF10', label: 'Telkomsel Data Flash 10GB 30 Hari', modal: 86000, harga: 88000 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN1', label: 'TSEL Data Mini 1GB 1HR', modal: 9000, harga: 10500 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN2', label: 'TSEL Data Mini 2GB 1HR', modal: 9500, harga: 11000 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN3', label: 'TSEL Data Mini 1GB 3HR', modal: 11000, harga: 12500 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDM5', label: 'TSEL Data Mini 3GB-4GB Reguler 1HR', modal: 11500, harga: 13000 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN11', label: 'TSEL Data Mini 1GB 7HR', modal: 12500, harga: 14000 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN4', label: 'TSEL Data Mini 2GB 3HR', modal: 13000, harga: 14500 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN9', label: 'TSEL Data Mini 2,5GB 5HR', modal: 13500, harga: 15000 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN10', label: 'TSEL Data Mini 3GB 5HR', modal: 14000, harga: 15500 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN12', label: 'TSEL Data Mini 2GB 7HR', modal: 16500, harga: 18000 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN3G15', label: 'TSEL Data Mini 3GB 15HR', modal: 22900, harga: 24400 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN6', label: 'TSEL Data Mini 4GB 3HR', modal: 25500, harga: 27000 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN7', label: 'TSEL Data Mini 7GB 3HR', modal: 27000, harga: 28500 },
+  { category: 'TSEL DATA MINI', kodeProduk: 'TDMN8', label: 'TSEL Data Mini 10GB 3HR', modal: 37500, harga: 39000 },
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM2C', label: 'Axis Data Mini 15GB Reguler 1 Hari', modal: 10000, harga: 12000 },
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM14G3', label: 'Axis Data Mini 18GB Reguler 2 Hari', modal: 15000, harga: 17000 },
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM17G3', label: 'Axis Data Mini 25GB Reguler 3 Hari', modal: 21000, harga: 23000 },
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM3G14', label: 'Axis Data Mini (AXDM3G14)', modal: 24900, harga: 26900 },
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM30G3', label: 'Axis Data Mini 30GB Reguler 3 Hari', modal: 25900, harga: 27900 },
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM32G5', label: 'Axis Data Mini 45GB Reguler 5 Hari', modal: 35000, harga: 37000 },
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM15G14', label: 'Axis Data Mini 15GB Reguler 14 Hari', modal: 38700, harga: 40700 }
 ];
 let motivasiList = [];
 let announcementList = [];
@@ -4529,6 +4560,7 @@ function startAdminRealtimeListeners(){
 
 async function loadAdmin(){
   loadBlockedDevicesAdmin();
+  migratePulsaNamesToTsel();
   await loadProduk();
   const snap = await db.collection('users').get();
   userList = snap.docs.map(d=>({id:d.id, ...d.data()})).filter(u=>u.role==='user'||u.role==='stockist');
@@ -5253,6 +5285,25 @@ async function simpanEditUserAdmin(){
   setTimeout(closeEditUserModal, 600);
 }
 
+async function migratePulsaNamesToTsel(){
+  const mapNames = {
+    'Pulsa 5rb': 'T-sel 5K',
+    'Pulsa 10rb': 'T-sel 10K',
+    'Pulsa 20rb': 'T-sel 20K',
+    'Pulsa 25rb': 'T-sel 25K',
+    'Pulsa 50rb': 'T-sel 50K',
+    'Pulsa 100rb': 'T-sel 100K'
+  };
+  try{
+    const snap = await db.collection('ppobProducts').where('type', '==', 'pulsa').get();
+    for(const d of snap.docs){
+      const nm = d.data().name;
+      if(mapNames[nm]){
+        await db.collection('ppobProducts').doc(d.id).update({ name: mapNames[nm] });
+      }
+    }
+  }catch(e){}
+}
 async function loadBlockedDevicesAdmin(){
   const el = document.getElementById('adminBlockedDevicesList');
   if(!el) return;
@@ -6061,13 +6112,30 @@ function startPpobProductsListener(){
   }, err => console.warn('ppobProducts error', err));
 }
 
+function inferPpobCategory(p){
+  if(p.category && String(p.category).trim()) return String(p.category).trim();
+  const code = String(p.kodeProduk || '').toUpperCase();
+  if(code.startsWith('SB')) return 'Telkomsel by.U';
+  if(code.startsWith('TDMN') || code === 'TDM5') return 'TSEL DATA MINI';
+  if(code.startsWith('TDF')) return 'Telkomsel Data Flash';
+  if(code.startsWith('AXDM')) return 'Axis Data Mini';
+  if(p.type === 'pln') return 'Token PLN';
+  if(p.type === 'data') return 'Paket Data Lainnya';
+  return 'Telkomsel Reguler';
+}
+
 async function seedNjPulsaDataProducts(){
-  if(!confirm('Tambahkan/perbarui 17 Paket Data NJ Pulsa (Telkomsel Data Flash TDF1-TDF10 & Axis Data Mini AXDM)? Harga Jual = Modal + Rp 2.000, Komisi = Rp 100/chain (7 chain).')) return;
-  let added = 0;
-  for(const o of DATA_OPTIONS){
-    const existing = ppobProductsList.find(p => p.type === 'data' && p.kodeProduk === o.kodeProduk);
+  if(!confirm('Sync semua produk NJ Pulsa (Telkomsel by.U SB5-SB70, TSEL DATA MINI TDMN1-12/TDM5, Telkomsel Data Flash TDF1-10, & Axis Data Mini AXDM)? Harga jual & komisi Rp 100/chain otomatis diset tanpa menduplikasi.')) return;
+  let added = 0, updated = 0;
+  const allCatalog = [
+    ...BYU_PULSA_OPTIONS.map(o => ({ type: 'pulsa', ...o })),
+    ...DATA_OPTIONS.map(o => ({ type: 'data', ...o }))
+  ];
+  for(const o of allCatalog){
+    const existing = ppobProductsList.find(p => p.type === o.type && p.kodeProduk === o.kodeProduk);
     const payload = {
-      type: 'data',
+      type: o.type,
+      category: o.category,
       kodeProduk: o.kodeProduk,
       name: o.label,
       modalPrice: o.modal,
@@ -6077,29 +6145,32 @@ async function seedNjPulsaDataProducts(){
     };
     if(existing){
       await db.collection('ppobProducts').doc(existing.id).update(payload);
+      updated++;
     } else {
       await db.collection('ppobProducts').add({ ...payload, createdAt: Date.now() });
       added++;
     }
   }
-  log(`✅ Paket Data NJ Pulsa selesai disinkronkan (${added} baru ditambahkan, sisanya diperbarui).`, 'ppobProdMsg', 'ok');
+  log(`✅ Sync produk NJ Pulsa selesai (${added} baru ditambahkan, ${updated} diperbarui).`, 'ppobProdMsg', 'ok');
 }
 
 async function seedDefaultPpobProducts(){
-  if(!confirm('Isi daftar paket default Pulsa, Paket Data NJ Pulsa & Token PLN? Anda dapat mengedit harga modal, jual, dan komisi kapan saja.')) return;
+  if(!confirm('Isi daftar paket default Pulsa, Telkomsel by.U, Paket Data NJ Pulsa & Token PLN? Anda dapat mengedit harga modal, jual, dan komisi kapan saja.')) return;
   const defaults = [
-    ...PULSA_OPTIONS.map(o => ({ type: 'pulsa', kodeProduk: '', name: 'Pulsa ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
-    ...DATA_OPTIONS.map(o => ({ type: 'data', kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
-    ...PLN_OPTIONS.map(o => ({ type: 'pln', kodeProduk: '', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + 1500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() }))
+    ...PULSA_OPTIONS.map(o => ({ type: 'pulsa', category: 'Telkomsel Reguler', kodeProduk: '', name: 'T-sel ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
+    ...BYU_PULSA_OPTIONS.map(o => ({ type: 'pulsa', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
+    ...DATA_OPTIONS.map(o => ({ type: 'data', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
+    ...PLN_OPTIONS.map(o => ({ type: 'pln', category: 'Token PLN', kodeProduk: '', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + 1500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() }))
   ];
   for(const item of defaults){
     await db.collection('ppobProducts').add(item);
   }
-  log('✅ Paket default Pulsa, Paket Data NJ Pulsa & Token PLN berhasil ditambahkan.', 'ppobProdMsg', 'ok');
+  log('✅ Paket default Pulsa, by.U, Paket Data & Token PLN berhasil ditambahkan.', 'ppobProdMsg', 'ok');
 }
 
 async function tambahPpobProductAdmin(){
   const type = document.getElementById('ppobProdType')?.value || 'pulsa';
+  const category = (document.getElementById('ppobProdCategory')?.value || '').trim();
   const kodeProduk = (document.getElementById('ppobProdCode')?.value || '').trim().toUpperCase();
   const name = (document.getElementById('ppobProdName')?.value || '').trim();
   const modalPrice = parseInt(document.getElementById('ppobProdModal')?.value || '0');
@@ -6107,8 +6178,9 @@ async function tambahPpobProductAdmin(){
   const komisiPerChain = parseInt(document.getElementById('ppobProdKomisi')?.value || '0');
   if(!name || !sellPrice) return log('Nama paket & harga jual wajib diisi.', 'ppobProdMsg');
   await db.collection('ppobProducts').add({
-    type, kodeProduk, name, modalPrice, sellPrice, komisiPerChain, active: true, createdAt: Date.now()
+    type, category: category || inferPpobCategory({ type, kodeProduk }), kodeProduk, name, modalPrice, sellPrice, komisiPerChain, active: true, createdAt: Date.now()
   });
+  if(document.getElementById('ppobProdCategory')) document.getElementById('ppobProdCategory').value = '';
   if(document.getElementById('ppobProdCode')) document.getElementById('ppobProdCode').value = '';
   document.getElementById('ppobProdName').value = '';
   document.getElementById('ppobProdModal').value = '';
@@ -6119,7 +6191,9 @@ async function tambahPpobProductAdmin(){
 async function editPpobProduct(id){
   const item = ppobProductsList.find(x => x.id === id);
   if(!item) return;
-  const kodeProduk = prompt('Kode Produk Server (opsional, misal TDF1):', item.kodeProduk || '');
+  const category = prompt('Kategori Produk:', inferPpobCategory(item));
+  if(category === null) return;
+  const kodeProduk = prompt('Kode Produk Server (opsional, misal TDMN1 / SB5):', item.kodeProduk || '');
   if(kodeProduk === null) return;
   const name = prompt('Nama Paket:', item.name || '');
   if(name === null) return;
@@ -6130,6 +6204,7 @@ async function editPpobProduct(id){
   const komStr = prompt('Komisi Afiliasi per Chain (7 Chain) (Rp):', String(item.komisiPerChain || 0));
   if(komStr === null) return;
   await db.collection('ppobProducts').doc(id).update({
+    category: category.trim() || inferPpobCategory(item),
     kodeProduk: kodeProduk.trim().toUpperCase(),
     name: name.trim() || item.name,
     modalPrice: parseInt(modalStr || '0'),
@@ -6150,11 +6225,11 @@ function renderAdminPpobProductsList(){
     el.innerHTML = '<p style="color:#94a3b8;">Belum ada paket Pulsa/Token PLN. Tambahkan di atas atau klik "Isi Paket Default".</p>';
     return;
   }
-  el.innerHTML = '<table><tr><th>Jenis</th><th>Nama Paket</th><th>Modal</th><th>Harga Jual</th><th>Komisi/Chain</th><th>Est. Laba Bersih</th><th>Aksi</th></tr>' +
+  el.innerHTML = '<table><tr><th>Jenis & Kategori</th><th>Nama Paket</th><th>Modal</th><th>Harga Jual</th><th>Komisi/Chain</th><th>Est. Laba Bersih</th><th>Aksi</th></tr>' +
     ppobProductsList.map(p => {
       const estNet = (p.sellPrice||0) - (p.modalPrice||0) - ((p.komisiPerChain||0) * 7);
       return `<tr>
-        <td>${p.type==='pln'?'⚡ Token PLN':(p.type==='data'?'🌐 Paket Data':'📱 Pulsa')}</td>
+        <td>${p.type==='pln'?'⚡ Token PLN':(p.type==='data'?'🌐 Paket Data':'📱 Pulsa')}<br><small style="color:#64748b;">${inferPpobCategory(p)}</small></td>
         <td><b>${p.name}</b>${p.kodeProduk ? ` <span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10px;">${p.kodeProduk}</span>` : ''}</td>
         <td>${rupiah(p.modalPrice||0)}</td>
         <td><b>${rupiah(p.sellPrice||0)}</b></td>
@@ -6278,18 +6353,33 @@ function renderPpobOptions(){
   const dataList = ppobProductsList.filter(p => p.type === 'data' && p.active !== false);
   const plnList = ppobProductsList.filter(p => p.type === 'pln' && p.active !== false);
 
+  function renderGroupedPpobItems(list, selectedId, varSetterName){
+    const groups = new Map();
+    list.forEach(o => {
+      const cat = inferPpobCategory(o);
+      if(!groups.has(cat)) groups.set(cat, []);
+      groups.get(cat).push(o);
+    });
+    let html = '';
+    for(const [cat, items] of groups.entries()){
+      html += `<div style="grid-column:1/-1;font-weight:700;font-size:12px;color:#0f172a;background:#f1f5f9;padding:6px 10px;border-radius:8px;margin-top:4px;border-left:3px solid #0284c7;">📂 ${cat}</div>`;
+      html += items.map(o => `
+        <div class="ppob-item ${selectedId===o.id?'active':''}" onclick="${varSetterName}='${o.id}';renderPpobOptions();">
+          <div class="nom">${o.name}</div>
+          <div class="hrg">${rupiah(o.sellPrice)}</div>
+        </div>
+      `).join('');
+    }
+    return html;
+  }
+
   const pg = document.getElementById('pulsaGrid');
   if(pg){
     if(pulsaList.length === 0){
       pg.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada paket pulsa yang ditambahkan Admin.</p>';
     } else {
       if(!pulsaList.some(x => x.id === selectedPulsaProdId)) selectedPulsaProdId = pulsaList[0].id;
-      pg.innerHTML = pulsaList.map(o => `
-        <div class="ppob-item ${selectedPulsaProdId===o.id?'active':''}" onclick="selectedPulsaProdId='${o.id}';renderPpobOptions();">
-          <div class="nom">${o.name}</div>
-          <div class="hrg">${rupiah(o.sellPrice)}</div>
-        </div>
-      `).join('');
+      pg.innerHTML = renderGroupedPpobItems(pulsaList, selectedPulsaProdId, 'selectedPulsaProdId');
     }
   }
 
@@ -6299,12 +6389,7 @@ function renderPpobOptions(){
       dg.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada paket data yang ditambahkan Admin.</p>';
     } else {
       if(!dataList.some(x => x.id === selectedDataProdId)) selectedDataProdId = dataList[0].id;
-      dg.innerHTML = dataList.map(o => `
-        <div class="ppob-item ${selectedDataProdId===o.id?'active':''}" onclick="selectedDataProdId='${o.id}';renderPpobOptions();">
-          <div class="nom">${o.name}</div>
-          <div class="hrg">${rupiah(o.sellPrice)}</div>
-        </div>
-      `).join('');
+      dg.innerHTML = renderGroupedPpobItems(dataList, selectedDataProdId, 'selectedDataProdId');
     }
   }
 
