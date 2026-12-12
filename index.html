@@ -1440,20 +1440,26 @@ const PLN_OPTIONS = [
   { label: '500rb', nominal: 500000, harga: 504000 }
 ];
 const BYU_PULSA_OPTIONS = [
-  { category: 'Telkomsel by.U', kodeProduk: 'SB5', label: 'Telkomsel by.U 5.000', modal: 5400, harga: 6900 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB10', label: 'Telkomsel by.U 10.000', modal: 10350, harga: 11850 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB15', label: 'Telkomsel by.U 15.000', modal: 14975, harga: 16475 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB20', label: 'Telkomsel by.U 20.000', modal: 19975, harga: 21475 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB25', label: 'Telkomsel by.U 25.000', modal: 24950, harga: 26450 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB30', label: 'Telkomsel by.U 30.000', modal: 29900, harga: 31400 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB35', label: 'Telkomsel by.U 35.000', modal: 34900, harga: 36400 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB40', label: 'Telkomsel by.U 40.000', modal: 39800, harga: 41300 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB45', label: 'Telkomsel by.U 45.000', modal: 44900, harga: 46400 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB50', label: 'Telkomsel by.U 50.000', modal: 49850, harga: 51350 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB55', label: 'Telkomsel by.U 55.000', modal: 54900, harga: 56400 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB60', label: 'Telkomsel by.U 60.000', modal: 59800, harga: 61300 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB65', label: 'Telkomsel by.U 65.000', modal: 64800, harga: 66300 },
-  { category: 'Telkomsel by.U', kodeProduk: 'SB70', label: 'Telkomsel by.U 70.000', modal: 69700, harga: 71200 }
+  { category: 'T-sel By-u', kodeProduk: 'SB5', label: 'T-sel By-u 5K', modal: 5400, harga: 7000 },
+  { category: 'T-sel By-u', kodeProduk: 'SB10', label: 'T-sel By-u 10K', modal: 10350, harga: 12000 },
+  { category: 'T-sel By-u', kodeProduk: 'SB15', label: 'T-sel By-u 15K', modal: 14975, harga: 17000 },
+  { category: 'T-sel By-u', kodeProduk: 'SB20', label: 'T-sel By-u 20K', modal: 19975, harga: 22000 },
+  { category: 'T-sel By-u', kodeProduk: 'SB25', label: 'T-sel By-u 25K', modal: 24950, harga: 27000 },
+  { category: 'T-sel By-u', kodeProduk: 'SB30', label: 'T-sel By-u 30K', modal: 29900, harga: 32000 },
+  { category: 'T-sel By-u', kodeProduk: 'SB35', label: 'T-sel By-u 35K', modal: 34900, harga: 37000 },
+  { category: 'T-sel By-u', kodeProduk: 'SB40', label: 'T-sel By-u 40K', modal: 39800, harga: 41800 },
+  { category: 'T-sel By-u', kodeProduk: 'SB45', label: 'T-sel By-u 45K', modal: 44900, harga: 46900 },
+  { category: 'T-sel By-u', kodeProduk: 'SB50', label: 'T-sel By-u 50K', modal: 49850, harga: 51850 },
+  { category: 'T-sel By-u', kodeProduk: 'SB55', label: 'T-sel By-u 55K', modal: 54900, harga: 56900 },
+  { category: 'T-sel By-u', kodeProduk: 'SB60', label: 'T-sel By-u 60K', modal: 59800, harga: 61800 },
+  { category: 'T-sel By-u', kodeProduk: 'SB65', label: 'T-sel By-u 65K', modal: 64800, harga: 66800 },
+  { category: 'T-sel By-u', kodeProduk: 'SB70', label: 'T-sel By-u 70K', modal: 69700, harga: 71700 }
+];
+const AXIS_PULSA_OPTIONS = [
+  { category: 'Pulsa Axis Reguler', kodeProduk: 'AX5', label: 'Axis 5K', modal: 5950, harga: 7450 },
+  { category: 'Pulsa Axis Reguler', kodeProduk: 'AX10', label: 'Axis 10K', modal: 10950, harga: 12450 },
+  { category: 'Pulsa Axis Reguler', kodeProduk: 'AX25', label: 'Axis 25K', modal: 25100, harga: 26600 },
+  { category: 'Pulsa Axis Reguler', kodeProduk: 'AX100', label: 'Axis 100K', modal: 100050, harga: 101550 }
 ];
 const DATA_OPTIONS = [
   { category: 'Telkomsel Data Flash', kodeProduk: 'TDF1', label: 'Telkomsel Data Flash 1GB 30 Hari', modal: 15000, harga: 17000 },
@@ -1485,7 +1491,25 @@ const DATA_OPTIONS = [
   { category: 'Axis Data Mini', kodeProduk: 'AXDM3G14', label: 'Axis Data Mini (AXDM3G14)', modal: 24900, harga: 26900 },
   { category: 'Axis Data Mini', kodeProduk: 'AXDM30G3', label: 'Axis Data Mini 30GB Reguler 3 Hari', modal: 25900, harga: 27900 },
   { category: 'Axis Data Mini', kodeProduk: 'AXDM32G5', label: 'Axis Data Mini 45GB Reguler 5 Hari', modal: 35000, harga: 37000 },
-  { category: 'Axis Data Mini', kodeProduk: 'AXDM15G14', label: 'Axis Data Mini 15GB Reguler 14 Hari', modal: 38700, harga: 40700 }
+  { category: 'Axis Data Mini', kodeProduk: 'AXDM15G14', label: 'Axis Data Mini 15GB Reguler 14 Hari', modal: 38700, harga: 40700 },
+  { category: 'AXIS DATA MAX', kodeProduk: 'AXDMAX2', label: 'AXIS DATA 2,5GB (2GB Utama + 0,5GB Apps) 30 Hari', modal: 15500, harga: 17000 },
+  { category: 'AXIS DATA MAX', kodeProduk: 'AXDMAX3', label: 'AXIS DATA 3,5GB (3GB Utama + 0,5GB Apps) 30 Hari', modal: 22500, harga: 24000 },
+  { category: 'AXIS DATA MAX', kodeProduk: 'AXDMAX4', label: 'AXIS DATA 5GB (4GB Utama + 1GB Apps) 30 Hari', modal: 29500, harga: 31000 },
+  { category: 'AXIS DATA MAX', kodeProduk: 'AXDMAX5', label: 'AXIS DATA 6GB (5GB Utama + 1GB Apps) 30 Hari', modal: 36500, harga: 38000 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM10G3H', label: 'XL Data Flex Mini 10GB 3 Hari', modal: 16500, harga: 18000 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM15G2H', label: 'XL Data Flex Mini 15GB 2 Hari', modal: 14500, harga: 16000 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM4G5H', label: 'XL Data Flex Mini 4GB 5 Hari', modal: 16300, harga: 17800 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM5G14H', label: 'XL Data Flex Mini 5GB 14 Hari', modal: 22000, harga: 23500 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM6G2H', label: 'XL Data Flex Mini 6GB 2 Hari', modal: 12500, harga: 14000 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM7G10H', label: 'XL Data Flex Mini 7GB 10 Hari', modal: 22300, harga: 23800 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM7G14H', label: 'XL Data Flex Mini 7GB 14 Hari', modal: 25000, harga: 26500 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM7G3H', label: 'XL Data Flex Mini 7GB 3 Hari', modal: 14000, harga: 15500 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM8G5H', label: 'XL Data Flex Mini 8GB 5 Hari', modal: 19500, harga: 21000 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM9G10H', label: 'XL Data Flex Mini 9GB 10 Hari', modal: 28000, harga: 29500 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM8G1H', label: 'XL Data Flex Mini 8GB 1 Hari', modal: 8900, harga: 10400 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM12G1H', label: 'XL Data Flex Mini 12GB 1 Hari', modal: 11500, harga: 13000 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM20G3H', label: 'XL Data Flex Mini 20GB 3 Hari', modal: 21700, harga: 23200 },
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM4G7H', label: 'XL Data Flex Mini 4GB 7 Hari', modal: 18000, harga: 19500 }
 ];
 let motivasiList = [];
 let announcementList = [];
@@ -6115,20 +6139,24 @@ function startPpobProductsListener(){
 function inferPpobCategory(p){
   if(p.category && String(p.category).trim()) return String(p.category).trim();
   const code = String(p.kodeProduk || '').toUpperCase();
-  if(code.startsWith('SB')) return 'Telkomsel by.U';
+  if(code.startsWith('SB')) return 'T-sel By-u';
+  if(/^AX\d+$/i.test(code)) return 'Pulsa Axis Reguler';
   if(code.startsWith('TDMN') || code === 'TDM5') return 'TSEL DATA MINI';
   if(code.startsWith('TDF')) return 'Telkomsel Data Flash';
+  if(code.startsWith('AXDMAX')) return 'AXIS DATA MAX';
   if(code.startsWith('AXDM')) return 'Axis Data Mini';
+  if(code.startsWith('XDFM')) return 'XL DATA FLEX MINI';
   if(p.type === 'pln') return 'Token PLN';
   if(p.type === 'data') return 'Paket Data Lainnya';
   return 'Telkomsel Reguler';
 }
 
 async function seedNjPulsaDataProducts(){
-  if(!confirm('Sync semua produk NJ Pulsa (Telkomsel by.U SB5-SB70, TSEL DATA MINI TDMN1-12/TDM5, Telkomsel Data Flash TDF1-10, & Axis Data Mini AXDM)? Harga jual & komisi Rp 100/chain otomatis diset tanpa menduplikasi.')) return;
+  if(!confirm('Sync semua produk NJ Pulsa (T-sel By-u, Pulsa Axis Reguler, TSEL DATA MINI, Telkomsel Data Flash, Axis Data Mini, AXIS DATA MAX, & XL DATA FLEX MINI)? Harga jual & komisi Rp 100/chain otomatis diset tanpa menduplikasi.')) return;
   let added = 0, updated = 0;
   const allCatalog = [
     ...BYU_PULSA_OPTIONS.map(o => ({ type: 'pulsa', ...o })),
+    ...AXIS_PULSA_OPTIONS.map(o => ({ type: 'pulsa', ...o })),
     ...DATA_OPTIONS.map(o => ({ type: 'data', ...o }))
   ];
   for(const o of allCatalog){
@@ -6159,6 +6187,7 @@ async function seedDefaultPpobProducts(){
   const defaults = [
     ...PULSA_OPTIONS.map(o => ({ type: 'pulsa', category: 'Telkomsel Reguler', kodeProduk: '', name: 'T-sel ' + o.label, modalPrice: Math.max(0, o.nominal + 500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
     ...BYU_PULSA_OPTIONS.map(o => ({ type: 'pulsa', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
+    ...AXIS_PULSA_OPTIONS.map(o => ({ type: 'pulsa', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
     ...DATA_OPTIONS.map(o => ({ type: 'data', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
     ...PLN_OPTIONS.map(o => ({ type: 'pln', category: 'Token PLN', kodeProduk: '', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + 1500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() }))
   ];
