@@ -457,16 +457,23 @@
       <input id="loginName" placeholder="Nama sesuai akun">
 
       <label>No HP <span style="color:#dc2626;">*</span></label>
-      <input id="loginPhone" placeholder="08xxxxxxxxxx" oninput="cekLoginState()">
+      <input id="loginPhone" type="tel" placeholder="08xxxxxxxxxx" oninput="cekLoginState()">
 
-      <label>Kode Akses (opsional jika sudah terdaftar di perangkat ini)</label>
-      <input id="loginCode" maxlength="4" placeholder="Kosongkan jika sudah terdaftar di perangkat ini" style="text-transform:uppercase;letter-spacing:6px;text-align:center;font-size:20px;">
+      <div id="loginSecWrap">
+        <label>Pertanyaan Keamanan (Kota Lahir / Nama Panggilan)</label>
+        <input id="loginSecAnswer" placeholder="Contoh: Medan / Budi (pengaman jika ganti HP)">
+      </div>
+
+      <div id="loginCodeWrap" class="hidden">
+        <label>Kode Akses Stockist</label>
+        <input id="loginCode" maxlength="4" placeholder="Kode Akses dari Admin" style="text-transform:uppercase;letter-spacing:6px;text-align:center;font-size:20px;">
+      </div>
 
       <div id="loginHint"></div>
 
       <div class="flex" style="margin-top:14px;gap:8px;">
-        <button id="btnMintaKode" onclick="mintaKode()" style="flex:1;">📩 Minta Kode Akses</button>
-        <button class="success" onclick="prosesLogin()" style="flex:1;">🔓 Masuk</button>
+        <button id="btnMintaKode" class="hidden" onclick="mintaKode()" style="flex:1;">📱 Hubungi Admin (WA)</button>
+        <button id="btnMasukLogin" class="success" onclick="prosesLogin()" style="flex:1;">🔓 Masuk / Daftar</button>
       </div>
 
       <div id="loginMsg"></div>
@@ -502,6 +509,17 @@
         <span id="userRoleBadge" class="badge"></span>
         <div style="margin-top:8px;"><button class="danger small" onclick="logout()">Keluar</button></div>
       </div>
+    </div>
+
+    <div id="userSecurityBanner" class="card hidden" style="background:#fefce8;border:1.5px solid #facc15;">
+      <h3 style="margin-top:0;color:#854d0e;">🔐 Lengkapi Pengaman Ganti HP (1× Saja)</h3>
+      <p style="font-size:12px;color:#713f12;margin-bottom:8px;">Karena akun Anda didaftarkan oleh pengajak/admin, isi 1 jawaban keamanan singkat berikut agar Admin dapat memverifikasi jika suatu saat Anda ganti HP:</p>
+      <label style="color:#854d0e;">Kota Lahir atau Nama Panggilan Waktu Kecil</label>
+      <div class="flex" style="gap:8px;margin-top:4px;">
+        <input id="userSecBannerInput" placeholder="Contoh: Medan atau Budi" style="flex:1;margin:0;">
+        <button class="success small" onclick="simpanSecurityAnswerUser()" style="white-space:nowrap;">💾 Simpan</button>
+      </div>
+      <div id="userSecBannerMsg"></div>
     </div>
 
     <div class="menu-app-box">
@@ -1118,6 +1136,11 @@
       <div class="card">
         <h2>Semua Stockist & User</h2>
         <div id="adminUserTable"></div>
+      </div>
+      <div class="card">
+        <h2>🚫 Perangkat Diblokir (Percobaan Masuk Ilegal)</h2>
+        <p style="font-size:12px;color:#64748b;">Perangkat yang mencoba 2× masuk memakai nomor HP yang sudah terikat di HP lain otomatis masuk ke daftar ini.</p>
+        <div id="adminBlockedDevicesList"></div>
       </div>
     </div>
 
@@ -2556,43 +2579,103 @@ function showFloatingShare(){ show('floatingShareBtn', true); }
    CEK STATUS LOGIN
    ============================================================ */
 let lookupTimer = null;
+
+async function findUserByPhoneNormalized(rawPhone){
+  const norm = normalizePhone(rawPhone);
+  if(!norm) return null;
+  const direct = await db.collection('users').where('phone', '==', rawPhone.trim()).get();
+  if(!direct.empty) return direct.docs[0];
+  const allSnap = await db.collection('users').get();
+  return allSnap.docs.find(d => normalizePhone(d.data().phone) === norm) || null;
+}
+
+async function isCurrentDeviceBlocked(){
+  if(localStorage.getItem('tm_device_blocked') === '1') return true;
+  try{
+    const bDoc = await db.collection('blockedDevices').doc(deviceId()).get();
+    if(bDoc.exists){
+      localStorage.setItem('tm_device_blocked', '1');
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+function findSpilloverParentFromStockists(allUsers){
+  const activeStockists = allUsers
+    .filter(u => u.role === 'stockist' && !u.blocked)
+    .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  if(activeStockists.length === 0) return ADMIN_ID;
+  const queue = [...activeStockists];
+  const visited = new Set(queue.map(u => u.id));
+  while(queue.length > 0){
+    const curr = queue.shift();
+    if(countChildren(curr.id, allUsers) < MAX_BREADTH){
+      return curr.id;
+    }
+    const children = allUsers
+      .filter(u => u.parentId === curr.id && !u.blocked)
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+    for(const child of children){
+      if(!visited.has(child.id)){
+        visited.add(child.id);
+        queue.push(child);
+      }
+    }
+  }
+  return ADMIN_ID;
+}
+
 function cekLoginState(){
   const phone = document.getElementById('loginPhone').value.trim();
   const hint = document.getElementById('loginHint');
+  const secWrap = document.getElementById('loginSecWrap');
   if(!hint) return;
-  if(!phone){ hint.innerHTML = ''; cachedLookupPhone = null; cachedLookupUser = null; return; }
+  if(!phone){
+    hint.innerHTML = '';
+    cachedLookupPhone = null;
+    cachedLookupUser = null;
+    if(secWrap) secWrap.classList.toggle('hidden', loginRole !== 'user');
+    return;
+  }
   clearTimeout(lookupTimer);
   lookupTimer = setTimeout(async () => {
     if(phone === cachedLookupPhone) return;
     cachedLookupPhone = phone;
     cachedLookupUser = null;
     try{
-      const snap = await db.collection('users').where('phone','==',phone).get();
-      if(snap.empty){
-        hint.innerHTML = '<div class="hint-info">ℹ️ Nomor belum terdaftar. Isi Nama + klik <b>Minta Kode Akses</b> untuk mendaftar.</div>';
+      if(await isCurrentDeviceBlocked()){
+        hint.innerHTML = '<div class="msg err" style="margin-top:8px;">🚫 Perangkat ini diblokir karena percobaan akses ke nomor milik perangkat lain. Hubungi Admin.</div>';
+        if(secWrap) secWrap.classList.add('hidden');
         return;
       }
-      const doc = snap.docs[0];
+      const doc = await findUserByPhoneNormalized(phone);
+      if(!doc){
+        if(loginRole === 'user'){
+          if(secWrap) secWrap.classList.remove('hidden');
+          hint.innerHTML = '<div class="hint-info">✨ Nomor belum terdaftar. Isi <b>Nama</b> & <b>Pertanyaan Keamanan</b>, lalu klik <b>🔓 Masuk / Daftar</b> untuk langsung gabung.</div>';
+        } else {
+          if(secWrap) secWrap.classList.add('hidden');
+          hint.innerHTML = '<div class="hint-info">ℹ️ Nomor Stockist belum terdaftar. Klik <b>📱 Hubungi Admin (WA)</b>.</div>';
+        }
+        return;
+      }
       const data = doc.data();
       cachedLookupUser = { id: doc.id, ...data };
+      if(secWrap) secWrap.classList.add('hidden');
       if(data.blocked){ hint.innerHTML = '<div class="msg err" style="margin-top:8px;">❌ Akun diblokir. Hubungi admin.</div>'; return; }
       if(data.deviceId === deviceId()){
-        hint.innerHTML = `<div class="hint-ok">✅ Akun terdeteksi di perangkat ini (<b>${data.name}</b> - ${data.role}). Cukup klik <b>🔓 Masuk</b>.</div>`;
+        hint.innerHTML = `<div class="hint-ok">✅ Akun terdeteksi di perangkat ini (<b>${data.name}</b>). Langsung klik <b>🔓 Masuk / Daftar</b>.</div>`;
       } else if(!data.deviceId){
-        hint.innerHTML = `<div class="hint-info">🔑 Akun <b>${data.name}</b> (${data.role}) belum terikat perangkat. Masukkan kode akses (dari admin).</div>`;
+        hint.innerHTML = loginRole === 'stockist'
+          ? `<div class="hint-info">🔑 Akun Stockist <b>${data.name}</b> belum terikat perangkat. Masukkan Kode Akses dari Admin.</div>`
+          : `<div class="hint-ok">🔑 Akun <b>${data.name}</b> siap diaktifkan di perangkat ini. Langsung klik <b>🔓 Masuk / Daftar</b>.</div>`;
       } else {
-        hint.innerHTML = `<div class="hint-info">⚠️ Akun <b>${data.name}</b> terikat pada perangkat lain. Masukkan kode akses untuk memindahkan.</div>`;
+        hint.innerHTML = '<div class="msg err" style="margin-top:8px;">⚠️ Nomor HP ini sudah terdaftar di perangkat lain. Perangkat berbeda tidak diizinkan masuk.</div>';
       }
-    }catch(e){
-      hint.innerHTML = '<div class="msg err" style="margin-top:8px;">Gagal cek nomor: '+e.message+'</div>';
-    }
-  }, 400);
+    }catch(e){}
+  }, 350);
 }
-
-/* ============================================================
-   LOGIN ADMIN (RAHASIA)
-   ============================================================ */
-let clickCount = 0, clickTimer = null;
 document.addEventListener('DOMContentLoaded', () => {
   const title = document.getElementById('loginTitle');
   title.addEventListener('click', () => {
@@ -2623,8 +2706,14 @@ function pilihRole(r){
   document.getElementById('roleBtnUser').classList.toggle('active', r === 'user');
   document.getElementById('roleBtnStockist').classList.toggle('active', r === 'stockist');
   document.getElementById('stockistNote').classList.toggle('hidden', r !== 'stockist');
-  const btn = document.getElementById('btnMintaKode');
-  btn.textContent = (r === 'user') ? '📩 Minta Kode Akses' : '📱 Hubungi Admin (WA)';
+  const codeWrap = document.getElementById('loginCodeWrap');
+  const secWrap = document.getElementById('loginSecWrap');
+  const btnMinta = document.getElementById('btnMintaKode');
+  if(codeWrap) codeWrap.classList.toggle('hidden', r !== 'stockist');
+  if(btnMinta) btnMinta.classList.toggle('hidden', r !== 'stockist');
+  if(secWrap) secWrap.classList.toggle('hidden', r !== 'user');
+  document.getElementById('loginMsg').innerHTML = '';
+  cachedLookupPhone = null;
   cekLoginState();
 }
 
@@ -2691,82 +2780,152 @@ async function mintaKode(){
 /* ============================================================
    PROSES LOGIN
    ============================================================ */
+async function recordIntrusionAndCheckBlock(attemptedPhone){
+  const myDevice = deviceId();
+  let attempts = parseInt(localStorage.getItem('tm_intrusion_attempts') || '0', 10) || 0;
+  try{
+    const attDoc = await db.collection('deviceAttempts').doc(myDevice).get();
+    if(attDoc.exists){
+      attempts = Math.max(attempts, attDoc.data().count || 0);
+    }
+  }catch(e){}
+  attempts += 1;
+  localStorage.setItem('tm_intrusion_attempts', String(attempts));
+  try{
+    await db.collection('deviceAttempts').doc(myDevice).set({
+      deviceId: myDevice,
+      count: attempts,
+      lastAttemptedPhone: attemptedPhone,
+      updatedAt: Date.now()
+    }, { merge: true });
+  }catch(e){}
+
+  if(attempts >= 2){
+    localStorage.setItem('tm_device_blocked', '1');
+    try{
+      await db.collection('blockedDevices').doc(myDevice).set({
+        deviceId: myDevice,
+        attemptedPhone,
+        attempts,
+        blockedAt: Date.now(),
+        reason: '2x percobaan masuk menggunakan nomor HP milik perangkat lain'
+      });
+    }catch(e){}
+    return { blockedNow: true, attempts };
+  }
+  return { blockedNow: false, attempts };
+}
+
 async function prosesLogin(){
-  const phone = document.getElementById('loginPhone').value.trim();
-  const input = document.getElementById('loginCode').value.trim().toUpperCase();
+  const nameInput = (document.getElementById('loginName')?.value || '').trim();
+  const phone = (document.getElementById('loginPhone')?.value || '').trim();
+  const secAnswer = (document.getElementById('loginSecAnswer')?.value || '').trim();
+  const input = (document.getElementById('loginCode')?.value || '').trim().toUpperCase();
   if(!phone) return log('Masukkan No HP terlebih dahulu.');
   document.getElementById('loginMsg').innerHTML = '';
 
-  let snap;
-  try{ snap = await db.collection('users').where('phone','==',phone).get(); }
-  catch(e){ return log('Gagal cek nomor: ' + e.message); }
-
-  if(snap.empty){
-    if(loginRole !== 'user') return log('Nomor belum terdaftar. Klik "Hubungi Admin (WA)".');
-    if(!pendingReg) return log('Nomor belum terdaftar. Klik <b>📩 Minta Kode Akses</b>.');
-    if(input !== generatedCode) return log('Kode akses salah.');
-    return daftarUserBaru();
+  if(await isCurrentDeviceBlocked()){
+    return log('🚫 Perangkat ini telah DIBLOKIR karena mencoba masuk menggunakan nomor HP milik perangkat lain. Hubungi Admin.', 'loginMsg');
   }
 
-  const doc = snap.docs[0];
-  const data = doc.data();
+  let doc;
+  try{ doc = await findUserByPhoneNormalized(phone); }
+  catch(e){ return log('Gagal cek nomor: ' + e.message); }
 
+  const myDevice = deviceId();
+
+  // Mode 1: Pendaftaran User Baru Mandiri (tanpa kode akses)
+  if(!doc){
+    if(loginRole !== 'user') return log('Nomor Stockist belum terdaftar. Klik "Hubungi Admin (WA)".');
+    if(!nameInput) return log('Masukkan Nama Lengkap Anda untuk pendaftaran baru.');
+    if(!secAnswer || secAnswer.length < 2) return log('Isi jawaban Pertanyaan Keamanan (min. 2 huruf) sebagai pengaman jika suatu saat ganti HP.');
+    if(normalizePhone(phone) === normalizePhone(ADMIN_PHONE)) return log('Nomor ini tidak dapat didaftarkan.');
+
+    try{
+      const uSnap = await db.collection('users').get();
+      const allUsers = uSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const defaultParent = findSpilloverParentFromStockists(allUsers);
+      const normPhone = normalizePhone(phone) || phone;
+      const newUser = {
+        name: nameInput,
+        phone: normPhone,
+        address: '',
+        role: 'user',
+        parentId: defaultParent,
+        registeredBy: 'mandiri',
+        blocked: false,
+        deviceId: myDevice,
+        securityAnswer: secAnswer,
+        accessCode: '',
+        saldoUtama: 0,
+        komisiAfiliasi: 0,
+        komisiReferral: 0,
+        komisiOmzet: 0,
+        omzetDitarik: 0,
+        totalItemsBought: 0,
+        lastShoppedAt: Date.now(),
+        createdAt: Date.now()
+      };
+      const ref = await db.collection('users').add(newUser);
+      currentUser = { id: ref.id, ...newUser };
+      saveSession(currentUser);
+      return routeUser();
+    }catch(e){
+      return log('Gagal mendaftar: ' + e.message);
+    }
+  }
+
+  const data = doc.data();
   if(data.role !== loginRole) return log(`Nomor ini terdaftar sebagai <b>${data.role}</b>.`);
   if(data.blocked) return log('❌ Akun Anda diblokir. Anda tidak dapat melakukan aktivitas apa pun.');
   if(data.role === 'admin') return log('Akun ini tidak dapat login dari sini.');
 
-  const myDevice = deviceId();
+  // Perangkat sama: langsung masuk
   if(data.deviceId && data.deviceId === myDevice){
+    localStorage.removeItem('tm_intrusion_attempts');
     currentUser = { id: doc.id, ...data, deviceId: myDevice };
     saveSession(currentUser);
     return routeUser();
   }
-  if(input && (data.accessCode || '').toUpperCase() === input){
+
+  // Belum terikat perangkat (Mode 2 didaftarkan atau baru di-reset/diganti No HP oleh Admin)
+  if(!data.deviceId){
+    if(data.role === 'stockist'){
+      if(!input || (data.accessCode || '').toUpperCase() !== input){
+        return log('🔑 Ini login pertama Stockist. Masukkan Kode Akses dari Admin.');
+      }
+    }
+    await db.collection('users').doc(doc.id).update({ deviceId: myDevice });
+    localStorage.removeItem('tm_intrusion_attempts');
+    currentUser = { id: doc.id, ...data, deviceId: myDevice };
+    saveSession(currentUser);
+    return routeUser();
+  }
+
+  // Stockist boleh pindah perangkat dengan kode akses admin; User dilarang dari perangkat lain
+  if(data.role === 'stockist' && input && (data.accessCode || '').toUpperCase() === input){
     await db.collection('users').doc(doc.id).update({ deviceId: myDevice });
     currentUser = { id: doc.id, ...data, deviceId: myDevice };
     saveSession(currentUser);
     return routeUser();
   }
-  if(!data.deviceId) return log('🔑 Ini login pertama. Masukkan Kode Akses dari admin.');
-  return log('⚠️ Nomor ini terikat perangkat lain. Masukkan Kode Akses untuk pindah.');
+
+  // Percobaan masuk dari perangkat lain -> blokir pada percobaan ke-2
+  const res = await recordIntrusionAndCheckBlock(phone);
+  if(res.blockedNow){
+    return log('🚫 PERANGKAT DIBLOKIR! Anda sudah 2× mencoba masuk menggunakan nomor HP yang terdaftar di perangkat lain.', 'loginMsg');
+  }
+  return log('⚠️ Ditolak: Nomor HP ini sudah terdaftar di perangkat lain! (Peringatan 1/2: percobaan ke-2 akan memblokir perangkat ini secara permanen.)', 'loginMsg');
 }
 
-async function daftarUserBaru(){
-  try{
-    if(pendingReg.id){
-      const doc = await db.collection('users').doc(pendingReg.id).get();
-      if(!doc.exists) throw new Error('Akun tidak ditemukan.');
-      await db.collection('users').doc(pendingReg.id).update({ deviceId: deviceId() });
-      currentUser = { id: pendingReg.id, ...doc.data(), deviceId: deviceId() };
-    } else {
-      const uSnap = await db.collection('users').get();
-      const allUsers = uSnap.docs.map(d=>({id:d.id, ...d.data()}));
-      const stockists = allUsers.filter(u=>u.role==='stockist' && !u.blocked);
-      let defaultParent = ADMIN_ID;
-      const availStockist = stockists.find(s => countChildren(s.id, allUsers) < MAX_BREADTH);
-      if(availStockist) defaultParent = availStockist.id;
-      else if(stockists.length > 0){
-        const availAny = allUsers.find(u => (u.role==='stockist'||u.role==='user') && !u.blocked && countChildren(u.id, allUsers) < MAX_BREADTH);
-        if(availAny) defaultParent = availAny.id;
-      }
-
-      const ref = await db.collection('users').add({
-        name: pendingReg.name, phone: pendingReg.phone, address: '',
-        role: 'user', parentId: defaultParent, registeredBy: defaultParent, blocked: false,
-        deviceId: pendingReg.deviceId, accessCode: generatedCode,
-        saldoUtama: 0, komisiAfiliasi: 0, komisiReferral: 0, komisiOmzet: 0, omzetDitarik: 0,
-        totalItemsBought: 0, createdAt: Date.now()
-      });
-      currentUser = {
-        id: ref.id, name: pendingReg.name, phone: pendingReg.phone, role: 'user',
-        address: '', parentId: defaultParent, registeredBy: defaultParent, blocked: false, deviceId: pendingReg.deviceId,
-        saldoUtama: 0, komisiAfiliasi: 0, komisiReferral: 0, komisiOmzet: 0, omzetDitarik: 0, totalItemsBought: 0
-      };
-    }
-    try { await db.collection('accessCodes').doc(pendingReg.phone).delete(); } catch(e){}
-    saveSession(currentUser);
-    routeUser();
-  }catch(e){ log('Gagal daftar: ' + e.message); }
+async function simpanSecurityAnswerUser(){
+  if(!currentUser || currentUser.role === 'admin') return;
+  const ans = (document.getElementById('userSecBannerInput')?.value || '').trim();
+  if(!ans || ans.length < 2) return log('Isi jawaban keamanan minimal 2 huruf.', 'userSecBannerMsg');
+  await db.collection('users').doc(currentUser.id).update({ securityAnswer: ans });
+  currentUser.securityAnswer = ans;
+  saveSession(currentUser);
+  show('userSecurityBanner', false);
 }
 
 function startUserSelfListener(){
@@ -2786,6 +2945,19 @@ function startUserSelfListener(){
       location.reload();
       return;
     }
+    if(normalizePhone(data.phone) !== normalizePhone(currentUser.phone)){
+      localStorage.removeItem('session');
+      alert('⚠️ Nomor HP pada akun ini telah diganti oleh Admin. Sesi perangkat ini dihentikan.');
+      location.reload();
+      return;
+    }
+    if(data.deviceId && data.deviceId !== deviceId()){
+      localStorage.removeItem('session');
+      alert('⚠️ Ikatan perangkat akun ini telah di-reset atau dipindahkan oleh Admin.');
+      location.reload();
+      return;
+    }
+    show('userSecurityBanner', !data.securityAnswer);
   });
 }
 
@@ -4350,6 +4522,7 @@ function startAdminRealtimeListeners(){
 }
 
 async function loadAdmin(){
+  loadBlockedDevicesAdmin();
   await loadProduk();
   const snap = await db.collection('users').get();
   userList = snap.docs.map(d=>({id:d.id, ...d.data()})).filter(u=>u.role==='user'||u.role==='stockist');
@@ -5036,6 +5209,8 @@ function openEditUserModal(uid){
   document.getElementById('editUsrId').value = u.id;
   document.getElementById('editUsrName').value = u.name || '';
   document.getElementById('editUsrPhone').value = u.phone || '';
+  const secEl = document.getElementById('editUsrSecAns');
+  if(secEl) secEl.textContent = u.securityAnswer ? u.securityAnswer : 'Belum diisi user';
   document.getElementById('editUsrResetDev').checked = false;
   document.getElementById('editUsrMsg').innerHTML = '';
   document.getElementById('editUserModal').classList.remove('hidden');
@@ -5052,17 +5227,53 @@ async function simpanEditUserAdmin(){
   const resetDev = document.getElementById('editUsrResetDev').checked;
   if(!name || !phone) return log('Nama dan No HP wajib diisi.', 'editUsrMsg');
   const existing = userList.find(x => x.id === uid);
-  if(existing && normalizePhone(phone) !== normalizePhone(existing.phone)){
+  const phoneChanged = existing && normalizePhone(phone) !== normalizePhone(existing.phone);
+  if(phoneChanged){
     if(await isPhoneAlreadyRegistered(phone)){
       return log('❌ Nomor HP tersebut sudah digunakan oleh akun lain!', 'editUsrMsg');
     }
   }
-  const upd = { name, phone };
-  if(resetDev) upd.deviceId = '';
+  const upd = { name, phone: normalizePhone(phone) || phone };
+  if(resetDev || phoneChanged){
+    upd.deviceId = '';
+  }
+  if(phoneChanged){
+    upd.securityAnswer = '';
+    try{ if(existing.phone) await db.collection('accessCodes').doc(existing.phone).delete(); }catch(e){}
+  }
   await db.collection('users').doc(uid).update(upd);
-  log('✅ Data berhasil diperbarui!', 'editUsrMsg', 'ok');
+  log(phoneChanged ? '✅ Nomor HP diganti! Sesi & perangkat lama otomatis diputus.' : '✅ Data berhasil diperbarui!', 'editUsrMsg', 'ok');
   await loadAdmin();
-  setTimeout(closeEditUserModal, 500);
+  setTimeout(closeEditUserModal, 600);
+}
+
+async function loadBlockedDevicesAdmin(){
+  const el = document.getElementById('adminBlockedDevicesList');
+  if(!el) return;
+  try{
+    const snap = await db.collection('blockedDevices').get();
+    if(snap.empty){
+      el.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada perangkat yang diblokir.</p>';
+      return;
+    }
+    const items = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.blockedAt||0)-(a.blockedAt||0));
+    el.innerHTML = '<table><tr><th>ID Perangkat</th><th>No HP Dicoba</th><th>Waktu</th><th>Aksi</th></tr>' +
+      items.map(b => `<tr>
+        <td><code>${b.deviceId || b.id}</code></td>
+        <td>${b.attemptedPhone || '-'}</td>
+        <td><small>${b.blockedAt ? new Date(b.blockedAt).toLocaleString('id-ID') : '-'}</small></td>
+        <td><button class="success small" onclick="unblockDeviceAdmin('${b.id}')">🔓 Buka Blokir</button></td>
+      </tr>`).join('') + '</table>';
+  }catch(e){
+    el.innerHTML = '<p style="color:#dc2626;font-size:12px;">Gagal memuat daftar blokir.</p>';
+  }
+}
+
+async function unblockDeviceAdmin(devId){
+  if(!confirm('Buka blokir perangkat ' + devId + '?')) return;
+  await db.collection('blockedDevices').doc(devId).delete();
+  try{ await db.collection('deviceAttempts').doc(devId).delete(); }catch(e){}
+  loadBlockedDevicesAdmin();
 }
 
 async function adminTambahUser(){
@@ -7805,9 +8016,14 @@ if(document.readyState === 'loading'){
       <input id="editUsrPhone" type="tel" placeholder="08xxxxxxxxxx" style="flex:1;">
       <button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('editUsrPhone')">📒 Kontak</button>
     </div>
+    <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-top:10px;font-size:12px;">
+      <div><b>🔐 Jawaban Keamanan User:</b> <span id="editUsrSecAns" style="color:#0f172a;">-</span></div>
+      <div style="color:#64748b;margin-top:2px;">Cocokkan jawaban ini dengan chat WA dari nomor terdaftar sebelum reset perangkat.</div>
+    </div>
     <label style="display:flex;align-items:center;gap:8px;font-weight:600;margin-top:10px;cursor:pointer;">
       <input id="editUsrResetDev" type="checkbox" style="width:auto;margin:0;"> Reset ikatan perangkat (agar bisa login di HP baru)
     </label>
+    <p style="font-size:11px;color:#64748b;margin:4px 0 0;">*Jika Nomor HP diganti ke nomor baru, ikatan perangkat & jawaban keamanan otomatis di-reset agar pemilik baru bisa login dan pemilik lama terputus.</p>
     <div class="flex" style="margin-top:14px;gap:8px;">
       <button class="success" style="flex:1;" onclick="simpanEditUserAdmin()">💾 Simpan</button>
       <button style="flex:1;background:#e2e8f0;color:#334155;" onclick="closeEditUserModal()">Batal</button>
