@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -6236,8 +6235,7 @@ async function ajukanPpob(type){
   if(waGatewayToken){
     const gwRes = await sendViaFonnte(targetWa, waText);
     if(gwRes.ok){
-      const destLabel = isManualPln ? 'WhatsApp Admin (Proses Manual Token PLN)' : 'Center NJ Pulsa';
-      log(`✅ TOKO MODERN AFILIATTE: transaksi yang di maksud sedang di proses, harap menunggu... Terima kasih (Otomatis terkirim ke ${destLabel}: <b>${waCode}</b>)`, msgId, 'ok');
+      log(`✅ TOKO MODERN AFILIATTE: transaksi <b>${opt.name}</b> ke <b>${target}</b> sedang diproses, harap menunggu... Terima kasih.`, msgId, 'ok');
       return;
     }
   }
