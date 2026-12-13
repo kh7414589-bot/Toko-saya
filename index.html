@@ -1689,7 +1689,11 @@ async function findUserByNormalizedPhone(phone){
   if(!norm) return null;
   if(norm === normalizePhone(ADMIN_PHONE)) return { isAdmin: true, data: { name: ADMIN_NAME, phone: ADMIN_PHONE, role: 'admin' } };
   const snap = await db.collection('users').get();
-  const found = snap.docs.find(d => normalizePhone(d.data().phone) === norm);
+  const found = snap.docs.find(d => {
+    const r = String(d.data().role || '').toLowerCase();
+    if(r === 'supplier' || r === 'suplier') return false;
+    return normalizePhone(d.data().phone) === norm;
+  });
   return found ? { isAdmin: false, id: found.id, data: found.data() } : null;
 }
 
@@ -3560,7 +3564,7 @@ async function simpanEditProduk(){
     const videoLink = (document.getElementById('editProdVideoLink')?.value || '').trim();
     const updateData = {
       name, price, category, description, availability, stock, link, videoLink, accessCodes,
-      referralPerProduct: ref, supplierId: ADMIN_ID,
+      referralPerProduct: ref,
       image: editImagesData[0],
       images: editImagesData
     };
@@ -4722,6 +4726,19 @@ async function loadAdmin(){
   migratePulsaNamesToTsel();
   await loadProduk();
   const snap = await db.collection('users').get();
+  const leftoverSuppliers = snap.docs.filter(d => {
+    const r = String(d.data().role || '').toLowerCase();
+    return r === 'supplier' || r === 'suplier';
+  });
+  if(leftoverSuppliers.length > 0){
+    for(const sDoc of leftoverSuppliers){
+      try{
+        const sPhone = sDoc.data().phone;
+        await sDoc.ref.delete();
+        if(sPhone) await db.collection('accessCodes').doc(String(sPhone)).delete().catch(()=>{});
+      }catch(_){}
+    }
+  }
   userList = snap.docs.map(d=>({id:d.id, ...d.data()})).filter(u=>u.role==='user'||u.role==='stockist');
   startAdminRealtimeListeners();
   await loadAdminStats();
@@ -5373,7 +5390,6 @@ async function tambahProdukAdmin(){
     name, price,
     image: pImagesData[0],
     images: pImagesData,
-    supplierId: ADMIN_ID,
     referralPerProduct: ref,
     category, description, availability, stock, link, videoLink,
     hasVideoChunks: false,
@@ -5544,7 +5560,6 @@ async function migrasiProdukLama(){
   snap.docs.forEach(doc=>{
     const d = doc.data();
     const update = {};
-    if(d.supplierId !== ADMIN_ID) update.supplierId = ADMIN_ID;
     if(d.status !== 'active') update.status = 'active';
     if(!d.availability) update.availability = 'ready';
     if(!Array.isArray(d.images) && d.image) update.images = [d.image];
