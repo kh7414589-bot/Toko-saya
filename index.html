@@ -372,6 +372,8 @@
   .card.admin-card-collapsed .admin-fold-title { display: block; }
   .card.admin-card-collapsed .admin-fold-btn { background: #dbeafe !important; color: #1e40af !important; }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 <body>
 
@@ -511,6 +513,16 @@
       </div>
     </div>
 
+    <div id="userDailyNotifBanner" class="card hidden" style="background:#ecfdf5;border:1.5px solid #10b981;padding:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;">
+          <b style="color:#065f46;font-size:13px;">🔔 Aktifkan Notifikasi Pengingat Harian</b>
+          <div style="font-size:11px;color:#047857;">Terima info fitur baru & pengingat bangun aset setiap hari langsung di HP Anda, meski di luar aplikasi.</div>
+        </div>
+        <button type="button" class="small success" onclick="enableDailyDeviceNotification()">🔔 Aktifkan</button>
+      </div>
+    </div>
+
     <div id="userSecurityBanner" class="card hidden" style="background:#fefce8;border:1.5px solid #facc15;">
       <h3 style="margin-top:0;color:#854d0e;">🔐 Lengkapi Pengaman Ganti HP (1× Saja)</h3>
       <p style="font-size:12px;color:#713f12;margin-bottom:8px;">Karena akun Anda didaftarkan oleh pengajak/admin, isi 1 jawaban keamanan singkat berikut agar Admin dapat memverifikasi jika suatu saat Anda ganti HP:</p>
@@ -530,6 +542,7 @@
       <button data-tab="tabPpob" onclick="switchTab('tabPpob')">📱 Pulsa, Data & PLN</button>
       <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
       <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
+      <button data-tab="tabQrisSesama" onclick="switchTab('tabQrisSesama')">📲 QRIS Sesama</button>
       <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
@@ -682,6 +695,81 @@
       <div class="card">
         <h2>📜 Riwayat Transfer Saldo Anda</h2>
         <div id="userTransferHistory"></div>
+      </div>
+    </div>
+
+    <div id="tabQrisSesama" class="hidden">
+      <div class="card">
+        <h2>📲 QRIS Sesama User Toko Modern</h2>
+        <p style="font-size:12px;color:#64748b;margin-bottom:10px;">Kirim atau terima Saldo Utama antar sesama pengguna Toko Modern secara instan dan tanpa biaya admin.</p>
+        <div class="msg info" style="margin-bottom:12px;">Saldo Utama Anda saat ini: <b id="qrisSesamaSaldo">Rp 0</b></div>
+        <div class="flex" style="gap:8px;margin-bottom:14px;">
+          <button type="button" id="btnModeQrisScan" class="success" style="flex:1;" onclick="switchQrisSesamaMode('scan')">📷 Bayar / Scan QRIS</button>
+          <button type="button" id="btnModeQrisMy" style="flex:1;background:#e2e8f0;color:#0f172a;" onclick="switchQrisSesamaMode('myqr')">📲 QRIS Saya (Terima)</button>
+        </div>
+
+        <div id="qrisSesamaScanPane">
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:12px;">
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px;color:#0f172a;">Pilih Cara Baca QRIS Sesama User:</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <button type="button" id="btnStartQrisCam" class="small" style="background:#059669;color:#fff;" onclick="startQrisSesamaCamera()">📷 Scan Kamera</button>
+              <button type="button" id="btnStopQrisCam" class="small danger hidden" onclick="stopQrisSesamaCamera()">⏹️ Tutup Kamera</button>
+              <label class="small" style="background:#0284c7;color:#fff;padding:7px 12px;border-radius:8px;cursor:pointer;font-weight:700;font-size:12px;margin:0;display:inline-flex;align-items:center;gap:4px;">
+                🖼️ Pilih Foto QRIS
+                <input id="qrisSesamaFileInput" type="file" accept="image/*" style="display:none;" onchange="scanQrisSesamaFromFile(this)">
+              </label>
+            </div>
+            <div id="qrisSesamaReader" style="width:100%;max-width:340px;margin:0 auto 8px;border-radius:10px;overflow:hidden;"></div>
+            <label style="font-size:12px;margin-top:6px;">Atau Tempel Kode QRIS (TMQR):</label>
+            <div class="flex" style="gap:6px;">
+              <input id="qrisSesamaPasteInput" placeholder="Tempel kode TMQR|v1|... di sini" style="flex:1;">
+              <button type="button" class="small" style="background:#0f172a;color:#fff;white-space:nowrap;" onclick="cekKodeQrisSesama()">🔍 Cek</button>
+            </div>
+          </div>
+
+          <div id="qrisSesamaConfirmBox" class="hidden" style="background:#ecfdf5;border:2px solid #10b981;border-radius:12px;padding:14px;margin-bottom:12px;">
+            <div style="font-weight:800;font-size:14px;color:#065f46;margin-bottom:8px;">✅ Data Penerima QRIS Ditemukan</div>
+            <div style="font-size:13px;margin-bottom:4px;">Penerima: <b id="qrisTargetName">-</b></div>
+            <div style="font-size:12px;color:#475569;margin-bottom:10px;">No HP: <b id="qrisTargetPhone">-</b></div>
+            <label>Nominal Pembayaran (Rp)</label>
+            <input id="qrisPayAmount" type="number" placeholder="Masukkan nominal bayar">
+            <div id="qrisPayAmountHint" style="font-size:11px;color:#047652;margin-top:2px;"></div>
+            <label>Catatan (opsional)</label>
+            <input id="qrisPayNote" placeholder="Contoh: Bayar belanja / transfer QRIS">
+            <div class="flex" style="gap:8px;margin-top:12px;">
+              <button type="button" id="btnBayarQrisSesama" class="success" style="flex:1;" onclick="bayarQrisSesamaUser()">✅ Bayar Sekarang</button>
+              <button type="button" class="danger" onclick="batalBayarQrisSesama()">✖️ Batal</button>
+            </div>
+          </div>
+          <div id="qrisSesamaPayMsg"></div>
+        </div>
+
+        <div id="qrisSesamaMyPane" class="hidden">
+          <div style="background:linear-gradient(135deg,#064e3b,#047857);color:#fff;border-radius:14px;padding:16px;text-align:center;margin-bottom:12px;box-shadow:0 6px 18px rgba(4,120,87,0.2);">
+            <div style="font-size:11px;letter-spacing:1px;opacity:0.9;font-weight:700;">QRIS TOKO MODERN AFFILIATE</div>
+            <div id="myQrisUserName" style="font-size:17px;font-weight:800;margin:4px 0 2px;">-</div>
+            <div id="myQrisUserPhone" style="font-size:12px;opacity:0.9;margin-bottom:12px;">-</div>
+            <div style="background:#fff;padding:14px;border-radius:12px;display:inline-block;box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+              <div id="myQrisCanvasBox" style="display:flex;justify-content:center;align-items:center;min-width:210px;min-height:210px;"></div>
+            </div>
+            <div id="myQrisAmountBadge" style="margin-top:10px;font-size:13px;font-weight:700;background:rgba(255,255,255,0.18);display:inline-block;padding:4px 12px;border-radius:20px;">Nominal Bebas</div>
+          </div>
+
+          <label>Set Nominal Tagihan (Rp, opsional)</label>
+          <input id="myQrisNominalInput" type="number" placeholder="Kosongkan jika nominal bebas" oninput="generateMyQrisSesama()">
+          <label>Catatan Tagihan (opsional)</label>
+          <input id="myQrisNoteInput" placeholder="Contoh: Bayar paket / pesanan" oninput="generateMyQrisSesama()">
+          <div class="flex" style="gap:8px;margin-top:12px;flex-wrap:wrap;">
+            <button type="button" class="success" style="flex:1;" onclick="downloadMyQrisSesamaPng()">⬇️ Simpan Gambar QRIS</button>
+            <button type="button" style="flex:1;background:#0284c7;color:#fff;" onclick="copyMyQrisSesamaCode()">📋 Salin Kode QRIS</button>
+          </div>
+          <div id="myQrisMsg" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>📜 Riwayat QRIS Sesama User</h2>
+        <div id="qrisSesamaHistoryList"><p style="color:#94a3b8;font-size:12px;">Memuat riwayat QRIS...</p></div>
       </div>
     </div>
 
@@ -1661,7 +1749,7 @@ function switchTab(id){
   document.querySelectorAll('#'+page+' .tabbar button').forEach(b=>b.classList.toggle('active', b.dataset.tab===id));
 
   const tabsMap = {
-    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis','tabGrupChat'],
+    pageUser: ['tabBelanja','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabQrisSesama','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis','tabGrupChat'],
     pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminGrupChat','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
@@ -1669,6 +1757,7 @@ function switchTab(id){
   if(id==='tabPpob'){ renderPpobOptions(); startUserPpobListener(); }
   if(id==='tabTopup'){ startUserTopupListener(); }
   if(id==='tabTransfer'){ loadUserTransferTab(); }
+  if(id==='tabQrisSesama'){ loadQrisSesamaTab(); } else { stopQrisSesamaCamera(); }
   if(id==='tabAdminPpob'){ loadAdminPpobList(); renderAdminPpobProductsList(); }
   if(id==='tabAdminMotivasi'){ renderAdminMotivasiList(); }
   if(id==='tabAdminPengumuman'){ renderAdminAnnList(); }
@@ -4338,17 +4427,29 @@ function showTxToast(type, title, body){
   setTimeout(() => { if(toast.parentElement) toast.remove(); }, 18000);
 }
 
-function showDeviceNotification(title, body){
+function showDeviceNotification(title, body, customTag){
   try{
-    if('Notification' in window && Notification.permission === 'granted'){
-      new Notification(title, {
-        body,
-        tag: 'tokomodern-tx-' + Date.now(),
-        renotify: true,
-        silent: false,
-        requireInteraction: true,
-        vibrate: [280, 100, 280]
+    if(!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = {
+      body,
+      tag: customTag || ('tokomodern-tx-' + Date.now()),
+      renotify: true,
+      silent: false,
+      requireInteraction: true,
+      vibrate: [280, 100, 280],
+      data: { url: '/' }
+    };
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.ready.then(reg => {
+        if(reg && typeof reg.showNotification === 'function'){
+          return reg.showNotification(title, opts);
+        }
+        new Notification(title, opts);
+      }).catch(() => {
+        try{ new Notification(title, opts); }catch(_){}
       });
+    } else {
+      new Notification(title, opts);
     }
   }catch(e){}
 }
@@ -8057,7 +8158,461 @@ window.togglePpobAvailability = togglePpobAvailability;
 window.ajukanPpob = ajukanPpob;
 window.eksekusiPpobBerhasil = eksekusiPpobBerhasil;
 window.eksekusiPpobGagal = eksekusiPpobGagal;
+
+/* ============================================================================
+   QRIS SESAMA USER TOKO MODERN
+   ============================================================================ */
+let qrisSesamaScanner = null;
+let isQrisSesamaBusy = false;
+let currentDecodedQrisTarget = null;
+let currentMyQrisRawString = '';
+let qrisSesamaHistoryUnsub = null;
+
+function switchQrisSesamaMode(mode){
+  const isScan = mode === 'scan';
+  show('qrisSesamaScanPane', isScan);
+  show('qrisSesamaMyPane', !isScan);
+  const bScan = document.getElementById('btnModeQrisScan');
+  const bMy = document.getElementById('btnModeQrisMy');
+  if(bScan){
+    bScan.style.background = isScan ? '#059669' : '#e2e8f0';
+    bScan.style.color = isScan ? '#fff' : '#0f172a';
+  }
+  if(bMy){
+    bMy.style.background = !isScan ? '#059669' : '#e2e8f0';
+    bMy.style.color = !isScan ? '#fff' : '#0f172a';
+  }
+  if(isScan){
+    // keep camera stopped until user clicks Scan Kamera
+  } else {
+    stopQrisSesamaCamera();
+    generateMyQrisSesama();
+  }
+}
+
+function loadQrisSesamaTab(){
+  if(!currentUser) return;
+  const balEl = document.getElementById('qrisSesamaSaldo');
+  if(balEl) balEl.textContent = rupiah(currentUser.saldoUtama || 0);
+  const nmEl = document.getElementById('myQrisUserName');
+  const phEl = document.getElementById('myQrisUserPhone');
+  if(nmEl) nmEl.textContent = currentUser.name || 'User Toko Modern';
+  if(phEl) phEl.textContent = currentUser.phone || '-';
+  generateMyQrisSesama();
+  startQrisSesamaHistoryListener();
+}
+
+function buildMyQrisPayload(){
+  if(!currentUser) return '';
+  const amt = Math.max(0, parseInt(document.getElementById('myQrisNominalInput')?.value || '0', 10) || 0);
+  const note = (document.getElementById('myQrisNoteInput')?.value || '').trim().slice(0, 60);
+  const safeName = encodeURIComponent((currentUser.name || 'User').slice(0, 40));
+  const safeNote = encodeURIComponent(note);
+  return `TMQR|v1|${currentUser.id}|${currentUser.phone || ''}|${safeName}|${amt}|${safeNote}`;
+}
+
+function generateMyQrisSesama(){
+  if(!currentUser) return;
+  const box = document.getElementById('myQrisCanvasBox');
+  if(!box) return;
+  const amt = Math.max(0, parseInt(document.getElementById('myQrisNominalInput')?.value || '0', 10) || 0);
+  const badge = document.getElementById('myQrisAmountBadge');
+  if(badge) badge.textContent = amt > 0 ? ('Tagihan: ' + rupiah(amt)) : 'Nominal Bebas';
+
+  currentMyQrisRawString = buildMyQrisPayload();
+  box.innerHTML = '';
+  if(typeof QRCode !== 'undefined'){
+    new QRCode(box, {
+      text: currentMyQrisRawString,
+      width: 210,
+      height: 210,
+      colorDark: '#064e3b',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    box.innerHTML = `<div style="padding:14px;color:#334155;font-size:11px;word-break:break-all;max-width:210px;"><b>Kode QRIS Anda:</b><br>${currentMyQrisRawString}</div>`;
+  }
+}
+
+function downloadMyQrisSesamaPng(){
+  if(!currentUser) return;
+  const box = document.getElementById('myQrisCanvasBox');
+  const qrCanvas = box?.querySelector('canvas');
+  const qrImg = box?.querySelector('img');
+  if(!qrCanvas && !qrImg) return log('QRIS belum siap diunduh.', 'myQrisMsg');
+
+  const drawAndSave = (srcEl) => {
+    const c = document.createElement('canvas');
+    c.width = 460;
+    c.height = 580;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#064e3b';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('QRIS TOKO MODERN AFFILIATE', 230, 48);
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(currentUser.name || 'User Toko Modern', 230, 82);
+    ctx.font = '15px sans-serif';
+    ctx.fillStyle = '#d1fae5';
+    ctx.fillText(currentUser.phone || '', 230, 108);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(85, 130, 290, 290);
+    ctx.drawImage(srcEl, 105, 150, 250, 250);
+
+    const amt = Math.max(0, parseInt(document.getElementById('myQrisNominalInput')?.value || '0', 10) || 0);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(amt > 0 ? ('Tagihan: ' + rupiah(amt)) : 'Nominal Bebas • Tanpa Biaya Admin', 230, 465);
+    ctx.fillStyle = '#a7f3d0';
+    ctx.font = '13px sans-serif';
+    ctx.fillText('Scan via menu QRIS Sesama di Toko Modern', 230, 505);
+
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `qris-tokomodern-${currentUser.phone || currentUser.id}.png`;
+    a.click();
+    log('✅ Gambar QRIS berhasil disimpan!', 'myQrisMsg', 'ok');
+  };
+
+  if(qrCanvas){
+    drawAndSave(qrCanvas);
+  } else if(qrImg){
+    if(qrImg.complete) drawAndSave(qrImg);
+    else qrImg.onload = () => drawAndSave(qrImg);
+  }
+}
+
+function copyMyQrisSesamaCode(){
+  if(!currentMyQrisRawString) generateMyQrisSesama();
+  if(navigator.clipboard){
+    navigator.clipboard.writeText(currentMyQrisRawString)
+      .then(() => log('✅ Kode QRIS disalin! Bagikan ke pengirim.', 'myQrisMsg', 'ok'))
+      .catch(() => prompt('Salin kode QRIS:', currentMyQrisRawString));
+  } else {
+    prompt('Salin kode QRIS:', currentMyQrisRawString);
+  }
+}
+
+async function startQrisSesamaCamera(){
+  const readerEl = document.getElementById('qrisSesamaReader');
+  if(!readerEl) return;
+  if(typeof Html5Qrcode === 'undefined'){
+    return log('Pemindai kamera belum termuat. Gunakan fitur Pilih Foto QRIS atau Tempel Kode.', 'qrisSesamaPayMsg');
+  }
+  await stopQrisSesamaCamera();
+  try{
+    qrisSesamaScanner = new Html5Qrcode('qrisSesamaReader');
+    show('btnStopQrisCam', true);
+    show('btnStartQrisCam', false);
+    await qrisSesamaScanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: { width: 230, height: 230 } },
+      async (decodedText) => {
+        await stopQrisSesamaCamera();
+        await prosesDecodedQrisSesama(decodedText);
+      },
+      () => {}
+    );
+  }catch(err){
+    await stopQrisSesamaCamera();
+    log('Kamera tidak bisa dibuka (' + (err?.message || err) + '). Silakan gunakan Pilih Foto QRIS atau Tempel Kode.', 'qrisSesamaPayMsg');
+  }
+}
+
+async function stopQrisSesamaCamera(){
+  show('btnStopQrisCam', false);
+  show('btnStartQrisCam', true);
+  if(qrisSesamaScanner){
+    try{
+      if(qrisSesamaScanner.isScanning) await qrisSesamaScanner.stop();
+      await qrisSesamaScanner.clear();
+    }catch(_){}
+    qrisSesamaScanner = null;
+  }
+  const readerEl = document.getElementById('qrisSesamaReader');
+  if(readerEl) readerEl.innerHTML = '';
+}
+
+async function scanQrisSesamaFromFile(input){
+  const file = input?.files?.[0];
+  if(!file) return;
+  try{
+    let decodedText = '';
+    if(typeof Html5Qrcode !== 'undefined'){
+      const html5Qr = new Html5Qrcode('qrisSesamaReader');
+      decodedText = await html5Qr.scanFile(file, true);
+      try{ html5Qr.clear(); }catch(_){}
+    } else if('BarcodeDetector' in window){
+      const detector = new BarcodeDetector({ formats: ['qr_code'] });
+      const bmp = await createImageBitmap(file);
+      const codes = await detector.detect(bmp);
+      if(codes && codes[0]) decodedText = codes[0].rawValue || '';
+    }
+    if(!decodedText) throw new Error('QR tidak terbaca dari foto.');
+    await prosesDecodedQrisSesama(decodedText);
+  }catch(err){
+    log('Gagal membaca QR dari gambar: ' + (err?.message || 'Pastikan gambar QRIS jelas.'), 'qrisSesamaPayMsg');
+  } finally {
+    input.value = '';
+  }
+}
+
+async function cekKodeQrisSesama(){
+  const raw = (document.getElementById('qrisSesamaPasteInput')?.value || '').trim();
+  if(!raw) return log('Tempel kode QRIS terlebih dahulu.', 'qrisSesamaPayMsg');
+  await prosesDecodedQrisSesama(raw);
+}
+
+async function prosesDecodedQrisSesama(rawText){
+  const txt = String(rawText || '').trim();
+  if(!txt.startsWith('TMQR|v1|')){
+    return log('QR ini bukan QRIS Sesama User Toko Modern yang valid.', 'qrisSesamaPayMsg');
+  }
+  const parts = txt.split('|');
+  const targetUid = parts[2] || '';
+  const targetPhone = parts[3] || '';
+  const qrAmt = Math.max(0, parseInt(parts[5] || '0', 10) || 0);
+  const qrNote = decodeURIComponent(parts[6] || '');
+
+  let targetDoc = null;
+  if(targetUid){
+    const s = await db.collection('users').doc(targetUid).get();
+    if(s.exists) targetDoc = s;
+  }
+  if(!targetDoc && targetPhone){
+    const q = await db.collection('users').where('phone', '==', targetPhone).get();
+    if(!q.empty) targetDoc = q.docs[0];
+  }
+  if(!targetDoc || !targetDoc.exists){
+    return log('Akun penerima QRIS tidak ditemukan di Toko Modern.', 'qrisSesamaPayMsg');
+  }
+  if(targetDoc.id === currentUser?.id){
+    return log('Tidak dapat membayar ke QRIS milik sendiri.', 'qrisSesamaPayMsg');
+  }
+  const tData = targetDoc.data();
+  if(tData.blocked){
+    return log('Akun penerima sedang diblokir.', 'qrisSesamaPayMsg');
+  }
+
+  currentDecodedQrisTarget = {
+    id: targetDoc.id,
+    name: tData.name || 'User Toko Modern',
+    phone: tData.phone || targetPhone,
+    fixedAmount: qrAmt
+  };
+
+  document.getElementById('qrisTargetName').textContent = currentDecodedQrisTarget.name;
+  document.getElementById('qrisTargetPhone').textContent = currentDecodedQrisTarget.phone;
+  const amtInput = document.getElementById('qrisPayAmount');
+  const amtHint = document.getElementById('qrisPayAmountHint');
+  const noteInput = document.getElementById('qrisPayNote');
+  if(amtInput){
+    amtInput.value = qrAmt > 0 ? String(qrAmt) : '';
+    amtInput.readOnly = qrAmt > 0;
+  }
+  if(amtHint){
+    amtHint.textContent = qrAmt > 0 ? 'Nominal sudah ditentukan oleh QRIS penerima.' : 'QRIS nominal bebas — masukkan jumlah pembayaran.';
+  }
+  if(noteInput) noteInput.value = qrNote || '';
+  show('qrisSesamaConfirmBox', true);
+  log('', 'qrisSesamaPayMsg', 'info');
+}
+
+function batalBayarQrisSesama(){
+  currentDecodedQrisTarget = null;
+  show('qrisSesamaConfirmBox', false);
+  const amtInput = document.getElementById('qrisPayAmount');
+  if(amtInput){ amtInput.value = ''; amtInput.readOnly = false; }
+  const noteInput = document.getElementById('qrisPayNote');
+  if(noteInput) noteInput.value = '';
+}
+
+async function bayarQrisSesamaUser(){
+  if(isQrisSesamaBusy || !currentUser || !currentDecodedQrisTarget) return;
+  const amount = parseInt(document.getElementById('qrisPayAmount')?.value || '0', 10);
+  const note = (document.getElementById('qrisPayNote')?.value || '').trim();
+  if(!amount || amount <= 0) return log('Masukkan nominal pembayaran yang valid (> 0).', 'qrisSesamaPayMsg');
+
+  const senderRef = db.collection('users').doc(currentUser.id);
+  const targetRef = db.collection('users').doc(currentDecodedQrisTarget.id);
+  const btn = document.getElementById('btnBayarQrisSesama');
+  isQrisSesamaBusy = true;
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ Memproses Pembayaran...'; }
+
+  try{
+    await db.runTransaction(async tx => {
+      const sDoc = await tx.get(senderRef);
+      if(!sDoc.exists) throw new Error('Akun pengirim tidak ditemukan.');
+      const curBal = sDoc.data().saldoUtama || 0;
+      if(amount > curBal) throw new Error(`Saldo Utama tidak mencukupi (${rupiah(curBal)}).`);
+      tx.update(senderRef, { saldoUtama: firebase.firestore.FieldValue.increment(-amount) });
+      tx.update(targetRef, { saldoUtama: firebase.firestore.FieldValue.increment(amount) });
+    });
+
+    await db.collection('transfers').add({
+      type: 'QRIS Sesama User',
+      fromUserId: currentUser.id,
+      fromUserName: currentUser.name,
+      toUserId: currentDecodedQrisTarget.id,
+      toUserName: currentDecodedQrisTarget.name,
+      amount,
+      ket: note || `Bayar QRIS ke ${currentDecodedQrisTarget.name}`,
+      createdAt: Date.now()
+    });
+
+    const paidToName = currentDecodedQrisTarget.name;
+    batalBayarQrisSesama();
+    const pasteEl = document.getElementById('qrisSesamaPasteInput');
+    if(pasteEl) pasteEl.value = '';
+    showUserAutoProcessingReply(`Pembayaran QRIS ${rupiah(amount)} ke ${paidToName}`);
+    log(`✅ Pembayaran QRIS ${rupiah(amount)} ke ${paidToName} berhasil!`, 'qrisSesamaPayMsg', 'ok');
+  }catch(e){
+    log('Pembayaran QRIS gagal: ' + e.message, 'qrisSesamaPayMsg');
+  } finally {
+    isQrisSesamaBusy = false;
+    if(btn){ btn.disabled = false; btn.textContent = '✅ Bayar Sekarang'; }
+  }
+}
+
+function startQrisSesamaHistoryListener(){
+  if(!currentUser) return;
+  if(qrisSesamaHistoryUnsub) qrisSesamaHistoryUnsub();
+  qrisSesamaHistoryUnsub = db.collection('transfers')
+    .where('type', '==', 'QRIS Sesama User')
+    .onSnapshot(snap => {
+      const box = document.getElementById('qrisSesamaHistoryList');
+      if(!box) return;
+      const rows = snap.docs
+        .map(d => ({ id: d.id, ...d.data() }))
+        .filter(t => t.fromUserId === currentUser.id || t.toUserId === currentUser.id)
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+        .slice(0, 25);
+      if(rows.length === 0){
+        box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada transaksi QRIS sesama user.</p>';
+        return;
+      }
+      box.innerHTML = '<table><tr><th>Jenis</th><th>Partner</th><th>Nominal</th><th>Catatan</th></tr>' +
+        rows.map(t => {
+          const isOut = t.fromUserId === currentUser.id;
+          return `<tr>
+            <td><span class="badge ${isOut ? 'pending' : 'approved'}">${isOut ? '↗️ Bayar' : '↙️ Terima'}</span></td>
+            <td><b>${isOut ? (t.toUserName || '-') : (t.fromUserName || '-')}</b><br><small style="color:#64748b;">${fmtDate(t.createdAt)}</small></td>
+            <td><b style="color:${isOut ? '#dc2626' : '#059669'};">${isOut ? '-' : '+'}${rupiah(t.amount || 0)}</b></td>
+            <td><small>${t.ket || '-'}</small></td>
+          </tr>`;
+        }).join('') + '</table>';
+    }, err => console.warn('qrisSesamaHistory error', err));
+}
+
 window.transferSaldoAntarUser = transferSaldoAntarUser;
+window.switchQrisSesamaMode = switchQrisSesamaMode;
+window.loadQrisSesamaTab = loadQrisSesamaTab;
+window.generateMyQrisSesama = generateMyQrisSesama;
+window.downloadMyQrisSesamaPng = downloadMyQrisSesamaPng;
+window.copyMyQrisSesamaCode = copyMyQrisSesamaCode;
+window.startQrisSesamaCamera = startQrisSesamaCamera;
+window.stopQrisSesamaCamera = stopQrisSesamaCamera;
+window.scanQrisSesamaFromFile = scanQrisSesamaFromFile;
+window.cekKodeQrisSesama = cekKodeQrisSesama;
+window.batalBayarQrisSesama = batalBayarQrisSesama;
+window.bayarQrisSesamaUser = bayarQrisSesamaUser;
+
+/* ============================================================================
+   SERVICE WORKER & NOTIFIKASI HARIAN DI LUAR APLIKASI
+   ============================================================================ */
+const DAILY_ASSET_TITLE = '💎 TOKO MODERN AFFILIATE';
+const DAILY_ASSET_BODY = 'CEK DAN LOGIN TOKO MODERN ANDA DAN LIHAT FITUR FITUR BARU YANG SUDAH DI TAMBAHKAN, BANGUN ASET ANDA DAN NIKMATI HASILNYA KE DEPANNYA';
+let tmSwRegistration = null;
+
+function getTodayKeyWIB(){
+  const now = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  return now.toISOString().slice(0, 10);
+}
+
+function updateDailyNotifBanner(){
+  const b = document.getElementById('userDailyNotifBanner');
+  if(!b) return;
+  const shouldShow = ('Notification' in window) && Notification.permission === 'default';
+  b.classList.toggle('hidden', !shouldShow);
+}
+
+async function registerPeriodicDailySync(reg){
+  if(!reg) return;
+  try{
+    if('periodicSync' in reg){
+      const status = await navigator.permissions.query({ name: 'periodic-background-sync' }).catch(()=>null);
+      if(!status || status.state === 'granted'){
+        await reg.periodicSync.register('tokomodern-daily-reminder', {
+          minInterval: 24 * 60 * 60 * 1000
+        });
+      }
+    }
+  }catch(_){}
+}
+
+function checkDailyAssetReminderNotification(force = false){
+  try{
+    if(!('Notification' in window) || Notification.permission !== 'granted') return;
+    const today = getTodayKeyWIB();
+    const last = localStorage.getItem('tm_daily_asset_notif_date') || '';
+    if(!force && last === today) return;
+    localStorage.setItem('tm_daily_asset_notif_date', today);
+    if(tmSwRegistration && tmSwRegistration.active){
+      tmSwRegistration.active.postMessage({ type: 'CHECK_DAILY_REMINDER', force: true });
+    } else {
+      showDeviceNotification(DAILY_ASSET_TITLE, DAILY_ASSET_BODY, 'tokomodern-daily-reminder-' + today);
+    }
+  }catch(_){}
+}
+
+async function enableDailyDeviceNotification(){
+  if(!('Notification' in window)) return alert('Browser Anda belum mendukung notifikasi perangkat.');
+  try{
+    const perm = await Notification.requestPermission();
+    updateDailyNotifBanner();
+    if(perm === 'granted'){
+      if(tmSwRegistration) await registerPeriodicDailySync(tmSwRegistration);
+      checkDailyAssetReminderNotification(true);
+    } else {
+      alert('Izin notifikasi ditolak. Anda bisa mengaktifkannya nanti di Pengaturan Browser.');
+    }
+  }catch(_){}
+}
+
+async function initTokoModernServiceWorkerAndDailyReminder(){
+  updateDailyNotifBanner();
+  if('serviceWorker' in navigator){
+    try{
+      tmSwRegistration = await navigator.serviceWorker.register('/sw.js');
+      if(Notification && Notification.permission === 'granted'){
+        await registerPeriodicDailySync(tmSwRegistration);
+      }
+    }catch(e){
+      console.warn('SW register skip:', e);
+    }
+  }
+  checkDailyAssetReminderNotification(false);
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  initTokoModernServiceWorkerAndDailyReminder();
+});
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible'){
+    updateDailyNotifBanner();
+    checkDailyAssetReminderNotification(false);
+  }
+});
+setInterval(() => {
+  checkDailyAssetReminderNotification(false);
+}, 30 * 60 * 1000);
+
+window.enableDailyDeviceNotification = enableDailyDeviceNotification;
+window.updateDailyNotifBanner = updateDailyNotifBanner;
 window.simpanFonnteConfig = simpanFonnteConfig;
 window.hapusFonnteConfig = hapusFonnteConfig;
 window.tesKirimFonnte = tesKirimFonnte;
