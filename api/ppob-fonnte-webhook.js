@@ -78,14 +78,15 @@ function formatRupiah(n) {
 
 function parseNjPulsaReply(message) {
   const msg = String(message || '').trim();
-  const isFail = /\b(gagal|failed|salah|gangguan|batal|refund|close|ditolak)\b/i.test(msg);
-  const isSuccess = !isFail && /\b(sukses|berhasil|success)\b/i.test(msg);
+  const isFail = /\b(gagal|failed|salah|gangguan|batal|dibatalkan|refund|close|ditolak|kosong|tidak cukup|tidak valid|terblokir|kadaluarsa|error|tidak dapat|sudah pernah|double|duplikat)\b/i.test(msg);
+  const isSuccess = !isFail && /\b(sukses|berhasil|success|terkirim|selesai)\b/i.test(msg);
+  const isNjFormat = /(?:^R#|SN\/Ref|S\/N|\bSN\b|\bHrg\b|\bSaldo\b|\bPOIN\b)/i.test(msg);
   const snMatch = msg.match(/(?:SN\/Ref|S\/N|SN|Ref|Token)\s*[:=\-]?\s*([A-Za-z0-9\-]+)/i);
   const sn = snMatch ? snMatch[1].trim() : '';
   const numbers = (msg.match(/(?:\+?62|0)?8[0-9]{7,12}|[0-9]{10,13}/g) || [])
     .map(n => normalizePhoneDigits(n))
     .filter(Boolean);
-  return { isSuccess, isFail, sn, numbers, raw: msg };
+  return { isSuccess, isFail, isNjFormat, sn, numbers, raw: msg };
 }
 
 async function firestoreGetDoc(baseUrl, headers, path) {
@@ -116,9 +117,30 @@ async function firestoreCommit(baseUrl, headers, writes) {
   return res.json();
 }
 
+async function writeWebhookLog(baseUrl, docPrefix, headers, info) {
+  try {
+    await firestoreCommit(baseUrl, headers, [
+      {
+        update: {
+          name: `${docPrefix}/settings/ppobWebhookLog`,
+          fields: {
+            lastAt: { integerValue: String(Date.now()) },
+            lastSender: { stringValue: String(info.sender || '').slice(0, 60) },
+            lastMessage: { stringValue: String(info.message || '').slice(0, 300) },
+            lastResult: { stringValue: String(info.result || '').slice(0, 200) }
+          }
+        },
+        updateMask: {
+          fieldPaths: ['lastAt', 'lastSender', 'lastMessage', 'lastResult']
+        }
+      }
+    ]);
+  } catch (_) {}
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, service: 'Toko Modern PPOB Fonnte Webhook' });
+    return res.status(200).json({ ok: true, service: 'Toko Modern PPOB Fonnte Webhook v2' });
   }
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
@@ -138,24 +160,49 @@ module.exports = async function handler(req, res) {
 
     let body = req.body || {};
     if (typeof body === 'string') {
-      try { body = JSON.parse(body); } catch (_) { body = {}; }
+      try {
+        body = JSON.parse(body);
+      } catch (_) {
+        try {
+          body = Object.fromEntries(new URLSearchParams(body));
+        } catch (__) {
+          body = {};
+        }
+      }
     }
 
     const sender62 = normalize62(body.sender || body.pengirim || '');
     const message = String(body.message || body.pesan || '').trim();
     if (!sender62 || !message) {
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62 || '-',
+        message: message || '-',
+        result: 'ignored: No sender or message'
+      });
       return res.status(200).json({ ok: true, ignored: true, reason: 'No sender or message' });
     }
 
     const gwDoc = await firestoreGetDoc(baseUrl, headers, 'settings/waGateway');
     const configuredCenter = normalize62(readStrField(gwDoc?.fields?.centerNumber) || DEFAULT_CENTER) || DEFAULT_CENTER;
 
-    if (sender62 !== configuredCenter) {
-      return res.status(200).json({ ok: true, ignored: true, reason: `Sender ${sender62} bukan Center NJ Pulsa (${configuredCenter})` });
+    const parsed = parseNjPulsaReply(message);
+    const isFromCenter = sender62 === configuredCenter;
+    if (!isFromCenter && !parsed.isNjFormat) {
+      const reason = `Sender ${sender62} bukan Center NJ Pulsa (${configuredCenter})`;
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62,
+        message,
+        result: `ignored: ${reason}`
+      });
+      return res.status(200).json({ ok: true, ignored: true, reason });
     }
 
-    const parsed = parseNjPulsaReply(message);
     if (!parsed.isSuccess && !parsed.isFail) {
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62,
+        message,
+        result: 'ignored: Pesan bukan status Sukses/Gagal'
+      });
       return res.status(200).json({ ok: true, ignored: true, reason: 'Pesan bukan status Sukses/Gagal', message });
     }
 
@@ -172,17 +219,31 @@ module.exports = async function handler(req, res) {
     });
 
     if (pendingDocs.length === 0) {
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62,
+        message,
+        result: 'matched:false (Tidak ada pesanan PPOB Pending)'
+      });
       return res.status(200).json({ ok: true, matched: false, reason: 'Tidak ada pesanan PPOB Pending' });
     }
 
     pendingDocs.sort((a, b) => readNumField(a.fields?.createdAt) - readNumField(b.fields?.createdAt));
 
+    const msgUpper = message.toUpperCase();
     const matchedDoc = pendingDocs.find(doc => {
       const targetNorm = normalizePhoneDigits(readStrField(doc.fields?.targetNumber));
-      return targetNorm && parsed.numbers.includes(targetNorm);
+      if (targetNorm && parsed.numbers.includes(targetNorm)) return true;
+      const waCode = readStrField(doc.fields?.waCode).split('.')[0].toUpperCase();
+      if (waCode && targetNorm && msgUpper.includes(waCode) && message.includes(targetNorm.slice(-6))) return true;
+      return false;
     });
 
     if (!matchedDoc) {
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62,
+        message,
+        result: `matched:false (Nomor ${parsed.numbers.join(',')} tidak cocok order Pending)`
+      });
       return res.status(200).json({
         ok: true,
         matched: false,
@@ -220,15 +281,30 @@ module.exports = async function handler(req, res) {
           }
         }
       ]);
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62,
+        message,
+        result: `AUTO GAGAL: ${productName} (${targetNumber})`
+      });
       return res.status(200).json({ ok: true, matched: true, status: 'Gagal', orderId: orderName.split('/').pop() });
     }
 
     const userDoc = await firestoreGetDoc(baseUrl, headers, `users/${userId}`);
     if (!userDoc) {
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62,
+        message,
+        result: `error: User ${userId} tidak ditemukan`
+      });
       return res.status(200).json({ ok: false, error: `User ${userId} tidak ditemukan` });
     }
     const currentSaldo = readNumField(userDoc.fields?.saldoUtama);
     if (currentSaldo < sellPrice) {
+      await writeWebhookLog(baseUrl, docPrefix, headers, {
+        sender: sender62,
+        message,
+        result: `error: Saldo user tidak cukup (${currentSaldo} < ${sellPrice})`
+      });
       return res.status(200).json({ ok: false, error: `Saldo user ${userId} tidak cukup (${currentSaldo} < ${sellPrice})` });
     }
 
@@ -333,6 +409,11 @@ module.exports = async function handler(req, res) {
     });
 
     await firestoreCommit(baseUrl, headers, writes);
+    await writeWebhookLog(baseUrl, docPrefix, headers, {
+      sender: sender62,
+      message,
+      result: `AUTO BERHASIL: ${productName} (${targetNumber})`
+    });
 
     return res.status(200).json({
       ok: true,
