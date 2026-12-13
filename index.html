@@ -984,6 +984,7 @@
         <h2>🤖 Pengaturan WhatsApp Gateway (Fonnte Auto-Kirim)</h2>
         <p style="font-size:12px;color:#64748b;">Tempel <b>Token Fonnte</b> dari menu Perangkat → Token di md.fonnte.com (terhubung dengan WA <b>081346657177</b>). Setiap transaksi Pulsa, Paket Data & Token PLN akan otomatis diteruskan ke <b>Nomor WA Center NJ Pulsa</b> tanpa perlu user klik Kirim manual.</p>
         <div id="fonnteStatusBadge" style="margin-bottom:8px;"><span class="badge pending">Belum diatur (menggunakan wa.me manual)</span></div>
+        <div id="ppobWebhookLogBox" style="font-size:11px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:10px;">🤖 Log Webhook Otomatis: Belum ada aktivitas tercatat.</div>
         <label>Token Fonnte</label>
         <input id="fonnteTokenInput" type="password" placeholder="Tempel Token Fonnte Anda di sini...">
         <label style="margin-top:8px;">Nomor WA Center NJ Pulsa (Tujuan Eksekusi Otomatis)</label>
@@ -4560,6 +4561,7 @@ function renderAdminLiveInbox(){
           <b>${jenis} (${p.productName || rupiah(p.nominal||0)}) — ${p.userName || 'Afiliator'}</b>
           <div style="font-size:12px;color:#334155;">Tujuan: <b>${p.targetNumber}</b> • Harga Jual: <b>${rupiah(p.harga||0)}</b></div>
           <div style="font-size:10px;color:#64748b;">${new Date(p.createdAt||Date.now()).toLocaleString('id-ID')}</div>
+          ${p.type !== 'pln' ? `<div style="font-size:11px;margin-top:3px;color:${p.fonnteSent?'#0284c7':'#b45309'};">${p.fonnteSent ? '🤖 Terkirim ke Server Pulsa — menunggu balasan otomatis (tombol di bawah hanya cadangan manual).' : ('⚠️ ' + (p.fonnteStatusText || 'Belum terkirim otomatis via Fonnte'))}</div>` : ''}
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <button class="success small" onclick="eksekusiPpobBerhasil('${p.id}')">✅ Berhasil</button>
@@ -6645,6 +6647,17 @@ function startWaGatewayListener(){
         : '<span class="badge pending">Belum diatur (menggunakan wa.me manual)</span>';
     }
   }, err => console.warn('waGateway snapshot error', err));
+  db.collection('settings').doc('ppobWebhookLog').onSnapshot(doc => {
+    const box = document.getElementById('ppobWebhookLogBox');
+    if(!box) return;
+    if(!doc.exists){
+      box.innerHTML = '🤖 Log Webhook Otomatis: Belum ada balasan yang masuk ke webhook.';
+      return;
+    }
+    const d = doc.data() || {};
+    const t = d.lastAt ? new Date(d.lastAt).toLocaleString('id-ID') : '-';
+    box.innerHTML = `🤖 <b>Log Webhook Terakhir (${t}):</b><br>Pengirim: <code>${d.lastSender||'-'}</code> • Hasil: <b>${d.lastResult||'-'}</b><br><small style="color:#64748b;">Pesan: ${String(d.lastMessage||'-').slice(0,120)}</small>`;
+  }, ()=>{});
 }
 
 async function simpanFonnteConfig(){
@@ -6713,8 +6726,18 @@ async function ajukanPpob(type){
   isPpobBusy = true;
   if(btnEl){ btnEl.disabled = true; btnEl.textContent = '⏳ Memproses Transaksi...'; }
   try{
+  if(!waGatewayToken){
+    try{
+      const gwSnap = await db.collection('settings').doc('waGateway').get();
+      if(gwSnap.exists){
+        const gd = gwSnap.data() || {};
+        waGatewayToken = (gd.fonnteToken || '').trim();
+        waCenterNumber = normalizeWaNumber62(gd.centerNumber || DEFAULT_NJ_PULSA_CENTER) || DEFAULT_NJ_PULSA_CENTER;
+      }
+    }catch(_){}
+  }
   const waCode = buildPpobWaCode(type, opt, target);
-  await db.collection('ppobOrders').add({
+  const orderRef = await db.collection('ppobOrders').add({
     type,
     productId: opt.id,
     productName: opt.name,
@@ -6728,6 +6751,8 @@ async function ajukanPpob(type){
     komisiPerChain: opt.komisiPerChain != null ? opt.komisiPerChain : PPOB_COMMISSION,
     status: 'Pending',
     replyMessage: '',
+    fonnteSent: false,
+    fonnteStatusText: '',
     createdAt: Date.now()
   });
   document.getElementById(inputId).value = '';
@@ -6739,9 +6764,15 @@ async function ajukanPpob(type){
   if(waGatewayToken){
     const gwRes = await sendViaFonnte(targetWa, waText);
     if(gwRes.ok){
+      await orderRef.update({ fonnteSent: true, fonnteStatusText: 'Terkirim via Fonnte ke ' + targetWa }).catch(()=>{});
       log(`✅ TOKO MODERN AFILIATTE: transaksi <b>${opt.name}</b> ke <b>${target}</b> sedang diproses, harap menunggu... Terima kasih.`, msgId, 'ok');
       return;
+    } else {
+      const errReason = gwRes.reason || (gwRes.data && gwRes.data.reason) || 'Gagal kirim API Fonnte';
+      await orderRef.update({ fonnteSent: false, fonnteStatusText: errReason }).catch(()=>{});
     }
+  } else {
+    await orderRef.update({ fonnteSent: false, fonnteStatusText: 'Token Fonnte belum diatur' }).catch(()=>{});
   }
   const waUrl = `https://wa.me/${targetWa}?text=${encodeURIComponent(waText)}`;
   window.open(waUrl, '_blank');
