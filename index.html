@@ -1225,6 +1225,10 @@
       </div>
       <div class="card">
         <h2>Semua Stockist & User</h2>
+        <div style="margin-bottom:10px;display:flex;gap:6px;align-items:center;">
+          <input id="adminUserSearchInput" placeholder="🔍 Cari nama, no HP (08.../628...), atau kode..." oninput="renderAdminTable()" style="flex:1;margin:0;">
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;white-space:nowrap;" onclick="const el=document.getElementById('adminUserSearchInput');if(el){el.value='';renderAdminTable();}">Reset</button>
+        </div>
         <div id="adminUserTable"></div>
       </div>
       <div class="card">
@@ -1680,12 +1684,17 @@ function normalizePhone(phone){
   return d;
 }
 
-async function isPhoneAlreadyRegistered(phone){
+async function findUserByNormalizedPhone(phone){
   const norm = normalizePhone(phone);
-  if(!norm) return false;
-  if(norm === normalizePhone(ADMIN_PHONE)) return true;
+  if(!norm) return null;
+  if(norm === normalizePhone(ADMIN_PHONE)) return { isAdmin: true, data: { name: ADMIN_NAME, phone: ADMIN_PHONE, role: 'admin' } };
   const snap = await db.collection('users').get();
-  return snap.docs.some(d => normalizePhone(d.data().phone) === norm);
+  const found = snap.docs.find(d => normalizePhone(d.data().phone) === norm);
+  return found ? { isAdmin: false, id: found.id, data: found.data() } : null;
+}
+
+async function isPhoneAlreadyRegistered(phone){
+  return Boolean(await findUserByNormalizedPhone(phone));
 }
 
 
@@ -3337,7 +3346,22 @@ function renderUniqueProductTitleHTML(p, idx){
 function isPulsaOrTokenProduct(p){
   const cat = String(p && p.category || '').toLowerCase();
   const nm = String(p && p.name || '').toLowerCase();
-  return cat.includes('pulsa') || cat.includes('token') || cat.includes('pln') || cat.includes('ppob') || nm.includes('pulsa') || nm.includes('token pln');
+  return cat.includes('pulsa') || cat.includes('data') || cat.includes('kuota') || cat.includes('token') || cat.includes('pln') || cat.includes('ppob') || nm.includes('pulsa') || nm.includes('paket data') || nm.includes('token pln');
+}
+
+function getProductBaseSoldSeed(p){
+  if(p && typeof p.baseSoldSeed === 'number' && p.baseSoldSeed > 0) return p.baseSoldSeed;
+  const key = String((p && (p.id || p.name)) || 'tokomodern');
+  let h = 2166136261;
+  for(let i = 0; i < key.length; i++){
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return 118 + (Math.abs(h) % 72);
+}
+
+function getDisplayedSoldCount(p){
+  return getProductBaseSoldSeed(p) + Math.max(0, parseInt((p && p.soldCount) || 0, 10) || 0);
 }
 
 function toggleProductCard(id){
@@ -3374,6 +3398,10 @@ function renderProductGrid(){
       </div>
       <div id="prodFoldBody_${p.id}" class="${isFolded ? 'hidden' : ''}">
         ${renderProductMediaHTML(p)}
+        ${!isPulsaOrTokenProduct(p) ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:11px;">
+          <span style="color:#d97706;font-weight:800;">⭐⭐⭐⭐⭐ 5.0</span>
+          <span style="color:#0f172a;font-weight:700;">🔥 Terjual ${getDisplayedSoldCount(p)} pcs</span>
+        </div>` : ''}
         <div class="p-body" style="padding-top:6px;">
           ${renderAvailBadge(p)} ${renderCatBadge(p)}
           ${renderDescHTML(p)}
@@ -3812,7 +3840,13 @@ async function checkout(){
   for(const item of cart){
     const q = item.qty||1;
     const fresh = produkList.find(p=>p.id===item.id);
-    if(fresh && fresh.availability !== 'po' && fresh.stock !== undefined && fresh.stock !== null){
+    if(fresh && !isPulsaOrTokenProduct(fresh)){
+      const updData = { soldCount: firebase.firestore.FieldValue.increment(q) };
+      if(fresh.availability !== 'po' && fresh.stock !== undefined && fresh.stock !== null){
+        updData.stock = firebase.firestore.FieldValue.increment(-q);
+      }
+      ops.push({ type: 'update', ref: db.collection('products').doc(item.id), data: updData });
+    } else if(fresh && fresh.availability !== 'po' && fresh.stock !== undefined && fresh.stock !== null){
       ops.push({ type: 'update', ref: db.collection('products').doc(item.id), data: { stock: firebase.firestore.FieldValue.increment(-q) }});
     }
   }
@@ -4156,7 +4190,7 @@ async function daftarkanUser(){
 
   const code = genCode();
   await db.collection('users').add({
-    name, phone, address:'', role:'user',
+    name, phone: normalizePhone(phone) || phone, address:'', role:'user',
     parentId, registeredBy: currentUser.id,
     blocked:false, deviceId:'', accessCode: code,
     saldoUtama:0, komisiAfiliasi:0, komisiReferral:0, komisiOmzet:0, omzetDitarik:0,
@@ -4801,9 +4835,17 @@ function renderAdminTable(){
     else if(act.code === 'rare') cntRare++;
     else cntInactive++;
   });
-  const filteredUsers = adminUserActivityFilter === 'all'
-    ? userList
-    : userList.filter(u => getUserActivityStatus(u).code === adminUserActivityFilter);
+  const qRaw = (document.getElementById('adminUserSearchInput')?.value || '').trim().toLowerCase();
+  const qNormPhone = normalizePhone(qRaw);
+  const filteredUsers = userList.filter(u => {
+    if(adminUserActivityFilter !== 'all' && getUserActivityStatus(u).code !== adminUserActivityFilter) return false;
+    if(!qRaw) return true;
+    const nm = String(u.name || '').toLowerCase();
+    const ph = String(u.phone || '').toLowerCase();
+    const phNorm = normalizePhone(u.phone || '');
+    const cd = String(u.accessCode || '').toLowerCase();
+    return nm.includes(qRaw) || ph.includes(qRaw) || cd.includes(qRaw) || (qNormPhone && phNorm.includes(qNormPhone));
+  });
 
   let html = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center;">
     <button class="small ${adminUserActivityFilter==='all'?'':'warn'}" style="${adminUserActivityFilter==='all'?'background:#0ea5e9;color:#fff;':''}" onclick="setAdminActivityFilter('all')">Semua (${userList.length})</button>
@@ -5465,13 +5507,17 @@ async function adminTambahUser(){
   const role = document.getElementById('aRegRole').value;
   const parentId = document.getElementById('aRegParent').value;
   if(!name || !phone) return log('Nama & HP wajib.', 'aRegMsg');
-  if(await isPhoneAlreadyRegistered(phone)) return log('❌ Nomor HP sudah terdaftar! Tidak boleh mendaftarkan nomor HP yang sama 2x.', 'aRegMsg');
+  const existingOwner = await findUserByNormalizedPhone(phone);
+  if(existingOwner){
+    const o = existingOwner.data || {};
+    return log(`❌ Nomor HP sudah terdaftar atas nama <b>${o.name || '-'}</b> (${o.phone || phone} — ${o.role || 'user'}). Cari di kolom pencarian tabel bawah jika ingin edit atau hapus.`, 'aRegMsg');
+  }
   if(!parentId) return log('Tambahkan Stockist terlebih dahulu sebelum menambah User.', 'aRegMsg');
   if(parentId !== ADMIN_ID && countChildren(parentId, userList) >= MAX_BREADTH) return log('Parent sudah penuh (maks 5).', 'aRegMsg');
 
   const code = genCode();
   await db.collection('users').add({
-    name, phone, address, role,
+    name, phone: normalizePhone(phone) || phone, address, role,
     parentId, registeredBy: ADMIN_ID,
     blocked: false, deviceId: '', accessCode: code,
     saldoUtama: 0, komisiAfiliasi: 0, komisiReferral: 0, komisiOmzet: 0, omzetDitarik: 0,
