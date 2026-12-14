@@ -371,7 +371,102 @@
   .card.admin-card-collapsed .admin-fold-bar { border-bottom: none; padding-bottom: 0; margin-bottom: 0; }
   .card.admin-card-collapsed .admin-fold-title { display: block; }
   .card.admin-card-collapsed .admin-fold-btn { background: #dbeafe !important; color: #1e40af !important; }
-</style>
+
+    .luxury-user-header {
+      position: relative;
+      background: linear-gradient(135deg, #0b162c 0%, #13284c 58%, #1b365d 100%) !important;
+      border: 1.5px solid rgba(251, 191, 36, 0.58) !important;
+      border-top: 3px solid #f59e0b !important;
+      border-radius: 16px !important;
+      padding: 16px 18px !important;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28) !important;
+      color: #f8fafc !important;
+      overflow: hidden;
+    }
+    .luxury-user-header::after {
+      content: '';
+      position: absolute;
+      top: -40px;
+      right: -40px;
+      width: 140px;
+      height: 140px;
+      background: radial-gradient(circle, rgba(251, 191, 36, 0.22) 0%, rgba(251, 191, 36, 0) 70%);
+      pointer-events: none;
+    }
+    .luxury-brand-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .luxury-brand-label {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #fcd34d;
+    }
+    .luxury-user-header #userRoleBadge {
+      background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+      color: #0f172a !important;
+      border: 1px solid #fde68a !important;
+      font-weight: 800 !important;
+      letter-spacing: 0.04em;
+      padding: 4px 10px !important;
+      border-radius: 999px !important;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+    }
+    .luxury-user-header #userGreet {
+      margin: 0 !important;
+      font-size: 22px !important;
+      font-weight: 800 !important;
+      color: #ffffff !important;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+    .luxury-user-header #userMeta {
+      margin: 3px 0 0 0 !important;
+      font-size: 13px !important;
+      color: #cbd5e1 !important;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .luxury-header-divider {
+      height: 1px;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.45), rgba(251, 191, 36, 0.08));
+      margin: 12px 0;
+    }
+    .luxury-header-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .luxury-wa-btn {
+      background: linear-gradient(135deg, #10b981, #059669) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(167, 243, 208, 0.5) !important;
+      font-weight: 700 !important;
+      border-radius: 10px !important;
+      padding: 7px 12px !important;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+    }
+    .luxury-logout-btn {
+      background: rgba(239, 68, 68, 0.16) !important;
+      color: #fca5a5 !important;
+      border: 1px solid rgba(248, 113, 113, 0.45) !important;
+      font-weight: 700 !important;
+      border-radius: 10px !important;
+      padding: 7px 14px !important;
+    }
+    .luxury-wa-note {
+      font-size: 10.5px;
+      color: #94a3b8;
+      margin-top: 8px;
+    }
+
+  </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
@@ -503,19 +598,19 @@
 
   <!-- ===================== HALAMAN USER / AGEN ===================== -->
   <div id="pageUser" class="hidden">
-    <div class="card flex" style="justify-content:space-between;">
-      <div>
-        <h1 id="userGreet">Halo</h1>
-        <p style="font-size:13px;color:#64748b;" id="userMeta"></p>
-      </div>
-      <div style="text-align:right;">
+    <div class="card luxury-user-header">
+      <div class="luxury-brand-strip">
+        <span class="luxury-brand-label">👑 TOKO MODERN AFILIATTE</span>
         <span id="userRoleBadge" class="badge"></span>
-        <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
-          <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;" onclick="hubungiWaAdminKendala()" title="Hanya melayani Chat WA pada jam kerja, tidak bisa ditelepon">💬 Kendala? Chat Admin</button>
-          <button class="danger small" onclick="logout()">Keluar</button>
-        </div>
-        <div style="font-size:10px;color:#64748b;margin-top:4px;">Admin WA: Chat saja pada jam kerja (tidak menerima telp)</div>
       </div>
+      <h1 id="userGreet">Halo</h1>
+      <p id="userMeta"></p>
+      <div class="luxury-header-divider"></div>
+      <div class="luxury-header-actions">
+        <button type="button" class="small luxury-wa-btn" onclick="hubungiWaAdminKendala()" title="Hanya melayani Chat WA pada jam kerja, tidak bisa ditelepon">💬 Kendala? Chat Admin</button>
+        <button type="button" class="small luxury-logout-btn" onclick="logout()">🚪 Keluar</button>
+      </div>
+      <div class="luxury-wa-note">🕒 Admin WA: Hanya melayani Chat saja pada jam kerja (tidak menerima telp)</div>
     </div>
 
     <div id="userDailyNotifBanner" class="card hidden" style="background:#ecfdf5;border:1.5px solid #10b981;padding:12px;">
