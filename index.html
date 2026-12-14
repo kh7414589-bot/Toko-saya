@@ -546,9 +546,18 @@
     <label>Teks Iklan Siap Posting (bisa diedit sebelum kirim)</label>
     <textarea id="wsModalText" rows="7" style="width:100%;font-size:12px;margin-bottom:8px;"></textarea>
     <div id="wsModalStatus" style="font-size:12px;margin-bottom:8px;"></div>
-    <button type="button" class="btn-send" style="background:linear-gradient(135deg,#7c3aed,#2563eb);margin-bottom:8px;" onclick="shareWarungAdNative()">
-      📱 Bagikan Langsung (WA / FB / TikTok / IG / Semua App)
+    <button type="button" class="btn-send" style="background:linear-gradient(135deg,#7c3aed,#2563eb);margin-bottom:8px;" onclick="shareWarungAdNative(false)">
+      📱 Bagikan Langsung (WA / FB / TikTok / IG)
     </button>
+    <button type="button" class="btn-send" style="background:linear-gradient(135deg,#0f172a,#b45309);margin-bottom:8px;" onclick="shareWarungAdNative(true)">
+      🖼️ Bagikan Poster Utuh 9:16 (Flyer + Info Lengkap untuk TikTok/IG)
+    </button>
+    <button type="button" id="wsBtnShareVideo" class="btn-send hidden" style="background:linear-gradient(135deg,#db2777,#7c3aed);margin-bottom:8px;" onclick="shareWarungAdVideo()">
+      🎬 Bagikan Video Warung ke TikTok / IG / WA / FB
+    </button>
+    <div style="font-size:11px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;margin-bottom:8px;">
+      💡 <b>Tips TikTok/IG:</b> Aplikasi TikTok hanya menerima foto dari menu share (teks otomatis tersalin ke clipboard — tinggal <b>Tempel/Paste</b> di caption), atau gunakan tombol <b>Poster Utuh 9:16</b> agar teks iklan menempel langsung di gambar!
+    </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
       <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;padding:10px;border-radius:10px;" onclick="shareWarungAdToPlatform('wa')">💬 WhatsApp</button>
       <button type="button" class="small" style="background:#1877f2;color:#fff;font-weight:700;padding:10px;border-radius:10px;" onclick="shareWarungAdToPlatform('fb')">📘 Facebook</button>
@@ -558,6 +567,7 @@
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       <button type="button" class="small" style="flex:1;background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;font-weight:700;padding:9px;border-radius:10px;" onclick="copyWarungAdText()">📋 Salin Teks (IG / Threads)</button>
       <button type="button" id="wsBtnDownloadFlyer" class="small hidden" style="flex:1;background:#fef3c7;color:#92400e;border:1px solid #fde68a;font-weight:700;padding:9px;border-radius:10px;" onclick="downloadWarungAdFlyer()">🖼️ Unduh Flyer</button>
+      <button type="button" id="wsBtnDownloadVideo" class="small hidden" style="flex:1;background:#fce7f3;color:#9d174d;border:1px solid #fbcfe8;font-weight:700;padding:9px;border-radius:10px;" onclick="downloadWarungAdVideo()">🎬 Unduh Video</button>
     </div>
   </div>
 </div>
@@ -10607,6 +10617,17 @@ function openWarungShareModal(agenId){
     if(p.flyerImage) dlBtn.classList.remove('hidden');
     else dlBtn.classList.add('hidden');
   }
+  const vidShareBtn = document.getElementById('wsBtnShareVideo');
+  const vidDlBtn = document.getElementById('wsBtnDownloadVideo');
+  const hasVid = !!(p.hasVideoChunks);
+  if(vidShareBtn){
+    if(hasVid) vidShareBtn.classList.remove('hidden');
+    else vidShareBtn.classList.add('hidden');
+  }
+  if(vidDlBtn){
+    if(hasVid) vidDlBtn.classList.remove('hidden');
+    else vidDlBtn.classList.add('hidden');
+  }
   const st = document.getElementById('wsModalStatus');
   if(st) st.innerHTML = '';
   document.getElementById('warungShareModal')?.classList.remove('hidden');
@@ -10616,18 +10637,156 @@ function closeWarungShareModal(){
   document.getElementById('warungShareModal')?.classList.add('hidden');
 }
 
-async function shareWarungAdNative(){
+function wrapCanvasLines(ctx, text, maxWidth, maxLines){
+  const words = String(text || '').replace(/\s+/g, ' ').trim().split(' ');
+  const lines = [];
+  let cur = '';
+  for(const w of words){
+    const test = cur ? (cur + ' ' + w) : w;
+    if(ctx.measureText(test).width <= maxWidth){
+      cur = test;
+    } else {
+      if(cur) lines.push(cur);
+      cur = w;
+      if(lines.length >= maxLines) break;
+    }
+  }
+  if(cur && lines.length < maxLines) lines.push(cur);
+  if(lines.length === maxLines && words.length > 0){
+    const last = lines[maxLines - 1];
+    if(ctx.measureText(last).width > maxWidth - 20) lines[maxLines - 1] = last.slice(0, -3) + '...';
+  }
+  return lines;
+}
+
+async function buildCompositeWarungPosterDataUrl(p){
+  const W = 1080, H = 1920;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // Luxe dark sapphire background
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0b1528');
+  grad.addColorStop(1, '#111827');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Gold border frame
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(24, 24, W - 48, H - 48);
+
+  let yCursor = 56;
+  // Header badge
+  ctx.fillStyle = '#d4af37';
+  ctx.font = 'bold 28px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TOKO MODERN AFILIATTE', W / 2, yCursor + 28);
+  yCursor += 56;
+
+  // Draw flyer image in top area if available
+  if(p.flyerImage){
+    try{
+      const img = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im);
+        im.onerror = rej;
+        im.src = p.flyerImage;
+      });
+      const maxImgW = W - 96;
+      const maxImgH = 980;
+      const scale = Math.min(maxImgW / img.width, maxImgH / img.height);
+      const dw = Math.round(img.width * scale);
+      const dh = Math.round(img.height * scale);
+      const dx = Math.round((W - dw) / 2);
+      ctx.drawImage(img, dx, yCursor, dw, dh);
+      yCursor += dh + 36;
+    }catch(_){
+      yCursor += 40;
+    }
+  } else {
+    yCursor += 60;
+  }
+
+  // Info card box at bottom
+  const boxX = 52, boxW = W - 104, boxH = H - yCursor - 56;
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+  ctx.fillRect(boxX, yCursor, boxW, boxH);
+  ctx.strokeStyle = 'rgba(212, 175, 55, 0.6)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(boxX, yCursor, boxW, boxH);
+
+  let ty = yCursor + 54;
+  const tx = boxX + 36;
+  const tw = boxW - 72;
+  ctx.textAlign = 'left';
+
+  // Store name
+  ctx.fillStyle = '#fde68a';
+  ctx.font = 'bold 40px sans-serif';
+  const titleLines = wrapCanvasLines(ctx, p.warungName || p.agenName || 'Warung Agen', tw, 2);
+  titleLines.forEach(ln => { ctx.fillText(ln, tx, ty); ty += 48; });
+
+  // Location
+  const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ') || 'Wilayah Mitra';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '26px sans-serif';
+  wrapCanvasLines(ctx, 'Lokasi: ' + wilayah, tw, 2).forEach(ln => { ctx.fillText(ln, tx, ty); ty += 36; });
+  ty += 8;
+
+  // Goods summary
+  if(p.goodsSummary){
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '25px sans-serif';
+    wrapCanvasLines(ctx, p.goodsSummary, tw, 5).forEach(ln => { ctx.fillText(ln, tx, ty); ty += 34; });
+    ty += 10;
+  }
+
+  // Payment & delivery info
+  const payTxt = p.allowCod !== false ? 'Bisa Saldo Utama & COD' : 'Khusus Saldo Utama (Non-COD)';
+  const delTxt = p.allowDelivery !== false ? ('Antar: ' + (p.freeArea || 'Tersedia Pengiriman')) : 'Ambil / Makan di Tempat';
+  ctx.fillStyle = '#34d399';
+  ctx.font = 'bold 25px sans-serif';
+  wrapCanvasLines(ctx, delTxt + ' | ' + payTxt, tw, 2).forEach(ln => { ctx.fillText(ln, tx, ty); ty += 34; });
+
+  // Footer WA + App link
+  const waNum = normalizeWaNumber62(p.waPhone || p.phone || '');
+  const footerY = yCursor + boxH - 40;
+  ctx.fillStyle = '#fbbf24';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.fillText((waNum ? ('WA: +' + waNum + '  •  ') : '') + 'tokomodern.vercel.app', tx, footerY);
+
+  return canvas.toDataURL('image/jpeg', 0.90);
+}
+
+async function shareWarungAdNative(useCompositePoster){
   const p = agenProfilesList.find(x => x.id === currentShareWarungId) || {};
   const text = (document.getElementById('wsModalText')?.value || '').trim();
   const title = 'Iklan ' + (p.warungName || p.agenName || 'Warung Modern Afiliatte');
   const st = document.getElementById('wsModalStatus');
+
+  // Always copy caption to clipboard BEFORE share so TikTok/IG users can Paste easily
+  await copyTextFallback(text);
+
+  let shareDataUrl = p.flyerImage || '';
+  if(useCompositePoster){
+    if(st) st.innerHTML = '<span style="color:#0284c7;">⏳ Menyiapkan Poster Utuh 9:16 (Flyer + Info Lengkap)...</span>';
+    try{
+      shareDataUrl = await buildCompositeWarungPosterDataUrl(p);
+    }catch(e){
+      console.warn('Composite poster error:', e);
+    }
+  }
+
   if(navigator.share){
     try{
-      if(p.flyerImage){
-        const file = dataUrlToShareFile(p.flyerImage, 'iklan-warung.jpg');
+      if(shareDataUrl){
+        const file = dataUrlToShareFile(shareDataUrl, useCompositePoster ? 'poster-utuh-warung.jpg' : 'iklan-warung.jpg');
         if(file && navigator.canShare && navigator.canShare({ files: [file] })){
           await navigator.share({ title, text, files: [file] });
-          if(st) st.innerHTML = '<span style="color:#16a34a;">✅ Berhasil dibuka di menu Bagikan HP Anda!</span>';
+          if(st) st.innerHTML = '<span style="color:#16a34a;">✅ Dibagikan! Teks iklan juga sudah disalin otomatis ke clipboard (tinggal <b>Tempel/Paste</b> di caption TikTok/IG jika perlu).</span>';
           return;
         }
       }
@@ -10638,8 +10797,15 @@ async function shareWarungAdNative(){
       if(e && e.name === 'AbortError') return;
     }
   }
-  await copyTextFallback(text);
-  if(st) st.innerHTML = '<span style="color:#0284c7;">📋 Browser ini tidak mendukung share langsung; teks iklan sudah disalin otomatis—silakan tempel di aplikasi medsos Anda!</span>';
+  if(useCompositePoster && shareDataUrl){
+    const a = document.createElement('a');
+    a.href = shareDataUrl;
+    a.download = ('poster-utuh-' + (p.warungName || 'warung') + '.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    if(st) st.innerHTML = '<span style="color:#16a34a;">🖼️ Poster Utuh 9:16 berhasil diunduh & teks iklan disalin! Silakan unggah ke TikTok/IG/FB.</span>';
+    return;
+  }
+  if(st) st.innerHTML = '<span style="color:#0284c7;">📋 Teks iklan sudah disalin otomatis—silakan tempel di aplikasi medsos Anda!</span>';
 }
 
 async function shareWarungAdToPlatform(platform){
@@ -10687,6 +10853,92 @@ function downloadWarungAdFlyer(){
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
+}
+
+async function getWarungVideoBlob(agenId){
+  const cacheKey = 'agenWarungProfiles_' + agenId;
+  let blob = await idbGetVideoBlob(cacheKey);
+  if(blob) return blob;
+  const chunksSnap = await db.collection('agenWarungProfiles').doc(agenId).collection('videoChunks').get();
+  if(chunksSnap.empty) return null;
+  const sorted = chunksSnap.docs.map(d => d.data()).sort((a, b) => a.index - b.index);
+  const fullDataUrl = sorted.map(x => x.data).join('');
+  blob = dataUrlToBlob(fullDataUrl);
+  if(blob){
+    try{
+      idbSaveVideoBlob(cacheKey, blob);
+      if(!videoMemoryCache[cacheKey]) videoMemoryCache[cacheKey] = URL.createObjectURL(blob);
+    }catch(_){}
+  }
+  return blob;
+}
+
+async function shareWarungAdVideo(){
+  const p = agenProfilesList.find(x => x.id === currentShareWarungId) || {};
+  const text = (document.getElementById('wsModalText')?.value || '').trim();
+  const title = 'Video Iklan ' + (p.warungName || p.agenName || 'Warung Modern Afiliatte');
+  const st = document.getElementById('wsModalStatus');
+  await copyTextFallback(text);
+
+  if(!p.hasVideoChunks){
+    if(p.videoLink){
+      if(navigator.share){
+        try{ await navigator.share({ title, text, url: normalizeUrl(p.videoLink) }); return; }catch(_){}
+      }
+      window.open(normalizeUrl(p.videoLink), '_blank');
+    }
+    return;
+  }
+
+  if(st) st.innerHTML = '<span style="color:#0284c7;">⏳ Menyiapkan file video warung untuk dikirim ke medsos...</span>';
+  try{
+    const blob = await getWarungVideoBlob(p.id);
+    if(!blob){
+      if(st) st.innerHTML = '<span style="color:#dc2626;">Video tidak ditemukan di server.</span>';
+      return;
+    }
+    const ext = (blob.type && blob.type.includes('webm')) ? 'webm' : 'mp4';
+    const file = new File([blob], ('video-' + (p.warungName || 'warung') + '.' + ext).replace(/[^a-zA-Z0-9._-]/g, '_'), { type: blob.type || 'video/mp4' });
+    if(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })){
+      await navigator.share({ title, text, files: [file] });
+      if(st) st.innerHTML = '<span style="color:#16a34a;">✅ Video siap dikirim ke TikTok / IG / WA / FB! Teks iklan juga sudah disalin otomatis (tinggal <b>Tempel/Paste</b> di caption).</span>';
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if(st) st.innerHTML = '<span style="color:#16a34a;">🎬 Video berhasil diunduh & teks iklan sudah disalin! Silakan unggah videonya ke TikTok/IG/FB lalu tempel teks.</span>';
+  }catch(e){
+    if(e && e.name === 'AbortError') return;
+    if(st) st.innerHTML = '<span style="color:#dc2626;">Gagal menyiapkan video: ' + (e.message || e) + '</span>';
+  }
+}
+
+async function downloadWarungAdVideo(){
+  const p = agenProfilesList.find(x => x.id === currentShareWarungId);
+  if(!p || !p.hasVideoChunks) return;
+  const st = document.getElementById('wsModalStatus');
+  if(st) st.innerHTML = '<span style="color:#0284c7;">⏳ Mengunduh video warung...</span>';
+  try{
+    const blob = await getWarungVideoBlob(p.id);
+    if(!blob){
+      if(st) st.innerHTML = '<span style="color:#dc2626;">Video tidak ditemukan.</span>';
+      return;
+    }
+    const ext = (blob.type && blob.type.includes('webm')) ? 'webm' : 'mp4';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = ('video-' + (p.warungName || 'warung') + '.' + ext).replace(/[^a-zA-Z0-9._-]/g, '_');
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    if(st) st.innerHTML = '<span style="color:#16a34a;">✅ Video warung berhasil diunduh ke perangkat!</span>';
+  }catch(e){
+    if(st) st.innerHTML = '<span style="color:#dc2626;">Gagal mengunduh video: ' + (e.message || e) + '</span>';
+  }
 }
 
 function shareWarungAdViaWhatsApp(agenId){
