@@ -483,6 +483,7 @@
       <div id="stockistNote" class="hidden" style="margin-top:12px;padding:10px;background:#fef3c7;border-radius:8px;font-size:12px;color:#b45309;">
         ℹ️ <b>Khusus Agen Toko Modern Afiliatte:</b> Agen berada langsung di bawah Affiliate System (Admin). Kode akses hanya diberikan oleh admin. Klik <b>Hubungi Admin (WA)</b> untuk menghubungi admin via WhatsApp.
       </div>
+
     </div>
 
     <div class="marketing-banner" style="max-width:420px;margin:0 auto 18px;">
@@ -509,7 +510,11 @@
       </div>
       <div style="text-align:right;">
         <span id="userRoleBadge" class="badge"></span>
-        <div style="margin-top:8px;"><button class="danger small" onclick="logout()">Keluar</button></div>
+        <div style="margin-top:8px;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;">
+          <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;" onclick="hubungiWaAdminKendala()" title="Hanya melayani Chat WA pada jam kerja, tidak bisa ditelepon">💬 Kendala? Chat Admin</button>
+          <button class="danger small" onclick="logout()">Keluar</button>
+        </div>
+        <div style="font-size:10px;color:#64748b;margin-top:4px;">Admin WA: Chat saja pada jam kerja (tidak menerima telp)</div>
       </div>
     </div>
 
@@ -538,7 +543,7 @@
       <div class="menu-app-title">💎 MENU APLIKASI</div>
     <div class="tabbar">
       <button class="active" data-tab="tabBelanja" onclick="switchTab('tabBelanja')">🛒 Belanja</button>
-      <button data-tab="tabWarungDesa" onclick="switchTab('tabWarungDesa')">🏪 Warung Desa</button>
+      <button data-tab="tabWarungDesa" onclick="switchTab('tabWarungDesa')">🏪 Warung Modern Afiliatte</button>
       <button id="btnTabAgenWarung" class="hidden" data-tab="tabAgenWarung" onclick="switchTab('tabAgenWarung')">🏬 Kelola Warung &amp; Rekap Agen</button>
       <button data-tab="tabKeranjang" onclick="switchTab('tabKeranjang')">🧺 Keranjang</button>
       <button data-tab="tabPpob" onclick="switchTab('tabPpob')">📱 Pulsa, Data & PLN</button>
@@ -568,7 +573,13 @@
 
     <div id="tabBelanja">
       <div class="card">
-        <h2>Produk</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;border:none;padding:0;">Produk</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllUserProducts(false)">📂 Buka Semua</button>
+            <button type="button" class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllUserProducts(true)">🔽 Lipat Semua</button>
+          </div>
+        </div>
         <div id="userCatFilter" class="cat-filter"></div>
         <div id="productGrid" class="grid"></div>
       </div>
@@ -577,7 +588,7 @@
     
     <div id="tabWarungDesa" class="hidden">
       <div class="card">
-        <h2>🏪 Direktori Warung &amp; Agen Toko Modern Afiliatte</h2>
+        <h2>🏪 Direktori Warung Modern Afiliatte</h2>
         <p style="font-size:12px;color:#64748b;margin-bottom:10px;">Temukan warung mitra di desa/kecamatan Anda. Belanja online <b>Gratis Ongkos Antar</b> dalam wilayah Agen (bayar pakai <b>Saldo Utama</b> atau <b>COD</b>). Demi keamanan, hanya wilayah Desa/Kecamatan yang ditampilkan.</p>
         <div style="display:flex;gap:6px;margin-bottom:10px;">
           <input id="warungSearchInput" placeholder="🔍 Cari desa, kecamatan, kota, nama warung, atau dagangan..." oninput="renderWarungDirectory()" style="flex:1;margin:0;">
@@ -592,7 +603,12 @@
             <h2 id="sfWarungName" style="margin:0;border:none;padding:0;">Warung</h2>
             <div id="sfWarungMeta" style="font-size:12px;color:#475569;"></div>
           </div>
-          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="closeWarungStorefront()">✖️ Tutup Etalase</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;" onclick="shareWarungAdViaWhatsApp(selectedStorefrontAgenId)">💬 Bagikan Iklan WA</button>
+            <button type="button" class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllStorefrontProducts(false)">📂 Buka Semua</button>
+            <button type="button" class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllStorefrontProducts(true)">🔽 Lipat Semua</button>
+            <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="closeWarungStorefront()">✖️ Tutup Etalase</button>
+          </div>
         </div>
         <div id="sfWarungProductsGrid" class="grid" style="margin-bottom:14px;"></div>
 
@@ -655,12 +671,21 @@
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="awServeCash" checked style="width:auto;margin:0;"> 💵 Melayani Isi / Tarik Tunai</label>
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="awServeApp" checked style="width:auto;margin:0;"> 📱 Terima Jasa Aplikasi 5 Menit</label>
         </div>
-        <button type="button" class="success" onclick="simpanProfilWarungAgen()">💾 Simpan Profil Warung</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="success" onclick="simpanProfilWarungAgen()">💾 Simpan Profil Warung</button>
+          <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;padding:10px 14px;border-radius:10px;" onclick="shareWarungAdViaWhatsApp(currentUser ? currentUser.id : '')">💬 Bagikan Iklan Warung via WA</button>
+        </div>
         <div id="awProfileMsg" style="margin-top:8px;"></div>
       </div>
 
       <div class="card">
-        <h2>🛒 Kelola Barang Dagangan Warung (0% Potongan Komisi)</h2>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <h2 style="margin:0;border:none;padding:0;">🛒 Kelola Barang Dagangan Warung (0% Potongan Komisi)</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllAgenProducts(false)">📂 Buka Semua</button>
+            <button type="button" class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllAgenProducts(true)">🔽 Lipat Semua</button>
+          </div>
+        </div>
         <p style="font-size:12px;color:#64748b;">Tambahkan foto, nama barang, dan harga jual agar tampil di etalase warung Anda (foto otomatis dikompres ringan).</p>
         <label>Nama Barang</label>
         <input id="awProdName" placeholder="Contoh: Beras Premium 5 Kg">
@@ -940,6 +965,13 @@
         <textarea id="qnaQuestionInput" placeholder="Contoh: Bagaimana cara menarik komisi bulanan?"></textarea>
         <button class="success" style="margin-top:8px;" onclick="ajukanPertanyaanQna()">📤 Kirim Pertanyaan</button>
         <div id="qnaMsg"></div>
+        <div style="margin-top:12px;padding:10px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div style="font-size:12px;color:#166534;flex:1;min-width:200px;">
+            <b>💬 Ada Kendala Mendesak?</b><br>
+            <span style="font-size:11px;">Hubungi WhatsApp Admin — <b>hanya bisa Chat saja (tak bisa ditelepon) pada jam kerja</b>.</span>
+          </div>
+          <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;" onclick="hubungiWaAdminKendala()">💬 Chat WhatsApp Admin</button>
+        </div>
       </div>
       <div class="card">
         <h2>📚 Daftar Tanya Jawab Baku (Terlihat oleh Semua User)</h2>
@@ -2509,6 +2541,7 @@ function renderUserFlyers(){
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
           ${f.image ? `<button class="small" style="flex:1;" onclick="downloadFlyer('${f.id}')">⬇️ Simpan</button>` : ''}
           <button class="small success" style="flex:1;" onclick="shareFlyerPromo('${f.id}')">📤 Bagikan</button>
+          <button class="small" style="flex:1;background:#25d366;color:#fff;font-weight:700;" onclick="shareFlyerViaWhatsApp('${f.id}')">💬 Share WA</button>
         </div>
       </div>
     </div>
@@ -7966,7 +7999,10 @@ function renderUserFreeLinks(){
           ${webUrl ? `<a href="${webUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:800;font-size:13px;">🚀 Buka Link / Aplikasi</a>` : ''}
           ${(item.hasVideoChunks || vidUrl) ? `<button type="button" class="small" style="width:100%;background:#7c3aed;color:#fff;padding:9px 12px;font-weight:700;" onclick="playDocVideo('freeLinks','${item.id}','${String(item.title||'Video Promosi').replace(/'/g,"\\'")}','${vidUrl.replace(/'/g,"\\'")}')">🎬 Tonton Video</button>` : ''}
           ${waHref ? `<button type="button" class="small" style="width:100%;background:#16a34a;color:#fff;padding:9px 12px;font-weight:800;font-size:13px;" onclick="hubungiWaFreeLink('${item.id}')">💬 Hubungi WhatsApp (Kode: TOKO MODERN)</button>` : ''}
-          <button type="button" class="small" style="width:100%;background:#0284c7;color:#fff;padding:8px 12px;font-weight:700;" onclick="shareFreePromo('${item.id}')">📤 Bagikan Promosi</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="small" style="flex:1;background:#0284c7;color:#fff;padding:8px 10px;font-weight:700;" onclick="shareFreePromo('${item.id}')">📤 Bagikan</button>
+          <button type="button" class="small" style="flex:1;background:#25d366;color:#fff;padding:8px 10px;font-weight:700;" onclick="shareFreePromoViaWhatsApp('${item.id}')">💬 Share WA</button>
+        </div>
         </div>
       </div>`;
     }).join('') + '</div>';
@@ -8997,8 +9033,9 @@ function renderWarungDirectory(){
         ${p.serveApp ? '<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10px;">📱 Jasa Aplikasi 5 Menit</span>' : ''}
         <span class="badge" style="background:#f1f5f9;color:#334155;font-size:10px;">📦 ${itemCount} Barang</span>
       </div>
-      <div class="flex" style="gap:8px;margin-top:10px;flex-wrap:wrap;">
+      <div class="flex" style="gap:6px;margin-top:10px;flex-wrap:wrap;">
         <button type="button" class="small success" style="flex:1;" onclick="openWarungStorefront('${p.id}')">🛒 Lihat Barang &amp; Pesan</button>
+        <button type="button" class="small" style="background:#16a34a;color:#fff;font-weight:700;" onclick="shareWarungAdViaWhatsApp('${p.id}')">📤 Share Iklan WA</button>
         ${waNum ? `<a href="https://wa.me/${waNum}" target="_blank" class="small" style="background:#25d366;color:#fff;padding:7px 12px;border-radius:8px;text-decoration:none;font-weight:700;font-size:12px;">💬 Chat WA</a>` : ''}
       </div>
     </div>`;
@@ -9032,14 +9069,23 @@ function renderWarungStorefrontProducts(){
     grid.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Warung ini belum menambahkan daftar barang satuan.</p>';
     return;
   }
-  grid.innerHTML = items.map(it => `
-    <div class="product-card" style="padding:8px;">
-      ${it.photo ? `<img src="${it.photo}" alt="${it.name}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : `<div style="width:100%;height:90px;background:#f1f5f9;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:6px;">🛍️</div>`}
-      <div style="font-weight:700;font-size:13px;color:#0f172a;">${it.name}</div>
-      <div style="font-weight:800;font-size:14px;color:#059669;margin:4px 0;">${rupiah(it.price || 0)}</div>
-      <button type="button" class="small success" style="width:100%;" onclick="addToWarungCart('${it.id}')">+ Tambah</button>
-    </div>
-  `).join('');
+  grid.innerHTML = items.map(it => {
+    const isFolded = foldedStorefrontProdIds.has(it.id);
+    return `<div class="product-card" style="padding:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+        <div style="font-weight:700;font-size:13px;color:#0f172a;">${it.name}</div>
+        <button type="button" class="small" style="background:#334155;color:#fff;padding:3px 7px;font-size:10px;border-radius:6px;" onclick="toggleStorefrontProductCard('${it.id}')">${isFolded ? '▶️ Buka' : '🔽 Lipat'}</button>
+      </div>
+      <div style="font-weight:800;font-size:14px;color:#059669;margin-bottom:6px;">${rupiah(it.price || 0)}</div>
+      <div class="${isFolded ? 'hidden' : ''}">
+        ${it.photo ? `<img src="${it.photo}" alt="${it.name}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : `<div style="width:100%;height:90px;background:#f1f5f9;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:6px;">🛍️</div>`}
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button type="button" class="small success" style="flex:1;" onclick="addToWarungCart('${it.id}')">+ Tambah</button>
+          <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="shareAgenProductViaWhatsApp('${it.id}')">💬 WA</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function addToWarungCart(prodId){
@@ -9239,7 +9285,7 @@ async function simpanProfilWarungAgen(){
     isOpen: existing.isOpen !== false,
     updatedAt: Date.now()
   }, { merge: true });
-  log('✅ Profil Warung & Wilayah berhasil disimpan! Otomatis tampil di direktori Warung Desa.', 'awProfileMsg', 'ok');
+  log('✅ Profil Warung & Wilayah berhasil disimpan! Otomatis tampil di direktori Warung Modern Afiliatte.', 'awProfileMsg', 'ok');
 }
 
 async function previewAgenProdPhoto(input){
@@ -9279,22 +9325,27 @@ function renderAgenProductsAdminList(){
     box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada barang warung.</p>';
     return;
   }
-  box.innerHTML = mine.map(p => `
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:6px;flex-wrap:wrap;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        ${p.photo ? `<img src="${p.photo}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;">` : '<span style="font-size:22px;">🛍️</span>'}
-        <div>
-          <b>${p.name}</b> <span class="badge ${p.active!==false?'approved':'blocked'}">${p.active!==false?'Tersedia':'Habis'}</span>
-          <div style="font-size:12px;color:#059669;font-weight:700;">${rupiah(p.price||0)}</div>
+  box.innerHTML = mine.map(p => {
+    const isFolded = foldedAgenProdIds.has(p.id);
+    return `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          ${(!isFolded && p.photo) ? `<img src="${p.photo}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;">` : '<span style="font-size:20px;">🛍️</span>'}
+          <div>
+            <b>${p.name}</b> <span class="badge ${p.active!==false?'approved':'blocked'}">${p.active!==false?'Tersedia':'Habis'}</span>
+            <div style="font-size:12px;color:#059669;font-weight:700;">${rupiah(p.price||0)}</div>
+          </div>
         </div>
+        <button type="button" class="small" style="background:#334155;color:#fff;padding:4px 8px;font-size:11px;" onclick="toggleAgenProductCard('${p.id}')">${isFolded ? '▶️ Buka' : '🔽 Lipat'}</button>
       </div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap;">
+      <div class="${isFolded ? 'hidden' : ''}" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="shareBarangKeChainChat('${p.id}')">📣 Chat Chain</button>
+        <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="shareAgenProductViaWhatsApp('${p.id}')">💬 Share WA</button>
         <button type="button" class="small warn" onclick="toggleBarangWarungAgen('${p.id}', ${p.active!==false?'false':'true'})">${p.active!==false?'Set Habis':'Set Ada'}</button>
         <button type="button" class="small danger" onclick="hapusBarangWarungAgen('${p.id}')">🗑️</button>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
 }
 
 async function toggleBarangWarungAgen(id, nextActive){
@@ -9517,6 +9568,137 @@ window.tolakPesananWarung = tolakPesananWarung;
 window.switchUserChatRoom = switchUserChatRoom;
 window.previewChainChatPhoto = previewChainChatPhoto;
 window.updateDailyNotifBanner = updateDailyNotifBanner;
+
+const foldedStorefrontProdIds = new Set();
+const foldedAgenProdIds = new Set();
+
+function toggleAllUserProducts(collapse){
+  const visible = produkList.filter(p => !p.status || p.status === 'active');
+  if(collapse){
+    visible.forEach(p => { if(!isPulsaOrTokenProduct(p)) foldedProductIds.add(p.id); });
+  } else {
+    foldedProductIds.clear();
+  }
+  renderProductGrid();
+}
+
+function toggleStorefrontProductCard(id){
+  if(foldedStorefrontProdIds.has(id)) foldedStorefrontProdIds.delete(id);
+  else foldedStorefrontProdIds.add(id);
+  renderWarungStorefrontProducts();
+}
+
+function toggleAllStorefrontProducts(collapse){
+  const items = agenProductsList.filter(x => x.agenId === selectedStorefrontAgenId && x.active !== false);
+  if(collapse) items.forEach(it => foldedStorefrontProdIds.add(it.id));
+  else foldedStorefrontProdIds.clear();
+  renderWarungStorefrontProducts();
+}
+
+function toggleAgenProductCard(id){
+  if(foldedAgenProdIds.has(id)) foldedAgenProdIds.delete(id);
+  else foldedAgenProdIds.add(id);
+  renderAgenProductsAdminList();
+}
+
+function toggleAllAgenProducts(collapse){
+  const mine = currentUser ? agenProductsList.filter(x => x.agenId === currentUser.id) : [];
+  if(collapse) mine.forEach(p => foldedAgenProdIds.add(p.id));
+  else foldedAgenProdIds.clear();
+  renderAgenProductsAdminList();
+}
+
+function shareFlyerViaWhatsApp(id){
+  const all = getAllPromoFlyers();
+  const f = id ? all.find(x => x.id === id) : all[0];
+  if(!f){ openShareModal(); return; }
+  const lines = [
+    '📣 *' + (f.title || 'PROMO TOKO MODERN AFILIATTE') + '*',
+    ''
+  ];
+  if(f.description) lines.push(f.description, '');
+  lines.push(generateAutoTemplate('medium', null));
+  if(f.videoLink) lines.push('', '🎬 Video: ' + normalizeUrl(f.videoLink));
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+function shareFreePromoViaWhatsApp(id){
+  const item = freeLinksList.find(x => x.id === id);
+  if(!item) return;
+  const lines = ['🎁 *' + (item.title || 'PROMO FASILITAS GRATIS') + '*', '🏷️ *TOKO MODERN AFILIATTE*'];
+  if(item.price) lines.push('💰 Harga: ' + item.price);
+  if(item.address) lines.push('📍 Wilayah: ' + item.address);
+  if(item.description) lines.push('\n' + item.description);
+  if(item.whatsapp) lines.push('\n📱 WhatsApp: ' + formatWaLink(item.whatsapp));
+  if(item.videoLink) lines.push('🎬 Video: ' + normalizeUrl(item.videoLink));
+  if(item.url) lines.push('🔗 Link: ' + normalizeUrl(item.url));
+  lines.push('\n🌐 Daftar / Info Lengkap: https://tokomodern.vercel.app');
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+function shareWarungAdViaWhatsApp(agenId){
+  const p = agenProfilesList.find(x => x.id === agenId);
+  if(!p){
+    alert('Simpan profil warung terlebih dahulu agar iklan bisa dibagikan ke WhatsApp.');
+    return;
+  }
+  const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ') || 'Wilayah Mitra';
+  const statusTxt = p.isOpen !== false ? '🟢 Warung Buka' : '🔴 Tutup Sementara';
+  const items = agenProductsList.filter(ap => ap.agenId === p.id && ap.active !== false).slice(0, 6);
+  const lines = [
+    '🏪 *IKLAN WARUNG MODERN AFILIATTE*',
+    '*' + (p.warungName || p.agenName || 'Warung Agen') + '* (' + statusTxt + ')',
+    '📍 Wilayah: ' + wilayah
+  ];
+  if(p.goodsSummary) lines.push('🛒 Dagangan: ' + p.goodsSummary);
+  if(p.freeArea) lines.push('🚚 Gratis Antar: ' + p.freeArea);
+  if(items.length){
+    lines.push('', '📦 *Daftar Barang Unggulan:*');
+    items.forEach(it => lines.push('• ' + it.name + ' — ' + rupiah(it.price || 0)));
+  }
+  lines.push('', '💳 Belanja online praktis bayar *Saldo Utama* atau *COD* (0% potongan komisi).');
+  const waNum = normalizeWaNumber62(p.waPhone || p.phone || '');
+  if(waNum) lines.push('💬 Chat Warung: https://wa.me/' + waNum);
+  lines.push('🌐 Buka Aplikasi: https://tokomodern.vercel.app');
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+function shareAgenProductViaWhatsApp(prodId){
+  const it = agenProductsList.find(x => x.id === prodId);
+  if(!it) return;
+  const p = agenProfilesList.find(x => x.id === it.agenId) || {};
+  const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ');
+  const lines = [
+    '🛍️ *PROMO WARUNG MODERN AFILIATTE*',
+    '*' + it.name + '*',
+    '💰 Harga: *' + rupiah(it.price || 0) + '*',
+    '🏪 Warung: ' + (p.warungName || p.agenName || 'Warung Agen')
+  ];
+  if(wilayah) lines.push('📍 Wilayah: ' + wilayah);
+  if(p.freeArea) lines.push('🚚 Gratis Antar: ' + p.freeArea);
+  lines.push('💳 Bisa bayar *Saldo Utama* atau *COD*!');
+  lines.push('🌐 Pesan di: https://tokomodern.vercel.app');
+  window.open('https://wa.me/?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+function hubungiWaAdminKendala(){
+  const nama = currentUser ? (currentUser.name || '-') : '';
+  const hp = currentUser ? (currentUser.phone || '-') : '';
+  const role = currentUser ? (currentUser.role === 'stockist' ? 'Agen' : 'User') : 'Calon Mitra';
+  const lines = [
+    'Halo Admin *TOKO MODERN AFILIATTE*, saya ingin melaporkan kendala:',
+    ''
+  ];
+  if(currentUser){
+    lines.push('Nama: ' + nama);
+    lines.push('No HP: ' + hp);
+    lines.push('Status: ' + role);
+    lines.push('');
+  }
+  lines.push('Kendala saya: ');
+  window.open('https://wa.me/' + WA_ADMIN + '?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
 window.simpanFonnteConfig = simpanFonnteConfig;
 window.hapusFonnteConfig = hapusFonnteConfig;
 window.tesKirimFonnte = tesKirimFonnte;
