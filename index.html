@@ -671,6 +671,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <h2 style="margin:0;border:none;padding:0;">Produk</h2>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnUserCartShortcut" class="small success" onclick="switchTab('tabKeranjang')">🧺 Keranjang &amp; Checkout (<span id="userCartShortcutCount">0</span>)</button>
             <button type="button" class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllUserProducts(false)">📂 Buka Semua</button>
             <button type="button" class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllUserProducts(true)">🔽 Lipat Semua</button>
           </div>
@@ -704,6 +705,7 @@
             <div id="sfWarungMeta" style="font-size:12px;color:#475569;"></div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="small success" style="font-weight:800;" onclick="scrollToWarungCheckout()">🧺 Keranjang &amp; Checkout (<span id="sfCartBadgeCount">0</span>)</button>
             <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;" onclick="shareWarungAdViaWhatsApp(selectedStorefrontAgenId)">💬 Bagikan Iklan WA</button>
             <button type="button" class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllStorefrontProducts(false)">📂 Buka Semua</button>
             <button type="button" class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllStorefrontProducts(true)">🔽 Lipat Semua</button>
@@ -720,9 +722,10 @@
           <div style="font-size:12px;color:#475569;margin-top:6px;">
             Subtotal Barang: <b id="sfCartSubtotal">Rp 0</b> • Total Berat: <b id="sfCartWeight">0 gr</b>
           </div>
-          <label style="margin-top:8px;">🚚 Pilih Kurir &amp; Cek Ongkir (Urut Termurah)</label>
-          <select id="sfShippingSelect" onchange="renderWarungCart()"></select>
-          <div id="sfShippingInfo" style="font-size:11px;color:#0369a1;margin-top:3px;"></div>
+          <label style="margin-top:8px;">🚚 Pilih Kurir &amp; Cek Ongkir (Urut Termurah — Ketuk untuk Pilih)</label>
+          <input type="hidden" id="sfShippingSelect" value="0">
+          <div id="sfShippingOptionsList" style="display:flex;flex-direction:column;gap:6px;margin-top:4px;"></div>
+          <div id="sfShippingInfo" style="font-size:11px;color:#0369a1;margin-top:4px;"></div>
           <div style="margin:8px 0;font-size:15px;">Total Bayar: <b id="sfCartTotal" style="color:#059669;">Rp 0</b></div>
           <label>Metode Pembayaran</label>
           <select id="sfPayMethod">
@@ -736,7 +739,7 @@
           <input id="sfMapsLink" placeholder="https://maps.app.goo.gl/...">
           <label>📝 Catatan untuk Penjual (opsional)</label>
           <input id="sfBuyerNote" placeholder="Contoh: Varian pedas / antar sore jam 4">
-          <button type="button" id="btnSubmitWarungOrder" class="success" style="margin-top:10px;width:100%;" onclick="submitWarungOrder()">📤 Kirim Pesanan ke Warung</button>
+          <button type="button" id="btnSubmitWarungOrder" class="success" style="margin-top:10px;width:100%;" onclick="submitWarungOrder()">✅ Checkout &amp; Kirim Pesanan ke Warung</button>
           <div id="sfOrderMsg" style="margin-top:8px;"></div>
         </div>
       </div>
@@ -803,7 +806,10 @@
         <label>Foto Barang (opsional)</label>
         <input id="awProdPhoto" type="file" accept="image/*" onchange="previewAgenProdPhoto(this)">
         <div id="awProdPhotoPreview" style="margin:6px 0;"></div>
-        <button type="button" id="btnAddAwProd" class="success" onclick="tambahBarangWarungAgen()">➕ Tambah Barang Warung</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btnAddAwProd" class="success" onclick="tambahBarangWarungAgen()">➕ Tambah Barang Warung</button>
+          <button type="button" id="btnCancelEditAwProd" class="small hidden" style="background:#64748b;color:#fff;" onclick="batalEditBarangWarungAgen()">❌ Batal Edit</button>
+        </div>
         <div id="awProdMsg" style="margin-top:8px;"></div>
         <div id="awProductsList" style="margin-top:12px;"></div>
       </div>
@@ -4031,6 +4037,8 @@ function startUserOrderHistoryListener(){
 }
 
 function renderCart(){
+  const scEl = document.getElementById('userCartShortcutCount');
+  if(scEl) scEl.textContent = String((cart || []).reduce((s, c) => s + (c.qty || 1), 0));
   const el = document.getElementById('cartList');
   const noticeEl = document.getElementById('cartTrainingNotice');
   if(!el) return;
@@ -9277,9 +9285,10 @@ function renderWarungStorefrontProducts(){
       </div>
       <div class="${isFolded ? 'hidden' : ''}">
         ${it.photo ? `<img src="${it.photo}" alt="${it.name}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : `<div style="width:100%;height:90px;background:#f1f5f9;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:6px;">🛍️</div>`}
-        ${it.desc ? `<div style="font-size:11px;color:#475569;margin-bottom:6px;line-height:1.4;">${it.desc}</div>` : ''}
+        ${it.desc ? formatWarungDescHTML(it.desc) : ''}
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
-          <button type="button" class="small success" style="flex:1;" onclick="addToWarungCart('${it.id}')">+ Tambah</button>
+          <button type="button" class="small success" style="flex:1;" onclick="addToWarungCart('${it.id}')">+ Keranjang</button>
+          <button type="button" class="small" style="background:#0ea5e9;color:#fff;font-weight:700;" onclick="buyNowWarungProduct('${it.id}')">⚡ Checkout</button>
           <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="shareAgenProductViaWhatsApp('${it.id}')">💬 WA</button>
         </div>
       </div>
@@ -9317,12 +9326,25 @@ function renderWarungCart(){
 
   const shipOpts = getSortedShippingOptions(prof, sfCart);
 
-  if(shipSel){
-    const prevIdx = shipSel.value;
-    shipSel.innerHTML = shipOpts.map((s, idx) => `<option value="${idx}">${s.name} — ${s.cost === 0 ? 'GRATIS (Rp 0)' : rupiah(s.cost)} (${s.eta})</option>`).join('');
-    if(prevIdx !== '' && shipOpts[Number(prevIdx)]) shipSel.value = prevIdx;
+  let selectedIdx = parseInt(shipSel?.value || '0', 10) || 0;
+  if(!shipOpts[selectedIdx]) selectedIdx = 0;
+  if(shipSel) shipSel.value = String(selectedIdx);
+  const shipListEl = document.getElementById('sfShippingOptionsList');
+  if(shipListEl){
+    shipListEl.innerHTML = shipOpts.map((s, idx) => {
+      const isSel = idx === selectedIdx;
+      return `<div onclick="selectWarungShipping(${idx})" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:${isSel ? '2px solid #0284c7' : '1px solid #cbd5e1'};background:${isSel ? '#e0f2fe' : '#fff'};">
+        <div>
+          <div style="font-weight:700;font-size:12px;color:#0f172a;">${isSel ? '🔘' : '⚪'} ${s.name}</div>
+          <div style="font-size:11px;color:#475569;">${s.zone} • ⏱️ ${s.eta}</div>
+        </div>
+        <b style="font-size:12px;color:${s.cost === 0 ? '#059669' : '#0f172a'};white-space:nowrap;">${s.cost === 0 ? 'GRATIS' : rupiah(s.cost)}</b>
+      </div>`;
+    }).join('');
   }
-  const chosenShip = shipOpts[Number(shipSel?.value || 0)] || shipOpts[0] || { name: 'Antar Warung', zone: 'Lokal', cost: 0, eta: '15-45 menit' };
+  const chosenShip = shipOpts[selectedIdx] || shipOpts[0] || { name: 'Antar Warung', zone: 'Lokal', cost: 0, eta: '15-45 menit' };
+  const badgeEl = document.getElementById('sfCartBadgeCount');
+  if(badgeEl) badgeEl.textContent = String(sfCart.reduce((s, c) => s + (c.qty || 1), 0));
 
   if(sfCart.length === 0){
     itemsEl.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada barang dipilih.</p>';
@@ -9593,7 +9615,7 @@ let admAwPendingFlyerData = null;
 async function previewAdminWarungFlyer(input){
   const f = input?.files?.[0];
   if(!f) return;
-  admAwPendingFlyerData = await compressImage(f, 720, 0.80);
+  admAwPendingFlyerData = await compressImageFile(f, 720, 0.80);
   const wrap = document.getElementById('admAwFlyerPreviewWrap');
   if(wrap) wrap.innerHTML = `<img src="${admAwPendingFlyerData}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;">`;
 }
@@ -9755,9 +9777,44 @@ async function simpanProfilWarungAgen(){
 async function previewAgenProdPhoto(input){
   const f = input?.files?.[0];
   if(!f) return;
-  awProdPhotoData = await compressImage(f, 520, 0.72);
+  awProdPhotoData = await compressImageFile(f, 520, 0.72);
   const prev = document.getElementById('awProdPhotoPreview');
   if(prev) prev.innerHTML = `<img src="${awProdPhotoData}" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;">`;
+}
+
+let editingAgenProdId = '';
+
+function editBarangWarungAgen(prodId){
+  const p = agenProductsList.find(x => x.id === prodId);
+  if(!p) return;
+  editingAgenProdId = prodId;
+  if(document.getElementById('awProdName')) document.getElementById('awProdName').value = p.name || '';
+  if(document.getElementById('awProdPrice')) document.getElementById('awProdPrice').value = p.price || '';
+  if(document.getElementById('awProdWeight')) document.getElementById('awProdWeight').value = p.weightGr || 500;
+  if(document.getElementById('awProdStockType')) document.getElementById('awProdStockType').value = p.stockType || 'ready';
+  if(document.getElementById('awProdDesc')) document.getElementById('awProdDesc').value = p.desc || '';
+  awProdPhotoData = p.photo || '';
+  const prev = document.getElementById('awProdPhotoPreview');
+  if(prev) prev.innerHTML = awProdPhotoData ? `<img src="${awProdPhotoData}" style="width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;">` : '';
+  const btn = document.getElementById('btnAddAwProd');
+  if(btn) btn.textContent = '💾 Simpan Perubahan Barang';
+  show('btnCancelEditAwProd', true);
+  document.getElementById('awProdName')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function batalEditBarangWarungAgen(){
+  editingAgenProdId = '';
+  awProdPhotoData = '';
+  if(document.getElementById('awProdName')) document.getElementById('awProdName').value = '';
+  if(document.getElementById('awProdPrice')) document.getElementById('awProdPrice').value = '';
+  if(document.getElementById('awProdWeight')) document.getElementById('awProdWeight').value = '500';
+  if(document.getElementById('awProdStockType')) document.getElementById('awProdStockType').value = 'ready';
+  if(document.getElementById('awProdDesc')) document.getElementById('awProdDesc').value = '';
+  const ph = document.getElementById('awProdPhoto'); if(ph) ph.value = '';
+  const prev = document.getElementById('awProdPhotoPreview'); if(prev) prev.innerHTML = '';
+  const btn = document.getElementById('btnAddAwProd');
+  if(btn) btn.textContent = '➕ Tambah Barang Warung';
+  show('btnCancelEditAwProd', false);
 }
 
 async function tambahBarangWarungAgen(){
@@ -9768,6 +9825,16 @@ async function tambahBarangWarungAgen(){
   const stockType = document.getElementById('awProdStockType')?.value || 'ready';
   const desc = (document.getElementById('awProdDesc')?.value || '').trim();
   if(!name || !price || price <= 0) return log('Isi nama barang dan harga jual yang valid.', 'awProdMsg');
+  if(editingAgenProdId){
+    await db.collection('agenProducts').doc(editingAgenProdId).update({
+      name, price, weightGr, stockType, desc,
+      photo: awProdPhotoData || '',
+      updatedAt: Date.now()
+    });
+    batalEditBarangWarungAgen();
+    log(`✅ Barang "${name}" berhasil diperbarui!`, 'awProdMsg', 'ok');
+    return;
+  }
   await db.collection('agenProducts').add({
     agenId: currentUser.id,
     name,
@@ -9779,12 +9846,7 @@ async function tambahBarangWarungAgen(){
     active: true,
     createdAt: Date.now()
   });
-  awProdPhotoData = '';
-  document.getElementById('awProdName').value = '';
-  document.getElementById('awProdPrice').value = '';
-  if(document.getElementById('awProdDesc')) document.getElementById('awProdDesc').value = '';
-  const ph = document.getElementById('awProdPhoto'); if(ph) ph.value = '';
-  const prev = document.getElementById('awProdPhotoPreview'); if(prev) prev.innerHTML = '';
+  batalEditBarangWarungAgen();
   log(`✅ Barang "${name}" ditambahkan ke etalase warung Anda.`, 'awProdMsg', 'ok');
 }
 
@@ -9805,7 +9867,7 @@ function renderAgenProductsAdminList(){
           <div>
             <b>${p.name}</b> <span class="badge ${p.active!==false?'approved':'blocked'}">${p.active!==false?'Tersedia':'Habis'}</span>
             <div style="font-size:12px;color:#059669;font-weight:700;">${rupiah(p.price||0)} <span style="color:#64748b;font-weight:400;">• ${p.weightGr||500} gr • ${p.stockType==='po'?'PO':'Ready'}</span></div>
-            ${p.desc ? `<div style="font-size:11px;color:#475569;margin-top:2px;">${p.desc}</div>` : ''}
+            ${p.desc ? formatWarungDescHTML(p.desc) : ''}
           </div>
         </div>
         <button type="button" class="small" style="background:#334155;color:#fff;padding:4px 8px;font-size:11px;" onclick="toggleAgenProductCard('${p.id}')">${isFolded ? '▶️ Buka' : '🔽 Lipat'}</button>
@@ -9813,6 +9875,7 @@ function renderAgenProductsAdminList(){
       <div class="${isFolded ? 'hidden' : ''}" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="shareBarangKeChainChat('${p.id}')">📣 Chat Chain</button>
         <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="shareAgenProductViaWhatsApp('${p.id}')">💬 Share WA</button>
+        <button type="button" class="small" style="background:#f59e0b;color:#fff;" onclick="editBarangWarungAgen('${p.id}')">✏️ Edit</button>
         <button type="button" class="small warn" onclick="toggleBarangWarungAgen('${p.id}', ${p.active!==false?'false':'true'})">${p.active!==false?'Set Habis':'Set Ada'}</button>
         <button type="button" class="small danger" onclick="hapusBarangWarungAgen('${p.id}')">🗑️</button>
       </div>
@@ -9979,7 +10042,7 @@ async function switchUserChatRoom(mode){
 async function previewChainChatPhoto(input){
   const f = input?.files?.[0];
   if(!f) return;
-  chainChatPhotoData = await compressImage(f, 520, 0.72);
+  chainChatPhotoData = await compressImageFile(f, 520, 0.72);
   const st = document.getElementById('chainChatPhotoStatus');
   if(st) st.textContent = '✅ Foto siap dikirim';
 }
@@ -10119,6 +10182,33 @@ async function inputResiWarungOrder(orderId){
     trackingUpdatedAt: Date.now()
   });
   alert('✅ Nomor resi / link lacak berhasil disimpan dan langsung terlihat oleh pembeli!');
+}
+
+
+function formatWarungDescHTML(raw){
+  const lines = String(raw || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if(!lines.length) return '';
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const body = lines.length > 1
+    ? lines.map(l => `<div style="display:flex;align-items:flex-start;gap:6px;margin-bottom:2px;"><span style="color:#0284c7;font-weight:700;">•</span><span style="flex:1;">${esc(l.replace(/^[•\-*]+\s*/, ''))}</span></div>`).join('')
+    : `<div>${esc(lines[0])}</div>`;
+  return `<div style="background:#f8fafc;border-left:3px solid #0ea5e9;border-radius:6px;padding:7px 9px;margin:6px 0;font-size:11.5px;line-height:1.5;color:#334155;text-align:left;word-break:break-word;">${body}</div>`;
+}
+
+function selectWarungShipping(idx){
+  const sel = document.getElementById('sfShippingSelect');
+  if(sel) sel.value = String(idx);
+  renderWarungCart();
+}
+
+function scrollToWarungCheckout(){
+  const box = document.getElementById('sfWarungCartBox');
+  if(box) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function buyNowWarungProduct(prodId){
+  addToWarungCart(prodId);
+  scrollToWarungCheckout();
 }
 
 const foldedStorefrontProdIds = new Set();
