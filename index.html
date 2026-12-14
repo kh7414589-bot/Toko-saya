@@ -3522,45 +3522,59 @@ function routeUser(){
   else { show('pageUser', true); trackUserLoginActivity(); startUserSelfListener(); loadUser(); }
 }
 function logout(){
-  show('runningTextBar', false);
-  if(runTextTopupsUnsub){ runTextTopupsUnsub(); runTextTopupsUnsub = null; }
-  if(adminSaldoUnsub){ adminSaldoUnsub(); adminSaldoUnsub = null; }
-  if(adminOrdersUnsub){ adminOrdersUnsub(); adminOrdersUnsub = null; }
-  if(adminWithdrawalsUnsub){ adminWithdrawalsUnsub(); adminWithdrawalsUnsub = null; }
-  if(adminTopupsUnsub){ adminTopupsUnsub(); adminTopupsUnsub = null; }
-  if(adminPpobUnsub){ adminPpobUnsub(); adminPpobUnsub = null; }
-  if(ppobConfigUnsub){ ppobConfigUnsub(); ppobConfigUnsub = null; }
-  if(waGatewayUnsub){ waGatewayUnsub(); waGatewayUnsub = null; }
-  if(ppobProductsUnsub){ ppobProductsUnsub(); ppobProductsUnsub = null; }
-  if(qrisUnsub){ qrisUnsub(); qrisUnsub = null; }
-  if(motivasiUnsub){ motivasiUnsub(); motivasiUnsub = null; }
-  if(announcementsUnsub){ announcementsUnsub(); announcementsUnsub = null; }
-  if(aturanUnsub){ aturanUnsub(); aturanUnsub = null; }
-  if(runTextOrdersUnsub){ runTextOrdersUnsub(); runTextOrdersUnsub = null; }
-  if(runTextPpobUnsub){ runTextPpobUnsub(); runTextPpobUnsub = null; }
-  if(userPpobUnsub){ userPpobUnsub(); userPpobUnsub = null; }
-  if(userTopupUnsub){ userTopupUnsub(); userTopupUnsub = null; }
-  if(userWithdrawNotifUnsub){ userWithdrawNotifUnsub(); userWithdrawNotifUnsub = null; }
-  if(userTransferUnsub){ userTransferUnsub(); userTransferUnsub = null; }
-  if(userOrderHistoryUnsub){ userOrderHistoryUnsub(); userOrderHistoryUnsub = null; }
-  if(qnaUnsub){ qnaUnsub(); qnaUnsub = null; }
-  if(agenProfilesUnsub){ agenProfilesUnsub(); agenProfilesUnsub = null; }
-  if(agenProductsUnsub){ agenProductsUnsub(); agenProductsUnsub = null; }
-  if(agenOrdersUnsub){ agenOrdersUnsub(); agenOrdersUnsub = null; }
-  if(userWarungOrdersUnsub){ userWarungOrdersUnsub(); userWarungOrdersUnsub = null; }
-  if(chainChatUnsub){ chainChatUnsub(); chainChatUnsub = null; }
-  agenProfilesList = [];
-  agenProductsList = [];
-  if(freeLinksUnsub){ freeLinksUnsub(); freeLinksUnsub = null; }
-  if(groupChatUnsub){ groupChatUnsub(); groupChatUnsub = null; }
-  groupChatInitialized = false;
-  userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} }); userInfoNotifUnsubs = [];
-  if(userActiveHeartbeatTimer){ clearInterval(userActiveHeartbeatTimer); userActiveHeartbeatTimer = null; }
-  if(flyersUnsub){ flyersUnsub(); flyersUnsub = null; }
-  if(userSelfUnsub){ userSelfUnsub(); userSelfUnsub = null; }
-  localStorage.removeItem('session');
-  currentUser = null; pendingReg = null; generatedCode = null;
-  location.reload();
+  try{
+    show('runningTextBar', false);
+    if(typeof runTextTopupsUnsub === 'function'){ runTextTopupsUnsub(); runTextTopupsUnsub = null; }
+    if(typeof adminSaldoUnsub === 'function'){ adminSaldoUnsub(); adminSaldoUnsub = null; }
+    if(typeof adminOrdersUnsub === 'function'){ adminOrdersUnsub(); adminOrdersUnsub = null; }
+    if(typeof adminWithdrawalsUnsub === 'function'){ adminWithdrawalsUnsub(); adminWithdrawalsUnsub = null; }
+    if(typeof adminTopupsUnsub === 'function'){ adminTopupsUnsub(); adminTopupsUnsub = null; }
+    if(typeof adminPpobUnsub === 'function'){ adminPpobUnsub(); adminPpobUnsub = null; }
+    if(typeof ppobConfigUnsub === 'function'){ ppobConfigUnsub(); ppobConfigUnsub = null; }
+    if(typeof waGatewayUnsub === 'function'){ waGatewayUnsub(); waGatewayUnsub = null; }
+    if(typeof ppobProductsUnsub === 'function'){ ppobProductsUnsub(); ppobProductsUnsub = null; }
+    if(typeof qrisUnsub === 'function'){ qrisUnsub(); qrisUnsub = null; }
+    if(typeof motivasiUnsub === 'function'){ motivasiUnsub(); motivasiUnsub = null; }
+    if(typeof announcementsUnsub === 'function'){ announcementsUnsub(); announcementsUnsub = null; }
+    if(typeof aturanUnsub === 'function'){ aturanUnsub(); aturanUnsub = null; }
+    if(typeof runTextOrdersUnsub === 'function'){ runTextOrdersUnsub(); runTextOrdersUnsub = null; }
+    if(typeof runTextPpobUnsub === 'function'){ runTextPpobUnsub(); runTextPpobUnsub = null; }
+    if(typeof userPpobUnsub === 'function'){ userPpobUnsub(); userPpobUnsub = null; }
+    if(typeof userTopupUnsub === 'function'){ userTopupUnsub(); userTopupUnsub = null; }
+    if(typeof userWithdrawNotifUnsub === 'function'){ userWithdrawNotifUnsub(); userWithdrawNotifUnsub = null; }
+    if(typeof userTransferUnsub === 'function'){ userTransferUnsub(); userTransferUnsub = null; }
+    if(typeof userOrderHistoryUnsub === 'function'){ userOrderHistoryUnsub(); userOrderHistoryUnsub = null; }
+    if(typeof qnaUnsub === 'function'){ qnaUnsub(); qnaUnsub = null; }
+    if(typeof agenProfilesUnsub === 'function'){ agenProfilesUnsub(); agenProfilesUnsub = null; }
+    if(typeof agenProductsUnsub === 'function'){ agenProductsUnsub(); agenProductsUnsub = null; }
+    if(typeof agenIncomingOrdersUnsub === 'function'){ agenIncomingOrdersUnsub(); agenIncomingOrdersUnsub = null; }
+    if(typeof userWarungOrdersUnsub === 'function'){ userWarungOrdersUnsub(); userWarungOrdersUnsub = null; }
+    if(typeof chainChatUnsub === 'function'){ chainChatUnsub(); chainChatUnsub = null; }
+    if(typeof agenProfilesList !== 'undefined') agenProfilesList = [];
+    if(typeof agenProductsList !== 'undefined') agenProductsList = [];
+    if(typeof agenOrdersList !== 'undefined') agenOrdersList = [];
+    if(typeof freeLinksUnsub === 'function'){ freeLinksUnsub(); freeLinksUnsub = null; }
+    if(typeof groupChatUnsub === 'function'){ groupChatUnsub(); groupChatUnsub = null; }
+    if(typeof groupChatInitialized !== 'undefined') groupChatInitialized = false;
+    if(Array.isArray(userInfoNotifUnsubs)){
+      userInfoNotifUnsubs.forEach(fn => { try{ fn(); }catch(e){} });
+      userInfoNotifUnsubs = [];
+    }
+    if(typeof userActiveHeartbeatTimer !== 'undefined' && userActiveHeartbeatTimer){
+      clearInterval(userActiveHeartbeatTimer);
+      userActiveHeartbeatTimer = null;
+    }
+    if(typeof flyersUnsub === 'function'){ flyersUnsub(); flyersUnsub = null; }
+    if(typeof userSelfUnsub === 'function'){ userSelfUnsub(); userSelfUnsub = null; }
+  } catch(e){
+    console.warn('logout cleanup error:', e);
+  } finally {
+    localStorage.removeItem('session');
+    currentUser = null;
+    pendingReg = null;
+    generatedCode = null;
+    location.reload();
+  }
 }
 
 /* ============================================================
