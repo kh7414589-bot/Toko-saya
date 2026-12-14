@@ -1597,8 +1597,9 @@
         <label>🎬 Link Video Promosi Warung (opsional)</label>
         <input id="admAwVideoLink" placeholder="https://... (YouTube / TikTok / MP4 / Drive)">
         <label>📹 Atau Upload Video Warung dari Galeri (opsional)</label>
-        <input id="admAwVideoFile" type="file" accept="video/*">
+        <input id="admAwVideoFile" type="file" accept="video/*" onchange="previewAdminWarungVideo(this)">
         <div id="admAwVideoProgress" style="font-size:12px;color:#0284c7;margin-top:4px;"></div>
+        <div id="admAwVideoPreviewWrap" style="margin:6px 0;"></div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwAllowCod" checked style="width:auto;margin:0;"> 💵 Bersedia Terima COD (jika tidak dicentang: Tidak Bisa COD / Wajib Saldo Cukup)</label>
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwAllowDelivery" checked style="width:auto;margin:0;"> 🚚 Melayani Pengiriman / Kurir (jika tidak dicentang: Ambil di Tempat / Makan di Tempat)</label>
@@ -9504,6 +9505,7 @@ function renderUserWarungAdsSection(){
         ${wilayah ? `<div style="font-size:11px;color:#64748b;">📍 ${wilayah}</div>` : ''}
         <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">
           ${hasVid ? `<button type="button" class="small" style="background:#7c3aed;color:#fff;font-weight:700;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Iklan</button>` : ''}
+          ${p.videoLink ? `<a href="${normalizeUrl(p.videoLink)}" target="_blank" style="font-size:11px;color:#0284c7;word-break:break-all;text-decoration:underline;padding:2px 0;">🔗 ${p.videoLink}</a>` : ''}
           <button type="button" class="small success" onclick="openWarungFromAd('${p.id}')">🛒 Buka Etalase Warung</button>
           <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;" onclick="openWarungShareModal('${p.id}')">📤 Share WA / FB / TikTok</button>
         </div>
@@ -9553,7 +9555,7 @@ function renderWarungDirectory(){
         ${p.serveApp ? '<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10px;">📱 Jasa Aplikasi 5 Menit</span>' : ''}
         <span class="badge" style="background:#f1f5f9;color:#334155;font-size:10px;">📦 ${itemCount} Barang</span>
       </div>
-      ${(p.hasVideoChunks || p.videoLink) ? `<div style="margin-top:8px;"><button type="button" class="small" style="width:100%;background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;font-weight:800;padding:9px 12px;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Iklan Warung Dahulu</button></div>` : ''}
+      ${(p.hasVideoChunks || p.videoLink) ? `<div style="margin-top:8px;"><button type="button" class="small" style="width:100%;background:linear-gradient(135deg,#7c3aed,#4f46e5);color:#fff;font-weight:800;padding:9px 12px;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Iklan Warung Dahulu</button>${p.videoLink ? `<div style="margin-top:4px;font-size:11px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:5px 8px;word-break:break-all;">🔗 <b>Link Video:</b> <a href="${normalizeUrl(p.videoLink)}" target="_blank" style="color:#0284c7;text-decoration:underline;">${p.videoLink}</a></div>` : ''}</div>` : ''}
       <div class="flex" style="gap:6px;margin-top:8px;flex-wrap:wrap;">
         <button type="button" class="small success" style="flex:1;" onclick="openWarungStorefront('${p.id}')">🛒 Lihat Barang &amp; Pesan</button>
         <button type="button" class="small" style="background:#16a34a;color:#fff;font-weight:700;" onclick="openWarungShareModal('${p.id}')">📤 Share Medsos</button>
@@ -9588,6 +9590,9 @@ function openWarungStorefront(agenId){
     }
     if(p.hasVideoChunks || p.videoLink){
       mHtml += `<button type="button" class="small" style="background:#7c3aed;color:#fff;font-weight:700;margin-bottom:4px;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Promosi Warung</button>`;
+    }
+    if(p.videoLink){
+      mHtml += `<div style="margin-top:4px;margin-bottom:6px;font-size:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px 10px;word-break:break-all;">🔗 <b>Link Video Warung:</b> <a href="${normalizeUrl(p.videoLink)}" target="_blank" style="color:#0284c7;text-decoration:underline;">${p.videoLink}</a></div>`;
     }
     mediaEl.innerHTML = mHtml;
   }
@@ -9945,7 +9950,7 @@ function fillAgenWarungProfileForm(){
     ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:3px;">🛒 <b>Teks Iklan / Dagangan:</b> ${p.goodsSummary}</div>` : ''}
     <div style="font-size:11px;color:#64748b;margin-top:4px;">💳 Pembayaran: <b>${p.allowCod !== false ? 'Bisa COD & Saldo' : 'Tidak Bisa COD (Wajib Saldo)'}</b> • 🚚 Pengiriman: <b>${p.allowDelivery !== false ? 'Melayani Kirim' : 'Tidak Melayani Kirim (Ambil di Tempat)'}</b> • 📱 WA: ${p.waPhone || currentUser.phone || '-'}</div>
     ${p.flyerImage ? `<div style="margin-top:8px;"><img src="${p.flyerImage}" style="max-width:180px;border-radius:8px;cursor:pointer;border:1px solid #cbd5e1;" onclick="openLightbox('${p.flyerImage}')"></div>` : ''}
-    ${(p.hasVideoChunks || p.videoLink) ? `<div style="margin-top:6px;"><button type="button" class="small" style="background:#7c3aed;color:#fff;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Warung</button></div>` : ''}
+    ${(p.hasVideoChunks || p.videoLink) ? `<div style="margin-top:6px;"><button type="button" class="small" style="background:#7c3aed;color:#fff;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Warung</button>${p.videoLink ? `<div style="margin-top:4px;font-size:11px;word-break:break-all;">🔗 <b>Link Video:</b> <a href="${normalizeUrl(p.videoLink)}" target="_blank" style="color:#0284c7;text-decoration:underline;">${p.videoLink}</a></div>` : ''}</div>` : ''}
   `;
 }
 
@@ -10054,6 +10059,106 @@ async function previewAdminWarungFlyer(input){
   if(wrap) wrap.innerHTML = `<img src="${admAwPendingFlyerData}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;">`;
 }
 
+let admAwTempVideoObjUrl = '';
+function renderAdminWarungVideoPreviewHtml(srcUrl, labelText, isSavedInDb){
+  return `<div style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:10px;padding:8px;">
+    <video src="${srcUrl}" controls playsinline style="width:100%;max-height:210px;border-radius:8px;background:#000;display:block;"></video>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;">
+      <span style="font-size:11px;color:#475569;">${labelText}</span>
+      <button type="button" class="small danger" onclick="deleteAdminWarungVideo(${isSavedInDb ? 'true' : 'false'})">🗑️ Hapus Video</button>
+    </div>
+  </div>`;
+}
+
+function previewAdminWarungVideo(input){
+  const f = input?.files?.[0];
+  const wrap = document.getElementById('admAwVideoPreviewWrap');
+  const prog = document.getElementById('admAwVideoProgress');
+  if(admAwTempVideoObjUrl){
+    try{ URL.revokeObjectURL(admAwTempVideoObjUrl); }catch(_){}
+    admAwTempVideoObjUrl = '';
+  }
+  if(!f){
+    if(wrap) wrap.innerHTML = '';
+    return;
+  }
+  admAwTempVideoObjUrl = URL.createObjectURL(f);
+  const mb = (f.size / (1024 * 1024)).toFixed(2);
+  if(prog) prog.textContent = `📹 Video dipilih dari galeri: ${f.name} (${mb} MB) — klik Simpan untuk mengunggah.`;
+  if(wrap) wrap.innerHTML = renderAdminWarungVideoPreviewHtml(admAwTempVideoObjUrl, `📁 ${f.name} (${mb} MB)`, false);
+}
+
+async function loadSavedAdminWarungVideoPreview(agenId){
+  const wrap = document.getElementById('admAwVideoPreviewWrap');
+  if(!wrap || !agenId) return;
+  wrap.innerHTML = '<div style="font-size:11px;color:#0284c7;">⏳ Memuat pratinjau video tersimpan...</div>';
+  try{
+    const blob = await getWarungVideoBlob(agenId);
+    if(!blob){
+      wrap.innerHTML = '';
+      return;
+    }
+    const cacheKey = 'agenWarungProfiles_' + agenId;
+    const url = videoMemoryCache[cacheKey] || URL.createObjectURL(blob);
+    videoMemoryCache[cacheKey] = url;
+    wrap.innerHTML = renderAdminWarungVideoPreviewHtml(url, '✅ Video galeri tersimpan', true);
+  }catch(_){
+    wrap.innerHTML = '';
+  }
+}
+
+async function deleteAdminWarungVideo(deleteSavedInDb){
+  const vIn = document.getElementById('admAwVideoFile');
+  const wrap = document.getElementById('admAwVideoPreviewWrap');
+  const prog = document.getElementById('admAwVideoProgress');
+  if(admAwTempVideoObjUrl){
+    try{ URL.revokeObjectURL(admAwTempVideoObjUrl); }catch(_){}
+    admAwTempVideoObjUrl = '';
+  }
+  if(vIn) vIn.value = '';
+  if(!deleteSavedInDb){
+    const agenId = document.getElementById('admAwAgenId')?.value || '';
+    const p = agenProfilesList.find(x => x.id === agenId);
+    if(p && p.hasVideoChunks){
+      if(prog) prog.textContent = '✅ Video galeri sudah tersimpan (biarkan kosong jika tidak ingin mengganti).';
+      loadSavedAdminWarungVideoPreview(agenId);
+    } else {
+      if(wrap) wrap.innerHTML = '';
+      if(prog) prog.textContent = '';
+    }
+    return;
+  }
+  const agenId = document.getElementById('admAwAgenId')?.value || '';
+  if(!agenId) return;
+  if(!confirm('Hapus video galeri yang tersimpan di iklan warung ini?')) return;
+  if(prog) prog.textContent = '⏳ Menghapus video tersimpan...';
+  try{
+    const chunksSnap = await db.collection('agenWarungProfiles').doc(agenId).collection('videoChunks').get();
+    for(const d of chunksSnap.docs){
+      await d.ref.delete();
+    }
+    await db.collection('agenWarungProfiles').doc(agenId).set({ hasVideoChunks: false, updatedAt: Date.now() }, { merge: true });
+    delete videoMemoryCache['agenWarungProfiles_' + agenId];
+    if(typeof idbSaveVideoBlob === 'function'){
+      try{
+        const req = indexedDB.open('tokoModernVideoCache', 1);
+        req.onsuccess = () => {
+          try{
+            const idb = req.result;
+            const tx = idb.transaction('videos', 'readwrite');
+            tx.objectStore('videos').delete('agenWarungProfiles_' + agenId);
+          }catch(_){}
+        };
+      }catch(_){}
+    }
+    if(wrap) wrap.innerHTML = '';
+    if(prog) prog.textContent = '🗑️ Video galeri berhasil dihapus.';
+    renderAdminWarungList();
+  }catch(e){
+    if(prog) prog.textContent = '❌ Gagal menghapus video: ' + (e.message || e);
+  }
+}
+
 function setAdminWarungEditState(isEdit, label){
   const banner = document.getElementById('admAwEditBanner');
   const nameEl = document.getElementById('admAwEditName');
@@ -10110,6 +10215,12 @@ function fillAdminWarungForm(explicitAgenId, forceEditBanner){
   const fIn = document.getElementById('admAwFlyerFile'); if(fIn) fIn.value = '';
   const vIn = document.getElementById('admAwVideoFile'); if(vIn) vIn.value = '';
   const prog = document.getElementById('admAwVideoProgress'); if(prog) prog.textContent = p.hasVideoChunks ? '✅ Video galeri sudah tersimpan (biarkan kosong jika tidak ingin mengganti).' : '';
+  const vWrap = document.getElementById('admAwVideoPreviewWrap');
+  if(p.hasVideoChunks && agenId){
+    loadSavedAdminWarungVideoPreview(agenId);
+  } else if(vWrap){
+    vWrap.innerHTML = '';
+  }
   const wrap = document.getElementById('admAwFlyerPreviewWrap');
   if(wrap) wrap.innerHTML = p.flyerImage ? `<img src="${p.flyerImage}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;"><div style="font-size:11px;color:#64748b;">Flyer tersimpan (pilih file baru jika ingin ganti)</div>` : '';
   const ac = document.getElementById('admAwAllowCod'); if(ac) ac.checked = p.allowCod !== false;
