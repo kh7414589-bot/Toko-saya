@@ -572,6 +572,16 @@
   </div>
 </div>
 
+<div id="warungDeepLinkOverlay" class="share-modal hidden" style="z-index:10050;">
+  <div class="share-content" style="max-width:480px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 id="wdlTitle" style="margin:0;border:none;padding:0;font-size:16px;">🏪 Warung Modern Afiliatte</h2>
+      <button type="button" class="btn-close" onclick="closeWarungDeepLinkOverlay()">✕</button>
+    </div>
+    <div id="wdlBody" style="font-size:13px;color:#334155;">Memuat info warung...</div>
+  </div>
+</div>
+
 <div class="container">
 
   <!-- ===================== HALAMAN LOGIN ===================== -->
@@ -3563,7 +3573,7 @@ function routeUser(){
   startPpobProductsListener();
   startMaintenanceListener();
   if(currentUser.role === 'admin'){ show('pageAdmin', true); loadAdmin(); }
-  else { show('pageUser', true); trackUserLoginActivity(); startUserSelfListener(); loadUser(); }
+  else { show('pageUser', true); trackUserLoginActivity(); startUserSelfListener(); loadUser(); checkWarungDeepLinkOnLoad(); }
 }
 function logout(){
   try{
@@ -3630,7 +3640,7 @@ function logout(){
   if(!sessionRaw){
     show('loadingScreen', false); show('pageLogin', true); showFloatingShare();
     if(lastCreds) prefillLoginForm(lastCreds);
-    startRunningText(); autoLoginDone = true; return;
+    startRunningText(); autoLoginDone = true; checkWarungDeepLinkOnLoad(); return;
   }
   let saved;
   try{ saved = JSON.parse(sessionRaw); }
@@ -4263,6 +4273,9 @@ async function checkout(){
     totalItemsBought: firebase.firestore.FieldValue.increment(totalQty),
     lastShoppedAt: Date.now()
   }});
+  if(currentUser.role === 'stockist'){
+    syncAgenWarungTransactionStatus(currentUser.id, totalQty);
+  }
 
   if(registrarId && registrarId !== ADMIN_ID && komisiAfiliasiTotal > 0){
     ops.push({ type: 'update', ref: db.collection('users').doc(registrarId), data: { komisiAfiliasi: firebase.firestore.FieldValue.increment(komisiAfiliasiTotal) }});
@@ -7206,6 +7219,13 @@ async function ajukanPpob(type){
     fonnteStatusText: '',
     createdAt: Date.now()
   });
+  try{
+    await db.collection('users').doc(currentUser.id).update({
+      totalItemsBought: firebase.firestore.FieldValue.increment(1),
+      lastShoppedAt: Date.now()
+    });
+    if(currentUser.role === 'stockist') syncAgenWarungTransactionStatus(currentUser.id, 1);
+  }catch(_){}
   document.getElementById(inputId).value = '';
   showUserAutoProcessingReply(`${opt.name} (${target})`);
 
@@ -9208,6 +9228,134 @@ let chainChatList = [];
 let chainChatUnsub = null;
 let chainChatPhotoData = '';
 
+const WARUNG_TX_ACTIVE_DAYS = 30;
+const WARUNG_TX_ACTIVE_MS = WARUNG_TX_ACTIVE_DAYS * 24 * 60 * 60 * 1000;
+
+function getWarungLastTxTime(p){
+  if(!p) return 0;
+  let ts = p.agenLastShoppedAt || 0;
+  if(currentUser && currentUser.id === p.id && (currentUser.lastShoppedAt || 0) > ts){
+    ts = currentUser.lastShoppedAt || 0;
+  }
+  return ts;
+}
+
+function isWarungAdActiveByTransaction(p){
+  if(!p) return false;
+  const lastTx = getWarungLastTxTime(p);
+  if(lastTx > 0 && (Date.now() - lastTx) <= WARUNG_TX_ACTIVE_MS) return true;
+  // Backward compatibility if agenTotalItemsBought exists without timestamp
+  if(lastTx === 0 && ((p.agenTotalItemsBought || 0) >= 1 || (currentUser && currentUser.id === p.id && (currentUser.totalItemsBought || 0) >= 1))){
+    return true;
+  }
+  return false;
+}
+
+function getWarungRemainingActiveDays(p){
+  const lastTx = getWarungLastTxTime(p);
+  if(!lastTx) return 0;
+  const rem = WARUNG_TX_ACTIVE_MS - (Date.now() - lastTx);
+  return rem > 0 ? Math.ceil(rem / (24 * 60 * 60 * 1000)) : 0;
+}
+
+let pendingDeepLinkWarungId = '';
+function closeWarungDeepLinkOverlay(clearUrl){
+  document.getElementById('warungDeepLinkOverlay')?.classList.add('hidden');
+  if(clearUrl && window.history && window.history.replaceState){
+    try{
+      const url = new URL(window.location.href);
+      url.searchParams.delete('warung');
+      window.history.replaceState({}, '', url.toString());
+    }catch(_){}
+  }
+}
+
+async function checkWarungDeepLinkOnLoad(){
+  let warungId = '';
+  try{
+    warungId = new URLSearchParams(window.location.search).get('warung') || '';
+  }catch(_){}
+  if(!warungId) return;
+  pendingDeepLinkWarungId = warungId;
+  const overlay = document.getElementById('warungDeepLinkOverlay');
+  const titleEl = document.getElementById('wdlTitle');
+  const bodyEl = document.getElementById('wdlBody');
+  if(!overlay || !bodyEl) return;
+
+  try{
+    const doc = await db.collection('agenWarungProfiles').doc(warungId).get();
+    const p = doc.exists ? { id: doc.id, ...doc.data() } : null;
+    if(!p || p.adPublished === false || !isWarungAdActiveByTransaction(p)){
+      if(titleEl) titleEl.textContent = '⏸️ Iklan Warung Tidak Aktif';
+      bodyEl.innerHTML = `<div style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:12px;padding:14px;color:#991b1b;text-align:center;">
+        <div style="font-size:28px;margin-bottom:6px;">⏸️</div>
+        <b style="font-size:15px;">Iklan Warung Sedang Dihentikan Sementara</b>
+        <p style="font-size:12px;margin:8px 0 0;color:#7f1d1d;">
+          Iklan atau link warung ini otomatis terhenti karena Agen belum memenuhi syarat transaksi minimal 1 item di Toko Modern dalam ${WARUNG_TX_ACTIVE_DAYS} hari terakhir.
+        </p>
+      </div>
+      <button type="button" class="success" style="width:100%;margin-top:12px;" onclick="closeWarungDeepLinkOverlay(true)">🏠 Buka Beranda Toko Modern</button>`;
+      overlay.classList.remove('hidden');
+      return;
+    }
+
+    // Active ad!
+    if(currentUser && currentUser.role !== 'admin'){
+      if(!agenProfilesList.some(x => x.id === p.id)) agenProfilesList.push(p);
+      closeWarungDeepLinkOverlay(true);
+      const wTab = document.querySelector('#pageUser .tabs button[data-tab="tabWarung"]');
+      if(wTab) wTab.click();
+      setTimeout(() => openWarungStorefront(p.id), 250);
+      return;
+    }
+
+    const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ') || 'Wilayah Mitra';
+    const isOpen = p.isOpen !== false;
+    const waNum = normalizeWaNumber62(p.waPhone || p.phone || '');
+    const payTxt = p.allowCod !== false ? '💵 Bisa COD & Saldo Utama' : '🚫 Wajib Saldo Utama (Non-COD)';
+    const delTxt = p.allowDelivery !== false ? '🚚 Melayani Pengiriman' : '🏪 Ambil / Makan di Tempat';
+    if(titleEl) titleEl.textContent = '🏪 ' + (p.warungName || p.agenName || 'Warung Modern Afiliatte');
+    bodyEl.innerHTML = `
+      ${p.flyerImage ? `<img src="${p.flyerImage}" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;margin-bottom:10px;">` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+        <span style="font-size:12px;color:#475569;">📍 ${wilayah}</span>
+        <span class="badge ${isOpen?'approved':'blocked'}">${isOpen?'🟢 Warung Buka':'🔴 Tutup'}</span>
+      </div>
+      ${p.goodsSummary ? `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:8px;">🛒 ${p.goodsSummary}</div>` : ''}
+      <div style="font-size:11px;color:#475569;margin-bottom:10px;">${delTxt} • ${payTxt}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${(p.hasVideoChunks || p.videoLink) ? `<button type="button" class="small" style="background:#7c3aed;color:#fff;font-weight:700;padding:10px;" onclick="if(!agenProfilesList.some(x=>x.id==='${p.id}')){agenProfilesList.push(${JSON.stringify({id:p.id,warungName:p.warungName||'',agenName:p.agenName||'',hasVideoChunks:!!p.hasVideoChunks,videoLink:p.videoLink||''})});} playWarungVideo('${p.id}')">🎬 Tonton Video Iklan Warung</button>` : ''}
+        <button type="button" class="success" style="width:100%;" onclick="closeWarungDeepLinkOverlay(false)">🛒 Masuk / Daftar untuk Pesan Online</button>
+        ${waNum ? `<a href="https://wa.me/${waNum}" target="_blank" class="small" style="text-align:center;background:#25d366;color:#fff;padding:10px;border-radius:10px;text-decoration:none;font-weight:700;">💬 Chat WA Warung Ini</a>` : ''}
+      </div>`;
+    overlay.classList.remove('hidden');
+  }catch(e){
+    console.warn('checkWarungDeepLinkOnLoad error:', e);
+  }
+}
+
+async function syncAgenWarungTransactionStatus(uid, addQty){
+  if(!uid) return;
+  try{
+    const now = Date.now();
+    const profRef = db.collection('agenWarungProfiles').doc(uid);
+    const snap = await profRef.get();
+    if(snap.exists){
+      await profRef.set({
+        agenTotalItemsBought: firebase.firestore.FieldValue.increment(addQty || 1),
+        agenLastShoppedAt: now,
+        updatedAt: now
+      }, { merge: true });
+    }
+  }catch(_){}
+}
+
+function goToTokoModernProducts(){
+  const btn = document.querySelector('#pageUser .tabs button[data-tab="tabProduk"]') || document.querySelector('#pageUser .tabs button');
+  if(btn) btn.click();
+  document.getElementById('tabProduk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function findRootAgenIdForUser(uid, usersArr){
   if(!uid || uid === ADMIN_ID) return ADMIN_ID;
   const map = new Map((usersArr || []).map(u => [u.id, u]));
@@ -9267,7 +9415,7 @@ function renderUserWarungAdsSection(){
   const sec = document.getElementById('userWarungAdsSection');
   const grid = document.getElementById('userWarungAdsGrid');
   if(!sec || !grid) return;
-  const list = agenProfilesList.filter(p => p.adPublished !== false && (p.hasVideoChunks || p.videoLink || p.flyerImage));
+  const list = agenProfilesList.filter(p => p.adPublished !== false && isWarungAdActiveByTransaction(p) && (p.hasVideoChunks || p.videoLink || p.flyerImage));
   if(list.length === 0){
     sec.classList.add('hidden');
     grid.innerHTML = '';
@@ -9298,7 +9446,7 @@ function renderWarungDirectory(){
   const box = document.getElementById('warungDirectoryList');
   if(!box) return;
   const q = (document.getElementById('warungSearchInput')?.value || '').trim().toLowerCase();
-  const activeProfiles = agenProfilesList.filter(p => p.adPublished !== false && (p.warungName || p.desa || p.kecamatan || p.kota));
+  const activeProfiles = agenProfilesList.filter(p => p.adPublished !== false && isWarungAdActiveByTransaction(p) && (p.warungName || p.desa || p.kecamatan || p.kota));
   const filtered = activeProfiles.filter(p => {
     const st = p.storeType || 'fisik';
     if(warungTypeFilter !== 'all' && st !== warungTypeFilter) return false;
@@ -9346,9 +9494,14 @@ function renderWarungDirectory(){
 }
 
 function openWarungStorefront(agenId){
+  const p = agenProfilesList.find(x => x.id === agenId) || {};
+  const isAdmin = currentUser && currentUser.role === 'admin';
+  if(!isAdmin && !isWarungAdActiveByTransaction(p)){
+    alert('⏸️ Iklan Warung Dihentikan Sementara:\nAgen warung ini belum melakukan transaksi minimal 1 item di Toko Modern. Iklan akan aktif kembali otomatis setelah Agen transaksi 1 item.');
+    return;
+  }
   selectedStorefrontAgenId = agenId;
   sfCart = [];
-  const p = agenProfilesList.find(x => x.id === agenId) || {};
   document.getElementById('sfWarungName').textContent = '🏪 ' + (p.warungName || p.agenName || 'Warung Agen');
   const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ');
   const stBadge = p.storeType === 'online' ? '📱 Warung Online' : '🏪 Warung Fisik';
@@ -9663,6 +9816,13 @@ async function loadAgenWarungTab(){
 function fillAgenWarungProfileForm(){
   if(!currentUser || currentUser.role !== 'stockist') return;
   const p = agenProfilesList.find(x => x.id === currentUser.id) || {};
+  const userHasTx = ((currentUser.totalItemsBought || 0) >= 1 || (currentUser.lastShoppedAt || 0) > 0);
+  if(userHasTx && p.id && !(p.agenTotalItemsBought >= 1 || p.agenLastShoppedAt > 0)){
+    db.collection('agenWarungProfiles').doc(currentUser.id).set({
+      agenTotalItemsBought: currentUser.totalItemsBought || 1,
+      agenLastShoppedAt: currentUser.lastShoppedAt || Date.now()
+    }, { merge: true }).catch(()=>{});
+  }
   const btn = document.getElementById('btnToggleWarungOpen');
   if(btn){
     const isOpen = p.isOpen !== false;
@@ -9683,13 +9843,24 @@ function fillAgenWarungProfileForm(){
   }
   const box = document.getElementById('awAdminAdPreview');
   if(!box) return;
+  const activeByTx = isWarungAdActiveByTransaction(p.id ? p : { id: currentUser.id, agenLastShoppedAt: currentUser.lastShoppedAt || 0, agenTotalItemsBought: currentUser.totalItemsBought || 0 });
+  const remDays = getWarungRemainingActiveDays(p.id ? p : { id: currentUser.id, agenLastShoppedAt: currentUser.lastShoppedAt || 0 });
+  const txBannerHtml = activeByTx
+    ? `<div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;color:#065f46;">
+        ✅ <b>Syarat Iklan Aktif Terpenuhi</b>${remDays ? ` (Sisa masa aktif: <b>${remDays} hari</b>)` : ''}: Iklan warung Anda di Toko Modern &amp; link share (<code>?warung=...</code>) aktif berjalan. <i>(Wajib minimal 1 transaksi item di Toko Modern setiap ${WARUNG_TX_ACTIVE_DAYS} hari agar iklan &amp; link share tidak terhenti otomatis.)</i>
+      </div>`
+    : `<div style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:#991b1b;">
+        <b>⚠️ INFO PENTING AGEN WARUNG — IKLAN &amp; LINK SHARE TERHENTI OTOMATIS:</b><br>
+        Agar iklan warung Anda jalan terus, <b>wajib transaksi minimal 1 item apa saja di Toko Modern setiap ${WARUNG_TX_ACTIVE_DAYS} hari</b>. Jika tidak transaksi, iklan yang muncul di Toko Modern maupun link yang sudah di-share ke medsos <b>otomatis terhenti</b>!
+        <div style="margin-top:7px;"><button type="button" class="small success" onclick="goToTokoModernProducts()">🛒 Transaksi 1 Item di Toko Modern Sekarang</button></div>
+      </div>`;
   if(!p.warungName && !p.desa && !p.kecamatan){
-    box.innerHTML = '<div style="font-size:12px;color:#b45309;">⏳ <b>Iklan warung Anda belum dibuatkan Admin.</b><br>Klik tombol <b>📲 Minta Admin Buat / Edit Iklan</b> di bawah agar Admin segera membuatkan iklan warung Anda (terima bersih).</div>';
+    box.innerHTML = txBannerHtml + '<div style="font-size:12px;color:#b45309;">⏳ <b>Iklan warung Anda belum dibuatkan Admin.</b><br>Klik tombol <b>📲 Minta Admin Buat / Edit Iklan</b> di bawah agar Admin segera membuatkan iklan warung Anda (terima bersih).</div>';
     return;
   }
   const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ') || '-';
   const tayangBadge = p.adPublished !== false ? '<span class="badge approved">📢 Tayang di Direktori</span>' : '<span class="badge blocked">⏸️ Disembunyikan Admin</span>';
-  box.innerHTML = `
+  box.innerHTML = txBannerHtml + `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
       <b style="font-size:14px;color:#0f172a;">🏪 ${p.warungName || '-'}</b>
       ${tayangBadge}
@@ -9925,6 +10096,8 @@ async function simpanIklanWarungDariAdmin(){
     hasVideoChunks: existing.hasVideoChunks || false,
     allowCod, allowDelivery, serveCash, serveApp, adPublished,
     adCreatedByAdmin: true,
+    agenTotalItemsBought: Math.max(existing.agenTotalItemsBought || 0, agenUser.totalItemsBought || 0),
+    agenLastShoppedAt: Math.max(existing.agenLastShoppedAt || 0, agenUser.lastShoppedAt || 0),
     isOpen: existing.isOpen !== false,
     updatedAt: Date.now()
   }, { merge: true });
@@ -9961,7 +10134,10 @@ function renderAdminWarungList(){
           <b>🏪 ${p.warungName || p.agenName || 'Warung Agen'}</b> <small style="color:#64748b;">(${p.agenName || '-'})</small>
           <div style="font-size:12px;color:#475569;">📍 ${wilayah}</div>
         </div>
-        <span class="badge ${isPub?'approved':'blocked'}">${isPub?'📢 Tayang':'⏸️ Sembunyi'}</span>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <span class="badge ${isPub?'approved':'blocked'}">${isPub?'📢 Tayang':'⏸️ Sembunyi'}</span>
+          <span class="badge ${isWarungAdActiveByTransaction(p)?'approved':'blocked'}">${isWarungAdActiveByTransaction(p)?'✅ Sudah Transaksi':'⏸️ Terhenti (Belum Transaksi 1 Item)'}</span>
+        </div>
       </div>
       ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:4px;">🛒 ${p.goodsSummary}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
@@ -10556,9 +10732,7 @@ function buildWarungAdShareText(p){
   lines.push('', delTxt);
   lines.push('💳 Belanja praktis bayar ' + payTxt + ' (0% potongan komisi).');
   if(p.videoLink) lines.push('🎬 Video Warung: ' + normalizeUrl(p.videoLink));
-  const waNum = normalizeWaNumber62(p.waPhone || p.phone || '');
-  if(waNum) lines.push('💬 Chat Warung: https://wa.me/' + waNum);
-  lines.push('🌐 Buka Aplikasi: https://tokomodern.vercel.app');
+  lines.push('🛒 Pesan & Lihat Etalase Warung: https://tokomodern.vercel.app/?warung=' + encodeURIComponent(p.id));
   return lines.join('\n');
 }
 
@@ -10601,6 +10775,11 @@ function openWarungShareModal(agenId){
   const p = agenProfilesList.find(x => x.id === agenId);
   if(!p){
     alert('Simpan profil/iklan warung terlebih dahulu agar bisa dibagikan ke WhatsApp, FB, TikTok & medsos lainnya.');
+    return;
+  }
+  const isAdmin = currentUser && currentUser.role === 'admin';
+  if(!isAdmin && !isWarungAdActiveByTransaction(p)){
+    alert('⏸️ Iklan Warung Otomatis Terhenti!\n\nAgar iklan warung berjalan terus di Toko Modern maupun yang sudah di-share, Agen wajib transaksi minimal 1 item apa saja di Toko Modern terlebih dahulu.');
     return;
   }
   currentShareWarungId = agenId;
@@ -10751,12 +10930,11 @@ async function buildCompositeWarungPosterDataUrl(p){
   ctx.font = 'bold 25px sans-serif';
   wrapCanvasLines(ctx, delTxt + ' | ' + payTxt, tw, 2).forEach(ln => { ctx.fillText(ln, tx, ty); ty += 34; });
 
-  // Footer WA + App link
-  const waNum = normalizeWaNumber62(p.waPhone || p.phone || '');
+  // Footer controllable Warung Deep Link
   const footerY = yCursor + boxH - 40;
   ctx.fillStyle = '#fbbf24';
-  ctx.font = 'bold 26px sans-serif';
-  ctx.fillText((waNum ? ('WA: +' + waNum + '  •  ') : '') + 'tokomodern.vercel.app', tx, footerY);
+  ctx.font = 'bold 24px sans-serif';
+  ctx.fillText('Pesan Online: tokomodern.vercel.app/?warung=' + p.id, tx, footerY);
 
   return canvas.toDataURL('image/jpeg', 0.90);
 }
