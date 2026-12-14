@@ -1602,7 +1602,28 @@ const DATA_OPTIONS = [
   { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM8G1H', label: 'XL Data Flex Mini 8GB 1 Hari', modal: 8900, harga: 10400 },
   { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM12G1H', label: 'XL Data Flex Mini 12GB 1 Hari', modal: 11500, harga: 13000 },
   { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM20G3H', label: 'XL Data Flex Mini 20GB 3 Hari', modal: 21700, harga: 23200 },
-  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM4G7H', label: 'XL Data Flex Mini 4GB 7 Hari', modal: 18000, harga: 19500 }
+  { category: 'XL DATA FLEX MINI', kodeProduk: 'XDFM4G7H', label: 'XL Data Flex Mini 4GB 7 Hari', modal: 18000, harga: 19500 },
+  { category: 'BYU DATA 30 HARI', kodeProduk: 'BYUB2G30H', label: 'BYU Data 2GB 28 Hari', modal: 37500, harga: 39000 },
+  { category: 'BYU DATA 30 HARI', kodeProduk: 'BYUB3G30H', label: 'BYU Data 3GB 28 Hari', modal: 38000, harga: 39500 },
+  { category: 'BYU DATA 30 HARI', kodeProduk: 'BYUB4G30H', label: 'BYU Data 4GB 28 Hari', modal: 38500, harga: 40000 },
+  { category: 'BYU DATA 30 HARI', kodeProduk: 'BYUB5G30H', label: 'BYU Data 5GB 28 Hari', modal: 39000, harga: 40500 },
+  { category: 'BYU DATA 30 HARI', kodeProduk: 'BYUB6G30H', label: 'BYU Data 6GB 28 Hari', modal: 39500, harga: 41000 },
+  { category: 'BYU DATA 30 HARI', kodeProduk: 'BYUB7G30H', label: 'BYU Data 7GB 28 Hari', modal: 40000, harga: 41500 },
+  { category: 'BYU DATA 30 HARI', kodeProduk: 'BYUB30G30H', label: 'BYU Data 30GB 28 Hari', modal: 77000, harga: 78500 },
+  { category: 'INDOSAT DATA FREEDOM INTERNET', kodeProduk: 'IDFIM7', label: 'Freedom Internet 7GB 28Hr', modal: 37000, harga: 38500 },
+  { category: 'INDOSAT DATA FREEDOM INTERNET', kodeProduk: 'IDFIM9', label: 'Freedom Internet 9GB 28Hr', modal: 39000, harga: 40500 },
+  { category: 'INDOSAT DATA FREEDOM INTERNET', kodeProduk: 'IDFIM10', label: 'Freedom Internet 10GB 28Hr', modal: 43000, harga: 44500 },
+  { category: 'INDOSAT DATA FREEDOM INTERNET', kodeProduk: 'IDFIM12', label: 'Freedom Internet 12GB 28Hr', modal: 48000, harga: 49500 },
+  { category: 'INDOSAT DATA FREEDOM INTERNET', kodeProduk: 'IDFIM13', label: 'Freedom Internet 13GB 28Hr', modal: 49000, harga: 50500 },
+  { category: 'INDOSAT DATA FREEDOM INTERNET', kodeProduk: 'IDFIM15', label: 'Freedom Internet 15GB 28Hr', modal: 50000, harga: 51500 },
+  { category: 'INDOSAT DATA FREEDOM INTERNET', kodeProduk: 'IDFIM16', label: 'Freedom Internet 16GB 28Hr', modal: 58000, harga: 59500 },
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP1GB14', label: 'Three Data 1,5GB 24Jam 14Hari', modal: 11000, harga: 12500 },
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP2GB14', label: 'Three Data 2,5GB 24Jam 14Hari', modal: 17500, harga: 19000 },
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP3GB', label: 'Three Data 3GB 24Jam 30Hari', modal: 19500, harga: 21000 },
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP4GB', label: 'Three Data 4GB 24Jam 30Hari', modal: 25500, harga: 27000 },
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP5GB', label: 'Three Data 5GB 24Jam 30Hari', modal: 31500, harga: 33000 },
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP6GB', label: 'Three Data 6GB 24Jam 30Hari', modal: 38000, harga: 39500 },
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP7GB', label: 'Three Data 7GB 24Jam 30Hari', modal: 44000, harga: 45500 }
 ];
 let motivasiList = [];
 let announcementList = [];
@@ -6310,13 +6331,16 @@ function inferPpobCategory(p){
   if(code.startsWith('AXDMAX')) return 'AXIS DATA MAX';
   if(code.startsWith('AXDM')) return 'Axis Data Mini';
   if(code.startsWith('XDFM')) return 'XL DATA FLEX MINI';
+  if(code.startsWith('BYUB')) return 'BYU DATA 30 HARI';
+  if(code.startsWith('IDFIM')) return 'INDOSAT DATA FREEDOM INTERNET';
+  if(code.startsWith('TDP')) return 'THREE DATA PURE';
   if(p.type === 'pln') return 'Token PLN';
   if(p.type === 'data') return 'Paket Data Lainnya';
   return 'Telkomsel Reguler';
 }
 
 async function seedNjPulsaDataProducts(){
-  if(!confirm('Sync semua produk NJ Pulsa (T-sel By-u, Pulsa Axis Reguler, TSEL DATA MINI, Telkomsel Data Flash, Axis Data Mini, AXIS DATA MAX, & XL DATA FLEX MINI)? Harga jual & komisi Rp 100/chain otomatis diset tanpa menduplikasi.')) return;
+  if(!confirm('Sync semua produk NJ Pulsa (T-sel By-u, Pulsa Axis Reguler, TSEL DATA MINI, Telkomsel Data Flash, Axis Data Mini, AXIS DATA MAX, XL DATA FLEX MINI, BYU DATA 30 HARI, INDOSAT FREEDOM INTERNET, & THREE DATA PURE)? Harga jual & komisi Rp 100/chain otomatis diset tanpa menduplikasi.')) return;
   let added = 0, updated = 0;
   const allCatalog = [
     ...BYU_PULSA_OPTIONS.map(o => ({ type: 'pulsa', ...o })),
