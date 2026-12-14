@@ -798,6 +798,8 @@
           <option value="ready">✅ Ready Hari Ini</option>
           <option value="po">⏳ Pre-Order (PO)</option>
         </select>
+        <label>Deskripsi Barang (opsional)</label>
+        <textarea id="awProdDesc" rows="2" placeholder="Contoh: Beras pulen wangi kemasan 5 kg, kualitas super..."></textarea>
         <label>Foto Barang (opsional)</label>
         <input id="awProdPhoto" type="file" accept="image/*" onchange="previewAgenProdPhoto(this)">
         <div id="awProdPhotoPreview" style="margin:6px 0;"></div>
@@ -9275,6 +9277,7 @@ function renderWarungStorefrontProducts(){
       </div>
       <div class="${isFolded ? 'hidden' : ''}">
         ${it.photo ? `<img src="${it.photo}" alt="${it.name}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : `<div style="width:100%;height:90px;background:#f1f5f9;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:6px;">🛍️</div>`}
+        ${it.desc ? `<div style="font-size:11px;color:#475569;margin-bottom:6px;line-height:1.4;">${it.desc}</div>` : ''}
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <button type="button" class="small success" style="flex:1;" onclick="addToWarungCart('${it.id}')">+ Tambah</button>
           <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="shareAgenProductViaWhatsApp('${it.id}')">💬 WA</button>
@@ -9763,6 +9766,7 @@ async function tambahBarangWarungAgen(){
   const price = parseInt(document.getElementById('awProdPrice')?.value || '0', 10);
   const weightGr = Math.max(50, parseInt(document.getElementById('awProdWeight')?.value || '500', 10) || 500);
   const stockType = document.getElementById('awProdStockType')?.value || 'ready';
+  const desc = (document.getElementById('awProdDesc')?.value || '').trim();
   if(!name || !price || price <= 0) return log('Isi nama barang dan harga jual yang valid.', 'awProdMsg');
   await db.collection('agenProducts').add({
     agenId: currentUser.id,
@@ -9770,6 +9774,7 @@ async function tambahBarangWarungAgen(){
     price,
     weightGr,
     stockType,
+    desc,
     photo: awProdPhotoData || '',
     active: true,
     createdAt: Date.now()
@@ -9777,6 +9782,7 @@ async function tambahBarangWarungAgen(){
   awProdPhotoData = '';
   document.getElementById('awProdName').value = '';
   document.getElementById('awProdPrice').value = '';
+  if(document.getElementById('awProdDesc')) document.getElementById('awProdDesc').value = '';
   const ph = document.getElementById('awProdPhoto'); if(ph) ph.value = '';
   const prev = document.getElementById('awProdPhotoPreview'); if(prev) prev.innerHTML = '';
   log(`✅ Barang "${name}" ditambahkan ke etalase warung Anda.`, 'awProdMsg', 'ok');
@@ -9799,6 +9805,7 @@ function renderAgenProductsAdminList(){
           <div>
             <b>${p.name}</b> <span class="badge ${p.active!==false?'approved':'blocked'}">${p.active!==false?'Tersedia':'Habis'}</span>
             <div style="font-size:12px;color:#059669;font-weight:700;">${rupiah(p.price||0)} <span style="color:#64748b;font-weight:400;">• ${p.weightGr||500} gr • ${p.stockType==='po'?'PO':'Ready'}</span></div>
+            ${p.desc ? `<div style="font-size:11px;color:#475569;margin-top:2px;">${p.desc}</div>` : ''}
           </div>
         </div>
         <button type="button" class="small" style="background:#334155;color:#fff;padding:4px 8px;font-size:11px;" onclick="toggleAgenProductCard('${p.id}')">${isFolded ? '▶️ Buka' : '🔽 Lipat'}</button>
@@ -9834,7 +9841,7 @@ async function shareBarangKeChainChat(prodId){
     itemName: p.name,
     itemPrice: p.price || 0,
     photo: p.photo || '',
-    text: `Promo Warung! ${p.name} hanya ${rupiah(p.price||0)} — gratis antar wilayah warung!`,
+    text: `Promo Warung! ${p.name} hanya ${rupiah(p.price||0)}${p.desc ? ' — ' + p.desc : ''} — siap antar wilayah warung!`,
     createdAt: Date.now()
   });
   alert('✅ Promo barang berhasil dikirim ke Grup Chat Chain Anda!');
@@ -10221,6 +10228,7 @@ function shareAgenProductViaWhatsApp(prodId){
     '💰 Harga: *' + rupiah(it.price || 0) + '*',
     '🏪 Warung: ' + (p.warungName || p.agenName || 'Warung Agen')
   ];
+  if(it.desc) lines.push('📝 ' + it.desc);
   if(wilayah) lines.push('📍 Wilayah: ' + wilayah);
   if(p.freeArea) lines.push('🚚 Gratis Antar: ' + p.freeArea);
   lines.push('💳 Bisa bayar *Saldo Utama* atau *COD*!');
