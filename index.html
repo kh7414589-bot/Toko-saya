@@ -9323,6 +9323,7 @@ function renderWarungCart(){
   const wEl = document.getElementById('sfCartWeight');
   const shipSel = document.getElementById('sfShippingSelect');
   const shipInfoEl = document.getElementById('sfShippingInfo');
+  const prof = agenProfilesList.find(x => x.id === selectedStorefrontAgenId) || {};
 
   const shipOpts = getSortedShippingOptions(prof, sfCart);
 
@@ -9375,7 +9376,6 @@ function renderWarungCart(){
   if(shipInfoEl) shipInfoEl.innerHTML = `Area: <b>${chosenShip.zone}</b> • Estimasi tiba: <b>${chosenShip.eta}</b>`;
   if(totEl) totEl.textContent = rupiah(total);
 
-  const prof = agenProfilesList.find(x => x.id === selectedStorefrontAgenId) || {};
   const allowCod = prof.allowCod !== false;
   const curSaldo = currentUser ? (currentUser.saldoUtama || 0) : 0;
   const saldoOpt = paySel?.querySelector('option[value="saldo"]');
