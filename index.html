@@ -685,9 +685,14 @@
       <div class="card">
         <h2>🏪 Direktori Warung Modern Afiliatte</h2>
         <p style="font-size:12px;color:#64748b;margin-bottom:10px;">Temukan warung mitra di desa/kecamatan Anda. Belanja online <b>Gratis Ongkos Antar</b> dalam wilayah Agen (bayar pakai <b>Saldo Utama</b> atau <b>COD</b>). Demi keamanan, hanya wilayah Desa/Kecamatan yang ditampilkan.</p>
-        <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
           <input id="warungSearchInput" placeholder="🔍 Cari desa, kecamatan, kota, nama warung, atau dagangan..." oninput="renderWarungDirectory()" style="flex:1;margin:0;">
           <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="const el=document.getElementById('warungSearchInput');if(el){el.value='';renderWarungDirectory();}">Reset</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" id="wfBtnAll" class="small" style="background:#0ea5e9;color:#fff;" onclick="setWarungTypeFilter('all')">Semua</button>
+          <button type="button" id="wfBtnFisik" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setWarungTypeFilter('fisik')">🏪 Warung Fisik</button>
+          <button type="button" id="wfBtnOnline" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setWarungTypeFilter('online')">📱 Warung Online</button>
         </div>
         <div id="warungDirectoryList"><p style="color:#94a3b8;font-size:12px;">Memuat direktori warung...</p></div>
       </div>
@@ -708,10 +713,17 @@
         <div id="sfWarungMedia" style="margin-bottom:12px;"></div>
         <div id="sfWarungProductsGrid" class="grid" style="margin-bottom:14px;"></div>
 
+        <div id="sfReturnPolicyBox" style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:8px 10px;font-size:11px;color:#1e3a8a;margin-bottom:10px;"></div>
         <div id="sfWarungCartBox" style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;">
-          <h3 style="margin-top:0;">🛒 Keranjang Belanja Warung (Gratis Antar)</h3>
+          <h3 style="margin-top:0;">🛒 Keranjang &amp; Cek Ongkir Warung</h3>
           <div id="sfCartItems"><p style="color:#94a3b8;font-size:12px;">Belum ada barang dipilih.</p></div>
-          <div style="margin:8px 0;font-size:14px;">Total Belanja: <b id="sfCartTotal" style="color:#059669;">Rp 0</b> <span class="badge approved">🚚 Ongkir Rp 0 (Gratis)</span></div>
+          <div style="font-size:12px;color:#475569;margin-top:6px;">
+            Subtotal Barang: <b id="sfCartSubtotal">Rp 0</b> • Total Berat: <b id="sfCartWeight">0 gr</b>
+          </div>
+          <label style="margin-top:8px;">🚚 Pilih Kurir &amp; Cek Ongkir (Urut Termurah)</label>
+          <select id="sfShippingSelect" onchange="renderWarungCart()"></select>
+          <div id="sfShippingInfo" style="font-size:11px;color:#0369a1;margin-top:3px;"></div>
+          <div style="margin:8px 0;font-size:15px;">Total Bayar: <b id="sfCartTotal" style="color:#059669;">Rp 0</b></div>
           <label>Metode Pembayaran</label>
           <select id="sfPayMethod">
             <option value="saldo">💳 Saldo Utama</option>
@@ -720,6 +732,10 @@
           <div id="sfSaldoHint" style="font-size:11px;color:#475569;margin-top:2px;"></div>
           <label>Alamat / Patokan Pengantaran (Hanya dikirim privat ke Agen ini)</label>
           <input id="sfDeliveryAddress" placeholder="Contoh: Dusun II dekat masjid / rumah cat hijau">
+          <label>📍 Link Shareloc Google Maps (opsional, disarankan untuk Instan/Ojol)</label>
+          <input id="sfMapsLink" placeholder="https://maps.app.goo.gl/...">
+          <label>📝 Catatan untuk Penjual (opsional)</label>
+          <input id="sfBuyerNote" placeholder="Contoh: Varian pedas / antar sore jam 4">
           <button type="button" id="btnSubmitWarungOrder" class="success" style="margin-top:10px;width:100%;" onclick="submitWarungOrder()">📤 Kirim Pesanan ke Warung</button>
           <div id="sfOrderMsg" style="margin-top:8px;"></div>
         </div>
@@ -767,8 +783,21 @@
         <p style="font-size:12px;color:#64748b;">Tambahkan foto, nama barang, dan harga jual agar tampil di etalase warung Anda (foto otomatis dikompres ringan).</p>
         <label>Nama Barang</label>
         <input id="awProdName" placeholder="Contoh: Beras Premium 5 Kg">
-        <label>Harga Jual (Rp)</label>
-        <input id="awProdPrice" type="number" placeholder="Contoh: 72000">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <label>Harga Jual (Rp)</label>
+            <input id="awProdPrice" type="number" placeholder="Contoh: 72000">
+          </div>
+          <div>
+            <label>Berat (gram)</label>
+            <input id="awProdWeight" type="number" value="500" placeholder="500">
+          </div>
+        </div>
+        <label>Status Ketersediaan Barang</label>
+        <select id="awProdStockType">
+          <option value="ready">✅ Ready Hari Ini</option>
+          <option value="po">⏳ Pre-Order (PO)</option>
+        </select>
         <label>Foto Barang (opsional)</label>
         <input id="awProdPhoto" type="file" accept="image/*" onchange="previewAgenProdPhoto(this)">
         <div id="awProdPhotoPreview" style="margin:6px 0;"></div>
@@ -1455,6 +1484,11 @@
         <p style="font-size:12px;color:#64748b;">Admin membuatkan iklan warung untuk <b>AGEN WARUNG MODERN AFILIATTE</b> agar pihak warung terima bersih. Demi privasi, tampilkan hanya Desa/Kelurahan, Kecamatan, dan Kota.</p>
         <label>Pilih Agen Warung</label>
         <select id="admAwAgenId" onchange="fillAdminWarungForm()"></select>
+        <label>Tipe Usaha Mitra</label>
+        <select id="admAwStoreType">
+          <option value="fisik">🏪 Warung Fisik (Ada Lapak / Toko Nyata)</option>
+          <option value="online">📱 Warung Online / Rumahan (PO / Kirim Lokal)</option>
+        </select>
         <label>Nama Warung / Usaha</label>
         <input id="admAwWarungName" placeholder="Contoh: Warung Berkah Ibu Siti">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -1475,6 +1509,10 @@
         <textarea id="admAwGoodsSummary" rows="3" placeholder="Contoh: Sembako lengkap, Beras, Telur, Gas LPG, Kopi &amp; Jajanan — Pesan online langsung antar gratis!"></textarea>
         <label>No WhatsApp Konfirmasi Pesanan</label>
         <input id="admAwWaPhone" type="tel" placeholder="Contoh: 081234567890">
+        <label>🚚 Tarif Zona &amp; Kurir (1 baris = Nama Kurir|Zona|Tarif|flat/per_kg|Estimasi)</label>
+        <textarea id="admAwShippingZones" rows="4" placeholder="🚚 Gratis Antar Desa|Dalam Desa|0|flat|15-45 menit"></textarea>
+        <label>🛡️ Kebijakan Retur / Garansi Singkat</label>
+        <input id="admAwReturnPolicy" placeholder="Contoh: Garansi komplain 1x24 jam dengan bukti foto/video buka paket.">
         <label>🖼️ Flyer Iklan Warung (Ambil dari Galeri, opsional)</label>
         <input id="admAwFlyerFile" type="file" accept="image/*" onchange="previewAdminWarungFlyer(this)">
         <div id="admAwFlyerPreviewWrap" style="margin:6px 0;"></div>
@@ -9137,6 +9175,8 @@ function renderWarungDirectory(){
   const q = (document.getElementById('warungSearchInput')?.value || '').trim().toLowerCase();
   const activeProfiles = agenProfilesList.filter(p => p.adPublished !== false && (p.warungName || p.desa || p.kecamatan || p.kota));
   const filtered = activeProfiles.filter(p => {
+    const st = p.storeType || 'fisik';
+    if(warungTypeFilter !== 'all' && st !== warungTypeFilter) return false;
     if(!q) return true;
     const hay = `${p.warungName||''} ${p.desa||''} ${p.kecamatan||''} ${p.kota||''} ${p.goodsSummary||''} ${p.freeArea||''}`.toLowerCase();
     return hay.includes(q);
@@ -9162,6 +9202,8 @@ function renderWarungDirectory(){
       ${p.freeArea ? `<div style="font-size:11px;color:#059669;margin-top:3px;">🚚 Gratis Antar: <b>${p.freeArea}</b></div>` : ''}
       ${p.flyerImage ? `<div style="margin-top:8px;"><img src="${p.flyerImage}" alt="Flyer ${p.warungName||'Warung'}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;cursor:pointer;border:1px solid #e2e8f0;" onclick="openLightbox('${p.flyerImage}')"></div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+        ${(p.storeType === 'online') ? '<span class="badge" style="background:#ede9fe;color:#6d28d9;font-size:10px;">📱 Warung Online</span>' : '<span class="badge" style="background:#dcfce7;color:#166534;font-size:10px;">🏪 Warung Fisik</span>'}
+        ${hasInstanShippingForProfile(p) ? '<span class="badge" style="background:#fef3c7;color:#b45309;font-size:10px;">⚡ Tersedia Instan</span>' : ''}
         ${p.allowCod !== false ? '<span class="badge approved" style="font-size:10px;">💵 Bisa COD &amp; Saldo</span>' : '<span class="badge pending" style="font-size:10px;">💳 Wajib Saldo Cukup</span>'}
         ${p.serveCash ? '<span class="badge active" style="font-size:10px;">💵 Layanan Tunai</span>' : ''}
         ${p.serveApp ? '<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10px;">📱 Jasa Aplikasi 5 Menit</span>' : ''}
@@ -9183,7 +9225,12 @@ function openWarungStorefront(agenId){
   const p = agenProfilesList.find(x => x.id === agenId) || {};
   document.getElementById('sfWarungName').textContent = '🏪 ' + (p.warungName || p.agenName || 'Warung Agen');
   const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ');
-  document.getElementById('sfWarungMeta').innerHTML = `${wilayah}${p.freeArea ? ' • 🚚 Gratis Antar: <b>'+p.freeArea+'</b>' : ''}`;
+  const stBadge = p.storeType === 'online' ? '📱 Warung Online' : '🏪 Warung Fisik';
+  document.getElementById('sfWarungMeta').innerHTML = `${stBadge} • ${wilayah}${p.freeArea ? ' • 🚚 Gratis Antar: <b>'+p.freeArea+'</b>' : ''}`;
+  const retBox = document.getElementById('sfReturnPolicyBox');
+  if(retBox){
+    retBox.innerHTML = '🛡️ <b>Kebijakan Warung:</b> ' + (p.returnPolicy || 'Garansi komplain barang kurang/rusak maksimal 1x24 jam dengan bukti foto/video buka paket.');
+  }
   const mediaEl = document.getElementById('sfWarungMedia');
   if(mediaEl){
     let mHtml = '';
@@ -9222,7 +9269,10 @@ function renderWarungStorefrontProducts(){
         <div style="font-weight:700;font-size:13px;color:#0f172a;">${it.name}</div>
         <button type="button" class="small" style="background:#334155;color:#fff;padding:3px 7px;font-size:10px;border-radius:6px;" onclick="toggleStorefrontProductCard('${it.id}')">${isFolded ? '▶️ Buka' : '🔽 Lipat'}</button>
       </div>
-      <div style="font-weight:800;font-size:14px;color:#059669;margin-bottom:6px;">${rupiah(it.price || 0)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:6px;">
+        <span style="font-weight:800;font-size:14px;color:#059669;">${rupiah(it.price || 0)}</span>
+        <span style="font-size:10px;color:#475569;">⚖️ ${it.weightGr || 500} gr • ${it.stockType==='po'?'⏳ PO':'✅ Ready'}</span>
+      </div>
       <div class="${isFolded ? 'hidden' : ''}">
         ${it.photo ? `<img src="${it.photo}" alt="${it.name}" style="width:100%;height:130px;object-fit:cover;border-radius:8px;margin-bottom:6px;">` : `<div style="width:100%;height:90px;background:#f1f5f9;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:28px;margin-bottom:6px;">🛍️</div>`}
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
@@ -9239,7 +9289,7 @@ function addToWarungCart(prodId){
   if(!it) return;
   const ex = sfCart.find(c => c.id === prodId);
   if(ex) ex.qty += 1;
-  else sfCart.push({ id: it.id, name: it.name, price: it.price || 0, qty: 1 });
+  else sfCart.push({ id: it.id, name: it.name, price: it.price || 0, weightGr: it.weightGr || 500, qty: 1 });
   renderWarungCart();
 }
 
@@ -9257,17 +9307,36 @@ function renderWarungCart(){
   const hintEl = document.getElementById('sfSaldoHint');
   const paySel = document.getElementById('sfPayMethod');
   if(!itemsEl) return;
+  const subEl = document.getElementById('sfCartSubtotal');
+  const wEl = document.getElementById('sfCartWeight');
+  const shipSel = document.getElementById('sfShippingSelect');
+  const shipInfoEl = document.getElementById('sfShippingInfo');
+
+  const shipOpts = getSortedShippingOptions(prof, sfCart);
+
+  if(shipSel){
+    const prevIdx = shipSel.value;
+    shipSel.innerHTML = shipOpts.map((s, idx) => `<option value="${idx}">${s.name} — ${s.cost === 0 ? 'GRATIS (Rp 0)' : rupiah(s.cost)} (${s.eta})</option>`).join('');
+    if(prevIdx !== '' && shipOpts[Number(prevIdx)]) shipSel.value = prevIdx;
+  }
+  const chosenShip = shipOpts[Number(shipSel?.value || 0)] || shipOpts[0] || { name: 'Antar Warung', zone: 'Lokal', cost: 0, eta: '15-45 menit' };
+
   if(sfCart.length === 0){
     itemsEl.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada barang dipilih.</p>';
+    if(subEl) subEl.textContent = 'Rp 0';
+    if(wEl) wEl.textContent = '0 gr';
     if(totEl) totEl.textContent = 'Rp 0';
+    if(shipInfoEl) shipInfoEl.textContent = '';
     if(hintEl) hintEl.textContent = '';
     return;
   }
-  let total = 0;
+  let subtotal = 0;
+  let totalWeightGr = 0;
   itemsEl.innerHTML = sfCart.map(c => {
-    total += (c.price * c.qty);
+    subtotal += (c.price * c.qty);
+    totalWeightGr += ((c.weightGr || 500) * c.qty);
     return `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px dashed #cbd5e1;font-size:12px;">
-      <div><b>${c.name}</b><br><small>${rupiah(c.price)} × ${c.qty}</small></div>
+      <div><b>${c.name}</b><br><small>${rupiah(c.price)} × ${c.qty} (${(c.weightGr||500)*c.qty} gr)</small></div>
       <div style="display:flex;align-items:center;gap:6px;">
         <button type="button" class="small" style="padding:2px 8px;background:#e2e8f0;color:#0f172a;" onclick="changeWarungCartQty('${c.id}', -1)">-</button>
         <b>${c.qty}</b>
@@ -9275,6 +9344,10 @@ function renderWarungCart(){
       </div>
     </div>`;
   }).join('');
+  const total = subtotal + (chosenShip.cost || 0);
+  if(subEl) subEl.textContent = rupiah(subtotal);
+  if(wEl) wEl.textContent = totalWeightGr >= 1000 ? `${(totalWeightGr/1000).toFixed(1)} kg (${totalWeightGr} gr)` : `${totalWeightGr} gr`;
+  if(shipInfoEl) shipInfoEl.innerHTML = `Area: <b>${chosenShip.zone}</b> • Estimasi tiba: <b>${chosenShip.eta}</b>`;
   if(totEl) totEl.textContent = rupiah(total);
 
   const prof = agenProfilesList.find(x => x.id === selectedStorefrontAgenId) || {};
@@ -9319,7 +9392,15 @@ async function submitWarungOrder(){
   const addr = (document.getElementById('sfDeliveryAddress')?.value || '').trim();
   if(!addr) return log('Masukkan alamat/patokan pengantaran.', 'sfOrderMsg');
 
-  const total = sfCart.reduce((s, c) => s + (c.price * c.qty), 0);
+  const shipOpts = getSortedShippingOptions(prof, sfCart);
+  const shipIdx = Number(document.getElementById('sfShippingSelect')?.value || 0);
+  const chosenShip = shipOpts[shipIdx] || shipOpts[0] || { name: 'Antar Warung', zone: 'Lokal', cost: 0, eta: '15-45 menit' };
+  const subtotal = sfCart.reduce((s, c) => s + (c.price * c.qty), 0);
+  const totalWeightGr = sfCart.reduce((s, c) => s + ((c.weightGr || 500) * c.qty), 0);
+  const shippingCost = chosenShip.cost || 0;
+  const total = subtotal + shippingCost;
+  const mapsLink = (document.getElementById('sfMapsLink')?.value || '').trim();
+  const buyerNote = (document.getElementById('sfBuyerNote')?.value || '').trim();
   const btn = document.getElementById('btnSubmitWarungOrder');
   if(btn){ btn.disabled = true; btn.textContent = '⏳ Mengirim Pesanan...'; }
   try{
@@ -9339,7 +9420,16 @@ async function submitWarungOrder(){
       buyerName: currentUser.name,
       buyerPhone: currentUser.phone,
       deliveryAddress: addr,
-      items: sfCart.map(c => ({ id: c.id, name: c.name, price: c.price, qty: c.qty })),
+      items: sfCart.map(c => ({ id: c.id, name: c.name, price: c.price, weightGr: c.weightGr || 500, qty: c.qty })),
+      subtotal,
+      totalWeightGr,
+      shippingName: chosenShip.name,
+      shippingZone: chosenShip.zone,
+      shippingCost,
+      shippingEta: chosenShip.eta,
+      mapsLink,
+      buyerNote,
+      trackingInfo: '',
       total,
       paymentMethod: payMethod,
       status: 'Pending',
@@ -9348,6 +9438,8 @@ async function submitWarungOrder(){
     });
     sfCart = [];
     document.getElementById('sfDeliveryAddress').value = '';
+    if(document.getElementById('sfMapsLink')) document.getElementById('sfMapsLink').value = '';
+    if(document.getElementById('sfBuyerNote')) document.getElementById('sfBuyerNote').value = '';
     renderWarungCart();
     log('✅ Pesanan berhasil dikirim ke warung! Menunggu konfirmasi Agen.', 'sfOrderMsg', 'ok');
   }catch(e){
@@ -9379,7 +9471,9 @@ function startUserWarungOrdersListener(){
             <span class="badge ${badgeCls}">${o.status}</span>
           </div>
           <div style="font-size:12px;color:#334155;margin-top:4px;">${itemText}</div>
-          <div style="font-size:12px;margin-top:3px;">Total: <b>${rupiah(o.total||0)}</b> • ${o.paymentMethod==='saldo' ? '💳 Saldo Utama' : '💵 COD'} • 🚚 Gratis Antar</div>
+          <div style="font-size:12px;margin-top:3px;">Total: <b>${rupiah(o.total||0)}</b> • ${o.paymentMethod==='saldo' ? '💳 Saldo Utama' : '💵 COD'}</div>
+          <div style="font-size:11px;color:#475569;margin-top:2px;">🚚 ${o.shippingName || 'Antar Warung'} (${o.shippingCost ? rupiah(o.shippingCost) : 'Gratis'}${o.shippingEta ? ' • ' + o.shippingEta : ''})</div>
+          ${o.trackingInfo ? `<div style="font-size:11px;color:#0369a1;margin-top:3px;font-weight:700;">📦 Resi / Lacak: ${formatTrackingDisplay(o.trackingInfo)}</div>` : ''}
           ${o.status==='Ditolak' && o.rejectReason ? `<div style="font-size:11px;color:#dc2626;margin-top:3px;">Alasan: ${o.rejectReason}${o.paymentMethod==='saldo'?' (Saldo dikembalikan 100%)':''}</div>` : ''}
           <small style="color:#64748b;">${fmtDate(o.createdAt)}</small>
         </div>`;
@@ -9515,6 +9609,9 @@ function fillAdminWarungForm(){
   setV('admAwGoodsSummary', p.goodsSummary || '');
   setV('admAwWaPhone', p.waPhone || u.phone || '');
   setV('admAwVideoLink', p.videoLink || '');
+  setV('admAwStoreType', p.storeType || 'fisik');
+  setV('admAwShippingZones', p.shippingZonesText || DEFAULT_WARUNG_SHIPPING_TEXT);
+  setV('admAwReturnPolicy', p.returnPolicy || 'Garansi komplain barang kurang/rusak maksimal 1x24 jam dengan bukti foto/video buka paket.');
   const fIn = document.getElementById('admAwFlyerFile'); if(fIn) fIn.value = '';
   const vIn = document.getElementById('admAwVideoFile'); if(vIn) vIn.value = '';
   const prog = document.getElementById('admAwVideoProgress'); if(prog) prog.textContent = p.hasVideoChunks ? '✅ Video galeri tersimpan.' : '';
@@ -9538,6 +9635,9 @@ async function simpanIklanWarungDariAdmin(){
   const goodsSummary = (document.getElementById('admAwGoodsSummary')?.value || '').trim();
   const waPhone = (document.getElementById('admAwWaPhone')?.value || '').trim() || agenUser.phone || '';
   const videoLink = (document.getElementById('admAwVideoLink')?.value || '').trim();
+  const storeType = document.getElementById('admAwStoreType')?.value || 'fisik';
+  const shippingZonesText = (document.getElementById('admAwShippingZones')?.value || '').trim() || DEFAULT_WARUNG_SHIPPING_TEXT;
+  const returnPolicy = (document.getElementById('admAwReturnPolicy')?.value || '').trim();
   const videoFile = document.getElementById('admAwVideoFile')?.files?.[0] || null;
   const allowCod = !!document.getElementById('admAwAllowCod')?.checked;
   const serveCash = !!document.getElementById('admAwServeCash')?.checked;
@@ -9552,6 +9652,7 @@ async function simpanIklanWarungDariAdmin(){
     agenName: agenUser.name || existing.agenName || 'Agen',
     phone: agenUser.phone || existing.phone || '',
     warungName, desa, kecamatan, kota, freeArea, goodsSummary, waPhone,
+    storeType, shippingZonesText, returnPolicy,
     flyerImage, videoLink,
     hasVideoChunks: existing.hasVideoChunks || false,
     allowCod, serveCash, serveApp, adPublished,
@@ -9660,11 +9761,15 @@ async function tambahBarangWarungAgen(){
   if(!currentUser || currentUser.role !== 'stockist') return;
   const name = (document.getElementById('awProdName')?.value || '').trim();
   const price = parseInt(document.getElementById('awProdPrice')?.value || '0', 10);
+  const weightGr = Math.max(50, parseInt(document.getElementById('awProdWeight')?.value || '500', 10) || 500);
+  const stockType = document.getElementById('awProdStockType')?.value || 'ready';
   if(!name || !price || price <= 0) return log('Isi nama barang dan harga jual yang valid.', 'awProdMsg');
   await db.collection('agenProducts').add({
     agenId: currentUser.id,
     name,
     price,
+    weightGr,
+    stockType,
     photo: awProdPhotoData || '',
     active: true,
     createdAt: Date.now()
@@ -9693,7 +9798,7 @@ function renderAgenProductsAdminList(){
           ${(!isFolded && p.photo) ? `<img src="${p.photo}" style="width:46px;height:46px;object-fit:cover;border-radius:8px;">` : '<span style="font-size:20px;">🛍️</span>'}
           <div>
             <b>${p.name}</b> <span class="badge ${p.active!==false?'approved':'blocked'}">${p.active!==false?'Tersedia':'Habis'}</span>
-            <div style="font-size:12px;color:#059669;font-weight:700;">${rupiah(p.price||0)}</div>
+            <div style="font-size:12px;color:#059669;font-weight:700;">${rupiah(p.price||0)} <span style="color:#64748b;font-weight:400;">• ${p.weightGr||500} gr • ${p.stockType==='po'?'PO':'Ready'}</span></div>
           </div>
         </div>
         <button type="button" class="small" style="background:#334155;color:#fff;padding:4px 8px;font-size:11px;" onclick="toggleAgenProductCard('${p.id}')">${isFolded ? '▶️ Buka' : '🔽 Lipat'}</button>
@@ -9766,11 +9871,15 @@ function renderAgenIncomingOrders(){
       </div>
       <div style="font-size:12px;color:#334155;margin-top:4px;">${itemsText}</div>
       <div style="font-size:12px;margin-top:3px;">Total: <b>${rupiah(o.total||0)}</b> • ${o.paymentMethod==='saldo'?'💳 Saldo Utama (100% ke Anda)':'💵 COD (Bayar Tunai)'}</div>
-      <div style="font-size:12px;color:#0f172a;margin-top:3px;">📍 Antar ke: <b>${o.deliveryAddress || '-'}</b></div>
+      <div style="font-size:11px;color:#475569;margin-top:3px;">🚚 Kurir: <b>${o.shippingName || 'Antar Warung'}</b> (${o.shippingCost ? rupiah(o.shippingCost) : 'Gratis'}${o.totalWeightGr ? ' • ' + o.totalWeightGr + ' gr' : ''})</div>
+      <div style="font-size:12px;color:#0f172a;margin-top:3px;">📍 Antar ke: <b>${o.deliveryAddress || '-'}</b> ${o.mapsLink ? `<a href="${normalizeUrl(o.mapsLink)}" target="_blank" style="font-size:11px;color:#0284c7;font-weight:700;">[Buka Maps]</a>` : ''}</div>
+      ${o.buyerNote ? `<div style="font-size:11px;color:#64748b;margin-top:2px;">📝 Catatan: ${o.buyerNote}</div>` : ''}
+      ${o.trackingInfo ? `<div style="font-size:11px;color:#0369a1;margin-top:3px;font-weight:700;">📦 Resi / Lacak: ${formatTrackingDisplay(o.trackingInfo)}</div>` : ''}
       ${o.rejectReason ? `<div style="font-size:11px;color:#dc2626;margin-top:3px;">Alasan ditolak: ${o.rejectReason}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         ${waBuyer ? `<a href="https://wa.me/${waBuyer}?text=${waText}" target="_blank" class="small" style="background:#25d366;color:#fff;padding:6px 10px;border-radius:8px;text-decoration:none;font-size:11px;font-weight:700;">💬 Konfirmasi WA</a>` : ''}
         ${o.status==='Pending' ? `<button type="button" class="small success" onclick="terimaPesananWarung('${o.id}')">✅ Terima &amp; Antar</button>` : ''}
+        ${(o.status==='Pending' || o.status==='Diproses') ? `<button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="inputResiWarungOrder('${o.id}')">🚚 Input Resi / Lacak</button>` : ''}
         ${o.status==='Diproses' ? `<button type="button" class="small success" onclick="selesaiPesananWarung('${o.id}')">🏁 Selesai (Lunas)</button>` : ''}
         ${(o.status==='Pending' || o.status==='Diproses') ? `<button type="button" class="small danger" onclick="tolakPesananWarung('${o.id}')">❌ Tolak</button>` : ''}
       </div>
@@ -9928,6 +10037,82 @@ window.tolakPesananWarung = tolakPesananWarung;
 window.switchUserChatRoom = switchUserChatRoom;
 window.previewChainChatPhoto = previewChainChatPhoto;
 window.updateDailyNotifBanner = updateDailyNotifBanner;
+
+
+const DEFAULT_WARUNG_SHIPPING_TEXT = [
+  '🚚 Gratis Antar Desa|Dalam Desa Warung|0|flat|15-45 menit',
+  '⚡ Instan Lokal / Ojol|Area 1-5 km|8000|flat|30-90 menit',
+  '🛵 Kurir Kecamatan|Antar Kecamatan|10000|per_kg|Same Day / 1 hari',
+  '📦 Ekspedisi Reguler (J&T/JNE)|Luar Kota / Provinsi|18000|per_kg|2-4 hari'
+].join('\n');
+
+let warungTypeFilter = 'all';
+
+function setWarungTypeFilter(type){
+  warungTypeFilter = type;
+  const map = { all: 'wfBtnAll', fisik: 'wfBtnFisik', online: 'wfBtnOnline' };
+  Object.entries(map).forEach(([k, id]) => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    const active = k === type;
+    el.style.background = active ? '#0ea5e9' : '#e2e8f0';
+    el.style.color = active ? '#fff' : '#0f172a';
+  });
+  renderWarungDirectory();
+}
+
+function parseWarungShippingZones(rawText){
+  const lines = String(rawText || DEFAULT_WARUNG_SHIPPING_TEXT).split('\n').map(l => l.trim()).filter(Boolean);
+  const parsed = lines.map(line => {
+    const parts = line.split('|').map(s => s.trim());
+    return {
+      name: parts[0] || 'Kurir Lokal',
+      zone: parts[1] || 'Wilayah Sekitar',
+      rate: Math.max(0, parseInt(parts[2] || '0', 10) || 0),
+      mode: (parts[3] || 'flat').toLowerCase() === 'per_kg' ? 'per_kg' : 'flat',
+      eta: parts[4] || '15-60 menit'
+    };
+  });
+  return parsed.length ? parsed : [{ name: '🚚 Gratis Antar Desa', zone: 'Dalam Desa', rate: 0, mode: 'flat', eta: '15-45 menit' }];
+}
+
+function hasInstanShippingForProfile(p){
+  const opts = parseWarungShippingZones(p.shippingZonesText);
+  return opts.some(o => /instan|ojol|gosend|grab|maxim/i.test(o.name));
+}
+
+function getSortedShippingOptions(prof, cartItems){
+  const rawOpts = parseWarungShippingZones(prof && prof.shippingZonesText);
+  const totalGr = (cartItems || []).reduce((s, c) => s + ((c.weightGr || 500) * (c.qty || 1)), 0);
+  const kgBillable = Math.max(1, Math.ceil(totalGr / 1000));
+  return rawOpts.map(o => ({
+    name: o.name,
+    zone: o.zone,
+    eta: o.eta,
+    cost: o.mode === 'per_kg' ? (o.rate * kgBillable) : o.rate
+  })).sort((a, b) => a.cost - b.cost);
+}
+
+function formatTrackingDisplay(val){
+  const s = String(val || '').trim();
+  if(/^https?:\/\//i.test(s)){
+    return `<a href="${s}" target="_blank" rel="noopener" style="color:#0284c7;text-decoration:underline;">Buka Link Lacak ↗️</a>`;
+  }
+  return s;
+}
+
+async function inputResiWarungOrder(orderId){
+  const info = prompt('Masukkan Nomor Resi Ekspedisi atau Link Live Tracking Ojol (GoSend/Grab/Maxim):');
+  if(info === null) return;
+  const clean = info.trim();
+  if(!clean) return;
+  await db.collection('agenOrders').doc(orderId).update({
+    trackingInfo: clean,
+    status: 'Diproses',
+    trackingUpdatedAt: Date.now()
+  });
+  alert('✅ Nomor resi / link lacak berhasil disimpan dan langsung terlihat oleh pembeli!');
+}
 
 const foldedStorefrontProdIds = new Set();
 const foldedAgenProdIds = new Set();
