@@ -1594,6 +1594,7 @@
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwServeCash" checked style="width:auto;margin:0;"> 💵 Melayani Isi / Tarik Tunai</label>
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwServeApp" checked style="width:auto;margin:0;"> 📱 Terima Jasa Aplikasi 5 Menit</label>
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwAdPublished" checked style="width:auto;margin:0;"> 📢 Tayangkan Iklan di Direktori</label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;color:#1e3a8a;"><input type="checkbox" id="admAwBypassTx" style="width:auto;margin:0;"> 🛡️ Aktifkan Paksa oleh Admin (Tetap tayang walau Agen belum transaksi kewajiban)</label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button type="button" id="btnSaveAdmWarung" class="success" onclick="simpanIklanWarungDariAdmin()">💾 Simpan &amp; Tayangkan Iklan Warung</button>
@@ -9228,8 +9229,16 @@ let chainChatList = [];
 let chainChatUnsub = null;
 let chainChatPhotoData = '';
 
-const WARUNG_TX_ACTIVE_DAYS = 30;
-const WARUNG_TX_ACTIVE_MS = WARUNG_TX_ACTIVE_DAYS * 24 * 60 * 60 * 1000;
+function getCurrentMonthKey(ts = Date.now()){
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function getDaysUntilEndOfMonth(){
+  const now = new Date();
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return Math.max(0, lastDay - now.getDate());
+}
 
 function getWarungLastTxTime(p){
   if(!p) return 0;
@@ -9242,20 +9251,10 @@ function getWarungLastTxTime(p){
 
 function isWarungAdActiveByTransaction(p){
   if(!p) return false;
+  if(p.adminBypassTx === true) return true;
   const lastTx = getWarungLastTxTime(p);
-  if(lastTx > 0 && (Date.now() - lastTx) <= WARUNG_TX_ACTIVE_MS) return true;
-  // Backward compatibility if agenTotalItemsBought exists without timestamp
-  if(lastTx === 0 && ((p.agenTotalItemsBought || 0) >= 1 || (currentUser && currentUser.id === p.id && (currentUser.totalItemsBought || 0) >= 1))){
-    return true;
-  }
+  if(lastTx > 0 && getCurrentMonthKey(lastTx) === getCurrentMonthKey(Date.now())) return true;
   return false;
-}
-
-function getWarungRemainingActiveDays(p){
-  const lastTx = getWarungLastTxTime(p);
-  if(!lastTx) return 0;
-  const rem = WARUNG_TX_ACTIVE_MS - (Date.now() - lastTx);
-  return rem > 0 ? Math.ceil(rem / (24 * 60 * 60 * 1000)) : 0;
 }
 
 let pendingDeepLinkWarungId = '';
@@ -9291,7 +9290,7 @@ async function checkWarungDeepLinkOnLoad(){
         <div style="font-size:28px;margin-bottom:6px;">⏸️</div>
         <b style="font-size:15px;">Iklan Warung Sedang Dihentikan Sementara</b>
         <p style="font-size:12px;margin:8px 0 0;color:#7f1d1d;">
-          Iklan atau link warung ini otomatis terhenti karena Agen belum memenuhi syarat transaksi minimal 1 item di Toko Modern dalam ${WARUNG_TX_ACTIVE_DAYS} hari terakhir.
+          Iklan atau link warung ini otomatis terhenti karena Agen belum memenuhi kewajiban transaksi minimal 1 item di Toko Modern bulan ini (batas akhir: akhir bulan).
         </p>
       </div>
       <button type="button" class="success" style="width:100%;margin-top:12px;" onclick="closeWarungDeepLinkOverlay(true)">🏠 Buka Beranda Toko Modern</button>`;
@@ -9843,17 +9842,22 @@ function fillAgenWarungProfileForm(){
   }
   const box = document.getElementById('awAdminAdPreview');
   if(!box) return;
-  const activeByTx = isWarungAdActiveByTransaction(p.id ? p : { id: currentUser.id, agenLastShoppedAt: currentUser.lastShoppedAt || 0, agenTotalItemsBought: currentUser.totalItemsBought || 0 });
-  const remDays = getWarungRemainingActiveDays(p.id ? p : { id: currentUser.id, agenLastShoppedAt: currentUser.lastShoppedAt || 0 });
-  const txBannerHtml = activeByTx
-    ? `<div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;color:#065f46;">
-        ✅ <b>Syarat Iklan Aktif Terpenuhi</b>${remDays ? ` (Sisa masa aktif: <b>${remDays} hari</b>)` : ''}: Iklan warung Anda di Toko Modern &amp; link share (<code>?warung=...</code>) aktif berjalan. <i>(Wajib minimal 1 transaksi item di Toko Modern setiap ${WARUNG_TX_ACTIVE_DAYS} hari agar iklan &amp; link share tidak terhenti otomatis.)</i>
+  const profObj = p.id ? p : { id: currentUser.id, agenLastShoppedAt: currentUser.lastShoppedAt || 0, agenTotalItemsBought: currentUser.totalItemsBought || 0 };
+  const activeByTx = isWarungAdActiveByTransaction(profObj);
+  const daysLeftEom = getDaysUntilEndOfMonth();
+  const txBannerHtml = p.adminBypassTx
+    ? `<div style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;color:#1e3a8a;">
+        🛡️ <b>Diaktifkan oleh Admin:</b> Iklan warung Anda di Toko Modern &amp; link share aktif berjalan atas persetujuan Admin walau belum melakukan transaksi kewajiban bulan ini.
       </div>`
-    : `<div style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:#991b1b;">
-        <b>⚠️ INFO PENTING AGEN WARUNG — IKLAN &amp; LINK SHARE TERHENTI OTOMATIS:</b><br>
-        Agar iklan warung Anda jalan terus, <b>wajib transaksi minimal 1 item apa saja di Toko Modern setiap ${WARUNG_TX_ACTIVE_DAYS} hari</b>. Jika tidak transaksi, iklan yang muncul di Toko Modern maupun link yang sudah di-share ke medsos <b>otomatis terhenti</b>!
-        <div style="margin-top:7px;"><button type="button" class="small success" onclick="goToTokoModernProducts()">🛒 Transaksi 1 Item di Toko Modern Sekarang</button></div>
-      </div>`;
+    : activeByTx
+      ? `<div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;color:#065f46;">
+          ✅ <b>Syarat Iklan Aktif Terpenuhi (Bulan Ini):</b> Iklan warung Anda di Toko Modern &amp; link share aktif hingga <b>akhir bulan</b> (${daysLeftEom === 0 ? 'hari terakhir bulan ini' : 'sisa ' + daysLeftEom + ' hari menuju akhir bulan'}). <i>(Kewajiban transaksi minimal 1 item berlaku setiap bulan dengan batas akhir di akhir bulan.)</i>
+        </div>`
+      : `<div style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:#991b1b;">
+          <b>⚠️ INFO PENTING AGEN WARUNG — IKLAN &amp; LINK SHARE TERHENTI OTOMATIS:</b><br>
+          Agar iklan warung Anda jalan terus, <b>wajib transaksi minimal 1 item apa saja di Toko Modern</b> (batas akhir transaksi sama seperti yang lain: <b>akhir bulan</b>, ${daysLeftEom === 0 ? 'hari ini terakhir bulan ini' : 'sisa ' + daysLeftEom + ' hari'}). Jika belum transaksi, iklan di Toko Modern maupun link yang sudah di-share <b>otomatis terhenti</b>!
+          <div style="margin-top:7px;"><button type="button" class="small success" onclick="goToTokoModernProducts()">🛒 Transaksi 1 Item di Toko Modern Sekarang</button></div>
+        </div>`;
   if(!p.warungName && !p.desa && !p.kecamatan){
     box.innerHTML = txBannerHtml + '<div style="font-size:12px;color:#b45309;">⏳ <b>Iklan warung Anda belum dibuatkan Admin.</b><br>Klik tombol <b>📲 Minta Admin Buat / Edit Iklan</b> di bawah agar Admin segera membuatkan iklan warung Anda (terima bersih).</div>';
     return;
@@ -10042,6 +10046,7 @@ function fillAdminWarungForm(explicitAgenId, forceEditBanner){
   const sc = document.getElementById('admAwServeCash'); if(sc) sc.checked = p.serveCash !== false;
   const sa = document.getElementById('admAwServeApp'); if(sa) sa.checked = p.serveApp !== false;
   const pub = document.getElementById('admAwAdPublished'); if(pub) pub.checked = p.adPublished !== false;
+  const btx = document.getElementById('admAwBypassTx'); if(btx) btx.checked = p.adminBypassTx === true;
 }
 
 function cancelAdminWarungEdit(){
@@ -10079,6 +10084,7 @@ async function simpanIklanWarungDariAdmin(){
   const serveCash = !!document.getElementById('admAwServeCash')?.checked;
   const serveApp = !!document.getElementById('admAwServeApp')?.checked;
   const adPublished = !!document.getElementById('admAwAdPublished')?.checked;
+  const adminBypassTx = !!document.getElementById('admAwBypassTx')?.checked;
 
   if(!warungName || !desa || !kecamatan) return log('Nama Warung, Desa, dan Kecamatan wajib diisi.', 'admAwMsg');
   const btn = document.getElementById('btnSaveAdmWarung');
@@ -10094,7 +10100,7 @@ async function simpanIklanWarungDariAdmin(){
     storeType, shippingZonesText, returnPolicy,
     flyerImage, videoLink,
     hasVideoChunks: existing.hasVideoChunks || false,
-    allowCod, allowDelivery, serveCash, serveApp, adPublished,
+    allowCod, allowDelivery, serveCash, serveApp, adPublished, adminBypassTx,
     adCreatedByAdmin: true,
     agenTotalItemsBought: Math.max(existing.agenTotalItemsBought || 0, agenUser.totalItemsBought || 0),
     agenLastShoppedAt: Math.max(existing.agenLastShoppedAt || 0, agenUser.lastShoppedAt || 0),
@@ -10136,7 +10142,9 @@ function renderAdminWarungList(){
         </div>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
           <span class="badge ${isPub?'approved':'blocked'}">${isPub?'📢 Tayang':'⏸️ Sembunyi'}</span>
-          <span class="badge ${isWarungAdActiveByTransaction(p)?'approved':'blocked'}">${isWarungAdActiveByTransaction(p)?'✅ Sudah Transaksi':'⏸️ Terhenti (Belum Transaksi 1 Item)'}</span>
+          ${p.adminBypassTx
+            ? '<span class="badge" style="background:#dbeafe;color:#1e3a8a;">🛡️ Diaktifkan Admin</span>'
+            : `<span class="badge ${isWarungAdActiveByTransaction(p)?'approved':'blocked'}">${isWarungAdActiveByTransaction(p)?'✅ Transaksi Bulan Ini':'⏸️ Terhenti (Belum Transaksi Bulan Ini)'}</span>`}
         </div>
       </div>
       ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:4px;">🛒 ${p.goodsSummary}</div>` : ''}
@@ -10144,6 +10152,7 @@ function renderAdminWarungList(){
         <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="editAdminWarungItem('${p.id}')">✏️ Edit Iklan</button>
         <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="openWarungShareModal('${p.id}')">📤 Share WA / FB / TikTok</button>
         <button type="button" class="small warn" onclick="toggleAdminWarungPublish('${p.id}', ${isPub?'false':'true'})">${isPub?'Sembunyikan':'Tayangkan'}</button>
+        <button type="button" class="small" style="background:${p.adminBypassTx?'#64748b':'#1d4ed8'};color:#fff;" onclick="toggleAdminWarungBypassTx('${p.id}', ${p.adminBypassTx?'false':'true'})">${p.adminBypassTx?'🔄 Cabut Aktif Admin':'🛡️ Aktifkan Tanpa Transaksi'}</button>
       </div>
     </div>`;
   }).join('');
@@ -10165,6 +10174,11 @@ async function editAdminWarungItem(agenId){
 
 async function toggleAdminWarungPublish(agenId, nextPub){
   await db.collection('agenWarungProfiles').doc(agenId).set({ adPublished: nextPub, updatedAt: Date.now() }, { merge: true });
+  renderAdminWarungList();
+}
+
+async function toggleAdminWarungBypassTx(agenId, nextBypass){
+  await db.collection('agenWarungProfiles').doc(agenId).set({ adminBypassTx: nextBypass, updatedAt: Date.now() }, { merge: true });
   renderAdminWarungList();
 }
 
