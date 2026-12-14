@@ -547,7 +547,7 @@
       <label>Masuk Sebagai</label>
       <div class="flex" style="gap:6px;">
         <button type="button" id="roleBtnUser" class="role-btn active" style="flex:1;font-size:12px;padding:9px 4px;" onclick="pilihRole('user')">👤 User</button>
-        <button type="button" id="roleBtnStockist" class="role-btn" style="flex:1;font-size:12px;padding:9px 4px;" onclick="pilihRole('stockist')">🏪 Agen Toko Modern</button>
+        <button type="button" id="roleBtnStockist" class="role-btn" style="flex:1;font-size:12px;padding:9px 4px;" onclick="pilihRole('stockist')">🏪 Agen Warung Modern Afiliatte</button>
       </div>
 
       <label>Nama Lengkap (untuk pendaftaran baru)</label>
@@ -576,7 +576,7 @@
       <div id="loginMsg"></div>
 
       <div id="stockistNote" class="hidden" style="margin-top:12px;padding:10px;background:#fef3c7;border-radius:8px;font-size:12px;color:#b45309;">
-        ℹ️ <b>Khusus Agen Toko Modern Afiliatte:</b> Agen berada langsung di bawah Affiliate System (Admin). Kode akses hanya diberikan oleh admin. Klik <b>Hubungi Admin (WA)</b> untuk menghubungi admin via WhatsApp.
+        ℹ️ <b>Khusus AGEN WARUNG MODERN AFILIATTE:</b> Agen berada langsung di bawah Affiliate System (Admin). Kode akses hanya diberikan oleh admin. Klik <b>Hubungi Admin (WA)</b> untuk menghubungi admin via WhatsApp.
       </div>
 
     </div>
@@ -736,39 +736,18 @@
           <h2 style="margin:0;border:none;padding:0;">🏬 Profil Warung &amp; Status Agen</h2>
           <button type="button" id="btnToggleWarungOpen" class="small success" onclick="toggleAgenWarungStatus()">🟢 Warung Buka</button>
         </div>
-        <p style="font-size:12px;color:#64748b;margin-bottom:10px;">
-          Dagangan warung Anda <b>100% tanpa potongan komisi afiliasi</b> (fasilitas gratis dari Toko Modern). Demi keamanan, <b>hanya Desa, Kecamatan, dan Kota</b> yang tampil di direktori—jangan tulis nomor rumah/RT/RW pribadi.
-        </p>
+        <div class="msg ok" style="font-size:12px;margin-bottom:10px;">
+          ✨ <b>Warung Terima Bersih:</b> Iklan warung Anda dibuatkan dan ditayangkan langsung oleh <b>Admin</b>. Anda cukup mengatur status Buka/Tutup, barang dagangan, dan membagikan iklannya ke WhatsApp. Dagangan warung <b>0% tanpa potongan komisi</b>.
+        </div>
         <div class="msg info" style="font-size:12px;margin-bottom:10px;">
           📌 <b>Aturan Layanan Tunai Agen:</b> Setiap warga yang melakukan transfer atau pencairan tunai di Agen wajib didaftarkan terlebih dahulu di aplikasi Toko Modern di bawah chain Anda.
         </div>
-        <label>Nama Warung / Usaha</label>
-        <input id="awWarungName" placeholder="Contoh: Warung Berkah Ibu Siti">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <div>
-            <label>Desa / Kelurahan</label>
-            <input id="awDesa" placeholder="Contoh: Desa Sukamaju">
-          </div>
-          <div>
-            <label>Kecamatan</label>
-            <input id="awKecamatan" placeholder="Contoh: Kec. Sunggal">
-          </div>
-        </div>
-        <label>Kabupaten / Kota</label>
-        <input id="awKota" placeholder="Contoh: Kab. Deli Serdang">
-        <label>Area Gratis Antar</label>
-        <input id="awFreeArea" placeholder="Contoh: Khusus Desa Sukamaju (Maks. 2 km)">
-        <label>Ringkasan Dagangan Utama (untuk iklan direktori)</label>
-        <input id="awGoodsSummary" placeholder="Contoh: Sembako, Beras, Telur, Kopi, Gas LPG, Jajanan">
-        <label>No WhatsApp Konfirmasi Pesanan</label>
-        <input id="awWaPhone" type="tel" placeholder="Contoh: 081234567890">
-        <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">
-          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="awServeCash" checked style="width:auto;margin:0;"> 💵 Melayani Isi / Tarik Tunai</label>
-          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="awServeApp" checked style="width:auto;margin:0;"> 📱 Terima Jasa Aplikasi 5 Menit</label>
+        <div id="awAdminAdPreview" style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:10px;">
+          <p style="color:#64748b;font-size:12px;margin:0;">Memuat iklan warung dari Admin...</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button type="button" class="success" onclick="simpanProfilWarungAgen()">💾 Simpan Profil Warung</button>
           <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;padding:10px 14px;border-radius:10px;" onclick="shareWarungAdViaWhatsApp(currentUser ? currentUser.id : '')">💬 Bagikan Iklan Warung via WA</button>
+          <button type="button" class="small" style="background:#0284c7;color:#fff;font-weight:700;padding:10px 14px;border-radius:10px;" onclick="mintaAdminBuatIklanWarung()">📲 Minta Admin Buat / Edit Iklan</button>
         </div>
         <div id="awProfileMsg" style="margin-top:8px;"></div>
       </div>
@@ -1178,6 +1157,7 @@
       <button class="active" data-tab="tabAdminProduk" onclick="switchTab('tabAdminProduk')">📦 Produk (Admin)</button>
       <button data-tab="tabAdminPpob" onclick="switchTab('tabAdminPpob')">📱 Pulsa, Data & PLN</button>
       <button data-tab="tabAdminFlyer" onclick="switchTab('tabAdminFlyer')">🖼️ Flyer Presentasi</button>
+      <button data-tab="tabAdminWarung" onclick="switchTab('tabAdminWarung')">🏪 Iklan Warung Agen</button>
       <button data-tab="tabAdminMotivasi" onclick="switchTab('tabAdminMotivasi')">🎬 Video Motivasi</button>
       <button data-tab="tabAdminPengumuman" onclick="switchTab('tabAdminPengumuman')">📢 Pengumuman</button>
       <button data-tab="tabAdminQna" onclick="switchTab('tabAdminQna')">❓ Tanya Jawab</button>
@@ -1465,16 +1445,59 @@
       </div>
     </div>
 
+    <div id="tabAdminWarung" class="hidden">
+      <div class="card">
+        <h2>🏪 Buat &amp; Kelola Iklan Warung Agen (Admin)</h2>
+        <p style="font-size:12px;color:#64748b;">Admin membuatkan iklan warung untuk <b>AGEN WARUNG MODERN AFILIATTE</b> agar pihak warung terima bersih. Demi privasi, tampilkan hanya Desa/Kelurahan, Kecamatan, dan Kota.</p>
+        <label>Pilih Agen Warung</label>
+        <select id="admAwAgenId" onchange="fillAdminWarungForm()"></select>
+        <label>Nama Warung / Usaha</label>
+        <input id="admAwWarungName" placeholder="Contoh: Warung Berkah Ibu Siti">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div>
+            <label>Desa / Kelurahan</label>
+            <input id="admAwDesa" placeholder="Contoh: Desa Sukamaju">
+          </div>
+          <div>
+            <label>Kecamatan</label>
+            <input id="admAwKecamatan" placeholder="Contoh: Kec. Sunggal">
+          </div>
+        </div>
+        <label>Kabupaten / Kota</label>
+        <input id="admAwKota" placeholder="Contoh: Kab. Deli Serdang">
+        <label>Area Gratis Antar</label>
+        <input id="admAwFreeArea" placeholder="Contoh: Khusus Desa Sukamaju (Maks. 2 km)">
+        <label>Teks Iklan / Ringkasan Dagangan Utama</label>
+        <textarea id="admAwGoodsSummary" rows="3" placeholder="Contoh: Sembako lengkap, Beras, Telur, Gas LPG, Kopi &amp; Jajanan — Pesan online langsung antar gratis!"></textarea>
+        <label>No WhatsApp Konfirmasi Pesanan</label>
+        <input id="admAwWaPhone" type="tel" placeholder="Contoh: 081234567890">
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwServeCash" checked style="width:auto;margin:0;"> 💵 Melayani Isi / Tarik Tunai</label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwServeApp" checked style="width:auto;margin:0;"> 📱 Terima Jasa Aplikasi 5 Menit</label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwAdPublished" checked style="width:auto;margin:0;"> 📢 Tayangkan Iklan di Direktori</label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="success" onclick="simpanIklanWarungDariAdmin()">💾 Simpan &amp; Tayangkan Iklan Warung</button>
+          <button type="button" class="small" style="background:#25d366;color:#fff;font-weight:700;padding:10px 14px;border-radius:10px;" onclick="shareWarungAdViaWhatsApp(document.getElementById('admAwAgenId')?.value || '')">💬 Bagikan Iklan via WA</button>
+        </div>
+        <div id="admAwMsg" style="margin-top:8px;"></div>
+      </div>
+      <div class="card">
+        <h2>📋 Daftar Iklan Warung Agen</h2>
+        <div id="admWarungList"><p style="color:#94a3b8;font-size:12px;">Memuat daftar iklan warung...</p></div>
+      </div>
+    </div>
+
     <div id="tabAdminUser" class="hidden">
       <div class="card">
         <h2>Tambah Agen Toko Modern / User</h2>
-        <p style="font-size:12px;color:#64748b;"><b>Stockist</b> ditempatkan langsung di bawah <b>Affiliate System (Admin)</b>. <b>User</b> ditempatkan di bawah <b>Stockist</b> (atau User di bawah Stockist).</p>
+        <p style="font-size:12px;color:#64748b;"><b>AGEN WARUNG MODERN AFILIATTE</b> ditempatkan langsung di bawah <b>Affiliate System (Admin)</b>. <b>User</b> ditempatkan di bawah <b>AGEN WARUNG MODERN AFILIATTE</b> (atau User di bawahnya).</p>
         <label>Nama</label><input id="aRegName">
         <label>No HP</label><div class="flex" style="gap:6px;"><input id="aRegPhone" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('aRegPhone')">📒 Kontak</button></div>
         <label>Alamat</label><input id="aRegAddress">
         <label>Peran</label>
         <select id="aRegRole" onchange="populateAdminParentSelect()">
-          <option value="stockist">Agen Toko Modern Afiliatte (langsung di bawah Admin)</option>
+          <option value="stockist">AGEN WARUNG MODERN AFILIATTE (langsung di bawah Admin)</option>
           <option value="user">User (di bawah Agen)</option>
         </select>
         <label>Ditempatkan di bawah</label>
@@ -1959,7 +1982,7 @@ let isTransferBusy = false;
 let isTarikBusy = false;
 
 function roleDisplayLabel(role){
-  if(role === 'stockist') return 'AGEN TOKO MODERN';
+  if(role === 'stockist') return 'AGEN WARUNG MODERN AFILIATTE';
   if(role === 'admin') return 'ADMIN';
   return 'USER';
 }
@@ -2049,7 +2072,7 @@ function switchTab(id){
 
   const tabsMap = {
     pageUser: ['tabBelanja','tabWarungDesa','tabAgenWarung','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabQrisSesama','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis','tabGrupChat'],
-    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminGrupChat','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
+    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminWarung','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminGrupChat','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
@@ -2059,6 +2082,7 @@ function switchTab(id){
   if(id==='tabQrisSesama'){ loadQrisSesamaTab(); } else { stopQrisSesamaCamera(); }
   if(id==='tabWarungDesa'){ loadWarungDesaTab(); }
   if(id==='tabAgenWarung'){ loadAgenWarungTab(); }
+  if(id==='tabAdminWarung'){ loadAdminWarungTab(); }
   if(id==='tabAdminPpob'){ loadAdminPpobList(); renderAdminPpobProductsList(); }
   if(id==='tabAdminMotivasi'){ renderAdminMotivasiList(); }
   if(id==='tabAdminPengumuman'){ renderAdminAnnList(); }
@@ -5178,7 +5202,7 @@ function renderAdminTable(){
     html += `<tr>
       <td>${u.name}</td>
       <td>${u.phone}</td>
-      <td><span class="badge ${u.role}">${u.role}</span></td>
+      <td><span class="badge ${u.role}">${roleDisplayLabel(u.role)}</span></td>
       <td><span class="badge ${act.badgeClass}">${act.label}</span></td>
       <td><b>${act.detail}</b><br><small style="color:#64748b;">${act.lastText}</small></td>
       <td>${rupiah(u.saldoUtama)}</td>
@@ -5201,7 +5225,7 @@ function renderAdminTable(){
 function renderSaldoSelect(){
   const sel = document.getElementById('saldoUser');
   if(!sel) return;
-  sel.innerHTML = userList.map(u=>`<option value="${u.id}">${u.name} (${u.role}) - ${rupiah(u.saldoUtama)}</option>`).join('');
+  sel.innerHTML = userList.map(u=>`<option value="${u.id}">${u.name} (${roleDisplayLabel(u.role)}) - ${rupiah(u.saldoUtama)}</option>`).join('');
 }
 
 function populateAdminParentSelect(){
@@ -9098,7 +9122,7 @@ function renderWarungDirectory(){
   const box = document.getElementById('warungDirectoryList');
   if(!box) return;
   const q = (document.getElementById('warungSearchInput')?.value || '').trim().toLowerCase();
-  const activeProfiles = agenProfilesList.filter(p => p.warungName || p.desa || p.kecamatan || p.kota);
+  const activeProfiles = agenProfilesList.filter(p => p.adPublished !== false && (p.warungName || p.desa || p.kecamatan || p.kota));
   const filtered = activeProfiles.filter(p => {
     if(!q) return true;
     const hay = `${p.warungName||''} ${p.desa||''} ${p.kecamatan||''} ${p.kota||''} ${p.goodsSummary||''} ${p.freeArea||''}`.toLowerCase();
@@ -9327,22 +9351,151 @@ async function loadAgenWarungTab(){
 function fillAgenWarungProfileForm(){
   if(!currentUser || currentUser.role !== 'stockist') return;
   const p = agenProfilesList.find(x => x.id === currentUser.id) || {};
-  const setV = (id, v) => { const el = document.getElementById(id); if(el && document.activeElement !== el) el.value = v || ''; };
-  setV('awWarungName', p.warungName || '');
-  setV('awDesa', p.desa || '');
-  setV('awKecamatan', p.kecamatan || '');
-  setV('awKota', p.kota || '');
-  setV('awFreeArea', p.freeArea || '');
-  setV('awGoodsSummary', p.goodsSummary || '');
-  setV('awWaPhone', p.waPhone || currentUser.phone || '');
-  const sc = document.getElementById('awServeCash'); if(sc) sc.checked = p.serveCash !== false;
-  const sa = document.getElementById('awServeApp'); if(sa) sa.checked = p.serveApp !== false;
   const btn = document.getElementById('btnToggleWarungOpen');
   if(btn){
     const isOpen = p.isOpen !== false;
     btn.textContent = isOpen ? '🟢 Warung Buka' : '🔴 Tutup Sementara';
     btn.className = isOpen ? 'small success' : 'small danger';
   }
+  const box = document.getElementById('awAdminAdPreview');
+  if(!box) return;
+  if(!p.warungName && !p.desa && !p.kecamatan){
+    box.innerHTML = '<div style="font-size:12px;color:#b45309;">⏳ <b>Iklan warung Anda belum dibuatkan Admin.</b><br>Klik tombol <b>📲 Minta Admin Buat / Edit Iklan</b> di bawah agar Admin segera membuatkan iklan warung Anda (terima bersih).</div>';
+    return;
+  }
+  const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ') || '-';
+  const tayangBadge = p.adPublished !== false ? '<span class="badge approved">📢 Tayang di Direktori</span>' : '<span class="badge blocked">⏸️ Disembunyikan Admin</span>';
+  box.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+      <b style="font-size:14px;color:#0f172a;">🏪 ${p.warungName || '-'}</b>
+      ${tayangBadge}
+    </div>
+    <div style="font-size:12px;color:#334155;">📍 <b>Wilayah:</b> ${wilayah}</div>
+    ${p.freeArea ? `<div style="font-size:12px;color:#059669;margin-top:3px;">🚚 <b>Gratis Antar:</b> ${p.freeArea}</div>` : ''}
+    ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:3px;">🛒 <b>Teks Iklan / Dagangan:</b> ${p.goodsSummary}</div>` : ''}
+    <div style="font-size:11px;color:#64748b;margin-top:4px;">📱 WA Konfirmasi: ${p.waPhone || currentUser.phone || '-'} • ${p.serveCash !== false ? '💵 Tunai Aktif' : ''} ${p.serveApp !== false ? '• 📱 Jasa Aplikasi Aktif' : ''}</div>
+  `;
+}
+
+function mintaAdminBuatIklanWarung(){
+  if(!currentUser) return;
+  const lines = [
+    'Halo Admin *TOKO MODERN AFILIATTE*, saya *AGEN WARUNG MODERN AFILIATTE* ingin dibuatkan / diperbarui iklan warung saya:',
+    '',
+    'Nama Agen: ' + (currentUser.name || '-'),
+    'No HP: ' + (currentUser.phone || '-'),
+    '',
+    'Data Warung Saya:',
+    '• Nama Warung: ',
+    '• Desa / Kelurahan: ',
+    '• Kecamatan: ',
+    '• Kabupaten / Kota: ',
+    '• Area Gratis Antar: ',
+    '• Daftar Dagangan Utama: '
+  ];
+  window.open('https://wa.me/' + WA_ADMIN + '?text=' + encodeURIComponent(lines.join('\n')), '_blank');
+}
+
+function loadAdminWarungTab(){
+  startWarungSharedListeners();
+  const sel = document.getElementById('admAwAgenId');
+  if(sel){
+    const agens = userList.filter(u => u.role === 'stockist');
+    const prev = sel.value;
+    sel.innerHTML = agens.length
+      ? agens.map(a => `<option value="${a.id}">${a.name} (${a.phone})</option>`).join('')
+      : '<option value="">Belum ada Agen terdaftar</option>';
+    if(prev && agens.some(a => a.id === prev)) sel.value = prev;
+  }
+  fillAdminWarungForm();
+  renderAdminWarungList();
+}
+
+function fillAdminWarungForm(){
+  const agenId = document.getElementById('admAwAgenId')?.value || '';
+  const p = agenProfilesList.find(x => x.id === agenId) || {};
+  const u = userList.find(x => x.id === agenId) || {};
+  const setV = (id, v) => { const el = document.getElementById(id); if(el) el.value = v || ''; };
+  setV('admAwWarungName', p.warungName || '');
+  setV('admAwDesa', p.desa || '');
+  setV('admAwKecamatan', p.kecamatan || '');
+  setV('admAwKota', p.kota || '');
+  setV('admAwFreeArea', p.freeArea || '');
+  setV('admAwGoodsSummary', p.goodsSummary || '');
+  setV('admAwWaPhone', p.waPhone || u.phone || '');
+  const sc = document.getElementById('admAwServeCash'); if(sc) sc.checked = p.serveCash !== false;
+  const sa = document.getElementById('admAwServeApp'); if(sa) sa.checked = p.serveApp !== false;
+  const pub = document.getElementById('admAwAdPublished'); if(pub) pub.checked = p.adPublished !== false;
+}
+
+async function simpanIklanWarungDariAdmin(){
+  const agenId = document.getElementById('admAwAgenId')?.value || '';
+  if(!agenId) return log('Pilih Agen terlebih dahulu.', 'admAwMsg');
+  const agenUser = userList.find(x => x.id === agenId) || {};
+  const warungName = (document.getElementById('admAwWarungName')?.value || '').trim();
+  const desa = (document.getElementById('admAwDesa')?.value || '').trim();
+  const kecamatan = (document.getElementById('admAwKecamatan')?.value || '').trim();
+  const kota = (document.getElementById('admAwKota')?.value || '').trim();
+  const freeArea = (document.getElementById('admAwFreeArea')?.value || '').trim();
+  const goodsSummary = (document.getElementById('admAwGoodsSummary')?.value || '').trim();
+  const waPhone = (document.getElementById('admAwWaPhone')?.value || '').trim() || agenUser.phone || '';
+  const serveCash = !!document.getElementById('admAwServeCash')?.checked;
+  const serveApp = !!document.getElementById('admAwServeApp')?.checked;
+  const adPublished = !!document.getElementById('admAwAdPublished')?.checked;
+
+  if(!warungName || !desa || !kecamatan) return log('Nama Warung, Desa, dan Kecamatan wajib diisi.', 'admAwMsg');
+  const existing = agenProfilesList.find(x => x.id === agenId) || {};
+  await db.collection('agenWarungProfiles').doc(agenId).set({
+    agenName: agenUser.name || existing.agenName || 'Agen',
+    phone: agenUser.phone || existing.phone || '',
+    warungName, desa, kecamatan, kota, freeArea, goodsSummary, waPhone,
+    serveCash, serveApp, adPublished,
+    adCreatedByAdmin: true,
+    isOpen: existing.isOpen !== false,
+    updatedAt: Date.now()
+  }, { merge: true });
+  log('✅ Iklan warung untuk ' + (agenUser.name || warungName) + ' berhasil disimpan & diperbarui!', 'admAwMsg', 'ok');
+  renderAdminWarungList();
+}
+
+function renderAdminWarungList(){
+  const box = document.getElementById('admWarungList');
+  if(!box) return;
+  if(agenProfilesList.length === 0){
+    box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada iklan warung Agen.</p>';
+    return;
+  }
+  box.innerHTML = agenProfilesList.map(p => {
+    const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ') || '-';
+    const isPub = p.adPublished !== false;
+    return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <b>🏪 ${p.warungName || p.agenName || 'Warung Agen'}</b> <small style="color:#64748b;">(${p.agenName || '-'})</small>
+          <div style="font-size:12px;color:#475569;">📍 ${wilayah}</div>
+        </div>
+        <span class="badge ${isPub?'approved':'blocked'}">${isPub?'📢 Tayang':'⏸️ Sembunyi'}</span>
+      </div>
+      ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:4px;">🛒 ${p.goodsSummary}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="editAdminWarungItem('${p.id}')">✏️ Edit Iklan</button>
+        <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="shareWarungAdViaWhatsApp('${p.id}')">💬 Share WA</button>
+        <button type="button" class="small warn" onclick="toggleAdminWarungPublish('${p.id}', ${isPub?'false':'true'})">${isPub?'Sembunyikan':'Tayangkan'}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function editAdminWarungItem(agenId){
+  const sel = document.getElementById('admAwAgenId');
+  if(sel){ sel.value = agenId; }
+  fillAdminWarungForm();
+  document.getElementById('tabAdminWarung')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function toggleAdminWarungPublish(agenId, nextPub){
+  await db.collection('agenWarungProfiles').doc(agenId).set({ adPublished: nextPub, updatedAt: Date.now() }, { merge: true });
+  renderAdminWarungList();
 }
 
 async function toggleAgenWarungStatus(){
