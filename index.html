@@ -705,6 +705,7 @@
             <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="closeWarungStorefront()">✖️ Tutup Etalase</button>
           </div>
         </div>
+        <div id="sfWarungMedia" style="margin-bottom:12px;"></div>
         <div id="sfWarungProductsGrid" class="grid" style="margin-bottom:14px;"></div>
 
         <div id="sfWarungCartBox" style="background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:12px;padding:12px;">
@@ -734,7 +735,10 @@
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
           <h2 style="margin:0;border:none;padding:0;">🏬 Profil Warung &amp; Status Agen</h2>
-          <button type="button" id="btnToggleWarungOpen" class="small success" onclick="toggleAgenWarungStatus()">🟢 Warung Buka</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="btnToggleWarungOpen" class="small success" onclick="toggleAgenWarungStatus()">🟢 Warung Buka</button>
+            <button type="button" id="btnToggleWarungCod" class="small" style="background:#0ea5e9;color:#fff;font-weight:700;" onclick="toggleAgenWarungCod()">💵 Terima COD</button>
+          </div>
         </div>
         <div class="msg ok" style="font-size:12px;margin-bottom:10px;">
           ✨ <b>Warung Terima Bersih:</b> Iklan warung Anda dibuatkan dan ditayangkan langsung oleh <b>Admin</b>. Anda cukup mengatur status Buka/Tutup, barang dagangan, dan membagikan iklannya ke WhatsApp. Dagangan warung <b>0% tanpa potongan komisi</b>.
@@ -1471,7 +1475,16 @@
         <textarea id="admAwGoodsSummary" rows="3" placeholder="Contoh: Sembako lengkap, Beras, Telur, Gas LPG, Kopi &amp; Jajanan — Pesan online langsung antar gratis!"></textarea>
         <label>No WhatsApp Konfirmasi Pesanan</label>
         <input id="admAwWaPhone" type="tel" placeholder="Contoh: 081234567890">
+        <label>🖼️ Flyer Iklan Warung (Ambil dari Galeri, opsional)</label>
+        <input id="admAwFlyerFile" type="file" accept="image/*" onchange="previewAdminWarungFlyer(this)">
+        <div id="admAwFlyerPreviewWrap" style="margin:6px 0;"></div>
+        <label>🎬 Link Video Promosi Warung (opsional)</label>
+        <input id="admAwVideoLink" placeholder="https://... (YouTube / TikTok / MP4 / Drive)">
+        <label>📹 Atau Upload Video Warung dari Galeri (opsional)</label>
+        <input id="admAwVideoFile" type="file" accept="video/*">
+        <div id="admAwVideoProgress" style="font-size:12px;color:#0284c7;margin-top:4px;"></div>
         <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwAllowCod" checked style="width:auto;margin:0;"> 💵 Bersedia Terima COD (jika tidak dicentang: Wajib Saldo Cukup)</label>
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwServeCash" checked style="width:auto;margin:0;"> 💵 Melayani Isi / Tarik Tunai</label>
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwServeApp" checked style="width:auto;margin:0;"> 📱 Terima Jasa Aplikasi 5 Menit</label>
           <label style="display:flex;align-items:center;gap:6px;margin:0;font-weight:600;font-size:12px;"><input type="checkbox" id="admAwAdPublished" checked style="width:auto;margin:0;"> 📢 Tayangkan Iklan di Direktori</label>
@@ -9147,13 +9160,16 @@ function renderWarungDirectory(){
       </div>
       ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:6px;">🛒 <b>Dagangan:</b> ${p.goodsSummary}</div>` : ''}
       ${p.freeArea ? `<div style="font-size:11px;color:#059669;margin-top:3px;">🚚 Gratis Antar: <b>${p.freeArea}</b></div>` : ''}
+      ${p.flyerImage ? `<div style="margin-top:8px;"><img src="${p.flyerImage}" alt="Flyer ${p.warungName||'Warung'}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;cursor:pointer;border:1px solid #e2e8f0;" onclick="openLightbox('${p.flyerImage}')"></div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+        ${p.allowCod !== false ? '<span class="badge approved" style="font-size:10px;">💵 Bisa COD &amp; Saldo</span>' : '<span class="badge pending" style="font-size:10px;">💳 Wajib Saldo Cukup</span>'}
         ${p.serveCash ? '<span class="badge active" style="font-size:10px;">💵 Layanan Tunai</span>' : ''}
         ${p.serveApp ? '<span class="badge" style="background:#e0f2fe;color:#0369a1;font-size:10px;">📱 Jasa Aplikasi 5 Menit</span>' : ''}
         <span class="badge" style="background:#f1f5f9;color:#334155;font-size:10px;">📦 ${itemCount} Barang</span>
       </div>
       <div class="flex" style="gap:6px;margin-top:10px;flex-wrap:wrap;">
         <button type="button" class="small success" style="flex:1;" onclick="openWarungStorefront('${p.id}')">🛒 Lihat Barang &amp; Pesan</button>
+        ${(p.hasVideoChunks || p.videoLink) ? `<button type="button" class="small" style="background:#7c3aed;color:#fff;font-weight:700;" onclick="playWarungVideo('${p.id}')">🎬 Video</button>` : ''}
         <button type="button" class="small" style="background:#16a34a;color:#fff;font-weight:700;" onclick="shareWarungAdViaWhatsApp('${p.id}')">📤 Share Iklan WA</button>
         ${waNum ? `<a href="https://wa.me/${waNum}" target="_blank" class="small" style="background:#25d366;color:#fff;padding:7px 12px;border-radius:8px;text-decoration:none;font-weight:700;font-size:12px;">💬 Chat WA</a>` : ''}
       </div>
@@ -9168,6 +9184,17 @@ function openWarungStorefront(agenId){
   document.getElementById('sfWarungName').textContent = '🏪 ' + (p.warungName || p.agenName || 'Warung Agen');
   const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ');
   document.getElementById('sfWarungMeta').innerHTML = `${wilayah}${p.freeArea ? ' • 🚚 Gratis Antar: <b>'+p.freeArea+'</b>' : ''}`;
+  const mediaEl = document.getElementById('sfWarungMedia');
+  if(mediaEl){
+    let mHtml = '';
+    if(p.flyerImage){
+      mHtml += `<img src="${p.flyerImage}" alt="Flyer Warung" style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;cursor:pointer;margin-bottom:6px;border:1px solid #cbd5e1;" onclick="openLightbox('${p.flyerImage}')">`;
+    }
+    if(p.hasVideoChunks || p.videoLink){
+      mHtml += `<button type="button" class="small" style="background:#7c3aed;color:#fff;font-weight:700;margin-bottom:4px;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Promosi Warung</button>`;
+    }
+    mediaEl.innerHTML = mHtml;
+  }
   show('warungStorefrontCard', true);
   renderWarungStorefrontProducts();
   renderWarungCart();
@@ -9250,15 +9277,35 @@ function renderWarungCart(){
   }).join('');
   if(totEl) totEl.textContent = rupiah(total);
 
+  const prof = agenProfilesList.find(x => x.id === selectedStorefrontAgenId) || {};
+  const allowCod = prof.allowCod !== false;
   const curSaldo = currentUser ? (currentUser.saldoUtama || 0) : 0;
   const saldoOpt = paySel?.querySelector('option[value="saldo"]');
-  if(curSaldo >= total){
+  const codOpt = paySel?.querySelector('option[value="cod"]');
+  const submitBtn = document.getElementById('btnSubmitWarungOrder');
+
+  if(!allowCod){
+    if(codOpt) codOpt.disabled = true;
     if(saldoOpt) saldoOpt.disabled = false;
-    if(hintEl) hintEl.innerHTML = `✅ Saldo Utama Anda (${rupiah(curSaldo)}) mencukupi untuk bayar langsung, atau pilih COD.`;
+    if(paySel) paySel.value = 'saldo';
+    if(curSaldo >= total){
+      if(submitBtn) submitBtn.disabled = false;
+      if(hintEl) hintEl.innerHTML = `💳 Warung ini <b>khusus Saldo Utama</b> (tidak melayani COD). Saldo Anda (${rupiah(curSaldo)}) mencukupi.`;
+    } else {
+      if(submitBtn) submitBtn.disabled = true;
+      if(hintEl) hintEl.innerHTML = `⚠️ Warung ini <b>wajib checkout dengan Saldo Utama cukup</b> (tidak menerima COD). Saldo Anda (${rupiah(curSaldo)}) kurang ${rupiah(total - curSaldo)}.`;
+    }
   } else {
-    if(saldoOpt) saldoOpt.disabled = true;
-    if(paySel) paySel.value = 'cod';
-    if(hintEl) hintEl.innerHTML = `ℹ️ Saldo Utama Anda (${rupiah(curSaldo)}) belum cukup — otomatis diarahkan ke <b>COD (Bayar di Tempat)</b>.`;
+    if(codOpt) codOpt.disabled = false;
+    if(submitBtn) submitBtn.disabled = false;
+    if(curSaldo >= total){
+      if(saldoOpt) saldoOpt.disabled = false;
+      if(hintEl) hintEl.innerHTML = `✅ Saldo Utama Anda (${rupiah(curSaldo)}) mencukupi untuk bayar langsung, atau pilih COD.`;
+    } else {
+      if(saldoOpt) saldoOpt.disabled = true;
+      if(paySel) paySel.value = 'cod';
+      if(hintEl) hintEl.innerHTML = `ℹ️ Saldo Utama Anda (${rupiah(curSaldo)}) belum cukup — otomatis diarahkan ke <b>COD (Bayar di Tempat)</b>.`;
+    }
   }
 }
 
@@ -9268,6 +9315,7 @@ async function submitWarungOrder(){
   const prof = agenProfilesList.find(x => x.id === selectedStorefrontAgenId) || {};
   if(prof.isOpen === false) return log('Maaf, warung ini sedang Tutup Sementara.', 'sfOrderMsg');
   const payMethod = document.getElementById('sfPayMethod')?.value || 'cod';
+  if(prof.allowCod === false && payMethod === 'cod') return log('Warung ini tidak menerima COD — wajib checkout dengan Saldo Utama yang cukup.', 'sfOrderMsg');
   const addr = (document.getElementById('sfDeliveryAddress')?.value || '').trim();
   if(!addr) return log('Masukkan alamat/patokan pengantaran.', 'sfOrderMsg');
 
@@ -9357,6 +9405,12 @@ function fillAgenWarungProfileForm(){
     btn.textContent = isOpen ? '🟢 Warung Buka' : '🔴 Tutup Sementara';
     btn.className = isOpen ? 'small success' : 'small danger';
   }
+  const codBtn = document.getElementById('btnToggleWarungCod');
+  if(codBtn){
+    const allowCod = p.allowCod !== false;
+    codBtn.textContent = allowCod ? '💵 Terima COD' : '💳 Wajib Saldo Cukup';
+    codBtn.style.background = allowCod ? '#0ea5e9' : '#f59e0b';
+  }
   const box = document.getElementById('awAdminAdPreview');
   if(!box) return;
   if(!p.warungName && !p.desa && !p.kecamatan){
@@ -9373,8 +9427,34 @@ function fillAgenWarungProfileForm(){
     <div style="font-size:12px;color:#334155;">📍 <b>Wilayah:</b> ${wilayah}</div>
     ${p.freeArea ? `<div style="font-size:12px;color:#059669;margin-top:3px;">🚚 <b>Gratis Antar:</b> ${p.freeArea}</div>` : ''}
     ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:3px;">🛒 <b>Teks Iklan / Dagangan:</b> ${p.goodsSummary}</div>` : ''}
-    <div style="font-size:11px;color:#64748b;margin-top:4px;">📱 WA Konfirmasi: ${p.waPhone || currentUser.phone || '-'} • ${p.serveCash !== false ? '💵 Tunai Aktif' : ''} ${p.serveApp !== false ? '• 📱 Jasa Aplikasi Aktif' : ''}</div>
+    <div style="font-size:11px;color:#64748b;margin-top:4px;">💳 Pembayaran: <b>${p.allowCod !== false ? 'Bisa COD & Saldo' : 'Wajib Saldo Cukup'}</b> • 📱 WA: ${p.waPhone || currentUser.phone || '-'}</div>
+    ${p.flyerImage ? `<div style="margin-top:8px;"><img src="${p.flyerImage}" style="max-width:180px;border-radius:8px;cursor:pointer;border:1px solid #cbd5e1;" onclick="openLightbox('${p.flyerImage}')"></div>` : ''}
+    ${(p.hasVideoChunks || p.videoLink) ? `<div style="margin-top:6px;"><button type="button" class="small" style="background:#7c3aed;color:#fff;" onclick="playWarungVideo('${p.id}')">🎬 Tonton Video Warung</button></div>` : ''}
   `;
+}
+
+async function toggleAgenWarungCod(){
+  if(!currentUser || currentUser.role !== 'stockist') return;
+  const p = agenProfilesList.find(x => x.id === currentUser.id) || {};
+  const nextCod = !(p.allowCod !== false);
+  await db.collection('agenWarungProfiles').doc(currentUser.id).set({
+    agenName: currentUser.name,
+    phone: currentUser.phone,
+    allowCod: nextCod,
+    updatedAt: Date.now()
+  }, { merge: true });
+  log(nextCod ? '💵 Pembayaran Warung: Bersedia Terima COD & Saldo' : '💳 Pembayaran Warung: Wajib Checkout Saldo Cukup (Non-COD)', 'awProfileMsg', 'ok');
+}
+
+function playWarungVideo(agenId){
+  const p = agenProfilesList.find(x => x.id === agenId);
+  if(!p) return;
+  const title = '🎬 Video ' + (p.warungName || p.agenName || 'Warung Agen');
+  if(p.hasVideoChunks){
+    playDocVideo('agenWarungProfiles', p.id, title, p.videoLink || '');
+  } else if(p.videoLink){
+    openVideoModal(normalizeUrl(p.videoLink), title);
+  }
 }
 
 function mintaAdminBuatIklanWarung(){
@@ -9411,7 +9491,18 @@ function loadAdminWarungTab(){
   renderAdminWarungList();
 }
 
+let admAwPendingFlyerData = null;
+
+async function previewAdminWarungFlyer(input){
+  const f = input?.files?.[0];
+  if(!f) return;
+  admAwPendingFlyerData = await compressImage(f, 720, 0.80);
+  const wrap = document.getElementById('admAwFlyerPreviewWrap');
+  if(wrap) wrap.innerHTML = `<img src="${admAwPendingFlyerData}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;">`;
+}
+
 function fillAdminWarungForm(){
+  admAwPendingFlyerData = null;
   const agenId = document.getElementById('admAwAgenId')?.value || '';
   const p = agenProfilesList.find(x => x.id === agenId) || {};
   const u = userList.find(x => x.id === agenId) || {};
@@ -9423,6 +9514,13 @@ function fillAdminWarungForm(){
   setV('admAwFreeArea', p.freeArea || '');
   setV('admAwGoodsSummary', p.goodsSummary || '');
   setV('admAwWaPhone', p.waPhone || u.phone || '');
+  setV('admAwVideoLink', p.videoLink || '');
+  const fIn = document.getElementById('admAwFlyerFile'); if(fIn) fIn.value = '';
+  const vIn = document.getElementById('admAwVideoFile'); if(vIn) vIn.value = '';
+  const prog = document.getElementById('admAwVideoProgress'); if(prog) prog.textContent = p.hasVideoChunks ? '✅ Video galeri tersimpan.' : '';
+  const wrap = document.getElementById('admAwFlyerPreviewWrap');
+  if(wrap) wrap.innerHTML = p.flyerImage ? `<img src="${p.flyerImage}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;">` : '';
+  const ac = document.getElementById('admAwAllowCod'); if(ac) ac.checked = p.allowCod !== false;
   const sc = document.getElementById('admAwServeCash'); if(sc) sc.checked = p.serveCash !== false;
   const sa = document.getElementById('admAwServeApp'); if(sa) sa.checked = p.serveApp !== false;
   const pub = document.getElementById('admAwAdPublished'); if(pub) pub.checked = p.adPublished !== false;
@@ -9439,21 +9537,35 @@ async function simpanIklanWarungDariAdmin(){
   const freeArea = (document.getElementById('admAwFreeArea')?.value || '').trim();
   const goodsSummary = (document.getElementById('admAwGoodsSummary')?.value || '').trim();
   const waPhone = (document.getElementById('admAwWaPhone')?.value || '').trim() || agenUser.phone || '';
+  const videoLink = (document.getElementById('admAwVideoLink')?.value || '').trim();
+  const videoFile = document.getElementById('admAwVideoFile')?.files?.[0] || null;
+  const allowCod = !!document.getElementById('admAwAllowCod')?.checked;
   const serveCash = !!document.getElementById('admAwServeCash')?.checked;
   const serveApp = !!document.getElementById('admAwServeApp')?.checked;
   const adPublished = !!document.getElementById('admAwAdPublished')?.checked;
 
   if(!warungName || !desa || !kecamatan) return log('Nama Warung, Desa, dan Kecamatan wajib diisi.', 'admAwMsg');
   const existing = agenProfilesList.find(x => x.id === agenId) || {};
+  const flyerImage = admAwPendingFlyerData !== null ? admAwPendingFlyerData : (existing.flyerImage || '');
+
   await db.collection('agenWarungProfiles').doc(agenId).set({
     agenName: agenUser.name || existing.agenName || 'Agen',
     phone: agenUser.phone || existing.phone || '',
     warungName, desa, kecamatan, kota, freeArea, goodsSummary, waPhone,
-    serveCash, serveApp, adPublished,
+    flyerImage, videoLink,
+    hasVideoChunks: existing.hasVideoChunks || false,
+    allowCod, serveCash, serveApp, adPublished,
     adCreatedByAdmin: true,
     isOpen: existing.isOpen !== false,
     updatedAt: Date.now()
   }, { merge: true });
+
+  if(videoFile){
+    await uploadVideoChunksToDoc('agenWarungProfiles', agenId, videoFile, 'admAwVideoProgress');
+    await db.collection('agenWarungProfiles').doc(agenId).update({ hasVideoChunks: true });
+    const vIn = document.getElementById('admAwVideoFile'); if(vIn) vIn.value = '';
+  }
+  admAwPendingFlyerData = null;
   log('✅ Iklan warung untuk ' + (agenUser.name || warungName) + ' berhasil disimpan & diperbarui!', 'admAwMsg', 'ok');
   renderAdminWarungList();
 }
@@ -9904,7 +10016,9 @@ function shareWarungAdViaWhatsApp(agenId){
     lines.push('', '📦 *Daftar Barang Unggulan:*');
     items.forEach(it => lines.push('• ' + it.name + ' — ' + rupiah(it.price || 0)));
   }
-  lines.push('', '💳 Belanja online praktis bayar *Saldo Utama* atau *COD* (0% potongan komisi).');
+  const payTxt = p.allowCod !== false ? '*Saldo Utama* atau *COD*' : '*Saldo Utama Cukup* (Khusus Non-COD)';
+  lines.push('', '💳 Belanja online praktis bayar ' + payTxt + ' (0% potongan komisi).');
+  if(p.videoLink) lines.push('🎬 Video Warung: ' + normalizeUrl(p.videoLink));
   const waNum = normalizeWaNumber62(p.waPhone || p.phone || '');
   if(waNum) lines.push('💬 Chat Warung: https://wa.me/' + waNum);
   lines.push('🌐 Buka Aplikasi: https://tokomodern.vercel.app');
