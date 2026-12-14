@@ -588,21 +588,21 @@
   <div id="pageLogin" class="hidden">
     <div class="card" style="max-width:420px;margin:40px auto;">
       <h1 id="loginTitle" style="text-align:center;">💎 TOKO MODERN AFFILIATE</h1>
-      <p style="text-align:center;color:#64748b;font-size:13px;margin-bottom:10px;">Masuk / Daftar Akun</p>
+      <p style="text-align:center;color:#64748b;font-size:13px;margin-bottom:10px;">Masuk Langsung — Cukup Isi Nama &amp; No HP</p>
 
       <label>Masuk Sebagai</label>
       <div class="flex" style="gap:6px;">
-        <button type="button" id="roleBtnUser" class="role-btn active" style="flex:1;font-size:12px;padding:9px 4px;" onclick="pilihRole('user')">👤 User</button>
+        <button type="button" id="roleBtnUser" class="role-btn active" style="flex:1;font-size:12px;padding:9px 4px;" onclick="pilihRole('user')">👤 Pembeli / User</button>
         <button type="button" id="roleBtnStockist" class="role-btn" style="flex:1;font-size:12px;padding:9px 4px;" onclick="pilihRole('stockist')">🏪 Agen Warung Modern Afiliatte</button>
       </div>
 
-      <label>Nama Lengkap (untuk pendaftaran baru)</label>
-      <input id="loginName" placeholder="Nama sesuai akun">
+      <label>Nama Anda <span style="color:#dc2626;">*</span></label>
+      <input id="loginName" placeholder="Contoh: Budi">
 
-      <label>No HP <span style="color:#dc2626;">*</span></label>
+      <label>No HP (WhatsApp) <span style="color:#dc2626;">*</span></label>
       <input id="loginPhone" type="tel" placeholder="08xxxxxxxxxx" oninput="cekLoginState()">
 
-      <div id="loginSecWrap">
+      <div id="loginSecWrap" class="hidden">
         <label>Pertanyaan Keamanan (Kota Lahir / Nama Panggilan)</label>
         <input id="loginSecAnswer" placeholder="Contoh: Medan / Budi (pengaman jika ganti HP)">
       </div>
@@ -616,7 +616,7 @@
 
       <div class="flex" style="margin-top:14px;gap:8px;">
         <button id="btnMintaKode" class="hidden" onclick="mintaKode()" style="flex:1;">📱 Hubungi Admin (WA)</button>
-        <button id="btnMasukLogin" class="success" onclick="prosesLogin()" style="flex:1;">🔓 Masuk / Daftar</button>
+        <button id="btnMasukLogin" class="success" onclick="prosesLogin()" style="flex:1;">🚀 Masuk Sekarang</button>
       </div>
 
       <div id="loginMsg"></div>
@@ -657,6 +657,17 @@
         <button type="button" class="small luxury-logout-btn" onclick="logout()">🚪 Keluar</button>
       </div>
       <div class="luxury-wa-note">🕒 Admin WA: Hanya melayani Chat saja pada jam kerja (tidak menerima telp)</div>
+    </div>
+
+    <div id="installAppBanner" class="card hidden" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;padding:12px 14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;">
+          <b style="color:#fde68a;font-size:13px;">📲 Pasang Aplikasi di Layar Depan HP</b>
+          <div style="font-size:11px;color:#e2e8f0;margin-top:2px;">Buka Toko Modern lebih cepat 1 ketuk seperti aplikasi Play Store, tanpa cari link lagi.</div>
+        </div>
+        <button type="button" id="btnInstallAppDirect" class="small" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:800;padding:9px 14px;border-radius:10px;white-space:nowrap;" onclick="triggerInstallApp()">📲 Instal Aplikasi</button>
+      </div>
+      <div id="installAppHint" style="font-size:11px;color:#fde68a;margin-top:6px;"></div>
     </div>
 
     <div id="userDailyNotifBanner" class="card hidden" style="background:#ecfdf5;border:1.5px solid #10b981;padding:12px;">
@@ -3227,7 +3238,7 @@ function cekLoginState(){
     hint.innerHTML = '';
     cachedLookupPhone = null;
     cachedLookupUser = null;
-    if(secWrap) secWrap.classList.toggle('hidden', loginRole !== 'user');
+    if(secWrap) secWrap.classList.add('hidden');
     return;
   }
   clearTimeout(lookupTimer);
@@ -3244,8 +3255,8 @@ function cekLoginState(){
       const doc = await findUserByPhoneNormalized(phone);
       if(!doc){
         if(loginRole === 'user'){
-          if(secWrap) secWrap.classList.remove('hidden');
-          hint.innerHTML = '<div class="hint-info">✨ Nomor belum terdaftar. Isi <b>Nama</b> & <b>Pertanyaan Keamanan</b>, lalu klik <b>🔓 Masuk / Daftar</b> untuk langsung gabung.</div>';
+          if(secWrap) secWrap.classList.add('hidden');
+          hint.innerHTML = '<div class="hint-info">✨ Cukup isi <b>Nama</b> &amp; <b>No HP</b>, lalu langsung klik <b>🚀 Masuk Sekarang</b>.</div>';
         } else {
           if(secWrap) secWrap.classList.add('hidden');
           hint.innerHTML = '<div class="hint-info">ℹ️ Nomor Agen belum terdaftar. Klik <b>📱 Hubungi Admin (WA)</b>.</div>';
@@ -3257,11 +3268,11 @@ function cekLoginState(){
       if(secWrap) secWrap.classList.add('hidden');
       if(data.blocked){ hint.innerHTML = '<div class="msg err" style="margin-top:8px;">❌ Akun diblokir. Hubungi admin.</div>'; return; }
       if(data.deviceId === deviceId()){
-        hint.innerHTML = `<div class="hint-ok">✅ Akun terdeteksi di perangkat ini (<b>${data.name}</b>). Langsung klik <b>🔓 Masuk / Daftar</b>.</div>`;
+        hint.innerHTML = `<div class="hint-ok">✅ Akun terdeteksi (<b>${data.name}</b>). Langsung klik <b>🚀 Masuk Sekarang</b>.</div>`;
       } else if(!data.deviceId){
         hint.innerHTML = loginRole === 'stockist'
           ? `<div class="hint-info">🔑 Akun Agen <b>${data.name}</b> belum terikat perangkat. Masukkan Kode Akses dari Admin.</div>`
-          : `<div class="hint-ok">🔑 Akun <b>${data.name}</b> siap diaktifkan di perangkat ini. Langsung klik <b>🔓 Masuk / Daftar</b>.</div>`;
+          : `<div class="hint-ok">🔑 Akun <b>${data.name}</b> siap dibuka. Langsung klik <b>🚀 Masuk Sekarang</b>.</div>`;
       } else {
         hint.innerHTML = '<div class="msg err" style="margin-top:8px;">⚠️ Nomor HP ini sudah terdaftar di perangkat lain. Perangkat berbeda tidak diizinkan masuk.</div>';
       }
@@ -3304,7 +3315,7 @@ function pilihRole(r){
   const btnMinta = document.getElementById('btnMintaKode');
   if(codeWrap) codeWrap.classList.toggle('hidden', r !== 'stockist');
   if(btnMinta) btnMinta.classList.toggle('hidden', r !== 'stockist');
-  if(secWrap) secWrap.classList.toggle('hidden', r !== 'user');
+  if(secWrap) secWrap.classList.add('hidden');
   document.getElementById('loginMsg').innerHTML = '';
   cachedLookupPhone = null;
   cekLoginState();
@@ -3430,8 +3441,8 @@ async function prosesLogin(){
   // Mode 1: Pendaftaran User Baru Mandiri (tanpa kode akses)
   if(!doc){
     if(loginRole !== 'user') return log('Nomor Agen belum terdaftar. Klik "Hubungi Admin (WA)".');
-    if(!nameInput) return log('Masukkan Nama Lengkap Anda untuk pendaftaran baru.');
-    if(!secAnswer || secAnswer.length < 2) return log('Isi jawaban Pertanyaan Keamanan (min. 2 huruf) sebagai pengaman jika suatu saat ganti HP.');
+    if(!nameInput) return log('Masukkan Nama Anda terlebih dahulu.');
+    const autoSecAnswer = (secAnswer && secAnswer.length >= 2) ? secAnswer : nameInput;
     if(normalizePhone(phone) === normalizePhone(ADMIN_PHONE)) return log('Nomor ini tidak dapat didaftarkan.');
 
     try{
@@ -3448,7 +3459,7 @@ async function prosesLogin(){
         registeredBy: 'mandiri',
         blocked: false,
         deviceId: myDevice,
-        securityAnswer: secAnswer,
+        securityAnswer: autoSecAnswer,
         accessCode: '',
         saldoUtama: 0,
         komisiAfiliasi: 0,
@@ -3554,6 +3565,66 @@ function startUserSelfListener(){
   });
 }
 
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  updateInstallAppBanner();
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  updateInstallAppBanner();
+});
+
+function isAppRunningStandalone(){
+  try{
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }catch(_){ return false; }
+}
+
+function updateInstallAppBanner(){
+  const banner = document.getElementById('installAppBanner');
+  if(!banner) return;
+  if(isAppRunningStandalone()){
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.classList.remove('hidden');
+  const btn = document.getElementById('btnInstallAppDirect');
+  if(btn){
+    btn.textContent = deferredInstallPrompt ? '📲 Instal Aplikasi Sekarang' : '📲 Instal ke Layar Depan';
+  }
+}
+
+async function triggerInstallApp(){
+  const hint = document.getElementById('installAppHint');
+  if(deferredInstallPrompt){
+    try{
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if(choice && choice.outcome === 'accepted'){
+        if(hint) hint.innerHTML = '✅ Aplikasi sedang dipasang ke layar depan HP Anda!';
+        deferredInstallPrompt = null;
+      } else {
+        if(hint) hint.innerHTML = 'ℹ️ Ketuk tombol <b>📲 Instal Aplikasi</b> kapan saja jika ingin memasang.';
+      }
+      return;
+    }catch(_){}
+  }
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isInApp = /BytedanceWebview|musical_ly|TikTok|FBAN|FBAV|Instagram|Line\/|WhatsApp/i.test(ua);
+  if(isIOS){
+    if(hint) hint.innerHTML = '📱 Di iPhone/iPad: ketuk ikon <b>Bagikan (kotak panah ke atas)</b> di bawah layar Safari, lalu pilih <b>Tambah ke Layar Utama</b>.';
+    return;
+  }
+  if(isInApp){
+    if(hint) hint.innerHTML = '🌐 Anda sedang membuka dari browser dalam aplikasi (TikTok/FB/IG). <a href="intent://tokomodern.vercel.app/#Intent;scheme=https;package=com.android.chrome;end" style="color:#67e8f9;font-weight:800;text-decoration:underline;">Ketuk di sini untuk buka di Chrome</a> lalu tekan <b>📲 Instal Aplikasi</b>!';
+    return;
+  }
+  if(hint) hint.innerHTML = 'ℹ️ Jika popup instal belum muncul otomatis, pastikan pakai Chrome lalu muat ulang halaman atau ketuk <b>Tambahkan ke Layar Utama</b>.';
+}
+
 function routeUser(){
   show('loadingScreen', false);
   show('runningTextBar', true);
@@ -3574,7 +3645,7 @@ function routeUser(){
   startPpobProductsListener();
   startMaintenanceListener();
   if(currentUser.role === 'admin'){ show('pageAdmin', true); loadAdmin(); }
-  else { show('pageUser', true); trackUserLoginActivity(); startUserSelfListener(); loadUser(); checkWarungDeepLinkOnLoad(); }
+  else { show('pageUser', true); updateInstallAppBanner(); trackUserLoginActivity(); startUserSelfListener(); loadUser(); checkWarungDeepLinkOnLoad(); }
 }
 function logout(){
   try{
