@@ -1493,9 +1493,13 @@
     </div>
 
     <div id="tabAdminWarung" class="hidden">
-      <div class="card">
-        <h2>🏪 Buat &amp; Kelola Iklan Warung Agen (Admin)</h2>
+      <div class="card" id="admAwFormCard">
+        <h2 id="admAwFormTitle">🏪 Buat &amp; Kelola Iklan Warung Agen (Admin)</h2>
         <p style="font-size:12px;color:#64748b;">Admin membuatkan iklan warung untuk <b>AGEN WARUNG MODERN AFILIATTE</b> agar pihak warung terima bersih. Demi privasi, tampilkan hanya Desa/Kelurahan, Kecamatan, dan Kota.</p>
+        <div id="admAwEditBanner" class="hidden" style="background:#eff6ff;border:1.5px solid #3b82f6;border-radius:10px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div style="font-size:13px;color:#1e3a8a;">✏️ <b>Mode Edit Iklan:</b> <span id="admAwEditName"></span><div style="font-size:11px;color:#475569;">Ubah bagian yang ingin diperbaiki saja, lalu klik Simpan Perubahan.</div></div>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="cancelAdminWarungEdit()">✖️ Batal Edit</button>
+        </div>
         <label>Pilih Agen Warung</label>
         <select id="admAwAgenId" onchange="fillAdminWarungForm()"></select>
         <label>Tipe Usaha Mitra</label>
@@ -9666,23 +9670,41 @@ function mintaAdminBuatIklanWarung(){
   window.open('https://wa.me/' + WA_ADMIN + '?text=' + encodeURIComponent(lines.join('\n')), '_blank');
 }
 
+function populateAdminWarungSelect(preferredId){
+  const sel = document.getElementById('admAwAgenId');
+  if(!sel) return;
+  const prev = preferredId || sel.value || '';
+  const map = new Map();
+  userList.filter(u => u.role === 'stockist').forEach(a => {
+    map.set(a.id, `${a.name || 'Agen'} (${a.phone || '-'})`);
+  });
+  agenProfilesList.forEach(p => {
+    if(p.id && !map.has(p.id)){
+      map.set(p.id, `${p.warungName || p.agenName || 'Warung Agen'} (${p.phone || p.waPhone || p.id})`);
+    }
+  });
+  const entries = Array.from(map.entries());
+  sel.innerHTML = entries.length
+    ? entries.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')
+    : '<option value="">Belum ada Agen terdaftar</option>';
+  if(prev && map.has(prev)) sel.value = prev;
+}
+
 async function loadAdminWarungTab(){
   startWarungSharedListeners();
+  if(userList.length === 0){
+    try{
+      const uSnap = await db.collection('users').get();
+      userList = uSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => u.role === 'user' || u.role === 'stockist');
+    }catch(_){}
+  }
   if(agenProfilesList.length === 0){
     try{
       const snap = await db.collection('agenWarungProfiles').get();
       agenProfilesList = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }catch(_){}
   }
-  const sel = document.getElementById('admAwAgenId');
-  if(sel){
-    const agens = userList.filter(u => u.role === 'stockist');
-    const prev = sel.value;
-    sel.innerHTML = agens.length
-      ? agens.map(a => `<option value="${a.id}">${a.name} (${a.phone})</option>`).join('')
-      : '<option value="">Belum ada Agen terdaftar</option>';
-    if(prev && agens.some(a => a.id === prev)) sel.value = prev;
-  }
+  populateAdminWarungSelect();
   fillAdminWarungForm();
   renderAdminWarungList();
 }
@@ -9697,11 +9719,47 @@ async function previewAdminWarungFlyer(input){
   if(wrap) wrap.innerHTML = `<img src="${admAwPendingFlyerData}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;">`;
 }
 
-function fillAdminWarungForm(){
+function setAdminWarungEditState(isEdit, label){
+  const banner = document.getElementById('admAwEditBanner');
+  const nameEl = document.getElementById('admAwEditName');
+  const titleEl = document.getElementById('admAwFormTitle');
+  const btn = document.getElementById('btnSaveAdmWarung');
+  if(banner){
+    if(isEdit){
+      banner.classList.remove('hidden');
+      banner.style.display = 'flex';
+    } else {
+      banner.classList.add('hidden');
+      banner.style.display = 'none';
+    }
+  }
+  if(nameEl) nameEl.textContent = label || '';
+  if(titleEl) titleEl.innerHTML = isEdit ? '✏️ Edit Iklan Warung Agen (Admin)' : '🏪 Buat &amp; Kelola Iklan Warung Agen (Admin)';
+  if(btn && !btn.disabled) btn.textContent = isEdit ? '💾 Simpan Perubahan Iklan' : '💾 Simpan & Tayangkan Iklan Warung';
+}
+
+function fillAdminWarungForm(explicitAgenId, forceEditBanner){
   admAwPendingFlyerData = null;
-  const agenId = document.getElementById('admAwAgenId')?.value || '';
+  const sel = document.getElementById('admAwAgenId');
+  if(explicitAgenId){
+    populateAdminWarungSelect(explicitAgenId);
+    if(sel){
+      if(!Array.from(sel.options).some(o => o.value === explicitAgenId)){
+        const pTmp = agenProfilesList.find(x => x.id === explicitAgenId) || {};
+        const opt = document.createElement('option');
+        opt.value = explicitAgenId;
+        opt.textContent = `${pTmp.warungName || pTmp.agenName || 'Warung Agen'} (${pTmp.phone || pTmp.waPhone || explicitAgenId})`;
+        sel.appendChild(opt);
+      }
+      sel.value = explicitAgenId;
+    }
+  }
+  const agenId = explicitAgenId || sel?.value || '';
   const p = agenProfilesList.find(x => x.id === agenId) || {};
   const u = userList.find(x => x.id === agenId) || {};
+  const hasExisting = !!(p && p.id && (p.warungName || p.desa || p.goodsSummary));
+  setAdminWarungEditState(!!(forceEditBanner || hasExisting), p.warungName || p.agenName || u.name || '');
+
   const setV = (id, v) => { const el = document.getElementById(id); if(el) el.value = v || ''; };
   setV('admAwWarungName', p.warungName || '');
   setV('admAwDesa', p.desa || '');
@@ -9709,20 +9767,34 @@ function fillAdminWarungForm(){
   setV('admAwKota', p.kota || '');
   setV('admAwFreeArea', p.freeArea || '');
   setV('admAwGoodsSummary', p.goodsSummary || '');
-  setV('admAwWaPhone', p.waPhone || u.phone || '');
+  setV('admAwWaPhone', p.waPhone || p.phone || u.phone || '');
   setV('admAwVideoLink', p.videoLink || '');
   setV('admAwStoreType', p.storeType || 'fisik');
   setV('admAwShippingZones', p.shippingZonesText || DEFAULT_WARUNG_SHIPPING_TEXT);
   setV('admAwReturnPolicy', p.returnPolicy || 'Garansi komplain barang kurang/rusak maksimal 1x24 jam dengan bukti foto/video buka paket.');
   const fIn = document.getElementById('admAwFlyerFile'); if(fIn) fIn.value = '';
   const vIn = document.getElementById('admAwVideoFile'); if(vIn) vIn.value = '';
-  const prog = document.getElementById('admAwVideoProgress'); if(prog) prog.textContent = p.hasVideoChunks ? '✅ Video galeri tersimpan.' : '';
+  const prog = document.getElementById('admAwVideoProgress'); if(prog) prog.textContent = p.hasVideoChunks ? '✅ Video galeri sudah tersimpan (biarkan kosong jika tidak ingin mengganti).' : '';
   const wrap = document.getElementById('admAwFlyerPreviewWrap');
-  if(wrap) wrap.innerHTML = p.flyerImage ? `<img src="${p.flyerImage}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;">` : '';
+  if(wrap) wrap.innerHTML = p.flyerImage ? `<img src="${p.flyerImage}" style="max-width:140px;border-radius:8px;border:1px solid #cbd5e1;"><div style="font-size:11px;color:#64748b;">Flyer tersimpan (pilih file baru jika ingin ganti)</div>` : '';
   const ac = document.getElementById('admAwAllowCod'); if(ac) ac.checked = p.allowCod !== false;
   const sc = document.getElementById('admAwServeCash'); if(sc) sc.checked = p.serveCash !== false;
   const sa = document.getElementById('admAwServeApp'); if(sa) sa.checked = p.serveApp !== false;
   const pub = document.getElementById('admAwAdPublished'); if(pub) pub.checked = p.adPublished !== false;
+}
+
+function cancelAdminWarungEdit(){
+  setAdminWarungEditState(false, '');
+  const sel = document.getElementById('admAwAgenId');
+  if(sel && sel.options.length > 0){
+    const blankAgen = Array.from(sel.options).find(o => !agenProfilesList.some(p => p.id === o.value));
+    if(blankAgen){
+      sel.value = blankAgen.value;
+      fillAdminWarungForm(blankAgen.value, false);
+      return;
+    }
+  }
+  const msg = document.getElementById('admAwMsg'); if(msg) msg.innerHTML = '';
 }
 
 async function simpanIklanWarungDariAdmin(){
@@ -9810,11 +9882,18 @@ function renderAdminWarungList(){
   }).join('');
 }
 
-function editAdminWarungItem(agenId){
-  const sel = document.getElementById('admAwAgenId');
-  if(sel){ sel.value = agenId; }
-  fillAdminWarungForm();
-  document.getElementById('tabAdminWarung')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+async function editAdminWarungItem(agenId){
+  if(!agenProfilesList.some(x => x.id === agenId)){
+    try{
+      const snap = await db.collection('agenWarungProfiles').doc(agenId).get();
+      if(snap.exists){
+        agenProfilesList.push({ id: snap.id, ...snap.data() });
+      }
+    }catch(_){}
+  }
+  fillAdminWarungForm(agenId, true);
+  const card = document.getElementById('admAwFormCard') || document.getElementById('tabAdminWarung');
+  card?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function toggleAdminWarungPublish(agenId, nextPub){
