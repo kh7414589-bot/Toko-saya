@@ -1623,14 +1623,17 @@
     <div id="tabAdminFlyer" class="hidden">
       <div class="card">
         <h2>Upload Flyer Presentasi (Otomatis Tampil di Dashboard User)</h2>
-        <p style="font-size:12px;color:#64748b;">Pilih gambar flyer dari galeri HP/komputer (disarankan rasio 9:16). Begitu di-upload, otomatis tampil di dashboard seluruh User & Stockist.</p>
+        <p style="font-size:12px;color:#64748b;">Pilih gambar flyer dan/atau video promosi (dari link maupun upload langsung dari galeri HP/komputer). Begitu di-upload, otomatis tampil di dashboard seluruh User & Agen.</p>
         <label>Judul Flyer (opsional)</label>
         <input id="fTitle" placeholder="Contoh: Slide 1 - Konsep Bisnis">
         <label>Urutan Tampil</label>
         <input id="fOrder" type="number" value="1" min="1">
         <label>Link Video Promosi (opsional)</label>
         <input id="fVideoLink" placeholder="https://... (YouTube / TikTok / MP4 / Drive)">
-        <label>Pilih Gambar Flyer dari Galeri (opsional jika link video diisi)</label>
+        <label>Upload Video dari Galeri (opsional)</label>
+        <input id="fVideoFile" type="file" accept="video/*">
+        <div id="flyerVideoProgress" style="font-size:12px;color:#0284c7;margin-top:6px;"></div>
+        <label>Pilih Gambar Flyer dari Galeri (opsional jika video diisi)</label>
         <input id="fFile" type="file" accept="image/*">
         <img id="fPreview" class="flyer-preview" style="display:none;">
         <button style="margin-top:12px;" onclick="uploadFlyerAdmin()">➕ Upload Flyer</button>
@@ -2865,15 +2868,20 @@ function renderUserFlyers(){
     return;
   }
   sec.classList.remove('hidden');
-  grid.innerHTML = allFlyers.map((f, idx) => `
+  grid.innerHTML = allFlyers.map((f, idx) => {
+    const hasVid = !!(f.hasVideoChunks || f.videoLink);
+    const safeTitle = (f.title||'Video Promosi').replace(/'/g,"\\'");
+    const safeLink = (f.videoLink||'').replace(/'/g,"\\'");
+    return `
     <div class="flyer-card">
-      ${f.image ? `<img src="${f.image}" alt="${f.title || 'Flyer '+(idx+1)}" onclick="openLightbox('${f.image}')">` : `<div style="height:140px;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#38bdf8;font-size:32px;cursor:pointer;" onclick="openVideoModal('${(f.videoLink||'').replace(/'/g,"\\'")}','${(f.title||'Video Promosi').replace(/'/g,"\\'")}')">🎬</div>`}
+      ${f.image ? `<img src="${f.image}" alt="${f.title || 'Flyer '+(idx+1)}" onclick="openLightbox('${f.image}')">` : `<div style="height:140px;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#38bdf8;font-size:32px;cursor:pointer;" onclick="playDocVideo('flyers','${f.id}','${safeTitle}','${safeLink}')">🎬</div>`}
       <div class="f-body">
         <b style="font-size:12px;">${f.title || 'Flyer Presentasi #'+(idx+1)}</b>
-        ${f.videoLink ? `
+        ${hasVid ? `
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
-            <button class="small" style="flex:1;background:#8b5cf6;color:#fff;" onclick="openVideoModal('${f.videoLink.replace(/'/g,"\\'")}','${(f.title||'Video Promosi').replace(/'/g,"\\'")}')">🎬 Tonton Video</button>
-            <button class="small" style="flex:1;background:#0284c7;color:#fff;" onclick="copyFlyerVideoLink('${f.videoLink.replace(/'/g,"\\'")}')">📋 Salin Link</button>
+            <button class="small" style="flex:1;background:#8b5cf6;color:#fff;" onclick="playDocVideo('flyers','${f.id}','${safeTitle}','${safeLink}')">🎬 Tonton Video</button>
+            ${f.hasVideoChunks ? `<button class="small" style="flex:1;background:#0ea5e9;color:#fff;" onclick="downloadFlyerVideo('${f.id}')">⬇️ Simpan Video</button>` : ''}
+            ${f.videoLink ? `<button class="small" style="flex:1;background:#0284c7;color:#fff;" onclick="copyFlyerVideoLink('${safeLink}')">📋 Salin Link</button>` : ''}
           </div>
         ` : ''}
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
@@ -2883,7 +2891,8 @@ function renderUserFlyers(){
         </div>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function renderAdminFlyers(){
@@ -2893,20 +2902,27 @@ function renderAdminFlyers(){
     grid.innerHTML = '<p style="color:#94a3b8;">Belum ada flyer di-upload.</p>';
     return;
   }
-  grid.innerHTML = flyerList.map((f, idx) => `
+  grid.innerHTML = flyerList.map((f, idx) => {
+    const hasVid = !!(f.hasVideoChunks || f.videoLink);
+    const safeTitle = (f.title||'Video Promosi').replace(/'/g,"\\'");
+    const safeLink = (f.videoLink||'').replace(/'/g,"\\'");
+    return `
     <div class="flyer-card">
-      ${f.image ? `<img src="${f.image}" alt="${f.title || 'Flyer '+(idx+1)}" onclick="openLightbox('${f.image}')">` : `<div style="height:140px;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#38bdf8;font-size:32px;">🎬</div>`}
+      ${f.image ? `<img src="${f.image}" alt="${f.title || 'Flyer '+(idx+1)}" onclick="openLightbox('${f.image}')">` : `<div style="height:140px;display:flex;align-items:center;justify-content:center;background:#0f172a;color:#38bdf8;font-size:32px;cursor:pointer;" onclick="playDocVideo('flyers','${f.id}','${safeTitle}','${safeLink}')">🎬</div>`}
       <div class="f-body">
         <b style="font-size:12px;">${f.title || 'Flyer #'+(idx+1)}</b>
         <span style="font-size:11px;color:#64748b;">Urutan: ${f.order || (idx+1)}</span>
+        ${f.hasVideoChunks ? `<span style="font-size:10px;color:#0284c7;font-weight:600;">🎥 Video Galeri Tersedia</span>` : ''}
         ${f.videoLink ? `<span style="font-size:10px;color:#7c3aed;word-break:break-all;">🎬 ${f.videoLink}</span>` : ''}
         <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;">
+          ${hasVid ? `<button class="small" style="flex:1;background:#8b5cf6;color:#fff;" onclick="playDocVideo('flyers','${f.id}','${safeTitle}','${safeLink}')">▶️ Putar</button>` : ''}
           <button class="warn small" style="flex:1;" onclick="editFlyerLink('${f.id}')">✏️ Edit Link</button>
           <button class="danger small" style="flex:1;" onclick="hapusFlyer('${f.id}')">Hapus</button>
         </div>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function copyFlyerVideoLink(link){
@@ -2930,6 +2946,42 @@ function downloadFlyer(id){
   a.href = f.image;
   const safeName = (f.title || 'flyer-toko-modern').toLowerCase().replace(/[^a-z0-9]+/g, '-');
   a.download = safeName + '.jpg';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+async function downloadFlyerVideo(id){
+  const f = getAllPromoFlyers().find(x => x.id === id);
+  if(!f) return;
+  const cacheKey = 'flyers_' + id;
+  let blobUrl = videoMemoryCache[cacheKey];
+  if(!blobUrl){
+    let blob = await idbGetVideoBlob(cacheKey);
+    if(!blob){
+      try{
+        const chunksSnap = await db.collection('flyers').doc(id).collection('videoChunks').get();
+        if(!chunksSnap.empty){
+          const sorted = chunksSnap.docs.map(d => d.data()).sort((a,b) => a.index - b.index);
+          const fullDataUrl = sorted.map(x => x.data).join('');
+          blob = dataUrlToBlob(fullDataUrl);
+          idbSaveVideoBlob(cacheKey, blob);
+        }
+      }catch(e){ console.warn('downloadFlyerVideo err', e); }
+    }
+    if(blob){
+      blobUrl = URL.createObjectURL(blob);
+      videoMemoryCache[cacheKey] = blobUrl;
+    }
+  }
+  if(!blobUrl){
+    alert('Video tidak ditemukan.');
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  const safeName = (f.title || 'video-flyer-toko-modern').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  a.download = safeName + '.mp4';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -3023,19 +3075,25 @@ document.addEventListener('change', (e) => {
 async function uploadFlyerAdmin(){
   const title = document.getElementById('fTitle').value.trim();
   const videoLink = (document.getElementById('fVideoLink')?.value || '').trim();
+  const videoFile = document.getElementById('fVideoFile')?.files?.[0] || null;
   const order = parseInt(document.getElementById('fOrder').value || '1');
-  if(!fImageData && !videoLink) return log('Pilih gambar flyer atau isi Link Video Promosi terlebih dahulu.', 'flyerMsg');
+  if(!fImageData && !videoLink && !videoFile) return log('Pilih gambar flyer, isi Link Video, atau pilih Video dari Galeri terlebih dahulu.', 'flyerMsg');
   try{
-    await db.collection('flyers').add({
+    const docRef = await db.collection('flyers').add({
       title,
       videoLink,
+      hasVideoChunks: false,
       order: order > 0 ? order : 1,
       image: fImageData || '',
       createdAt: Date.now()
     });
+    if(videoFile){
+      await uploadVideoChunksToDoc('flyers', docRef.id, videoFile, 'flyerVideoProgress');
+    }
     log('✅ Flyer/Video berhasil di-upload dan langsung tampil di dashboard semua User & Agen.', 'flyerMsg', 'ok');
     document.getElementById('fTitle').value = '';
     if(document.getElementById('fVideoLink')) document.getElementById('fVideoLink').value = '';
+    if(document.getElementById('fVideoFile')) document.getElementById('fVideoFile').value = '';
     document.getElementById('fOrder').value = String(flyerList.length + 1);
     document.getElementById('fFile').value = '';
     document.getElementById('fPreview').style.display = 'none';
@@ -3047,6 +3105,8 @@ async function uploadFlyerAdmin(){
 
 async function hapusFlyer(id){
   if(!confirm('Hapus flyer ini?')) return;
+  const chunks = await db.collection('flyers').doc(id).collection('videoChunks').get();
+  for(const c of chunks.docs) await c.ref.delete();
   await db.collection('flyers').doc(id).delete();
 }
 
@@ -9267,6 +9327,7 @@ window.tambahProdukAdmin = tambahProdukAdmin;
 window.uploadFlyerAdmin = uploadFlyerAdmin;
 window.hapusFlyer = hapusFlyer;
 window.downloadFlyer = downloadFlyer;
+window.downloadFlyerVideo = downloadFlyerVideo;
 window.shareFlyerPromo = shareFlyerPromo;
 window.kirimFlyerDariShareModal = kirimFlyerDariShareModal;
 window.adminTambahUser = adminTambahUser;
