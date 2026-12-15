@@ -431,10 +431,48 @@
       font-weight: 600;
       letter-spacing: 0.03em;
     }
+    .luxury-user-header #userStats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin: 10px 0 2px 0;
+    }
+    @media (min-width: 680px) {
+      .luxury-user-header #userStats {
+        grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      }
+    }
+    .luxury-user-header #userStats .stat {
+      padding: 8px 10px;
+      border-radius: 9px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+    }
+    .luxury-user-header #userStats .stat .v {
+      font-size: 14.5px;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 2px;
+      word-break: break-word;
+    }
+    .luxury-user-header #userStats .stat .l {
+      font-size: 10px !important;
+      font-weight: 700;
+      line-height: 1.25 !important;
+      opacity: 0.96;
+    }
+    .luxury-user-header #userStats .stat .stat-note {
+      font-size: 9px !important;
+      line-height: 1.25 !important;
+      opacity: 0.88;
+      margin-top: 3px !important;
+    }
     .luxury-header-divider {
       height: 1px;
       background: linear-gradient(90deg, rgba(251, 191, 36, 0.45), rgba(251, 191, 36, 0.08));
-      margin: 12px 0;
+      margin: 10px 0;
     }
     .luxury-header-actions {
       display: flex;
@@ -709,6 +747,13 @@
       </div>
       <h1 id="userGreet">Halo</h1>
       <p id="userMeta"></p>
+      <div class="stats" id="userStats">
+        <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, bisa ditarik jika mencapai Rp 50.000</div></div>
+        <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
+        <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
+        <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
+        <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#fde68a;">KHUSUS BELANJA PRODUK NON PPOB</div></div>
+      </div>
       <div class="luxury-header-divider"></div>
       <div class="luxury-header-actions">
         <button type="button" class="small luxury-wa-btn" onclick="hubungiWaAdminKendala()" title="Hanya melayani Chat WA pada jam kerja, tidak bisa ditelepon">💬 Kendala? Chat Admin</button>
@@ -1321,13 +1366,7 @@
       <div id="userWarungAdsGrid" class="flyer-strip"></div>
     </div>
 
-    <div class="stats" id="userStats">
-      <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div style="font-size:10.5px;opacity:0.9;margin-top:4px;line-height:1.3;">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, bisa ditarik jika mencapai Rp 50.000</div></div>
-      <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l" style="font-size:11px;line-height:1.3;">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div><div style="font-size:10px;opacity:0.9;margin-top:4px;line-height:1.25;">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
-      <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div><div style="font-size:10px;opacity:0.9;margin-top:4px;line-height:1.25;">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
-      <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen</div><div style="font-size:10px;opacity:0.9;margin-top:4px;line-height:1.25;">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
-      <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#fde68a;font-size:11px;line-height:1.3;font-weight:700;">KHUSUS BELANJA PRODUK NON PPOB</div></div>
-    </div>
+
   </div>
 
   <!-- ===================== HALAMAN ADMIN (AFFILIATE SYSTEM) ===================== -->
