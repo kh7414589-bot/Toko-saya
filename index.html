@@ -582,6 +582,46 @@
   </div>
 </div>
 
+<div id="installGateOverlay" class="share-modal hidden" style="z-index:10060;background:rgba(11,21,40,0.96);">
+  <div class="share-content" style="max-width:420px;background:linear-gradient(160deg,#0f172a,#1e3a8a);border:2px solid #d4af37;color:#fff;text-align:center;">
+    <div style="font-size:44px;margin-bottom:6px;">📲</div>
+    <h2 style="margin:0 0 6px;border:none;padding:0;color:#fde68a;font-size:20px;">Instal Aplikasi Toko Modern</h2>
+    <p id="installGateUserGreet" style="font-size:13px;color:#cbd5e1;margin:0 0 12px;">Akun Anda sudah aktif! Untuk membuka &amp; menggunakan aplikasi Toko Modern, silakan pasang aplikasi ke layar depan HP Anda terlebih dahulu.</p>
+    <div id="installGateActionBox" style="background:rgba(255,255,255,0.08);border:1px solid rgba(212,175,55,0.45);border-radius:12px;padding:12px;margin-bottom:12px;font-size:12px;color:#f8fafc;text-align:left;"></div>
+    <button type="button" id="btnInstallGatePrimary" class="btn-send" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:15px;padding:13px;" onclick="triggerInstallFromGate()">
+      📲 Instal Aplikasi Sekarang
+    </button>
+    <button type="button" class="small" style="margin-top:10px;background:transparent;color:#94a3b8;border:1px solid rgba(148,163,184,0.35);width:100%;padding:8px;" onclick="logout()">
+      🚪 Keluar / Ganti Akun
+    </button>
+  </div>
+</div>
+
+<div id="adminEditUserModal" class="share-modal hidden" style="z-index:10070;">
+  <div class="share-content" style="max-width:440px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 style="margin:0;border:none;padding:0;font-size:17px;">✏️ Edit / Upgrade User ke Agen Warung</h2>
+      <button type="button" class="btn-close" onclick="closeAdminEditUserModal()">✕</button>
+    </div>
+    <div id="admEditUserChainInfo" style="background:#f1f5f9;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;font-size:12px;color:#334155;margin-bottom:10px;"></div>
+    <label>Nama (opsional diubah)</label>
+    <input id="admEditUserName" placeholder="Nama lengkap">
+    <label>No HP (opsional diubah)</label>
+    <input id="admEditUserPhone" type="tel" placeholder="08xxxxxxxxxx">
+    <label>Peran Akun</label>
+    <select id="admEditUserRole">
+      <option value="user">👤 User / Pembeli</option>
+      <option value="stockist">🏪 AGEN WARUNG MODERN AFILIATTE</option>
+    </select>
+    <p style="font-size:11px;color:#64748b;margin:6px 0 10px;">ℹ️ Posisi chain, parent, pendaftar, saldo, dan komisi tetap utuh tidak berubah.</p>
+    <div id="admEditUserMsg" style="margin-bottom:8px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="success" style="flex:1;" onclick="saveAdminEditUser()">💾 Simpan Perubahan</button>
+      <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="closeAdminEditUserModal()">Batal</button>
+    </div>
+  </div>
+</div>
+
 <div class="container">
 
   <!-- ===================== HALAMAN LOGIN ===================== -->
@@ -1121,9 +1161,14 @@
         <div class="net-summary" id="netSummary">Total chain afiliasi: 0 user</div>
         <div id="jaringanTree"></div>
 
-        <h3 style="margin-top:18px;">Daftarkan User Baru</h3>
+        <h3 style="margin-top:18px;">Daftarkan User / Agen Warung Baru</h3>
         <label>Nama</label><input id="regName">
         <label>No HP</label><div class="flex" style="gap:6px;"><input id="regPhone" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('regPhone')">📒 Kontak</button></div>
+        <label>Peran Pendaftar</label>
+        <select id="regRole">
+          <option value="user">👤 User / Pembeli</option>
+          <option value="stockist">🏪 Agen Warung Modern Afiliatte (Buka Warung/Cafe/Toko)</option>
+        </select>
         <label>Ditempatkan di bawah</label>
         <select id="regParent"></select>
         <div class="hint">Pilih titik penempatan (boleh diri sendiri atau salah satu user di chain afiliasi Anda).</div>
@@ -1623,14 +1668,14 @@
     <div id="tabAdminUser" class="hidden">
       <div class="card">
         <h2>Tambah Agen Toko Modern / User</h2>
-        <p style="font-size:12px;color:#64748b;"><b>AGEN WARUNG MODERN AFILIATTE</b> ditempatkan langsung di bawah <b>Affiliate System (Admin)</b>. <b>User</b> ditempatkan di bawah <b>AGEN WARUNG MODERN AFILIATTE</b> (atau User di bawahnya).</p>
+        <p style="font-size:12px;color:#64748b;"><b>AGEN WARUNG MODERN AFILIATTE</b> maupun <b>User</b> bisa ditempatkan langsung di bawah <b>Affiliate System (Admin)</b> atau di bawah chain Mitra/Agen yang dipilih.</p>
         <label>Nama</label><input id="aRegName">
         <label>No HP</label><div class="flex" style="gap:6px;"><input id="aRegPhone" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('aRegPhone')">📒 Kontak</button></div>
         <label>Alamat</label><input id="aRegAddress">
         <label>Peran</label>
         <select id="aRegRole" onchange="populateAdminParentSelect()">
-          <option value="stockist">AGEN WARUNG MODERN AFILIATTE (langsung di bawah Admin)</option>
-          <option value="user">User (di bawah Agen)</option>
+          <option value="stockist">AGEN WARUNG MODERN AFILIATTE (Buka Warung/Cafe/Toko)</option>
+          <option value="user">User / Pembeli</option>
         </select>
         <label>Ditempatkan di bawah</label>
         <select id="aRegParent"></select>
@@ -3571,10 +3616,17 @@ window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredInstallPrompt = e;
   updateInstallAppBanner();
+  if(!document.getElementById('installGateOverlay')?.classList.contains('hidden')){
+    showInstallGateForUser();
+  }
 });
 window.addEventListener('appinstalled', () => {
   deferredInstallPrompt = null;
   updateInstallAppBanner();
+  const box = document.getElementById('installGateActionBox');
+  if(box){
+    box.innerHTML = '<b style="color:#34d399;">✅ Aplikasi Berhasil Diinstal!</b><br>Silakan tutup browser ini dan buka ikon <b>TOKO MODERN</b> dari layar depan HP Anda — langsung terbuka otomatis!';
+  }
 });
 
 function isAppRunningStandalone(){
@@ -3626,6 +3678,67 @@ async function triggerInstallApp(){
   if(hint) hint.innerHTML = 'ℹ️ Jika popup instal belum muncul otomatis, pastikan pakai Chrome lalu muat ulang halaman atau ketuk <b>Tambahkan ke Layar Utama</b>.';
 }
 
+function showInstallGateForUser(){
+  show('pageUser', false);
+  show('pageAdmin', false);
+  show('pageLogin', false);
+  const gate = document.getElementById('installGateOverlay');
+  const greet = document.getElementById('installGateUserGreet');
+  const box = document.getElementById('installGateActionBox');
+  const btn = document.getElementById('btnInstallGatePrimary');
+  if(greet && currentUser){
+    greet.innerHTML = `Halo <b>${currentUser.name || 'Mitra'}</b>, akun Anda sudah aktif! Untuk membuka aplikasi <b>TOKO MODERN AFILIATTE</b>, instal aplikasi ke layar depan HP terlebih dahulu.`;
+  }
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isInApp = /BytedanceWebview|musical_ly|TikTok|FBAN|FBAV|Instagram|Line\/|WhatsApp/i.test(ua);
+  if(box){
+    if(deferredInstallPrompt){
+      box.innerHTML = '✅ Perangkat siap memasang aplikasi. Ketuk tombol <b>📲 Instal Aplikasi Sekarang</b> di bawah, lalu buka ikon <b>TOKO MODERN</b> di layar depan HP Anda.';
+      if(btn) btn.textContent = '📲 Instal Aplikasi Sekarang';
+    } else if(isInApp){
+      box.innerHTML = '🌐 Anda membuka dari browser dalam aplikasi (TikTok/FB/IG).<br><b>Langkah mudah:</b><br>1. Ketuk tombol di bawah untuk <b>Buka di Chrome</b>.<br>2. Di Chrome, ketuk <b>📲 Instal Aplikasi Sekarang</b> → aplikasi langsung siap dibuka!';
+      if(btn) btn.textContent = '🌐 Buka di Chrome & Instal Aplikasi';
+    } else if(isIOS){
+      box.innerHTML = '📱 Untuk iPhone/iPad:<br>1. Ketuk ikon <b>Bagikan (kotak panah ke atas)</b> di Safari.<br>2. Pilih <b>Tambah ke Layar Utama (Add to Home Screen)</b>.<br>3. Buka ikon <b>TOKO MODERN</b> dari layar depan.';
+      if(btn) btn.textContent = '📲 Petunjuk Instal iPhone';
+    } else {
+      box.innerHTML = '📲 Ketuk tombol <b>📲 Instal Aplikasi Sekarang</b> di bawah (atau menu browser <b>Tambahkan ke Layar Utama / Instal Aplikasi</b>), lalu buka aplikasi dari ikon layar depan HP Anda.';
+      if(btn) btn.textContent = '📲 Instal Aplikasi Sekarang';
+    }
+  }
+  if(gate) gate.classList.remove('hidden');
+}
+
+async function triggerInstallFromGate(){
+  const box = document.getElementById('installGateActionBox');
+  if(deferredInstallPrompt){
+    try{
+      deferredInstallPrompt.prompt();
+      const choice = await deferredInstallPrompt.userChoice;
+      if(choice && choice.outcome === 'accepted'){
+        deferredInstallPrompt = null;
+        if(box) box.innerHTML = '<b style="color:#34d399;">✅ Sedang memasang aplikasi...</b><br>Setelah selesai, buka ikon <b>TOKO MODERN</b> dari layar depan HP Anda — langsung masuk ke beranda tanpa login lagi!';
+      }
+      return;
+    }catch(_){}
+  }
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+  const isInApp = /BytedanceWebview|musical_ly|TikTok|FBAN|FBAV|Instagram|Line\/|WhatsApp/i.test(ua);
+  if(isInApp){
+    window.location.href = 'intent://tokomodern.vercel.app/#Intent;scheme=https;package=com.android.chrome;end';
+    return;
+  }
+  if(isIOS){
+    alert('Ketuk ikon Bagikan (kotak panah ke atas) di bawah Safari, lalu pilih "Tambah ke Layar Utama".');
+    return;
+  }
+  if(box){
+    box.innerHTML = 'ℹ️ Jika popup instal tidak muncul otomatis, ketuk menu browser (<b>⋮</b>) → <b>Instal aplikasi / Tambahkan ke layar utama</b>, lalu buka aplikasi dari ikon layar depan HP Anda.';
+  }
+}
+
 function routeUser(){
   show('loadingScreen', false);
   show('runningTextBar', true);
@@ -3645,8 +3758,21 @@ function routeUser(){
   startWaGatewayListener();
   startPpobProductsListener();
   startMaintenanceListener();
-  if(currentUser.role === 'admin'){ show('pageAdmin', true); loadAdmin(); }
-  else { show('pageUser', true); updateInstallAppBanner(); trackUserLoginActivity(); startUserSelfListener(); loadUser(); checkWarungDeepLinkOnLoad(); }
+  if(currentUser.role === 'admin'){
+    document.getElementById('installGateOverlay')?.classList.add('hidden');
+    show('pageAdmin', true);
+    loadAdmin();
+  } else if(!isAppRunningStandalone()){
+    showInstallGateForUser();
+  } else {
+    document.getElementById('installGateOverlay')?.classList.add('hidden');
+    show('pageUser', true);
+    updateInstallAppBanner();
+    trackUserLoginActivity();
+    startUserSelfListener();
+    loadUser();
+    checkWarungDeepLinkOnLoad();
+  }
 }
 function logout(){
   try{
@@ -4717,6 +4843,7 @@ function populateUserParentSelect(){
 async function daftarkanUser(){
   const name = document.getElementById('regName').value.trim();
   const phone = document.getElementById('regPhone').value.trim();
+  const role = document.getElementById('regRole')?.value === 'stockist' ? 'stockist' : 'user';
   const parentId = document.getElementById('regParent').value;
 
   if(!name || !phone) return log('Nama dan No HP wajib.', 'regMsg');
@@ -4728,19 +4855,20 @@ async function daftarkanUser(){
 
   const code = genCode();
   await db.collection('users').add({
-    name, phone: normalizePhone(phone) || phone, address:'', role:'user',
+    name, phone: normalizePhone(phone) || phone, address:'', role,
     parentId, registeredBy: currentUser.id,
     blocked:false, deviceId:'', accessCode: code,
     saldoUtama:0, komisiAfiliasi:0, komisiReferral:0, komisiOmzet:0, omzetDitarik:0,
     totalItemsBought: 0, createdAt: Date.now()
   });
+  const roleLabel = role === 'stockist' ? 'Agen Warung Modern Afiliatte' : 'User';
   await db.collection('announcements').add({
-    text: `🎉 SELAMAT! ${currentUser.name} baru saja mendaftarkan ${name} bergabung di TOKO MODERN AFFILIATE!`,
+    text: `🎉 SELAMAT! ${currentUser.name} baru saja mendaftarkan ${name} (${roleLabel}) bergabung di TOKO MODERN AFFILIATE!`,
     active: true,
     autoType: 'recruitment',
     createdAt: Date.now()
   });
-    log(`✅ User <b>${name}</b> didaftarkan secara GRATIS (dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung).<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
+    log(`✅ ${roleLabel} <b>${name}</b> berhasil didaftarkan di bawah chain pilihan Anda secara GRATIS!<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
   document.getElementById('regName').value=''; document.getElementById('regPhone').value='';
   await loadJaringan();
 }
@@ -5433,13 +5561,91 @@ function renderAdminTable(){
       <td>${regName}</td>
       <td>${u.blocked?'<span class="badge blocked">BLOCKED</span>':'<span class="badge active">AKTIF</span>'}</td>
       <td>
-        <button class="small ${u.blocked?'success':'danger'}" onclick="toggleBlock('${u.id}')">${u.blocked?'Buka':'Blokir'}</button>
-        <button class="small danger" onclick="hapusUser('${u.id}')">Hapus</button>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="openAdminEditUserModal('${u.id}')">${u.role==='stockist' ? '✏️ Edit' : '🏪 Edit / Upgrade Agen'}</button>
+          <button class="small ${u.blocked?'success':'danger'}" onclick="toggleBlock('${u.id}')">${u.blocked?'Buka':'Blokir'}</button>
+          <button class="small danger" onclick="hapusUser('${u.id}')">Hapus</button>
+        </div>
       </td>
     </tr>`;
   });
   html += '</table>';
   document.getElementById('adminUserTable').innerHTML = html;
+}
+
+let admEditingUserId = '';
+
+function openAdminEditUserModal(uid){
+  const u = userList.find(x => x.id === uid);
+  if(!u) return;
+  admEditingUserId = uid;
+  let parentName = ADMIN_NAME;
+  if(u.parentId && u.parentId !== ADMIN_ID){
+    parentName = (userList.find(x => x.id === u.parentId) || {}).name || '-';
+  }
+  const regName = u.registeredBy === ADMIN_ID ? ADMIN_NAME : ((userList.find(x => x.id === u.registeredBy) || {}).name || parentName);
+  const infoEl = document.getElementById('admEditUserChainInfo');
+  if(infoEl){
+    infoEl.innerHTML = `🔗 <b>Posisi Chain Tetap:</b> Parent: <b>${parentName}</b> • Pendaftar: <b>${regName}</b>`;
+  }
+  const nm = document.getElementById('admEditUserName'); if(nm) nm.value = u.name || '';
+  const ph = document.getElementById('admEditUserPhone'); if(ph) ph.value = u.phone || '';
+  const rl = document.getElementById('admEditUserRole'); if(rl) rl.value = u.role === 'stockist' ? 'stockist' : 'user';
+  const msg = document.getElementById('admEditUserMsg'); if(msg) msg.innerHTML = '';
+  document.getElementById('adminEditUserModal')?.classList.remove('hidden');
+}
+
+function closeAdminEditUserModal(){
+  admEditingUserId = '';
+  document.getElementById('adminEditUserModal')?.classList.add('hidden');
+}
+
+async function saveAdminEditUser(){
+  if(!admEditingUserId) return;
+  const u = userList.find(x => x.id === admEditingUserId);
+  if(!u) return;
+  const newName = (document.getElementById('admEditUserName')?.value || '').trim();
+  const rawPhone = (document.getElementById('admEditUserPhone')?.value || '').trim();
+  const newRole = document.getElementById('admEditUserRole')?.value === 'stockist' ? 'stockist' : 'user';
+  if(!newName) return log('Nama tidak boleh kosong.', 'admEditUserMsg');
+  if(!rawPhone) return log('No HP tidak boleh kosong.', 'admEditUserMsg');
+
+  const normNewPhone = normalizePhone(rawPhone) || rawPhone;
+  const normOldPhone = normalizePhone(u.phone || '') || (u.phone || '');
+  if(normNewPhone !== normOldPhone){
+    const existingOwner = await findUserByNormalizedPhone(rawPhone);
+    if(existingOwner && existingOwner.id !== admEditingUserId){
+      const o = existingOwner.data || {};
+      return log(`❌ No HP tersebut sudah dipakai oleh <b>${o.name || '-'}</b>.`, 'admEditUserMsg');
+    }
+  }
+
+  const updatePayload = {
+    name: newName,
+    phone: normNewPhone,
+    role: newRole
+  };
+  if(newRole === 'stockist' && !u.accessCode){
+    updatePayload.accessCode = genCode();
+  }
+
+  try{
+    await db.collection('users').doc(admEditingUserId).update(updatePayload);
+    if(newRole === 'stockist'){
+      try{
+        const profRef = db.collection('agenWarungProfiles').doc(admEditingUserId);
+        const profSnap = await profRef.get();
+        if(profSnap.exists){
+          await profRef.set({ agenName: newName, phone: normNewPhone, updatedAt: Date.now() }, { merge: true });
+        }
+      }catch(_){}
+    }
+    closeAdminEditUserModal();
+    await loadAdmin();
+    log(`✅ Data <b>${newName}</b> (${roleDisplayLabel(newRole)}) diperbarui tanpa mengubah posisi chain!`, 'aRegMsg', 'ok');
+  }catch(e){
+    log('Gagal menyimpan perubahan: ' + (e.message || e), 'admEditUserMsg');
+  }
 }
 
 function renderSaldoSelect(){
@@ -5454,12 +5660,10 @@ function populateAdminParentSelect(){
   if(!sel) return;
   const selectedRole = roleEl ? roleEl.value : 'stockist';
 
-  if(selectedRole === 'stockist'){
-    sel.innerHTML = `<option value="${ADMIN_ID}">🏢 ${ADMIN_NAME} (Admin — Puncak Chain)</option>`;
-    return;
-  }
-
   const opts = [];
+  if(selectedRole === 'stockist'){
+    opts.push({ id: ADMIN_ID, label: `🏢 ${ADMIN_NAME} (Admin — Puncak Chain)`, disabled: false });
+  }
   userList.filter(u => u.role === 'stockist').forEach(s => {
     const childCount = countChildren(s.id, userList);
     opts.push({ id: s.id, label: `🏪 ${s.name} (Agen) — ${childCount}/5`, disabled: childCount >= MAX_BREADTH });
