@@ -1147,7 +1147,12 @@
     <div id="tabKomisi" class="hidden">
       <div class="card">
         <h2>Komisi Anda</h2>
+        <div class="msg info" style="margin-bottom:10px;font-size:12px;">🔄 <b>Pindah Otomatis ke Saldo Utama Setiap Awal Bulan:</b> Total komisi Anda (Komisi 10%, Afiliasi 7 Chain, &amp; Omzet Agen) akan otomatis dipindahkan ke <b>Saldo Utama</b> setiap pergantian awal bulan.</div>
         <div id="komisiList"></div>
+      </div>
+      <div class="card">
+        <h3>📜 Riwayat Pindah Komisi ke Saldo Utama (Awal Bulan)</h3>
+        <div id="komisiMoveHistoryList"><p style="color:#94a3b8;font-size:12px;">Memuat riwayat...</p></div>
       </div>
       <div class="card">
         <h3>💸 Tarik Komisi / Saldo</h3>
@@ -1317,11 +1322,11 @@
     </div>
 
     <div class="stats" id="userStats">
-      <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div></div>
-      <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l" style="font-size:11px;line-height:1.3;">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div></div>
-      <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div></div>
-      <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen</div></div>
-      <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#cbd5e1;font-size:11px;line-height:1.3;">🎫 Saldo Belanja Digital (Khusus Produk Digital Non-PPOB • Tidak Bisa Ditarik / Transfer / PPOB)</div></div>
+      <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div style="font-size:10.5px;opacity:0.9;margin-top:4px;line-height:1.3;">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, bisa ditarik jika mencapai Rp 50.000</div></div>
+      <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l" style="font-size:11px;line-height:1.3;">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div><div style="font-size:10px;opacity:0.9;margin-top:4px;line-height:1.25;">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
+      <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div><div style="font-size:10px;opacity:0.9;margin-top:4px;line-height:1.25;">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
+      <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen</div><div style="font-size:10px;opacity:0.9;margin-top:4px;line-height:1.25;">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
+      <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#fde68a;font-size:11px;line-height:1.3;font-weight:700;">KHUSUS BELANJA PRODUK NON PPOB</div></div>
     </div>
   </div>
 
@@ -2126,6 +2131,11 @@ const DATA_OPTIONS = [
 let motivasiList = [];
 let announcementList = [];
 let latestCommissionTexts = [];
+let latestCommissionMoveTexts = [];
+let latestAgenRegRewardTexts = [];
+let runTextCommissionMovesUnsub = null;
+let runTextAgenRewardsUnsub = null;
+let komisiMoveHistoryUnsub = null;
 let latestPpobTexts = [];
 let latestTopupTexts = [];
 let runTextTopupsUnsub = null;
@@ -3831,6 +3841,9 @@ function logout(){
     if(typeof aturanUnsub === 'function'){ aturanUnsub(); aturanUnsub = null; }
     if(typeof runTextOrdersUnsub === 'function'){ runTextOrdersUnsub(); runTextOrdersUnsub = null; }
     if(typeof runTextPpobUnsub === 'function'){ runTextPpobUnsub(); runTextPpobUnsub = null; }
+    if(typeof runTextCommissionMovesUnsub === 'function'){ runTextCommissionMovesUnsub(); runTextCommissionMovesUnsub = null; }
+    if(typeof runTextAgenRewardsUnsub === 'function'){ runTextAgenRewardsUnsub(); runTextAgenRewardsUnsub = null; }
+    if(typeof komisiMoveHistoryUnsub === 'function'){ komisiMoveHistoryUnsub(); komisiMoveHistoryUnsub = null; }
     if(typeof userPpobUnsub === 'function'){ userPpobUnsub(); userPpobUnsub = null; }
     if(typeof userTopupUnsub === 'function'){ userTopupUnsub(); userTopupUnsub = null; }
     if(typeof userWithdrawNotifUnsub === 'function'){ userWithdrawNotifUnsub(); userWithdrawNotifUnsub = null; }
@@ -4652,7 +4665,92 @@ async function checkout(){
 /* ============================================================
    KOMISI USER / STOCKIST
    ============================================================ */
+function getMonthKeyFromTs(ts){
+  const d = new Date(ts || Date.now());
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+async function autoMoveCommissionToSaldoUtamaIfNewMonth(uid){
+  if(!uid || uid === ADMIN_ID) return null;
+  const userRef = db.collection('users').doc(uid);
+  const curMonth = getCurrentMonthKey();
+  let movedPayload = null;
+  try{
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(userRef);
+      if(!snap.exists) return;
+      const u = snap.data();
+      if(u.role === 'admin') return;
+      const lastMoved = u.lastCommissionMovedMonth || getMonthKeyFromTs(u.createdAt || Date.now());
+      if(lastMoved >= curMonth) return;
+
+      const kAfiliasi = u.komisiAfiliasi || 0;
+      const kReferral = u.komisiReferral || 0;
+      const kOmzet = (u.role === 'stockist') ? (u.komisiOmzet || 0) : 0;
+      const totalMoved = kAfiliasi + kReferral + kOmzet;
+
+      const upd = { lastCommissionMovedMonth: curMonth };
+      if(totalMoved > 0){
+        upd.saldoUtama = firebase.firestore.FieldValue.increment(totalMoved);
+        upd.komisiAfiliasi = 0;
+        upd.komisiReferral = 0;
+        if(u.role === 'stockist') upd.komisiOmzet = 0;
+        movedPayload = {
+          userId: uid,
+          userName: u.name || currentUser?.name || 'Mitra',
+          monthKey: curMonth,
+          komisiAfiliasi: kAfiliasi,
+          komisiReferral: kReferral,
+          komisiOmzet: kOmzet,
+          totalMoved,
+          createdAt: Date.now()
+        };
+      }
+      tx.update(userRef, upd);
+    });
+    if(movedPayload){
+      await db.collection('commissionTransfers').add(movedPayload);
+      triggerTxAlert('topup', '🔄 Komisi Pindah Otomatis ke Saldo Utama!', `Komisi awal bulan sebesar ${rupiah(movedPayload.totalMoved)} otomatis masuk ke Saldo Utama Anda.`, true);
+    }
+  }catch(e){
+    console.warn('autoMoveCommissionToSaldoUtamaIfNewMonth error:', e);
+  }
+  return movedPayload;
+}
+
+function startKomisiMoveHistoryListener(){
+  if(!currentUser || currentUser.role === 'admin') return;
+  if(komisiMoveHistoryUnsub) komisiMoveHistoryUnsub();
+  komisiMoveHistoryUnsub = db.collection('commissionTransfers')
+    .where('userId', '==', currentUser.id)
+    .onSnapshot(snap => {
+      const box = document.getElementById('komisiMoveHistoryList');
+      if(!box) return;
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+      if(rows.length === 0){
+        box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada riwayat pindah komisi otomatis ke Saldo Utama.</p>';
+        return;
+      }
+      box.innerHTML = '<table><tr><th>Tanggal</th><th>Periode</th><th>Rincian Komisi</th><th>Masuk Saldo Utama</th><th>Status</th></tr>' +
+        rows.map(r => {
+          const parts = [];
+          if((r.komisiAfiliasi||0) > 0) parts.push(`10%: ${rupiah(r.komisiAfiliasi)}`);
+          if((r.komisiReferral||0) > 0) parts.push(`7 Chain: ${rupiah(r.komisiReferral)}`);
+          if((r.komisiOmzet||0) > 0) parts.push(`Omzet: ${rupiah(r.komisiOmzet)}`);
+          return `<tr>
+            <td>${new Date(r.createdAt || Date.now()).toLocaleString('id-ID')}</td>
+            <td><b>${r.monthKey || '-'}</b></td>
+            <td style="font-size:11px;">${parts.join(' • ') || '-'}</td>
+            <td><b style="color:#059669;">${rupiah(r.totalMoved || 0)}</b></td>
+            <td><span class="badge approved">✅ Masuk Saldo Utama</span></td>
+          </tr>`;
+        }).join('') + '</table>';
+    }, err => console.warn('komisiMoveHistory error:', err));
+}
+
 async function loadKomisi(){
+  await autoMoveCommissionToSaldoUtamaIfNewMonth(currentUser.id);
+  startKomisiMoveHistoryListener();
   const doc = await db.collection('users').doc(currentUser.id).get();
   if(!doc.exists){ localStorage.removeItem('session'); alert('Akun dihapus.'); location.reload(); return; }
   const data = doc.data();
@@ -6548,7 +6646,7 @@ function renderRunningTextBanner(){
   const el = document.getElementById('runText');
   if(!el) return;
   const activeAnns = announcementList.filter(a => a.active !== false).map(a => `📢 PENGUMUMAN: ${a.text}`);
-  const parts = [...activeAnns, ...latestTopupTexts, ...latestPpobTexts, ...latestCommissionTexts];
+  const parts = [...activeAnns, ...latestAgenRegRewardTexts, ...latestCommissionMoveTexts, ...latestTopupTexts, ...latestPpobTexts, ...latestCommissionTexts];
   const nextText = parts.length === 0
     ? '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1× Produk PPOB (Pulsa / Paket Data / Token PLN) per Bulan untuk Tarik Komisi'
     : parts.join('   •   ');
@@ -6613,6 +6711,28 @@ function startRunningText(){
       latestPpobTexts = pMsgs.slice(0, 25);
       renderRunningTextBanner();
     }, err => console.warn('runText ppob error', err));
+  }
+  if(!runTextCommissionMovesUnsub){
+    runTextCommissionMovesUnsub = db.collection('commissionTransfers').onSnapshot(snap => {
+      const moved = snap.docs
+        .map(d => d.data())
+        .filter(x => (x.totalMoved || 0) > 0)
+        .sort((a,b) => (b.createdAt||0) - (a.createdAt||0))
+        .slice(0, 15);
+      latestCommissionMoveTexts = moved.map(m => `🔄 ${m.userName || 'Mitra'} komisi ${rupiah(m.totalMoved || 0)} otomatis pindah ke Saldo Utama (Awal Bulan)`);
+      renderRunningTextBanner();
+    }, err => console.warn('runText commissionTransfers error', err));
+  }
+  if(!runTextAgenRewardsUnsub){
+    runTextAgenRewardsUnsub = db.collection('agenWarungProfiles').onSnapshot(snap => {
+      const paidList = snap.docs
+        .map(d => d.data())
+        .filter(x => x.agenRegRewardPaid === true && x.registeredBy && x.registeredBy !== ADMIN_ID)
+        .sort((a,b) => (b.agenRegRewardPaidAt || b.updatedAt || b.createdAt || 0) - (a.agenRegRewardPaidAt || a.updatedAt || a.createdAt || 0))
+        .slice(0, 15);
+      latestAgenRegRewardTexts = paidList.map(x => `🎁 ${x.registeredByName || 'Mitra'} mendapat komisi daftar Agen Warung ${rupiah(x.agenRegRewardAmount || 30000)} (Saldo Belanja Digital)`);
+      renderRunningTextBanner();
+    }, err => console.warn('runText agenRewards error', err));
   }
 }
 
@@ -10720,9 +10840,19 @@ function renderAdminWarungList(){
     box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada iklan warung Agen.</p>';
     return;
   }
-  box.innerHTML = agenProfilesList.map(p => {
+  const bulkBtnHtml = `<div style="margin-bottom:10px;">
+    <button type="button" class="small" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1px solid #d4af37;font-weight:700;width:100%;padding:9px;" onclick="syncAllAgenRegRewardsTo30k()">🎁 Sinkronkan &amp; Cairkan Komisi Rp 30.000 untuk Semua Pendaftar Agen Warung</button>
+  </div>`;
+  box.innerHTML = bulkBtnHtml + agenProfilesList.map(p => {
     const wilayah = [p.desa, p.kecamatan, p.kota].filter(Boolean).join(', ') || '-';
     const isPub = p.adPublished !== false;
+    const agenU = userList.find(x => x.id === p.id) || {};
+    const regBy = p.registeredBy || agenU.registeredBy || '';
+    const regByUser = userList.find(x => x.id === regBy) || {};
+    const regByName = p.registeredByName || regByUser.name || 'Pendaftar';
+    const hasRegBy = !!(regBy && regBy !== ADMIN_ID);
+    const paidAmt = p.agenRegRewardPaid ? (p.agenRegRewardAmount || 10000) : 0;
+    const kurangAmt = Math.max(0, 30000 - paidAmt);
     return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <div>
@@ -10741,11 +10871,11 @@ function renderAdminWarungList(){
         ${p.warungPhoto ? `<div style="text-align:center;"><img src="${p.warungPhoto}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;" onclick="openLightbox('${p.warungPhoto}')"><div style="font-size:10px;color:#64748b;">Foto Warung</div></div>` : ''}
         ${p.ownerPhoto ? `<div style="text-align:center;"><img src="${p.ownerPhoto}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;" onclick="openLightbox('${p.ownerPhoto}')"><div style="font-size:10px;color:#64748b;">Foto Pemilik</div></div>` : ''}
       </div>` : ''}
-      ${p.registeredBy && p.registeredBy !== ADMIN_ID ? `<div style="font-size:11px;margin-top:4px;color:${p.agenRegRewardPaid ? '#059669' : '#b45309'};">${p.agenRegRewardPaid ? `✅ Komisi Daftar Rp ${(p.agenRegRewardAmount || 30000).toLocaleString('id-ID')} (Saldo Belanja Digital) sudah cair ke ${p.registeredByName || 'Pendaftar'}` : `⏳ Menunggu verifikasi Admin untuk cairkan Rp ${(p.agenRegRewardAmount || 30000).toLocaleString('id-ID')} ke ${p.registeredByName || 'Pendaftar'}`}</div>` : ''}
+      ${hasRegBy ? `<div style="font-size:11px;margin-top:4px;color:${kurangAmt === 0 ? '#059669' : '#b45309'};">${kurangAmt === 0 ? `✅ Komisi Daftar Rp 30.000 (Saldo Belanja Digital) sudah cair ke ${regByName}` : (p.agenRegRewardPaid ? `⚠️ Baru cair Rp ${paidAmt.toLocaleString('id-ID')} ke ${regByName} (kurang Rp ${kurangAmt.toLocaleString('id-ID')})` : `⏳ Menunggu verifikasi Admin untuk cairkan Rp 30.000 ke ${regByName}`)}</div>` : ''}
       ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:4px;">🛒 ${p.goodsSummary}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="editAdminWarungItem('${p.id}')">✏️ Edit Iklan</button>
-        ${(p.registeredBy && p.registeredBy !== ADMIN_ID && !p.agenRegRewardPaid) ? `<button type="button" class="small success" onclick="verifyAndRewardAgenRegistration('${p.id}')">✅ Verifikasi &amp; Cairkan Rp ${(p.agenRegRewardAmount || 30000).toLocaleString('id-ID')}</button>` : ''}
+        ${(hasRegBy && kurangAmt > 0) ? `<button type="button" class="small success" onclick="verifyAndRewardAgenRegistration('${p.id}')">${p.agenRegRewardPaid ? `🎁 Lengkapi jadi Rp 30.000 (+Rp ${kurangAmt.toLocaleString('id-ID')})` : '✅ Verifikasi &amp; Cairkan Rp 30.000'}</button>` : ''}
         <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="openWarungShareModal('${p.id}')">📤 Share WA / FB / TikTok</button>
         <button type="button" class="small warn" onclick="toggleAdminWarungPublish('${p.id}', ${isPub?'false':'true'})">${isPub?'Sembunyikan':'Tayangkan'}</button>
         <button type="button" class="small" style="background:${p.adminBypassTx?'#64748b':'#1d4ed8'};color:#fff;" onclick="toggleAdminWarungBypassTx('${p.id}', ${p.adminBypassTx?'false':'true'})">${p.adminBypassTx?'🔄 Cabut Aktif Admin':'🛡️ Aktifkan Tanpa Transaksi'}</button>
@@ -10779,24 +10909,84 @@ async function toggleAdminWarungBypassTx(agenId, nextBypass){
 }
 
 async function verifyAndRewardAgenRegistration(agenId){
-  const p = agenProfilesList.find(x => x.id === agenId);
-  if(!p || !p.registeredBy || p.registeredBy === ADMIN_ID || p.agenRegRewardPaid) return;
-  const rewardAmt = p.agenRegRewardAmount || 30000;
+  const p = agenProfilesList.find(x => x.id === agenId) || {};
+  const agenU = userList.find(x => x.id === agenId) || {};
+  const regBy = p.registeredBy || agenU.registeredBy || '';
+  if(!regBy || regBy === ADMIN_ID) return;
+  const regByUser = userList.find(x => x.id === regBy) || {};
+  const regByName = p.registeredByName || regByUser.name || 'Pendaftar';
+  const alreadyPaid = p.agenRegRewardPaid ? (p.agenRegRewardAmount || 10000) : 0;
+  const delta = Math.max(0, 30000 - alreadyPaid);
+  if(delta <= 0) return;
   try{
-    await db.collection('users').doc(p.registeredBy).update({
-      saldoVoucherDigital: firebase.firestore.FieldValue.increment(rewardAmt)
+    await db.collection('users').doc(regBy).update({
+      saldoVoucherDigital: firebase.firestore.FieldValue.increment(delta)
     });
     await db.collection('agenWarungProfiles').doc(agenId).set({
+      agenName: p.agenName || agenU.name || 'Agen',
+      phone: p.phone || agenU.phone || '',
+      registeredBy: regBy,
+      registeredByName: regByName,
       agenRegRewardPaid: true,
+      agenRegRewardAmount: 30000,
       agenRegRewardPaidAt: Date.now(),
       adPublished: true,
       updatedAt: Date.now()
     }, { merge: true });
-    alert(`✅ Verifikasi berhasil! Komisi Rp ${rewardAmt.toLocaleString('id-ID')} (Saldo Belanja Digital) telah dicairkan ke ${p.registeredByName || 'pendaftar'}.`);
+    alert(`✅ Berhasil! Komisi Rp ${delta.toLocaleString('id-ID')} (total Rp 30.000 Saldo Belanja Digital) telah dicairkan ke ${regByName} dan muncul di Running Text.`);
     renderAdminWarungList();
   }catch(e){
     alert('Gagal verifikasi: ' + (e.message || e));
   }
+}
+
+async function syncAllAgenRegRewardsTo30k(){
+  const candidateIds = new Set([
+    ...agenProfilesList.map(p => p.id),
+    ...userList.filter(u => u.role === 'stockist' && u.registeredBy && u.registeredBy !== ADMIN_ID).map(u => u.id)
+  ]);
+  const tasks = [];
+  candidateIds.forEach(agenId => {
+    const p = agenProfilesList.find(x => x.id === agenId) || {};
+    const agenU = userList.find(x => x.id === agenId) || {};
+    const regBy = p.registeredBy || agenU.registeredBy || '';
+    if(!regBy || regBy === ADMIN_ID) return;
+    const alreadyPaid = p.agenRegRewardPaid ? (p.agenRegRewardAmount || 10000) : 0;
+    const delta = Math.max(0, 30000 - alreadyPaid);
+    if(delta <= 0) return;
+    const regByUser = userList.find(x => x.id === regBy) || {};
+    const regByName = p.registeredByName || regByUser.name || 'Pendaftar';
+    tasks.push({ agenId, p, agenU, regBy, regByName, delta });
+  });
+  if(tasks.length === 0){
+    alert('✅ Semua pendaftar Agen Warung sudah menerima komisi penuh Rp 30.000.');
+    return;
+  }
+  if(!confirm(`Cairkan/lengkapi komisi Rp 30.000 (Saldo Belanja Digital) untuk ${tasks.length} Agen Warung yang sudah didaftarkan sebelumnya?`)) return;
+  let okCount = 0;
+  for(const t of tasks){
+    try{
+      await db.collection('users').doc(t.regBy).update({
+        saldoVoucherDigital: firebase.firestore.FieldValue.increment(t.delta)
+      });
+      await db.collection('agenWarungProfiles').doc(t.agenId).set({
+        agenName: t.p.agenName || t.agenU.name || 'Agen',
+        phone: t.p.phone || t.agenU.phone || '',
+        registeredBy: t.regBy,
+        registeredByName: t.regByName,
+        agenRegRewardPaid: true,
+        agenRegRewardAmount: 30000,
+        agenRegRewardPaidAt: t.p.agenRegRewardPaidAt || Date.now(),
+        adPublished: t.p.adPublished !== false,
+        updatedAt: Date.now()
+      }, { merge: true });
+      okCount++;
+    }catch(e){
+      console.warn('syncAllAgenRegRewardsTo30k item error:', t.agenId, e);
+    }
+  }
+  alert(`✅ Selesai! ${okCount} pendaftar Agen Warung kini sudah menerima penuh Rp 30.000 Saldo Belanja Digital dan tampil di Running Text.`);
+  renderAdminWarungList();
 }
 
 async function toggleAgenWarungStatus(){
