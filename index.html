@@ -622,6 +622,24 @@
   </div>
 </div>
 
+<div id="liveCameraModal" class="share-modal hidden" style="z-index:10080;background:rgba(2,6,23,0.96);">
+  <div class="share-content" style="max-width:440px;background:#0f172a;color:#fff;border:2px solid #38bdf8;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 id="liveCamTitle" style="margin:0;border:none;padding:0;font-size:16px;color:#fde68a;">📸 Kamera Langsung</h2>
+      <button type="button" class="btn-close" style="background:#334155;color:#fff;" onclick="closeLiveCameraModal()">✕</button>
+    </div>
+    <p style="font-size:11px;color:#cbd5e1;margin:0 0 8px;">Foto wajib diambil langsung lewat kamera di lokasi (tidak bisa dari galeri).</p>
+    <div style="position:relative;background:#000;border-radius:12px;overflow:hidden;border:1px solid #334155;">
+      <video id="liveCamVideo" autoplay playsinline muted style="width:100%;max-height:58vh;display:block;object-fit:cover;"></video>
+    </div>
+    <div id="liveCamErr" style="font-size:12px;color:#fca5a5;margin-top:6px;"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button type="button" class="small" style="background:#334155;color:#fff;padding:10px 12px;" onclick="switchLiveCameraFacing()">🔄 Putar Kamera</button>
+      <button type="button" class="success" style="flex:1;font-weight:800;padding:11px;" onclick="captureLiveCameraPhoto()">📸 Jepret Foto Sekarang</button>
+    </div>
+  </div>
+</div>
+
 <div class="container">
 
   <!-- ===================== HALAMAN LOGIN ===================== -->
@@ -1165,10 +1183,31 @@
         <label>Nama</label><input id="regName">
         <label>No HP</label><div class="flex" style="gap:6px;"><input id="regPhone" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('regPhone')">📒 Kontak</button></div>
         <label>Peran Pendaftar</label>
-        <select id="regRole">
+        <select id="regRole" onchange="toggleUserRegAgenFields()">
           <option value="user">👤 User / Pembeli</option>
-          <option value="stockist">🏪 Agen Warung Modern Afiliatte (Buka Warung/Cafe/Toko)</option>
+          <option value="stockist">🏪 Agen Warung Modern Afiliatte (Komisi Daftar Rp 10.000 Saldo Belanja Digital)</option>
         </select>
+        <div id="regAgenExtraWrap" class="hidden" style="background:#f8fafc;border:1.5px solid #0ea5e9;border-radius:12px;padding:10px;margin:8px 0;">
+          <div style="font-size:12px;color:#0369a1;margin-bottom:8px;">
+            🎁 <b>Komisi Pendaftaran Agen Warung Rp 10.000</b> masuk ke <b>Saldo Belanja Digital</b> setelah diverifikasi Admin (hanya untuk belanja produk digital selain Pulsa, Token &amp; Paket Data).
+          </div>
+          <label>Nama Warung / Cafe / Toko <span style="color:#dc2626;">*</span></label>
+          <input id="regWarungName" placeholder="Contoh: Warung Sembako Berkah">
+          <label>Alamat Lengkap Warung (Jalan/Dusun, No/Patokan, RT/RW, Desa, Kec, Kota) <span style="color:#dc2626;">*</span></label>
+          <textarea id="regWarungFullAddress" rows="3" placeholder="Contoh: Jl. Merdeka No. 12 Dusun II, RT 03/RW 01 (depan Masjid Al-Ikhlas), Desa Kenangan, Kec. Percut Sei Tuan, Kab. Deli Serdang"></textarea>
+          <label>📸 Foto Langsung Lokasi Warung (Kamera Langsung — Tanpa Galeri) <span style="color:#dc2626;">*</span></label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+            <button type="button" class="small" style="background:#0284c7;color:#fff;font-weight:700;" onclick="openLiveCameraCapture('warung')">📸 Buka Kamera Foto Warung</button>
+            <span id="regWarungPhotoStatus" style="font-size:11px;color:#64748b;">Belum difoto</span>
+          </div>
+          <div id="regWarungPhotoPreview" style="margin-bottom:8px;"></div>
+          <label>🤳 Foto Langsung Pemilik Warung (Kamera Langsung — Tanpa Galeri) <span style="color:#dc2626;">*</span></label>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px;">
+            <button type="button" class="small" style="background:#7c3aed;color:#fff;font-weight:700;" onclick="openLiveCameraCapture('owner')">🤳 Buka Kamera Foto Pemilik</button>
+            <span id="regOwnerPhotoStatus" style="font-size:11px;color:#64748b;">Belum difoto</span>
+          </div>
+          <div id="regOwnerPhotoPreview"></div>
+        </div>
         <label>Ditempatkan di bawah</label>
         <select id="regParent"></select>
         <div class="hint">Pilih titik penempatan (boleh diri sendiri atau salah satu user di chain afiliasi Anda).</div>
@@ -1282,6 +1321,7 @@
       <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l" style="font-size:11px;line-height:1.3;">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div></div>
       <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div></div>
       <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen</div></div>
+      <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#cbd5e1;font-size:11px;line-height:1.3;">🎫 Saldo Belanja Digital (Khusus Produk Digital selain Pulsa, Token &amp; Paket Data)</div></div>
     </div>
   </div>
 
@@ -3894,6 +3934,7 @@ async function loadUser(){
   badge.textContent = roleDisplayLabel(u.role);
 
   document.getElementById('statSaldo').textContent = rupiah(u.saldoUtama);
+  const svd1 = document.getElementById('statSaldoVoucherDigital'); if(svd1) svd1.textContent = rupiah(u.saldoVoucherDigital || 0);
   document.getElementById('statKomisiAfiliasi').textContent = rupiah(u.komisiAfiliasi);
   document.getElementById('statKomisiReferral').textContent = rupiah(u.komisiReferral);
   const btnAgenTab = document.getElementById('btnTabAgenWarung');
@@ -4379,7 +4420,13 @@ async function checkout(){
 
   const total = cart.reduce((s,c)=>s+c.price*(c.qty||1),0);
   const totalQty = cart.reduce((s,c)=>s+(c.qty||1),0);
-  if((buyer.saldoUtama||0) < total) return alert('Saldo utama tidak mencukupi. Saldo: '+rupiah(buyer.saldoUtama));
+  const eligibleVoucherTotal = cart.reduce((s, c) => (isPulsaOrTokenProduct(c) ? s : s + c.price * (c.qty || 1)), 0);
+  const voucherUsed = Math.min(buyer.saldoVoucherDigital || 0, eligibleVoucherTotal);
+  const cashRequired = Math.max(0, total - voucherUsed);
+  if((buyer.saldoUtama || 0) < cashRequired){
+    return alert('Saldo Utama tidak mencukupi.\nTotal: ' + rupiah(total) + (voucherUsed > 0 ? '\nPotongan Saldo Belanja Digital: ' + rupiah(voucherUsed) : '') + '\nSisa wajib Saldo Utama: ' + rupiah(cashRequired) + '\nSaldo Utama Anda: ' + rupiah(buyer.saldoUtama || 0));
+  }
+  const cashRatio = total > 0 ? (cashRequired / total) : 0;
 
   const deliveredCodes = [];
   const productCodeUpdates = [];
@@ -4410,7 +4457,7 @@ async function checkout(){
     if(!regDoc.exists) registrarId = buyerParentId || ADMIN_ID;
   }
   const eligible10Total = cart.reduce((s,c) => (/pulsa|token|pln/i.test((c.name||'') + ' ' + (c.category||'')) ? s : s + c.price*(c.qty||1)), 0);
-  const komisiAfiliasiTotal = Math.floor(eligible10Total * 0.10);
+  const komisiAfiliasiTotal = Math.floor(eligible10Total * cashRatio * 0.10);
 
   /* Rantai komisi tetap melewati user yang diblokir agar upline di atasnya tetap terakumulasi */
   const referralChain = [];
@@ -4432,7 +4479,7 @@ async function checkout(){
   for(const node of referralChain){
     if(node.data.role === 'stockist'){ stockistId = node.id; break; }
   }
-  const komisiOmzetTotal = stockistId ? Math.floor(total * 0.01) : 0;
+  const komisiOmzetTotal = stockistId ? Math.floor(cashRequired * 0.01) : 0;
 
   const flatItems = [];
   cart.forEach(item => {
@@ -4445,13 +4492,16 @@ async function checkout(){
   let totalReferralDistributed = 0;
   flatItems.forEach(item => {
     const refVal = (item.referralPerProduct != null ? item.referralPerProduct : DEFAULT_REFERRAL);
-    referralChain.forEach(node => {
-      referralBonusPerChain[node.id] = (referralBonusPerChain[node.id]||0) + refVal;
-      totalReferralDistributed += refVal;
-    });
+    const scaledRefVal = Math.floor(refVal * cashRatio);
+    if(scaledRefVal > 0){
+      referralChain.forEach(node => {
+        referralBonusPerChain[node.id] = (referralBonusPerChain[node.id]||0) + scaledRefVal;
+        totalReferralDistributed += scaledRefVal;
+      });
+    }
   });
 
-  const adminNetPenjualan = total - komisiAfiliasiTotal - totalReferralDistributed - komisiOmzetTotal;
+  const adminNetPenjualan = cashRequired - komisiAfiliasiTotal - totalReferralDistributed - komisiOmzetTotal;
   const adminKomisiAfiliasi = (registrarId === ADMIN_ID) ? komisiAfiliasiTotal : 0;
   const adminKomisiReferral = referralBonusPerChain[ADMIN_ID] || 0;
 
@@ -4468,7 +4518,8 @@ async function checkout(){
   }});
 
   ops.push({ type: 'update', ref: db.collection('users').doc(currentUser.id), data: {
-    saldoUtama: buyer.saldoUtama - total,
+    saldoUtama: (buyer.saldoUtama || 0) - cashRequired,
+    saldoVoucherDigital: Math.max(0, (buyer.saldoVoucherDigital || 0) - voucherUsed),
     totalItemsBought: firebase.firestore.FieldValue.increment(totalQty),
     lastShoppedAt: Date.now()
   }});
@@ -4612,6 +4663,7 @@ async function loadKomisi(){
   currentUser = { id: currentUser.id, ...data };
   saveSession(currentUser);
   document.getElementById('statSaldo').textContent = rupiah(currentUser.saldoUtama);
+  const svd2 = document.getElementById('statSaldoVoucherDigital'); if(svd2) svd2.textContent = rupiah(currentUser.saldoVoucherDigital || 0);
   const tBal = document.getElementById('transferCurrentSaldo'); if(tBal) tBal.textContent = rupiah(currentUser.saldoUtama);
   renderPpobAvailability();
   document.getElementById('statKomisiAfiliasi').textContent = rupiah(currentUser.komisiAfiliasi);
@@ -4840,6 +4892,102 @@ function populateUserParentSelect(){
   sel.innerHTML = opts.map(o => `<option value="${o.id}" ${o.disabled?'disabled':''}>${o.label}${o.disabled?' [PENUH]':''}</option>`).join('');
 }
 
+let regAgenWarungPhotoData = '';
+let regAgenOwnerPhotoData = '';
+let liveCamTarget = '';
+let liveCamFacing = 'environment';
+let liveCamStream = null;
+
+function toggleUserRegAgenFields(){
+  const role = document.getElementById('regRole')?.value || 'user';
+  const wrap = document.getElementById('regAgenExtraWrap');
+  if(wrap) wrap.classList.toggle('hidden', role !== 'stockist');
+}
+
+async function startLiveCamStream(){
+  const vid = document.getElementById('liveCamVideo');
+  const errEl = document.getElementById('liveCamErr');
+  if(errEl) errEl.textContent = '';
+  if(liveCamStream){
+    try{ liveCamStream.getTracks().forEach(t => t.stop()); }catch(_){}
+    liveCamStream = null;
+  }
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    if(errEl) errEl.textContent = '❌ Browser ini tidak mendukung akses kamera langsung. Gunakan Chrome/Safari dan izinkan kamera.';
+    return;
+  }
+  try{
+    liveCamStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: liveCamFacing } },
+      audio: false
+    });
+    if(vid){
+      vid.srcObject = liveCamStream;
+      await vid.play().catch(()=>{});
+    }
+  }catch(e){
+    if(errEl) errEl.textContent = '❌ Izin kamera ditolak atau kamera tidak tersedia: ' + (e.message || e);
+  }
+}
+
+function openLiveCameraCapture(target){
+  liveCamTarget = target;
+  liveCamFacing = target === 'owner' ? 'user' : 'environment';
+  const titleEl = document.getElementById('liveCamTitle');
+  if(titleEl){
+    titleEl.textContent = target === 'owner' ? '🤳 Kamera Langsung — Foto Pemilik Warung' : '📸 Kamera Langsung — Foto Lokasi Warung';
+  }
+  document.getElementById('liveCameraModal')?.classList.remove('hidden');
+  startLiveCamStream();
+}
+
+function switchLiveCameraFacing(){
+  liveCamFacing = liveCamFacing === 'environment' ? 'user' : 'environment';
+  startLiveCamStream();
+}
+
+function closeLiveCameraModal(){
+  if(liveCamStream){
+    try{ liveCamStream.getTracks().forEach(t => t.stop()); }catch(_){}
+    liveCamStream = null;
+  }
+  const vid = document.getElementById('liveCamVideo');
+  if(vid) vid.srcObject = null;
+  document.getElementById('liveCameraModal')?.classList.add('hidden');
+}
+
+function captureLiveCameraPhoto(){
+  const vid = document.getElementById('liveCamVideo');
+  const errEl = document.getElementById('liveCamErr');
+  if(!vid || !vid.videoWidth){
+    if(errEl) errEl.textContent = 'Kamera belum siap, tunggu sebentar.';
+    return;
+  }
+  const maxSide = 720;
+  const scale = Math.min(1, maxSide / Math.max(vid.videoWidth, vid.videoHeight));
+  const w = Math.round(vid.videoWidth * scale);
+  const h = Math.round(vid.videoHeight * scale);
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(vid, 0, 0, w, h);
+  const dataUrl = c.toDataURL('image/jpeg', 0.78);
+
+  if(liveCamTarget === 'warung'){
+    regAgenWarungPhotoData = dataUrl;
+    const st = document.getElementById('regWarungPhotoStatus');
+    const pv = document.getElementById('regWarungPhotoPreview');
+    if(st){ st.textContent = '✅ Foto lokasi warung berhasil diambil langsung'; st.style.color = '#059669'; }
+    if(pv) pv.innerHTML = `<img src="${dataUrl}" style="max-width:160px;border-radius:8px;border:1.5px solid #10b981;">`;
+  } else if(liveCamTarget === 'owner'){
+    regAgenOwnerPhotoData = dataUrl;
+    const st = document.getElementById('regOwnerPhotoStatus');
+    const pv = document.getElementById('regOwnerPhotoPreview');
+    if(st){ st.textContent = '✅ Foto pemilik warung berhasil diambil langsung'; st.style.color = '#059669'; }
+    if(pv) pv.innerHTML = `<img src="${dataUrl}" style="max-width:160px;border-radius:8px;border:1.5px solid #10b981;">`;
+  }
+  closeLiveCameraModal();
+}
+
 async function daftarkanUser(){
   const name = document.getElementById('regName').value.trim();
   const phone = document.getElementById('regPhone').value.trim();
@@ -4853,14 +5001,50 @@ async function daftarkanUser(){
   if(!subtreeIds.includes(parentId)) return log('Parent tidak valid.', 'regMsg');
   if(!hasAvailableSlot(parentId, userList)) return log('Kapasitas penuh (maks 5).', 'regMsg');
 
+  let warungName = '', fullAddress = '';
+  if(role === 'stockist'){
+    warungName = (document.getElementById('regWarungName')?.value || '').trim();
+    fullAddress = (document.getElementById('regWarungFullAddress')?.value || '').trim();
+    if(!warungName) return log('Nama Warung / Cafe / Toko wajib diisi.', 'regMsg');
+    if(fullAddress.length < 15 || fullAddress.split(/\s+/).length < 3){
+      return log('Alamat warung harus lengkap (minimal Jalan/Dusun, patokan/nomor, Desa, Kecamatan, Kota—tidak boleh hanya nama wilayah).', 'regMsg');
+    }
+    if(!regAgenWarungPhotoData) return log('Wajib ambil 📸 Foto Langsung Lokasi Warung lewat kamera (tidak boleh dari galeri).', 'regMsg');
+    if(!regAgenOwnerPhotoData) return log('Wajib ambil 🤳 Foto Langsung Pemilik Warung lewat kamera (tidak boleh dari galeri).', 'regMsg');
+  }
+
   const code = genCode();
-  await db.collection('users').add({
-    name, phone: normalizePhone(phone) || phone, address:'', role,
+  const normPhone = normalizePhone(phone) || phone;
+  const userRef = await db.collection('users').add({
+    name, phone: normPhone, address: fullAddress, role,
     parentId, registeredBy: currentUser.id,
     blocked:false, deviceId:'', accessCode: code,
-    saldoUtama:0, komisiAfiliasi:0, komisiReferral:0, komisiOmzet:0, omzetDitarik:0,
+    saldoUtama:0, saldoVoucherDigital:0, komisiAfiliasi:0, komisiReferral:0, komisiOmzet:0, omzetDitarik:0,
     totalItemsBought: 0, createdAt: Date.now()
   });
+
+  if(role === 'stockist'){
+    await db.collection('agenWarungProfiles').doc(userRef.id).set({
+      agenName: name,
+      phone: normPhone,
+      waPhone: normPhone,
+      warungName,
+      fullAddress,
+      warungPhoto: regAgenWarungPhotoData,
+      ownerPhoto: regAgenOwnerPhotoData,
+      registeredBy: currentUser.id,
+      registeredByName: currentUser.name || '',
+      agenRegRewardPaid: false,
+      agenRegRewardAmount: 10000,
+      adPublished: false,
+      isOpen: true,
+      allowCod: true,
+      allowDelivery: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    }, { merge: true });
+  }
+
   const roleLabel = role === 'stockist' ? 'Agen Warung Modern Afiliatte' : 'User';
   await db.collection('announcements').add({
     text: `🎉 SELAMAT! ${currentUser.name} baru saja mendaftarkan ${name} (${roleLabel}) bergabung di TOKO MODERN AFFILIATE!`,
@@ -4868,7 +5052,18 @@ async function daftarkanUser(){
     autoType: 'recruitment',
     createdAt: Date.now()
   });
-    log(`✅ ${roleLabel} <b>${name}</b> berhasil didaftarkan di bawah chain pilihan Anda secara GRATIS!<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
+  if(role === 'stockist'){
+    log(`✅ Agen Warung <b>${name} (${warungName})</b> berhasil didaftarkan di bawah chain pilihan Anda!<br>Kode akses: <span class="access-code">${code}</span><br><small>🎁 Komisi <b>Rp 10.000 (Saldo Belanja Digital)</b> akan cair otomatis ke akun Anda setelah Admin memverifikasi foto &amp; alamat warung.</small>`, 'regMsg', 'ok');
+    if(document.getElementById('regWarungName')) document.getElementById('regWarungName').value = '';
+    if(document.getElementById('regWarungFullAddress')) document.getElementById('regWarungFullAddress').value = '';
+    regAgenWarungPhotoData = ''; regAgenOwnerPhotoData = '';
+    const s1 = document.getElementById('regWarungPhotoStatus'); if(s1){ s1.textContent = 'Belum difoto'; s1.style.color = '#64748b'; }
+    const s2 = document.getElementById('regOwnerPhotoStatus'); if(s2){ s2.textContent = 'Belum difoto'; s2.style.color = '#64748b'; }
+    const p1 = document.getElementById('regWarungPhotoPreview'); if(p1) p1.innerHTML = '';
+    const p2 = document.getElementById('regOwnerPhotoPreview'); if(p2) p2.innerHTML = '';
+  } else {
+    log(`✅ User <b>${name}</b> didaftarkan secara GRATIS (dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung).<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
+  }
   document.getElementById('regName').value=''; document.getElementById('regPhone').value='';
   await loadJaringan();
 }
@@ -10533,9 +10728,16 @@ function renderAdminWarungList(){
             : `<span class="badge ${isWarungAdActiveByTransaction(p)?'approved':'blocked'}">${isWarungAdActiveByTransaction(p)?'✅ Transaksi Bulan Ini':'⏸️ Terhenti (Belum Transaksi Bulan Ini)'}</span>`}
         </div>
       </div>
+      ${p.fullAddress ? `<div style="font-size:12px;color:#0f172a;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:6px 8px;margin-top:4px;">🏠 <b>Alamat Lengkap:</b> ${p.fullAddress}</div>` : ''}
+      ${(p.warungPhoto || p.ownerPhoto) ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        ${p.warungPhoto ? `<div style="text-align:center;"><img src="${p.warungPhoto}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;" onclick="openLightbox('${p.warungPhoto}')"><div style="font-size:10px;color:#64748b;">Foto Warung</div></div>` : ''}
+        ${p.ownerPhoto ? `<div style="text-align:center;"><img src="${p.ownerPhoto}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;" onclick="openLightbox('${p.ownerPhoto}')"><div style="font-size:10px;color:#64748b;">Foto Pemilik</div></div>` : ''}
+      </div>` : ''}
+      ${p.registeredBy && p.registeredBy !== ADMIN_ID ? `<div style="font-size:11px;margin-top:4px;color:${p.agenRegRewardPaid ? '#059669' : '#b45309'};">${p.agenRegRewardPaid ? `✅ Komisi Daftar Rp 10.000 (Saldo Belanja Digital) sudah cair ke ${p.registeredByName || 'Pendaftar'}` : `⏳ Menunggu verifikasi Admin untuk cairkan Rp 10.000 ke ${p.registeredByName || 'Pendaftar'}`}</div>` : ''}
       ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:4px;">🛒 ${p.goodsSummary}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="editAdminWarungItem('${p.id}')">✏️ Edit Iklan</button>
+        ${(p.registeredBy && p.registeredBy !== ADMIN_ID && !p.agenRegRewardPaid) ? `<button type="button" class="small success" onclick="verifyAndRewardAgenRegistration('${p.id}')">✅ Verifikasi &amp; Cairkan Rp 10.000</button>` : ''}
         <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="openWarungShareModal('${p.id}')">📤 Share WA / FB / TikTok</button>
         <button type="button" class="small warn" onclick="toggleAdminWarungPublish('${p.id}', ${isPub?'false':'true'})">${isPub?'Sembunyikan':'Tayangkan'}</button>
         <button type="button" class="small" style="background:${p.adminBypassTx?'#64748b':'#1d4ed8'};color:#fff;" onclick="toggleAdminWarungBypassTx('${p.id}', ${p.adminBypassTx?'false':'true'})">${p.adminBypassTx?'🔄 Cabut Aktif Admin':'🛡️ Aktifkan Tanpa Transaksi'}</button>
@@ -10566,6 +10768,27 @@ async function toggleAdminWarungPublish(agenId, nextPub){
 async function toggleAdminWarungBypassTx(agenId, nextBypass){
   await db.collection('agenWarungProfiles').doc(agenId).set({ adminBypassTx: nextBypass, updatedAt: Date.now() }, { merge: true });
   renderAdminWarungList();
+}
+
+async function verifyAndRewardAgenRegistration(agenId){
+  const p = agenProfilesList.find(x => x.id === agenId);
+  if(!p || !p.registeredBy || p.registeredBy === ADMIN_ID || p.agenRegRewardPaid) return;
+  const rewardAmt = p.agenRegRewardAmount || 10000;
+  try{
+    await db.collection('users').doc(p.registeredBy).update({
+      saldoVoucherDigital: firebase.firestore.FieldValue.increment(rewardAmt)
+    });
+    await db.collection('agenWarungProfiles').doc(agenId).set({
+      agenRegRewardPaid: true,
+      agenRegRewardPaidAt: Date.now(),
+      adPublished: true,
+      updatedAt: Date.now()
+    }, { merge: true });
+    alert(`✅ Verifikasi berhasil! Komisi Rp ${rewardAmt.toLocaleString('id-ID')} (Saldo Belanja Digital) telah dicairkan ke ${p.registeredByName || 'pendaftar'}.`);
+    renderAdminWarungList();
+  }catch(e){
+    alert('Gagal verifikasi: ' + (e.message || e));
+  }
 }
 
 async function toggleAgenWarungStatus(){
