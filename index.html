@@ -751,7 +751,7 @@
         <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, bisa ditarik jika mencapai Rp 50.000</div></div>
         <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
         <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
-        <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
+        <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen (1% Laba)</div><div class="stat-note">🏆 1% laba perusahaan jika 1 diagram sempurna (97.655 afiliator), tidak dihitung bulanan</div></div>
         <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#fde68a;">KHUSUS BELANJA PRODUK NON PPOB</div></div>
       </div>
       <div class="luxury-header-divider"></div>
@@ -2677,6 +2677,40 @@ function getMonthlyShoppingStatus(userObj){
   };
 }
 
+async function isAgenDiagram5x7Perfect(stockistId){
+  if(!stockistId) return false;
+  try{
+    const snap = await db.collection('users').get();
+    const childrenMap = {};
+    snap.forEach(doc => {
+      const pid = doc.data().parentId;
+      if(pid){
+        if(!childrenMap[pid]) childrenMap[pid] = [];
+        childrenMap[pid].push(doc.id);
+      }
+    });
+    let currentLevel = [stockistId];
+    let totalDiagramAfiliator = 0;
+    for(let depth = 0; depth < 7; depth++){
+      if(currentLevel.length === 0) return false;
+      const nextLevel = [];
+      for(const nid of currentLevel){
+        const kids = childrenMap[nid] || [];
+        if(kids.length < 5) return false;
+        totalDiagramAfiliator += 5;
+        if(depth < 6){
+          for(let i = 0; i < 5; i++) nextLevel.push(kids[i]);
+        }
+      }
+      currentLevel = nextLevel;
+    }
+    return totalDiagramAfiliator === 97655;
+  }catch(e){
+    console.warn('isAgenDiagram5x7Perfect error:', e);
+    return false;
+  }
+}
+
 function getTotalKomisiUser(u){
   if(!u) return 0;
   return (u.komisiAfiliasi || 0) + (u.komisiReferral || 0) + (u.role === 'stockist' ? (u.komisiOmzet || 0) : 0);
@@ -4590,8 +4624,6 @@ async function checkout(){
   for(const node of referralChain){
     if(node.data.role === 'stockist'){ stockistId = node.id; break; }
   }
-  const komisiOmzetTotal = stockistId ? Math.floor(cashRequired * 0.01) : 0;
-
   const flatItems = [];
   cart.forEach(item => {
     const q = item.qty||1;
@@ -4612,7 +4644,13 @@ async function checkout(){
     }
   });
 
-  const adminNetPenjualan = cashRequired - komisiAfiliasiTotal - totalReferralDistributed - komisiOmzetTotal;
+  const labaPerusahaan = Math.max(0, cashRequired - komisiAfiliasiTotal - totalReferralDistributed);
+  let isOmzetDiagramPerfect = false;
+  if(stockistId && labaPerusahaan > 0){
+    isOmzetDiagramPerfect = await isAgenDiagram5x7Perfect(stockistId);
+  }
+  const komisiOmzetTotal = (stockistId && isOmzetDiagramPerfect) ? Math.floor(labaPerusahaan * 0.01) : 0;
+  const adminNetPenjualan = labaPerusahaan - komisiOmzetTotal;
   const adminKomisiAfiliasi = (registrarId === ADMIN_ID) ? komisiAfiliasiTotal : 0;
   const adminKomisiReferral = referralBonusPerChain[ADMIN_ID] || 0;
 
@@ -4783,22 +4821,20 @@ async function autoMoveCommissionToSaldoUtamaIfNewMonth(uid){
 
       const kAfiliasi = u.komisiAfiliasi || 0;
       const kReferral = u.komisiReferral || 0;
-      const kOmzet = (u.role === 'stockist') ? (u.komisiOmzet || 0) : 0;
-      const totalMoved = kAfiliasi + kReferral + kOmzet;
+      const totalMoved = kAfiliasi + kReferral;
 
       const upd = { lastCommissionMovedMonth: curMonth };
       if(totalMoved > 0){
         upd.saldoUtama = firebase.firestore.FieldValue.increment(totalMoved);
         upd.komisiAfiliasi = 0;
         upd.komisiReferral = 0;
-        if(u.role === 'stockist') upd.komisiOmzet = 0;
         movedPayload = {
           userId: uid,
           userName: u.name || currentUser?.name || 'Mitra',
           monthKey: curMonth,
           komisiAfiliasi: kAfiliasi,
           komisiReferral: kReferral,
-          komisiOmzet: kOmzet,
+          komisiOmzet: 0,
           totalMoved,
           createdAt: Date.now()
         };
@@ -8351,7 +8387,7 @@ function matchSystemQnaAnswer(questionText){
     return 'Untuk produk digital selain Pulsa & Token, setelah pembelian berhasil dengan saldo yang cukup, sistem langsung mengirimkan Kode Akses produk yang tersedia ke akun pembeli (dan tetap terekap permanen di riwayat pembeli maupun rekap Admin).';
   }
   if(/\b(stockist|omzet|1%)\b/.test(q)){
-    return 'Agen Toko Modern Afiliatte ditempatkan langsung di bawah Affiliate System (Admin) dan mendapatkan tambahan Komisi Omzet sebesar 1% dari total belanja afiliator di bawah chain-nya.';
+    return 'Agen Toko Modern Afiliatte ditempatkan langsung di bawah Affiliate System (Admin) dan berhak mendapatkan Komisi Omzet sebesar 1% dari laba perusahaan apabila 1 diagram 7 chain ke bawahnya sudah sempurna 97.655 afiliator (masing-masing melebar 5 sempurna, tidak dihitung bulanan).';
   }
   if(/\b(toko modern|sistem|system|aturan|keuntungan|cara kerja|mlm|jualan)\b/.test(q)){
     return 'TOKO MODERN AFFILIATE adalah aplikasi produk digital & layanan harian (Pulsa, Token PLN, Aplikasi, Template, & Pelatihan) dengan pendaftaran GRATIS. Anda tidak wajib jualan—cukup pindah belanja kebutuhan digital minimal 1 item/bulan, bangun sistem afiliasi Anda, dan dapatkan komisi 10% dari transaksi afiliator langsung serta komisi hingga 7 chain.';
