@@ -1151,7 +1151,7 @@
       </div>
       <div class="card">
         <h3>💸 Tarik Komisi / Saldo</h3>
-        <p style="font-size:12px;color:#64748b;">Minimal Rp 50.000 • 🎉 <b>Masa Promo: GRATIS Biaya Penarikan ke Admin!</b> <b>Wajib belanja minimal 1 item produk/Pulsa/Token PLN per bulan (akumulasi)</b> untuk mencairkan semua komisi.</p>
+        <p style="font-size:12px;color:#64748b;">Minimal Rp 50.000 • 🎉 <b>Masa Promo: GRATIS Biaya Penarikan ke Admin!</b> <b>Wajib belanja minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) per bulan (akumulasi)</b> untuk mencairkan semua komisi (tidak berlaku untuk produk non-PPOB).</p>
         <div id="tarikStatusBox"></div>
         <label>Sumber Penarikan</label>
         <select id="tarikSource" onchange="updateTarikButtonState()">
@@ -1185,11 +1185,11 @@
         <label>Peran Pendaftar</label>
         <select id="regRole" onchange="toggleUserRegAgenFields()">
           <option value="user">👤 User / Pembeli</option>
-          <option value="stockist">🏪 Agen Warung Modern Afiliatte (Komisi Daftar Rp 10.000 Saldo Belanja Digital)</option>
+          <option value="stockist">🏪 Agen Warung Modern Afiliatte (Komisi Daftar Rp 30.000 Saldo Belanja Digital)</option>
         </select>
         <div id="regAgenExtraWrap" class="hidden" style="background:#f8fafc;border:1.5px solid #0ea5e9;border-radius:12px;padding:10px;margin:8px 0;">
           <div style="font-size:12px;color:#0369a1;margin-bottom:8px;">
-            🎁 <b>Komisi Pendaftaran Agen Warung Rp 10.000</b> masuk ke <b>Saldo Belanja Digital</b> setelah diverifikasi Admin (hanya untuk belanja produk digital selain Pulsa, Token &amp; Paket Data).
+            🎁 <b>Komisi Pendaftaran Agen Warung Rp 30.000</b> masuk ke <b>Saldo Belanja Digital</b> setelah diverifikasi Admin (tidak dapat ditarik, tidak dapat ditransfer, dan hanya untuk belanja produk digital non-PPOB selain Pulsa, Token &amp; Paket Data).
           </div>
           <label>Nama Warung / Cafe / Toko <span style="color:#dc2626;">*</span></label>
           <input id="regWarungName" placeholder="Contoh: Warung Sembako Berkah">
@@ -1321,7 +1321,7 @@
       <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l" style="font-size:11px;line-height:1.3;">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div></div>
       <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div></div>
       <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen</div></div>
-      <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#cbd5e1;font-size:11px;line-height:1.3;">🎫 Saldo Belanja Digital (Khusus Produk Digital selain Pulsa, Token &amp; Paket Data)</div></div>
+      <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#cbd5e1;font-size:11px;line-height:1.3;">🎫 Saldo Belanja Digital (Khusus Produk Digital Non-PPOB • Tidak Bisa Ditarik / Transfer / PPOB)</div></div>
     </div>
   </div>
 
@@ -2637,7 +2637,7 @@ function getTotalKomisiUser(u){
   return (u.komisiAfiliasi || 0) + (u.komisiReferral || 0) + (u.role === 'stockist' ? (u.komisiOmzet || 0) : 0);
 }
 
-const EOM_REMINDER_MSG = 'ANDA BELUM MELAKUKAN TRANSAKI BULANAN 1 ITEM UNTUK BULAN INI SEBAGAI SYARAT UNTUK PENARIKAN KOMISI ANDA, SILAHKAN TRANSAKSI SALAH SATU ITEM PRODUCK TOKO MODERN\nTERIMA KASIH';
+const EOM_REMINDER_MSG = 'ANDA BELUM MELAKUKAN TRANSAKSI BULANAN MINIMAL 1× PRODUK PPOB (PULSA / PAKET DATA / TOKEN PLN) UNTUK BULAN INI SEBAGAI SYARAT PENARIKAN KOMISI ANDA (TIDAK BERLAKU UNTUK NON-PPOB). SILAHKAN TRANSAKSI PRODUK PPOB DI TOKO MODERN.\nTERIMA KASIH';
 let eomReminderAudioPending = false;
 
 function getDaysBeforeEndOfMonth(){
@@ -2668,8 +2668,7 @@ function checkEndOfMonthObligationReminder(){
       <b>⚠️ PENGINGAT H-${daysBeforeEnd} AKHIR BULAN</b><br>
       <div style="white-space:pre-line;margin:4px 0 8px;font-weight:700;">${EOM_REMINDER_MSG}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button class="small success" onclick="switchTab('tabBelanja')">🛒 Belanja Produk</button>
-        <button class="small" style="background:#0ea5e9;color:#fff;" onclick="switchTab('tabPpob')">📱 Pulsa / Token PLN</button>
+        <button class="small" style="background:#0ea5e9;color:#fff;" onclick="switchTab('tabPpob')">📱 Belanja PPOB Sekarang (Pulsa / Paket Data / Token PLN)</button>
       </div>
     </div>`;
   }
@@ -2705,13 +2704,13 @@ function renderMonthlyRuleStatus(){
   let html = '';
   if(st.eligible){
     html = `<div class="msg ok" style="margin-top:0;margin-bottom:14px;">
-      ✅ <b>Syarat Belanja Bulanan Terpenuhi!</b> Total belanja Anda: <b>${st.bought} item</b> (kewajiban akumulasi: ${st.required} item). Semua komisi Anda dapat ditarik.
+      ✅ <b>Syarat Belanja PPOB Bulanan Terpenuhi!</b> Total transaksi PPOB Anda: <b>${st.bought}×</b> (kewajiban akumulasi: ${st.required}×). Semua komisi Anda dapat ditarik.
     </div>`;
   } else {
     html = `<div class="msg warn" style="margin-top:0;margin-bottom:14px;">
-      ⚠️ <b>Wajib Belanja Minimal 1 Item Produk/Pulsa/Token PLN per Bulan (Akumulasi):</b> Anda sudah belanja <b>${st.bought} item</b> dari kewajiban <b>${st.required} item</b>.
-      Anda perlu belanja <b>${st.shortfall} item produk bebas</b> lagi agar semua komisi bisa ditarik.
-      <div style="margin-top:8px;"><button class="small" onclick="switchTab('tabBelanja')">🛒 Belanja Sekarang</button></div>
+      ⚠️ <b>Wajib Belanja Minimal 1× Produk PPOB (Pulsa / Paket Data / Token PLN) per Bulan (Akumulasi):</b> Anda sudah transaksi PPOB <b>${st.bought}×</b> dari kewajiban <b>${st.required}×</b>.
+      Anda perlu belanja <b>${st.shortfall}× produk PPOB</b> lagi agar semua komisi bisa ditarik. <span style="font-size:11px;">(Belanja non-PPOB tidak dihitung sebagai syarat bulanan.)</span>
+      <div style="margin-top:8px;"><button class="small" style="background:#0ea5e9;color:#fff;" onclick="switchTab('tabPpob')">📱 Belanja PPOB Sekarang</button></div>
     </div>`;
   }
   if(banner) banner.innerHTML = html;
@@ -2726,7 +2725,7 @@ function updateTarikButtonState(){
   const st = getMonthlyShoppingStatus(currentUser);
   if(sel.value === 'komisi' && !st.eligible){
     btn.disabled = true;
-    btn.textContent = `🔒 Belanja ${st.shortfall} Item Dulu untuk Tarik Komisi`;
+    btn.textContent = `🔒 Belanja ${st.shortfall}× PPOB Dulu untuk Tarik Komisi`;
   } else {
     btn.disabled = false;
     btn.textContent = '📤 Ajukan Penarikan';
@@ -4420,6 +4419,7 @@ async function checkout(){
 
   const total = cart.reduce((s,c)=>s+c.price*(c.qty||1),0);
   const totalQty = cart.reduce((s,c)=>s+(c.qty||1),0);
+  const ppobQty = cart.reduce((s,c)=>(isPulsaOrTokenProduct(c) ? s + (c.qty||1) : s), 0);
   const eligibleVoucherTotal = cart.reduce((s, c) => (isPulsaOrTokenProduct(c) ? s : s + c.price * (c.qty || 1)), 0);
   const voucherUsed = Math.min(buyer.saldoVoucherDigital || 0, eligibleVoucherTotal);
   const cashRequired = Math.max(0, total - voucherUsed);
@@ -4456,8 +4456,9 @@ async function checkout(){
     const regDoc = await db.collection('users').doc(registrarId).get();
     if(!regDoc.exists) registrarId = buyerParentId || ADMIN_ID;
   }
-  const eligible10Total = cart.reduce((s,c) => (/pulsa|token|pln/i.test((c.name||'') + ' ' + (c.category||'')) ? s : s + c.price*(c.qty||1)), 0);
-  const komisiAfiliasiTotal = Math.floor(eligible10Total * cashRatio * 0.10);
+  const eligible10Total = eligibleVoucherTotal;
+  const eligible10PaidBySaldoUtama = Math.max(0, eligible10Total - voucherUsed);
+  const komisiAfiliasiTotal = Math.floor(eligible10PaidBySaldoUtama * 0.10);
 
   /* Rantai komisi tetap melewati user yang diblokir agar upline di atasnya tetap terakumulasi */
   const referralChain = [];
@@ -4517,14 +4518,17 @@ async function checkout(){
     status: 'paid', createdAt: Date.now()
   }});
 
-  ops.push({ type: 'update', ref: db.collection('users').doc(currentUser.id), data: {
+  const buyerUpdData = {
     saldoUtama: (buyer.saldoUtama || 0) - cashRequired,
-    saldoVoucherDigital: Math.max(0, (buyer.saldoVoucherDigital || 0) - voucherUsed),
-    totalItemsBought: firebase.firestore.FieldValue.increment(totalQty),
-    lastShoppedAt: Date.now()
-  }});
-  if(currentUser.role === 'stockist'){
-    syncAgenWarungTransactionStatus(currentUser.id, totalQty);
+    saldoVoucherDigital: Math.max(0, (buyer.saldoVoucherDigital || 0) - voucherUsed)
+  };
+  if(ppobQty > 0){
+    buyerUpdData.totalItemsBought = firebase.firestore.FieldValue.increment(ppobQty);
+    buyerUpdData.lastShoppedAt = Date.now();
+  }
+  ops.push({ type: 'update', ref: db.collection('users').doc(currentUser.id), data: buyerUpdData });
+  if(currentUser.role === 'stockist' && ppobQty > 0){
+    syncAgenWarungTransactionStatus(currentUser.id, ppobQty);
   }
 
   if(registrarId && registrarId !== ADMIN_ID && komisiAfiliasiTotal > 0){
@@ -4592,8 +4596,9 @@ async function checkout(){
     `📱 No HP: ${currentUser.phone}\n` +
     `🆔 User ID: ${currentUser.id}\n` +
     `💰 Total Belanja: ${totalFormatted} (${totalQty} item)\n` +
-    `💵 Saldo Awal: ${rupiah(buyer.saldoUtama)}\n` +
-    `💵 Saldo Akhir: ${rupiah(buyer.saldoUtama - total)}\n\n` +
+    `💵 Saldo Utama Awal: ${rupiah(buyer.saldoUtama)}\n` +
+    (voucherUsed > 0 ? `🎫 Potongan Saldo Komisi Daftar: ${rupiah(voucherUsed)}\n` : '') +
+    `💵 Saldo Utama Akhir: ${rupiah((buyer.saldoUtama || 0) - cashRequired)}\n\n` +
     `💡 Komisi Pendaftar (10%): ${rupiah(komisiAfiliasiTotal)}\n` +
     `💡 Komisi Afiliasi (7 Chain): ${rupiah(totalReferralDistributed)}\n` +
     `💡 Komisi Omzet Agen (1%): ${rupiah(komisiOmzetTotal)}\n` +
@@ -4603,8 +4608,12 @@ async function checkout(){
   );
   window.open(`https://wa.me/${WA_ADMIN}?text=${waMsg}`, '_blank');
 
-  currentUser.saldoUtama = buyer.saldoUtama - total;
-  currentUser.totalItemsBought = (currentUser.totalItemsBought || 0) + totalQty;
+  currentUser.saldoUtama = (buyer.saldoUtama || 0) - cashRequired;
+  currentUser.saldoVoucherDigital = Math.max(0, (buyer.saldoVoucherDigital || 0) - voucherUsed);
+  if(ppobQty > 0){
+    currentUser.totalItemsBought = (currentUser.totalItemsBought || 0) + ppobQty;
+    currentUser.lastShoppedAt = Date.now();
+  }
   cart = []; localStorage.removeItem('cart');
   const allCodesFlat = deliveredCodes.flatMap(dc => dc.codes.map(c => `${dc.productName}: ${c}`));
   if(allCodesFlat.length > 0){
@@ -4630,7 +4639,7 @@ async function checkout(){
     if(hasTraining){
       alert('Terima Kasih sudah bergabung bersama kami\nTeam kami akan segera menghubungi anda untuk mengatur jadwal pertemuan nya, mohon menunggu');
     } else {
-      alert('✅ Checkout berhasil! Saldo terpotong & poin belanja bulanan Anda bertambah.');
+      alert(ppobQty > 0 ? '✅ Checkout berhasil! Saldo terpotong & poin belanja PPOB bulanan Anda bertambah.' : '✅ Checkout berhasil! Saldo terpotong. (Belanja non-PPOB tidak dihitung sebagai syarat wajib 1×/bulan PPOB.)');
     }
   }
   loadUser();
@@ -4653,8 +4662,7 @@ async function loadKomisi(){
     const ordSnap = await db.collection('orders').where('userId','==',currentUser.id).get();
     const counted = ordSnap.docs.reduce((sum, od) => {
       const o = od.data();
-      if(o.totalQty != null) return sum + o.totalQty;
-      return sum + (o.items || []).reduce((s, it) => s + (it.qty || 1), 0);
+      return sum + (o.items || []).reduce((s, it) => (isPulsaOrTokenProduct(it) ? s + (it.qty || 1) : s), 0);
     }, 0);
     data.totalItemsBought = counted;
     await db.collection('users').doc(currentUser.id).update({ totalItemsBought: counted });
@@ -4680,7 +4688,7 @@ async function loadKomisi(){
       <tr><td>Komisi Afiliasi (Rp 1.000/produk s/d 7 chain)</td><td>${rupiah(currentUser.komisiReferral)}</td></tr>
       ${isStockist?`<tr><td>Komisi Omzet Agen (1%)</td><td>${rupiah(currentUser.komisiOmzet)}</td></tr>`:''}
       <tr><td><b>Total Komisi Tersedia</b></td><td><b>${rupiah(totalKomisi)}</b></td></tr>
-      <tr><td>Status Belanja Bulanan (Akumulasi)</td><td>${st.eligible ? `<span class="badge approved">Terpenuhi (${st.bought}/${st.required} item)</span>` : `<span class="badge pending">Kurang ${st.shortfall} item (${st.bought}/${st.required})</span>`}</td></tr>
+      <tr><td>Status Belanja PPOB Bulanan (Akumulasi)</td><td>${st.eligible ? `<span class="badge approved">Terpenuhi (${st.bought}/${st.required}×)</span>` : `<span class="badge pending">Kurang ${st.shortfall}× PPOB (${st.bought}/${st.required})</span>`}</td></tr>
     </table>`;
   renderMonthlyRuleStatus();
 }
@@ -4700,7 +4708,7 @@ async function ajukanPenarikan(){
   if(source === 'komisi'){
     const st = getMonthlyShoppingStatus(currentUser);
     if(!st.eligible){
-      return log(`❌ Penarikan komisi ditolak! Anda wajib belanja minimal ${st.shortfall} item produk bebas lagi (total belanja ${st.bought}/${st.required} item akumulasi bulanan).`, 'tarikMsg');
+      return log(`❌ Penarikan komisi ditolak! Anda wajib belanja minimal ${st.shortfall}× produk PPOB (Pulsa / Paket Data / Token PLN) lagi (total transaksi PPOB ${st.bought}/${st.required}× akumulasi bulanan; non-PPOB tidak dihitung).`, 'tarikMsg');
     }
   }
 
@@ -5035,7 +5043,7 @@ async function daftarkanUser(){
       registeredBy: currentUser.id,
       registeredByName: currentUser.name || '',
       agenRegRewardPaid: false,
-      agenRegRewardAmount: 10000,
+      agenRegRewardAmount: 30000,
       adPublished: false,
       isOpen: true,
       allowCod: true,
@@ -5053,7 +5061,7 @@ async function daftarkanUser(){
     createdAt: Date.now()
   });
   if(role === 'stockist'){
-    log(`✅ Agen Warung <b>${name} (${warungName})</b> berhasil didaftarkan di bawah chain pilihan Anda!<br>Kode akses: <span class="access-code">${code}</span><br><small>🎁 Komisi <b>Rp 10.000 (Saldo Belanja Digital)</b> akan cair otomatis ke akun Anda setelah Admin memverifikasi foto &amp; alamat warung.</small>`, 'regMsg', 'ok');
+    log(`✅ Agen Warung <b>${name} (${warungName})</b> berhasil didaftarkan di bawah chain pilihan Anda!<br>Kode akses: <span class="access-code">${code}</span><br><small>🎁 Komisi <b>Rp 30.000 (Saldo Belanja Digital)</b> akan cair otomatis ke akun Anda setelah Admin memverifikasi foto &amp; alamat warung (tidak dapat ditarik/ditransfer/belanja PPOB).</small>`, 'regMsg', 'ok');
     if(document.getElementById('regWarungName')) document.getElementById('regWarungName').value = '';
     if(document.getElementById('regWarungFullAddress')) document.getElementById('regWarungFullAddress').value = '';
     regAgenWarungPhotoData = ''; regAgenOwnerPhotoData = '';
@@ -6506,7 +6514,7 @@ async function migrasiProdukLama(){
   ordSnap.docs.forEach(od => {
     const o = od.data();
     if(o.userId){
-      const q = o.totalQty != null ? o.totalQty : (o.items||[]).reduce((s,i)=>s+(i.qty||1),0);
+      const q = (o.items||[]).reduce((s,i)=>(isPulsaOrTokenProduct(i) ? s+(i.qty||1) : s),0);
       itemCountMap[o.userId] = (itemCountMap[o.userId]||0) + q;
     }
   });
@@ -6542,7 +6550,7 @@ function renderRunningTextBanner(){
   const activeAnns = announcementList.filter(a => a.active !== false).map(a => `📢 PENGUMUMAN: ${a.text}`);
   const parts = [...activeAnns, ...latestTopupTexts, ...latestPpobTexts, ...latestCommissionTexts];
   const nextText = parts.length === 0
-    ? '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1 Item Produk/Pulsa/Token PLN per Bulan (Akumulasi) untuk Tarik Komisi'
+    ? '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1× Produk PPOB (Pulsa / Paket Data / Token PLN) per Bulan untuk Tarik Komisi'
     : parts.join('   •   ');
   if(el.textContent !== nextText){
     el.textContent = nextText;
@@ -8114,7 +8122,7 @@ function matchSystemQnaAnswer(questionText){
     return 'Komisi Afiliasi dibagikan sesuai nominal yang ditetapkan Admin pada tiap produk hingga kedalaman 7 chain ke atas (maksimal 5 afiliator melebar per titik, kedalaman tidak terbatas).';
   }
   if(/\b(tarik|penarikan|withdraw|cair|pencairan|minimal|wajib belanja|bulanan|1 item|sebulan|akhir bulan)\b/.test(q)){
-    return 'Penarikan komisi maupun saldo minimal Rp 50.000 (biaya transfer Rp 5.000). Khusus penarikan komisi, berlaku syarat wajib belanja minimal 1 item produk/Pulsa/Token PLN per bulan (akumulasi) untuk dipakai sendiri. Sistem juga mengirim pengingat pada H-3, H-2, dan H-1 sebelum akhir bulan jika kewajiban bulanan belum terpenuhi.';
+    return 'Penarikan komisi maupun saldo minimal Rp 50.000 (biaya transfer Rp 5.000). Khusus penarikan komisi, berlaku syarat wajib belanja minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) per bulan (akumulasi) — tidak berlaku untuk produk non-PPOB. Sistem juga mengirim pengingat pada H-3, H-2, dan H-1 sebelum akhir bulan jika kewajiban bulanan belum terpenuhi.';
   }
   if(/\b(pulsa|token|pln|listrik|ppob)\b/.test(q)){
     return 'Untuk transaksi Pulsa All Operator dan Token PLN, Saldo Utama hanya terpotong otomatis apabila transaksi berhasil diproses Admin, dan tidak terpotong jika transaksi gagal. Transaksi Pulsa & Token PLN yang berhasil sudah terhitung sebagai kewajiban belanja bulanan 1 item.';
@@ -9761,7 +9769,7 @@ async function checkWarungDeepLinkOnLoad(){
         <div style="font-size:28px;margin-bottom:6px;">⏸️</div>
         <b style="font-size:15px;">Iklan Warung Sedang Dihentikan Sementara</b>
         <p style="font-size:12px;margin:8px 0 0;color:#7f1d1d;">
-          Iklan atau link warung ini otomatis terhenti karena Agen belum memenuhi kewajiban transaksi minimal 1 item di Toko Modern bulan ini (batas akhir: akhir bulan).
+          Iklan atau link warung ini otomatis terhenti karena Agen belum memenuhi kewajiban transaksi minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) di Toko Modern bulan ini (batas akhir: akhir bulan).
         </p>
       </div>
       <button type="button" class="success" style="width:100%;margin-top:12px;" onclick="closeWarungDeepLinkOverlay(true)">🏠 Buka Beranda Toko Modern</button>`;
@@ -9821,7 +9829,7 @@ async function syncAgenWarungTransactionStatus(uid, addQty){
 }
 
 function goToTokoModernProducts(){
-  const btn = document.querySelector('#pageUser .tabs button[data-tab="tabProduk"]') || document.querySelector('#pageUser .tabs button');
+  const btn = document.querySelector('#pageUser .tabs button[data-tab="tabPpob"]') || document.querySelector('#pageUser .tabs button[data-tab="tabProduk"]') || document.querySelector('#pageUser .tabs button');
   if(btn) btn.click();
   document.getElementById('tabProduk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -9968,7 +9976,7 @@ function openWarungStorefront(agenId){
   const p = agenProfilesList.find(x => x.id === agenId) || {};
   const isAdmin = currentUser && currentUser.role === 'admin';
   if(!isAdmin && !isWarungAdActiveByTransaction(p)){
-    alert('⏸️ Iklan Warung Dihentikan Sementara:\nAgen warung ini belum melakukan transaksi minimal 1 item di Toko Modern. Iklan akan aktif kembali otomatis setelah Agen transaksi 1 item.');
+    alert('⏸️ Iklan Warung Dihentikan Sementara:\nAgen warung ini belum melakukan transaksi minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) di Toko Modern. Iklan akan aktif kembali otomatis setelah Agen transaksi PPOB.');
     return;
   }
   selectedStorefrontAgenId = agenId;
@@ -10326,12 +10334,12 @@ function fillAgenWarungProfileForm(){
       </div>`
     : activeByTx
       ? `<div style="background:#ecfdf5;border:1.5px solid #10b981;border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:12px;color:#065f46;">
-          ✅ <b>Syarat Iklan Aktif Terpenuhi (Bulan Ini):</b> Iklan warung Anda di Toko Modern &amp; link share aktif hingga <b>akhir bulan</b> (${daysLeftEom === 0 ? 'hari terakhir bulan ini' : 'sisa ' + daysLeftEom + ' hari menuju akhir bulan'}). <i>(Kewajiban transaksi minimal 1 item berlaku setiap bulan dengan batas akhir di akhir bulan.)</i>
+          ✅ <b>Syarat Iklan Aktif Terpenuhi (Bulan Ini):</b> Iklan warung Anda di Toko Modern &amp; link share aktif hingga <b>akhir bulan</b> (${daysLeftEom === 0 ? 'hari terakhir bulan ini' : 'sisa ' + daysLeftEom + ' hari menuju akhir bulan'}). <i>(Kewajiban transaksi minimal 1× produk PPOB berlaku setiap bulan dengan batas akhir di akhir bulan; non-PPOB tidak dihitung.)</i>
         </div>`
       : `<div style="background:#fef2f2;border:1.5px solid #ef4444;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:12px;color:#991b1b;">
           <b>⚠️ INFO PENTING AGEN WARUNG — IKLAN &amp; LINK SHARE TERHENTI OTOMATIS:</b><br>
-          Agar iklan warung Anda jalan terus, <b>wajib transaksi minimal 1 item apa saja di Toko Modern</b> (batas akhir transaksi sama seperti yang lain: <b>akhir bulan</b>, ${daysLeftEom === 0 ? 'hari ini terakhir bulan ini' : 'sisa ' + daysLeftEom + ' hari'}). Jika belum transaksi, iklan di Toko Modern maupun link yang sudah di-share <b>otomatis terhenti</b>!
-          <div style="margin-top:7px;"><button type="button" class="small success" onclick="goToTokoModernProducts()">🛒 Transaksi 1 Item di Toko Modern Sekarang</button></div>
+          Agar iklan warung Anda jalan terus, <b>wajib transaksi minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) di Toko Modern</b> (batas akhir transaksi sama seperti yang lain: <b>akhir bulan</b>, ${daysLeftEom === 0 ? 'hari ini terakhir bulan ini' : 'sisa ' + daysLeftEom + ' hari'}; non-PPOB tidak dihitung). Jika belum transaksi PPOB, iklan di Toko Modern maupun link yang sudah di-share <b>otomatis terhenti</b>!
+          <div style="margin-top:7px;"><button type="button" class="small success" onclick="goToTokoModernProducts()">📱 Transaksi 1× PPOB Sekarang</button></div>
         </div>`;
   if(!p.warungName && !p.desa && !p.kecamatan){
     box.innerHTML = txBannerHtml + '<div style="font-size:12px;color:#b45309;">⏳ <b>Iklan warung Anda belum dibuatkan Admin.</b><br>Klik tombol <b>📲 Minta Admin Buat / Edit Iklan</b> di bawah agar Admin segera membuatkan iklan warung Anda (terima bersih).</div>';
@@ -10733,11 +10741,11 @@ function renderAdminWarungList(){
         ${p.warungPhoto ? `<div style="text-align:center;"><img src="${p.warungPhoto}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;" onclick="openLightbox('${p.warungPhoto}')"><div style="font-size:10px;color:#64748b;">Foto Warung</div></div>` : ''}
         ${p.ownerPhoto ? `<div style="text-align:center;"><img src="${p.ownerPhoto}" style="width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;cursor:pointer;" onclick="openLightbox('${p.ownerPhoto}')"><div style="font-size:10px;color:#64748b;">Foto Pemilik</div></div>` : ''}
       </div>` : ''}
-      ${p.registeredBy && p.registeredBy !== ADMIN_ID ? `<div style="font-size:11px;margin-top:4px;color:${p.agenRegRewardPaid ? '#059669' : '#b45309'};">${p.agenRegRewardPaid ? `✅ Komisi Daftar Rp 10.000 (Saldo Belanja Digital) sudah cair ke ${p.registeredByName || 'Pendaftar'}` : `⏳ Menunggu verifikasi Admin untuk cairkan Rp 10.000 ke ${p.registeredByName || 'Pendaftar'}`}</div>` : ''}
+      ${p.registeredBy && p.registeredBy !== ADMIN_ID ? `<div style="font-size:11px;margin-top:4px;color:${p.agenRegRewardPaid ? '#059669' : '#b45309'};">${p.agenRegRewardPaid ? `✅ Komisi Daftar Rp ${(p.agenRegRewardAmount || 30000).toLocaleString('id-ID')} (Saldo Belanja Digital) sudah cair ke ${p.registeredByName || 'Pendaftar'}` : `⏳ Menunggu verifikasi Admin untuk cairkan Rp ${(p.agenRegRewardAmount || 30000).toLocaleString('id-ID')} ke ${p.registeredByName || 'Pendaftar'}`}</div>` : ''}
       ${p.goodsSummary ? `<div style="font-size:12px;color:#334155;margin-top:4px;">🛒 ${p.goodsSummary}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
         <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="editAdminWarungItem('${p.id}')">✏️ Edit Iklan</button>
-        ${(p.registeredBy && p.registeredBy !== ADMIN_ID && !p.agenRegRewardPaid) ? `<button type="button" class="small success" onclick="verifyAndRewardAgenRegistration('${p.id}')">✅ Verifikasi &amp; Cairkan Rp 10.000</button>` : ''}
+        ${(p.registeredBy && p.registeredBy !== ADMIN_ID && !p.agenRegRewardPaid) ? `<button type="button" class="small success" onclick="verifyAndRewardAgenRegistration('${p.id}')">✅ Verifikasi &amp; Cairkan Rp ${(p.agenRegRewardAmount || 30000).toLocaleString('id-ID')}</button>` : ''}
         <button type="button" class="small" style="background:#25d366;color:#fff;" onclick="openWarungShareModal('${p.id}')">📤 Share WA / FB / TikTok</button>
         <button type="button" class="small warn" onclick="toggleAdminWarungPublish('${p.id}', ${isPub?'false':'true'})">${isPub?'Sembunyikan':'Tayangkan'}</button>
         <button type="button" class="small" style="background:${p.adminBypassTx?'#64748b':'#1d4ed8'};color:#fff;" onclick="toggleAdminWarungBypassTx('${p.id}', ${p.adminBypassTx?'false':'true'})">${p.adminBypassTx?'🔄 Cabut Aktif Admin':'🛡️ Aktifkan Tanpa Transaksi'}</button>
@@ -10773,7 +10781,7 @@ async function toggleAdminWarungBypassTx(agenId, nextBypass){
 async function verifyAndRewardAgenRegistration(agenId){
   const p = agenProfilesList.find(x => x.id === agenId);
   if(!p || !p.registeredBy || p.registeredBy === ADMIN_ID || p.agenRegRewardPaid) return;
-  const rewardAmt = p.agenRegRewardAmount || 10000;
+  const rewardAmt = p.agenRegRewardAmount || 30000;
   try{
     await db.collection('users').doc(p.registeredBy).update({
       saldoVoucherDigital: firebase.firestore.FieldValue.increment(rewardAmt)
@@ -11402,7 +11410,7 @@ function openWarungShareModal(agenId){
   }
   const isAdmin = currentUser && currentUser.role === 'admin';
   if(!isAdmin && !isWarungAdActiveByTransaction(p)){
-    alert('⏸️ Iklan Warung Otomatis Terhenti!\n\nAgar iklan warung berjalan terus di Toko Modern maupun yang sudah di-share, Agen wajib transaksi minimal 1 item apa saja di Toko Modern terlebih dahulu.');
+    alert('⏸️ Iklan Warung Otomatis Terhenti!\n\nAgar iklan warung berjalan terus di Toko Modern maupun yang sudah di-share, Agen wajib transaksi minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) di Toko Modern terlebih dahulu.');
     return;
   }
   currentShareWarungId = agenId;
