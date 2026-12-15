@@ -1012,7 +1012,7 @@
         <h2>📱 Beli Pulsa All Operator</h2>
         <p style="font-size:12px;color:#64748b;">Khusus pengisian pulsa reguler semua operator. Saldo Utama otomatis berkurang saat transaksi berhasil, dan tidak terpotong jika gagal.</p>
         <label>Nomor HP Tujuan</label>
-        <div class="flex" style="gap:6px;"><input id="ppobPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ppobPhone')">📒 Kontak</button></div>
+        <div class="flex" style="gap:6px;"><input id="ppobPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;" oninput="renderPpobAvailability()"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ppobPhone')">📒 Kontak</button></div>
         <div id="pulsaGrid" class="ppob-grid"></div>
         <button id="btnBeliPulsa" class="btn-soon" style="margin-top:8px;" disabled onclick="ajukanPpob('pulsa')">⏳ Akan Tersedia</button>
         <div id="pulsaMsg"></div>
@@ -1022,7 +1022,7 @@
         <h2>🌐 Beli Paket Data / Kuota Internet</h2>
         <p style="font-size:12px;color:#64748b;">Khusus pembelian paket kuota internet. Pastikan nomor HP tujuan aktif dan sesuai operator.</p>
         <label>Nomor HP Tujuan (Paket Data)</label>
-        <div class="flex" style="gap:6px;"><input id="ppobDataPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ppobDataPhone')">📒 Kontak</button></div>
+        <div class="flex" style="gap:6px;"><input id="ppobDataPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;" oninput="renderPpobAvailability()"><button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ppobDataPhone')">📒 Kontak</button></div>
         <div id="dataGrid" class="ppob-grid"></div>
         <button id="btnBeliData" class="btn-soon" style="margin-top:8px;" disabled onclick="ajukanPpob('data')">⏳ Akan Tersedia</button>
         <div id="dataMsg"></div>
@@ -2217,6 +2217,8 @@ let currentAturanText = DEFAULT_ATURAN_TEXT;
 let runTextOrdersUnsub = null;
 let runTextPpobUnsub = null;
 let userPpobUnsub = null;
+let globalTodayPpobUnsub = null;
+let globalTodayPpobOrders = [];
 let userTopupUnsub = null;
 let userWithdrawNotifUnsub = null;
 let txAudioCtx = null;
@@ -3976,6 +3978,8 @@ function logout(){
     if(typeof runTextAgenRewardsUnsub === 'function'){ runTextAgenRewardsUnsub(); runTextAgenRewardsUnsub = null; }
     if(typeof komisiMoveHistoryUnsub === 'function'){ komisiMoveHistoryUnsub(); komisiMoveHistoryUnsub = null; }
     if(typeof userPpobUnsub === 'function'){ userPpobUnsub(); userPpobUnsub = null; }
+    if(typeof globalTodayPpobUnsub === 'function'){ globalTodayPpobUnsub(); globalTodayPpobUnsub = null; }
+    globalTodayPpobOrders = [];
     if(typeof userTopupUnsub === 'function'){ userTopupUnsub(); userTopupUnsub = null; }
     if(typeof userWithdrawNotifUnsub === 'function'){ userWithdrawNotifUnsub(); userWithdrawNotifUnsub = null; }
     if(typeof userTransferUnsub === 'function'){ userTransferUnsub(); userTransferUnsub = null; }
@@ -7646,11 +7650,106 @@ function startPpobConfigListener(){
   }, err => console.warn('ppobConfig snapshot error', err));
 }
 
+function getStartOfTodayWibMs(){
+  const wibOffset = 7 * 60 * 60 * 1000;
+  const nowWib = new Date(Date.now() + wibOffset);
+  const startWibUtc = Date.UTC(nowWib.getUTCFullYear(), nowWib.getUTCMonth(), nowWib.getUTCDate(), 0, 0, 0, 0);
+  return startWibUtc - wibOffset;
+}
+
+function normalizePpobTargetPhone(raw){
+  let d = String(raw || '').replace(/[^0-9]/g, '');
+  if(!d) return '';
+  if(d.startsWith('62')) d = '0' + d.slice(2);
+  else if(!d.startsWith('0') && d.startsWith('8')) d = '0' + d;
+  return d;
+}
+
+function extractPpobNumericNominal(rawText){
+  const s = String(rawText || '').toLowerCase();
+  if(!s) return 0;
+  const rbMatch = s.match(/(\d+(?:[.,]\d+)?)\s*(?:rb|ribu|k)\b/);
+  if(rbMatch){
+    const val = parseFloat(rbMatch[1].replace(',', '.'));
+    if(!isNaN(val) && val > 0) return Math.round(val * 1000);
+  }
+  const clean = s.replace(/\./g, '');
+  const nums = clean.match(/\d+/g);
+  if(nums){
+    for(const nStr of nums){
+      const val = parseInt(nStr, 10);
+      if(val >= 1000) return val;
+    }
+    const first = parseInt(nums[0], 10);
+    if(first > 0 && first < 1000) return first * 1000;
+  }
+  return 0;
+}
+
+function extractWaCodePrefix(waCode){
+  const s = String(waCode || '').trim();
+  if(!s) return '';
+  const idx = s.indexOf('.');
+  return (idx > 0 ? s.slice(0, idx) : s).toLowerCase();
+}
+
+function isSamePpobNominalOrProduct(order, type, opt){
+  if(!order || !opt) return false;
+  const ordType = order.type || 'pulsa';
+  if(ordType !== type) return false;
+  if(order.productId && opt.id && order.productId === opt.id) return true;
+  const optKode = String(opt.kodeProduk || '').trim().toLowerCase();
+  const ordKode = extractWaCodePrefix(order.waCode);
+  if(optKode && ordKode && optKode === ordKode) return true;
+  if(type === 'pulsa'){
+    const optNom = (opt.nominal && Number(opt.nominal) > 0)
+      ? Math.round(Number(opt.nominal))
+      : extractPpobNumericNominal(opt.name);
+    const ordNom = extractPpobNumericNominal(order.productName);
+    if(optNom > 0 && ordNom > 0 && optNom === ordNom) return true;
+  }
+  if(order.productName && opt.name && String(order.productName).trim().toLowerCase() === String(opt.name).trim().toLowerCase()){
+    return true;
+  }
+  return false;
+}
+
+function findTodayDuplicatePpobOrder(type, rawTarget, opt, sourceList){
+  if(type !== 'pulsa' && type !== 'data') return null;
+  const normTarget = normalizePpobTargetPhone(rawTarget);
+  if(!normTarget || normTarget.length < 8 || !opt) return null;
+  const startMs = getStartOfTodayWibMs();
+  const list = Array.isArray(sourceList) ? sourceList : globalTodayPpobOrders;
+  return list.find(o => {
+    if(!o) return false;
+    if((o.createdAt || 0) < startMs) return false;
+    if((o.status || 'Pending') === 'Gagal') return false;
+    if(normalizePpobTargetPhone(o.targetNumber) !== normTarget) return false;
+    return isSamePpobNominalOrProduct(o, type, opt);
+  }) || null;
+}
+
+function setPpobDuplicateWarning(msgId, dup, normTarget, opt){
+  const el = document.getElementById(msgId);
+  if(!el) return;
+  if(dup){
+    const st = dup.status || 'Pending';
+    el.innerHTML = `<div class="msg err ppob-dup-warn">🚫 <b>Transaksi Ditolak (Aturan NJ Pulsa):</b> Nomor <b>${normTarget}</b> dengan nominal/paket <b>${opt.name}</b> sudah ada transaksi hari ini (Status: <b>${st}</b>). Tidak boleh 2x transaksi dengan nomor dan nominal yang sama di hari yang sama.</div>`;
+  } else if(el.querySelector('.ppob-dup-warn')){
+    el.innerHTML = '';
+  }
+}
+
 function renderPpobAvailability(){
   const userSaldo = currentUser ? (currentUser.saldoUtama || 0) : 0;
   const pulsaOpt = ppobProductsList.find(o => o.id === selectedPulsaProdId);
   const dataOpt = ppobProductsList.find(o => o.id === selectedDataProdId);
   const plnOpt = ppobProductsList.find(o => o.id === selectedPlnProdId);
+
+  const pulsaPhoneRaw = (document.getElementById('ppobPhone')?.value || '').trim();
+  const pulsaNormPhone = normalizePpobTargetPhone(pulsaPhoneRaw);
+  const pulsaDup = findTodayDuplicatePpobOrder('pulsa', pulsaPhoneRaw, pulsaOpt, globalTodayPpobOrders);
+  setPpobDuplicateWarning('pulsaMsg', pulsaDup, pulsaNormPhone, pulsaOpt);
 
   const btnP = document.getElementById('btnBeliPulsa');
   if(btnP){
@@ -7662,6 +7761,10 @@ function renderPpobAvailability(){
       btnP.disabled = true;
       btnP.className = 'btn-soon';
       btnP.textContent = !pulsaOpt ? '⚠️ Pilih Paket Pulsa' : `⚠️ Saldo Tidak Cukup (${rupiah(pulsaOpt.sellPrice||0)})`;
+    } else if(pulsaDup){
+      btnP.disabled = true;
+      btnP.className = 'btn-soon';
+      btnP.textContent = '🚫 Ditolak: Sudah Ada Transaksi Sama Hari Ini';
     } else {
       btnP.disabled = false;
       btnP.className = 'success';
@@ -7685,6 +7788,11 @@ function renderPpobAvailability(){
     }
   }
 
+  const dataPhoneRaw = (document.getElementById('ppobDataPhone')?.value || '').trim();
+  const dataNormPhone = normalizePpobTargetPhone(dataPhoneRaw);
+  const dataDup = findTodayDuplicatePpobOrder('data', dataPhoneRaw, dataOpt, globalTodayPpobOrders);
+  setPpobDuplicateWarning('dataMsg', dataDup, dataNormPhone, dataOpt);
+
   const btnD = document.getElementById('btnBeliData');
   if(btnD){
     if(!ppobConfig.dataAvailable){
@@ -7695,6 +7803,10 @@ function renderPpobAvailability(){
       btnD.disabled = true;
       btnD.className = 'btn-soon';
       btnD.textContent = !dataOpt ? '⚠️ Pilih Paket Data' : `⚠️ Saldo Tidak Cukup (${rupiah(dataOpt.sellPrice||0)})`;
+    } else if(dataDup){
+      btnD.disabled = true;
+      btnD.className = 'btn-soon';
+      btnD.textContent = '🚫 Ditolak: Sudah Ada Transaksi Sama Hari Ini';
     } else {
       btnD.disabled = false;
       btnD.className = 'success';
@@ -7919,10 +8031,30 @@ async function ajukanPpob(type){
     renderPpobAvailability();
     return log(`Saldo Utama tidak cukup. Harga ${rupiah(opt.sellPrice||0)}, saldo Anda ${rupiah(currentUser.saldoUtama || 0)}.`, msgId);
   }
+  if(type === 'pulsa' || type === 'data'){
+    const cachedDup = findTodayDuplicatePpobOrder(type, target, opt, globalTodayPpobOrders);
+    if(cachedDup){
+      setPpobDuplicateWarning(msgId, cachedDup, normalizePpobTargetPhone(target), opt);
+      renderPpobAvailability();
+      return;
+    }
+  }
   const btnEl = document.getElementById(type === 'pln' ? 'btnBeliPln' : (type === 'data' ? 'btnBeliData' : 'btnBeliPulsa'));
   isPpobBusy = true;
-  if(btnEl){ btnEl.disabled = true; btnEl.textContent = '⏳ Memproses Transaksi...'; }
+  if(btnEl){ btnEl.disabled = true; btnEl.textContent = '⏳ Memeriksa Transaksi...'; }
   try{
+  if(type === 'pulsa' || type === 'data'){
+    const startMs = getStartOfTodayWibMs();
+    const todaySnap = await db.collection('ppobOrders').where('createdAt', '>=', startMs).get();
+    const freshTodayList = todaySnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    globalTodayPpobOrders = freshTodayList;
+    const freshDup = findTodayDuplicatePpobOrder(type, target, opt, freshTodayList);
+    if(freshDup){
+      setPpobDuplicateWarning(msgId, freshDup, normalizePpobTargetPhone(target), opt);
+      return;
+    }
+  }
+  if(btnEl){ btnEl.textContent = '⏳ Memproses Transaksi...'; }
   if(!waGatewayToken){
     try{
       const gwSnap = await db.collection('settings').doc('waGateway').get();
@@ -7987,7 +8119,17 @@ async function ajukanPpob(type){
   }
 }
 
+function startGlobalTodayPpobListener(){
+  if(globalTodayPpobUnsub) globalTodayPpobUnsub();
+  const startMs = getStartOfTodayWibMs();
+  globalTodayPpobUnsub = db.collection('ppobOrders').where('createdAt', '>=', startMs).onSnapshot(snap => {
+    globalTodayPpobOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderPpobAvailability();
+  }, err => console.warn('globalTodayPpobOrders snapshot error', err));
+}
+
 function startUserPpobListener(){
+  startGlobalTodayPpobListener();
   if(userPpobUnsub) userPpobUnsub();
   let initDone = false;
   const prevStatus = {};
@@ -8696,7 +8838,7 @@ async function pickContactForInput(inputId){
         const phone = cleanContactPhone(picked[0].tel[0]);
         const name = (picked[0].name && picked[0].name[0]) ? picked[0].name[0] : 'Kontak';
         const inp = document.getElementById(inputId);
-        if(inp) inp.value = phone;
+        if(inp){ inp.value = phone; inp.dispatchEvent(new Event('input', { bubbles: true })); }
         const saved = getSavedContacts();
         if(phone && !saved.some(c => c.phone === phone)){
           saved.unshift({ name, phone });
@@ -8725,7 +8867,7 @@ function closeContactBookModal(){
 
 function selectContactToInput(phone){
   const inp = document.getElementById(_activeContactTargetInput);
-  if(inp) inp.value = cleanContactPhone(phone);
+  if(inp){ inp.value = cleanContactPhone(phone); inp.dispatchEvent(new Event('input', { bubbles: true })); }
   closeContactBookModal();
 }
 
