@@ -1472,6 +1472,34 @@
       </div>
 
       <div class="card">
+        <h2>☀️ Bank Kata-Kata Motivasi WA Otomatis (Harian)</h2>
+        <p style="font-size:12px;color:#64748b;">Dikirim otomatis setiap hari oleh <b>Cloudflare Cron</b> ke semua user terdaftar yang memiliki nomor WhatsApp aktif. Pesan dipersonalisasi dengan nama penerima &amp; sapaan bergantian serta jeda kirim acak agar aman dari blokir WhatsApp.</p>
+        <div id="waMotivasiStatusBox" style="font-size:11px;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:10px;">⏳ Memuat status bank motivasi...</div>
+        <div class="flex" style="align-items:center;gap:8px;margin-bottom:10px;">
+          <input id="waMotivasiEnabled" type="checkbox" style="width:auto;margin:0;">
+          <label for="waMotivasiEnabled" style="margin:0;cursor:pointer;font-weight:700;">Aktifkan Kirim Motivasi Otomatis Setiap Hari</label>
+        </div>
+        <label>Daftar Kata-Kata Motivasi (1 baris = 1 kutipan, diputar otomatis tiap hari)</label>
+        <textarea id="waMotivasiQuotesInput" rows="7" placeholder="Tulis 1 kata-kata motivasi per baris...&#10;Contoh:&#10;Langkah kecil yang konsisten setiap hari akan melahirkan hasil besar.&#10;Awali pagi dengan syukur dan semangat memberi manfaat."></textarea>
+        <div class="flex" style="gap:8px;margin-top:8px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:150px;">
+            <label>Jeda Aman Antar Pesan (detik)</label>
+            <input id="waMotivasiDelayInput" type="text" value="10-25" placeholder="Contoh: 10-25">
+          </div>
+          <div style="flex:1;min-width:180px;">
+            <label>Teks Penutup (Footer)</label>
+            <input id="waMotivasiFooterInput" type="text" value="TOKO MODERN AFILIATTE" placeholder="TOKO MODERN AFILIATTE">
+          </div>
+        </div>
+        <div class="flex" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
+          <button class="success" onclick="simpanWaMotivasiConfig()">💾 Simpan Bank Motivasi</button>
+          <button style="background:#8b5cf6;color:#fff;" onclick="isiContohWaMotivasi()">✨ Isi 15 Contoh Motivasi</button>
+          <button style="background:#0ea5e9;color:#fff;" onclick="tesKirimWaMotivasi()">🧪 Tes Kirim ke WA Admin</button>
+        </div>
+        <div id="waMotivasiMsg"></div>
+      </div>
+
+      <div class="card">
         <div class="flex" style="justify-content:space-between;align-items:center;">
           <h2>➕ Kelola Produk Pulsa & Token PLN (Modal, Harga Jual & Komisi)</h2>
           <div class="flex" style="gap:6px;flex-wrap:wrap;">
@@ -7967,6 +7995,85 @@ function startWaGatewayListener(){
     const t = d.lastAt ? new Date(d.lastAt).toLocaleString('id-ID') : '-';
     box.innerHTML = `🤖 <b>Log Webhook Terakhir (${t}):</b><br>Pengirim: <code>${d.lastSender||'-'}</code> • Hasil: <b>${d.lastResult||'-'}</b><br><small style="color:#64748b;">Pesan: ${String(d.lastMessage||'-').slice(0,120)}</small>`;
   }, ()=>{});
+  db.collection('settings').doc('waMotivasi').onSnapshot(doc => {
+    const d = doc.exists ? (doc.data() || {}) : {};
+    const chk = document.getElementById('waMotivasiEnabled');
+    if(chk) chk.checked = !!d.enabled;
+    const ta = document.getElementById('waMotivasiQuotesInput');
+    const quotes = Array.isArray(d.quotes) ? d.quotes : [];
+    if(ta && document.activeElement !== ta) ta.value = quotes.join('\n');
+    const delInp = document.getElementById('waMotivasiDelayInput');
+    if(delInp && document.activeElement !== delInp) delInp.value = d.delayRange || '10-25';
+    const footInp = document.getElementById('waMotivasiFooterInput');
+    if(footInp && document.activeElement !== footInp) footInp.value = d.footerText || 'TOKO MODERN AFILIATTE';
+    const stBox = document.getElementById('waMotivasiStatusBox');
+    if(stBox){
+      const lastT = d.lastSentAt ? new Date(d.lastSentAt).toLocaleString('id-ID') : '-';
+      stBox.innerHTML = `${d.enabled ? '<span class="badge approved">✅ Aktif Otomatis Harian</span>' : '<span class="badge pending">⏸️ Nonaktif</span>'} • Total Kutipan: <b>${quotes.length}</b><br>Pengiriman Terakhir: <b>${lastT}</b> (${d.lastSentDateWib || '-'})<br><small style="color:#64748b;">${d.lastResult || 'Belum ada pengiriman otomatis.'}</small>`;
+    }
+  }, ()=>{});
+}
+
+const DEFAULT_WA_MOTIVASI_QUOTES = [
+  'Langkah kecil yang dilakukan konsisten setiap hari akan melahirkan hasil besar pada waktunya.',
+  'Rezeki tidak pernah salah alamat; tugas kita adalah terus bergerak, belajar, dan memberi manfaat bagi sesama.',
+  'Jangan tunggu sempurna untuk memulai. Mulai saja dulu dengan niat baik dan perbaiki sambil berjalan.',
+  'Kesuksesan bukan milik orang yang paling pintar, melainkan milik mereka yang paling tekun dan tidak mudah menyerah.',
+  'Setiap transaksi kecil yang kita layani dengan jujur hari ini adalah benih kepercayaan untuk masa depan yang lebih luas.',
+  'Hari baru adalah kesempatan baru untuk menebar kebaikan dan mendekatkan diri pada impian keluarga.',
+  'Ketika lelah melanda, ingat kembali alasan mulia mengapa Anda memulai perjalanan ini.',
+  'Perubahan besar selalu dimulai dari keberanian mengambil satu keputusan baik hari ini.',
+  'Jadikan setiap tantangan sebagai guru terbaik yang membentuk mental pemenang dalam diri Anda.',
+  'Kebaikan yang Anda bagikan kepada mitra dan pelanggan hari ini akan kembali berlipat ganda di waktu yang tepat.',
+  'Fokuslah pada kemajuan hari ini, sekecil apa pun itu, karena konsistensi mengalahkan kecepatan sesaat.',
+  'Orang sukses melihat peluang di setiap kesulitan, sementara yang ragu hanya menunggu keadaan sempurna.',
+  'Jaga semangat, jaga niat, dan tetaplah rendah hati di setiap proses menuju keberhasilan.',
+  'Usaha tidak akan mengkhianati proses yang dijalankan dengan doa, kejujuran, dan kerja nyata.',
+  'Awali pagi dengan syukur, jalani hari dengan semangat, dan tutup malam dengan evaluasi yang membangun.'
+];
+
+function isiContohWaMotivasi(){
+  const ta = document.getElementById('waMotivasiQuotesInput');
+  if(!ta) return;
+  const existing = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const merged = [...existing];
+  DEFAULT_WA_MOTIVASI_QUOTES.forEach(q => {
+    if(!merged.includes(q)) merged.push(q);
+  });
+  ta.value = merged.join('\n');
+  log(`✅ ${merged.length} kata-kata motivasi siap disimpan. Klik "Simpan Bank Motivasi" untuk mengaktifkan.`, 'waMotivasiMsg', 'ok');
+}
+
+async function simpanWaMotivasiConfig(){
+  const enabled = !!document.getElementById('waMotivasiEnabled')?.checked;
+  const raw = document.getElementById('waMotivasiQuotesInput')?.value || '';
+  const quotes = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const delayRange = (document.getElementById('waMotivasiDelayInput')?.value || '10-25').trim() || '10-25';
+  const footerText = (document.getElementById('waMotivasiFooterInput')?.value || 'TOKO MODERN AFILIATTE').trim() || 'TOKO MODERN AFILIATTE';
+  if(enabled && quotes.length === 0){
+    return log('Isi minimal 1 kata-kata motivasi terlebih dahulu (atau klik "Isi 15 Contoh Motivasi").', 'waMotivasiMsg');
+  }
+  await db.collection('settings').doc('waMotivasi').set({
+    enabled,
+    quotes,
+    delayRange,
+    footerText,
+    updatedAt: Date.now()
+  }, { merge: true });
+  log(`✅ Bank Motivasi WA disimpan (${quotes.length} kutipan, status: ${enabled ? 'Aktif' : 'Nonaktif'}).`, 'waMotivasiMsg', 'ok');
+}
+
+async function tesKirimWaMotivasi(){
+  const raw = document.getElementById('waMotivasiQuotesInput')?.value || '';
+  const quotes = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const quoteText = quotes[0] || DEFAULT_WA_MOTIVASI_QUOTES[0];
+  const footerText = (document.getElementById('waMotivasiFooterInput')?.value || 'TOKO MODERN AFILIATTE').trim() || 'TOKO MODERN AFILIATTE';
+  if(!waGatewayToken) return log('Simpan Token Fonnte terlebih dahulu di kotak Pengaturan Fonnte di atas.', 'waMotivasiMsg');
+  log('⏳ Mengirim contoh pesan motivasi ke WhatsApp Admin...', 'waMotivasiMsg', 'info');
+  const sampleMsg = `Selamat pagi Kak Admin 🌟\n\n"${quoteText}"\n\n— ${footerText}`;
+  const r = await sendViaFonnte(WA_ADMIN, sampleMsg);
+  if(r.ok) log('✅ Tes motivasi berhasil dikirim ke WhatsApp Admin (' + WA_ADMIN + ')!', 'waMotivasiMsg', 'ok');
+  else log('❌ Gagal mengirim tes: ' + (r.data?.reason || r.reason || 'Periksa token Fonnte'), 'waMotivasiMsg');
 }
 
 async function simpanFonnteConfig(){
@@ -9629,6 +9736,9 @@ window.editPpobProduct = editPpobProduct;
 window.hapusPpobProduct = hapusPpobProduct;
 window.togglePpobAvailability = togglePpobAvailability;
 window.ajukanPpob = ajukanPpob;
+window.isiContohWaMotivasi = isiContohWaMotivasi;
+window.simpanWaMotivasiConfig = simpanWaMotivasiConfig;
+window.tesKirimWaMotivasi = tesKirimWaMotivasi;
 window.eksekusiPpobBerhasil = eksekusiPpobBerhasil;
 window.eksekusiPpobGagal = eksekusiPpobGagal;
 
