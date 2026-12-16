@@ -1813,6 +1813,22 @@
     </div>
 
     <div id="tabAdminSaldo" class="hidden">
+      <div class="card" style="border:2px solid #0ea5e9;background:linear-gradient(135deg,#f0f9ff 0%,#ffffff 100%);">
+        <h2>🎁 Saldo Belanja Digital Harian (Pilihan Admin)</h2>
+        <p style="font-size:12px;color:#475569;margin-bottom:8px;">Pilih akun penerima saldo digital hari ini. Saat akun tersebut <b>login</b>, saldo langsung masuk otomatis, muncul pemberitahuan ke semua akun, dan tampil di <b>Running Text</b>.</p>
+        <div id="dailyRewardAdminStatus" style="font-size:12px;color:#334155;background:#fff;border:1px solid #bae6fd;border-radius:8px;padding:8px;margin-bottom:10px;">⏳ Memuat status penerima hari ini...</div>
+        <label>Cari Akun Penerima (Nama / No HP)</label>
+        <input id="dailyRewardUserSearch" type="text" placeholder="Ketik nama atau nomor HP untuk filter..." oninput="renderDailyRewardUserOptions()">
+        <label style="margin-top:6px;">Pilih Akun Penerima</label>
+        <select id="dailyRewardUserSelect"></select>
+        <label style="margin-top:6px;">Nominal Saldo Belanja Digital (Rp)</label>
+        <input id="dailyRewardAmount" type="number" value="50000" placeholder="Contoh: 50000">
+        <div class="flex" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
+          <button class="success" style="flex:1;" onclick="simpanDailyDigitalReward()">🎁 Tetapkan Penerima Hari Ini</button>
+          <button class="danger small" onclick="hapusDailyDigitalReward()">🗑️ Batalkan Pilihan</button>
+        </div>
+        <div id="dailyRewardAdminMsg"></div>
+      </div>
       <div class="card">
         <h2>Edit / Input Saldo Utama Admin</h2>
         <p style="font-size:13px;color:#475569;margin-bottom:8px;">Saldo Admin saat ini: <b id="admSaldoEditCurrent" style="color:#059669;">Rp 0</b></p>
@@ -2205,6 +2221,10 @@ let latestCommissionMoveTexts = [];
 let latestAgenRegRewardTexts = [];
 let runTextCommissionMovesUnsub = null;
 let runTextAgenRewardsUnsub = null;
+let runTextDailyRewardsUnsub = null;
+let latestDailyRewardTexts = [];
+let dailyDigitalRewardUnsub = null;
+let isClaimingDailyReward = false;
 let komisiMoveHistoryUnsub = null;
 let latestPpobTexts = [];
 let latestTopupTexts = [];
@@ -3966,6 +3986,7 @@ function routeUser(){
   startGroupChatListener();
   startPpobConfigListener();
   startWaGatewayListener();
+  startDailyDigitalRewardListener();
   startPpobProductsListener();
   startMaintenanceListener();
   if(currentUser.role === 'admin'){
@@ -4004,6 +4025,9 @@ function logout(){
     if(typeof runTextPpobUnsub === 'function'){ runTextPpobUnsub(); runTextPpobUnsub = null; }
     if(typeof runTextCommissionMovesUnsub === 'function'){ runTextCommissionMovesUnsub(); runTextCommissionMovesUnsub = null; }
     if(typeof runTextAgenRewardsUnsub === 'function'){ runTextAgenRewardsUnsub(); runTextAgenRewardsUnsub = null; }
+    if(typeof runTextDailyRewardsUnsub === 'function'){ runTextDailyRewardsUnsub(); runTextDailyRewardsUnsub = null; }
+    latestDailyRewardTexts = [];
+    if(typeof dailyDigitalRewardUnsub === 'function'){ dailyDigitalRewardUnsub(); dailyDigitalRewardUnsub = null; }
     if(typeof komisiMoveHistoryUnsub === 'function'){ komisiMoveHistoryUnsub(); komisiMoveHistoryUnsub = null; }
     if(typeof userPpobUnsub === 'function'){ userPpobUnsub(); userPpobUnsub = null; }
     if(typeof globalTodayPpobUnsub === 'function'){ globalTodayPpobUnsub(); globalTodayPpobUnsub = null; }
@@ -6114,10 +6138,30 @@ async function saveAdminEditUser(){
   }
 }
 
+function renderDailyRewardUserOptions(){
+  const sel = document.getElementById('dailyRewardUserSelect');
+  if(!sel) return;
+  const q = (document.getElementById('dailyRewardUserSearch')?.value || '').trim().toLowerCase();
+  const prevVal = sel.value;
+  const list = userList.filter(u => {
+    if(!u || u.id === ADMIN_ID || u.role === 'admin') return false;
+    if(!q) return true;
+    return String(u.name || '').toLowerCase().includes(q) || String(u.phone || '').toLowerCase().includes(q);
+  });
+  if(list.length === 0){
+    sel.innerHTML = '<option value="">-- Tidak ada akun cocok --</option>';
+    return;
+  }
+  sel.innerHTML = list.map(u => `<option value="${u.id}">${u.name} (${u.phone || '-'}) • ${roleDisplayLabel(u.role)} • Digital: ${rupiah(u.saldoVoucherDigital || 0)}</option>`).join('');
+  if(prevVal && list.some(u => u.id === prevVal)) sel.value = prevVal;
+}
+
 function renderSaldoSelect(){
   const sel = document.getElementById('saldoUser');
-  if(!sel) return;
-  sel.innerHTML = userList.map(u=>`<option value="${u.id}">${u.name} (${roleDisplayLabel(u.role)}) - ${rupiah(u.saldoUtama)}</option>`).join('');
+  if(sel){
+    sel.innerHTML = userList.map(u=>`<option value="${u.id}">${u.name} (${roleDisplayLabel(u.role)}) - ${rupiah(u.saldoUtama)}</option>`).join('');
+  }
+  renderDailyRewardUserOptions();
 }
 
 function populateAdminParentSelect(){
@@ -6811,7 +6855,7 @@ function renderRunningTextBanner(){
   const el = document.getElementById('runText');
   if(!el) return;
   const activeAnns = announcementList.filter(a => a.active !== false).map(a => `📢 PENGUMUMAN: ${a.text}`);
-  const parts = [...activeAnns, ...latestAgenRegRewardTexts, ...latestCommissionMoveTexts, ...latestTopupTexts, ...latestPpobTexts, ...latestCommissionTexts];
+  const parts = [...activeAnns, ...latestDailyRewardTexts, ...latestAgenRegRewardTexts, ...latestCommissionMoveTexts, ...latestTopupTexts, ...latestPpobTexts, ...latestCommissionTexts];
   const nextText = parts.length === 0
     ? '💎 TOKO MODERN AFFILIATE • Wajib Belanja Minimal 1× Produk PPOB (Pulsa / Paket Data / Token PLN) per Bulan untuk Tarik Komisi'
     : parts.join('   •   ');
@@ -6887,6 +6931,17 @@ function startRunningText(){
       latestCommissionMoveTexts = moved.map(m => `🔄 ${m.userName || 'Mitra'} komisi ${rupiah(m.totalMoved || 0)} otomatis pindah ke Saldo Utama (Awal Bulan)`);
       renderRunningTextBanner();
     }, err => console.warn('runText commissionTransfers error', err));
+  }
+  if(!runTextDailyRewardsUnsub){
+    runTextDailyRewardsUnsub = db.collection('dailyDigitalRewards').onSnapshot(snap => {
+      const list = snap.docs
+        .map(d => d.data())
+        .filter(x => (x.amount || 0) > 0)
+        .sort((a, b) => (b.claimedAt || 0) - (a.claimedAt || 0))
+        .slice(0, 15);
+      latestDailyRewardTexts = list.map(r => `🎁 ${r.userName || 'Mitra'} mendapat Saldo Belanja Digital ${rupiah(r.amount || 0)} (${r.dateWib || ''})`);
+      renderRunningTextBanner();
+    }, err => console.warn('runText dailyDigitalRewards error', err));
   }
   if(!runTextAgenRewardsUnsub){
     runTextAgenRewardsUnsub = db.collection('agenWarungProfiles').onSnapshot(snap => {
@@ -8863,6 +8918,7 @@ function startUserInfoNotifications(){
   watchAdded('motivasi', () => '🎬 Video Motivasi Baru!', d => d.title || 'Tonton video motivasi terbaru di dashboard.', 'ppob');
   watchAdded('flyers', () => '🖼️ Flyer Promosi Baru!', d => d.title || 'Cek flyer promosi terbaru di dashboard.', 'topup');
   watchAdded('freeLinks', () => '🎁 Fasilitas Aplikasi Gratis Baru!', d => d.title || 'Buka menu Fasilitas Gratis sekarang.', 'order');
+  watchAdded('dailyDigitalRewards', () => '🎁 Pemenang Saldo Digital Hari Ini!', d => `${d.userName || 'Mitra'} baru saja login dan mendapat Saldo Belanja Digital ${rupiah(d.amount || 0)}!`, 'topup');
 
   // Watcher khusus Produk Baru (mendeteksi baik saat online live maupun produk baru yang ditambahkan saat user offline)
   let prodNotifInit = false;
@@ -9739,6 +9795,149 @@ window.ajukanPpob = ajukanPpob;
 window.isiContohWaMotivasi = isiContohWaMotivasi;
 window.simpanWaMotivasiConfig = simpanWaMotivasiConfig;
 window.tesKirimWaMotivasi = tesKirimWaMotivasi;
+
+function getTodayWibDateStr(){
+  const nowWib = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const y = nowWib.getUTCFullYear();
+  const m = String(nowWib.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(nowWib.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+async function simpanDailyDigitalReward(){
+  const uid = document.getElementById('dailyRewardUserSelect')?.value || '';
+  const amount = Math.round(Number(document.getElementById('dailyRewardAmount')?.value || 0));
+  if(!uid) return log('Pilih akun penerima terlebih dahulu.', 'dailyRewardAdminMsg');
+  if(!amount || amount <= 0) return log('Masukkan nominal saldo digital yang valid (> 0).', 'dailyRewardAdminMsg');
+  const u = userList.find(x => x.id === uid);
+  if(!u) return log('Akun penerima tidak ditemukan.', 'dailyRewardAdminMsg');
+  const todayWib = getTodayWibDateStr();
+  const grantId = 'dr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  try{
+    await db.collection('settings').doc('dailyDigitalReward').set({
+      grantId,
+      dateWib: todayWib,
+      targetUserId: u.id,
+      targetUserName: u.name || 'Mitra',
+      targetUserPhone: u.phone || '',
+      amount,
+      claimed: false,
+      claimedAt: null,
+      assignedAt: Date.now()
+    });
+    log(`✅ Penerima Saldo Digital hari ini (${todayWib}) ditetapkan ke <b>${u.name}</b> sebesar <b>${rupiah(amount)}</b>. Saldo otomatis masuk saat ${u.name} login!`, 'dailyRewardAdminMsg', 'ok');
+  }catch(e){
+    log('❌ Gagal menyimpan: ' + (e.message || e), 'dailyRewardAdminMsg');
+  }
+}
+
+async function hapusDailyDigitalReward(){
+  if(!confirm('Batalkan/hapus pilihan penerima Saldo Digital hari ini?')) return;
+  try{
+    await db.collection('settings').doc('dailyDigitalReward').delete();
+    log('Pilihan penerima Saldo Digital hari ini dibatalkan.', 'dailyRewardAdminMsg', 'info');
+  }catch(e){
+    log('❌ Gagal menghapus: ' + (e.message || e), 'dailyRewardAdminMsg');
+  }
+}
+
+function renderDailyRewardAdminBox(d){
+  const box = document.getElementById('dailyRewardAdminStatus');
+  if(!box) return;
+  const todayWib = getTodayWibDateStr();
+  if(!d || !d.targetUserId || d.dateWib !== todayWib){
+    box.innerHTML = `📅 Hari ini (<b>${todayWib}</b>): <span class="badge pending">Belum ada penerima yang ditetapkan</span>`;
+    return;
+  }
+  const stBadge = d.claimed
+    ? `<span class="badge approved">✅ Sudah Login &amp; Diklaim (${d.claimedAt ? new Date(d.claimedAt).toLocaleTimeString('id-ID') : ''})</span>`
+    : `<span class="badge pending">⏳ Menunggu ${d.targetUserName} Login</span>`;
+  box.innerHTML = `📅 Hari ini (<b>${d.dateWib}</b>): <b>${d.targetUserName}</b> (${d.targetUserPhone || '-'}) • Nominal: <b>${rupiah(d.amount || 0)}</b><br>${stBadge}`;
+}
+
+async function claimDailyDigitalRewardIfEligible(d){
+  if(!currentUser || currentUser.role === 'admin' || !d) return;
+  if(isClaimingDailyReward) return;
+  const todayWib = getTodayWibDateStr();
+  if(d.dateWib !== todayWib) return;
+
+  if(d.targetUserId === currentUser.id && d.claimed === false && Number(d.amount) > 0){
+    isClaimingDailyReward = true;
+    const rewardRef = db.collection('settings').doc('dailyDigitalReward');
+    const userRef = db.collection('users').doc(currentUser.id);
+    const expectedGrantId = d.grantId;
+    const expectedAmount = Number(d.amount);
+    try{
+      const didClaim = await db.runTransaction(async tx => {
+        const snap = await tx.get(rewardRef);
+        if(!snap.exists) return false;
+        const cur = snap.data() || {};
+        if(cur.grantId !== expectedGrantId || cur.targetUserId !== currentUser.id || cur.claimed !== false || cur.dateWib !== todayWib) return false;
+        tx.update(rewardRef, { claimed: true, claimedAt: Date.now() });
+        tx.update(userRef, { saldoVoucherDigital: firebase.firestore.FieldValue.increment(expectedAmount) });
+        return true;
+      });
+      if(didClaim){
+        currentUser.saldoVoucherDigital = (currentUser.saldoVoucherDigital || 0) + expectedAmount;
+        saveSession(currentUser);
+        const svd1 = document.getElementById('statSaldoVoucherDigital');
+        if(svd1) svd1.textContent = rupiah(currentUser.saldoVoucherDigital);
+        const svd2 = document.getElementById('statSaldoVoucherDigital2');
+        if(svd2) svd2.textContent = rupiah(currentUser.saldoVoucherDigital);
+        await db.collection('dailyDigitalRewards').add({
+          grantId: expectedGrantId,
+          dateWib: todayWib,
+          userId: currentUser.id,
+          userName: currentUser.name || d.targetUserName || 'Mitra',
+          userPhone: currentUser.phone || d.targetUserPhone || '',
+          amount: expectedAmount,
+          claimedAt: Date.now()
+        });
+        try{ localStorage.setItem('seenDailyRewardGrantId', expectedGrantId); }catch(_){}
+        triggerTxAlert(
+          'topup',
+          '🎁 Selamat! Anda Dapat Saldo Digital Hari Ini!',
+          `Saldo Belanja Digital sebesar ${rupiah(expectedAmount)} dari Admin telah langsung masuk ke akun Anda!`,
+          true
+        );
+      }
+    }catch(e){
+      console.warn('claimDailyDigitalReward error', e);
+    }finally{
+      isClaimingDailyReward = false;
+    }
+    return;
+  }
+
+  if(d.claimed === true && d.targetUserId !== currentUser.id && d.grantId){
+    let seenId = '';
+    try{ seenId = localStorage.getItem('seenDailyRewardGrantId') || ''; }catch(_){}
+    if(seenId !== d.grantId){
+      try{ localStorage.setItem('seenDailyRewardGrantId', d.grantId); }catch(_){}
+      triggerTxAlert(
+        'topup',
+        '🎁 Pemenang Saldo Digital Hari Ini!',
+        `${d.targetUserName || 'Mitra'} baru saja login dan mendapat Saldo Belanja Digital ${rupiah(d.amount || 0)}!`,
+        true
+      );
+    }
+  }
+}
+
+function startDailyDigitalRewardListener(){
+  if(dailyDigitalRewardUnsub) dailyDigitalRewardUnsub();
+  dailyDigitalRewardUnsub = db.collection('settings').doc('dailyDigitalReward').onSnapshot(doc => {
+    const d = doc.exists ? (doc.data() || null) : null;
+    renderDailyRewardAdminBox(d);
+    if(d && currentUser && currentUser.role !== 'admin'){
+      claimDailyDigitalRewardIfEligible(d);
+    }
+  }, err => console.warn('dailyDigitalReward listener error', err));
+}
+
+window.simpanDailyDigitalReward = simpanDailyDigitalReward;
+window.hapusDailyDigitalReward = hapusDailyDigitalReward;
+window.renderDailyRewardUserOptions = renderDailyRewardUserOptions;
 window.eksekusiPpobBerhasil = eksekusiPpobBerhasil;
 window.eksekusiPpobGagal = eksekusiPpobGagal;
 
