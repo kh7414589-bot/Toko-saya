@@ -2041,6 +2041,34 @@
     </div>
 
     <div class="card">
+      <h2>💹 Ubah Harga Produk PPOB (Seluruh Master Pulsa &amp; Agen)</h2>
+      <p style="font-size:12px;color:#64748b;margin-top:0;">Ubah <b>Harga Modal</b> di sini saat terjadi kenaikan harga pusat. Perubahan otomatis sinkron real-time ke <b>seluruh Master Pulsa &amp; Agen</b> (serta harga Toko Modern jika dicentang).</p>
+
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:12px;">
+        <div style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:6px;">⚡ Penyesuaian Massal (Kenaikan / Penurunan)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;">
+          <div>
+            <label style="margin-top:0;">Kategori Produk</label>
+            <select id="mpBulkCat"><option value="__ALL__">Semua Produk PPOB</option></select>
+          </div>
+          <div>
+            <label style="margin-top:0;">Nominal Ubah (Rp)</label>
+            <input id="mpBulkDelta" type="number" placeholder="Contoh: 500 atau -200">
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-top:8px;cursor:pointer;">
+          <input id="mpBulkIncludeSell" type="checkbox" checked style="width:auto;margin:0;"> Ikut ubah Harga Jual Toko Modern dengan nominal yang sama
+        </label>
+        <button type="button" class="success" style="width:100%;margin-top:10px;" onclick="terapkanKenaikanMassalMp()">🚀 Terapkan ke Seluruh Master Pulsa</button>
+        <div id="mpBulkMsg"></div>
+      </div>
+
+      <label>Cari Produk / Kode / Kategori</label>
+      <input id="mpPriceSearch" placeholder="Ketik misal: TMA, Telkomsel, Axis, PLN..." oninput="renderAdminMpPriceEditor()">
+      <div id="mpPriceEditorList" style="max-height:420px;overflow-y:auto;margin-top:8px;"></div>
+    </div>
+
+    <div class="card">
       <h2>📲 Isi Saldo QRIS Master &amp; Agen (Menunggu / Riwayat)</h2>
       <p style="font-size:12px;color:#64748b;margin-top:0;">Khusus permintaan isi saldo melalui QRIS Toko Modern dari aplikasi Master Pulsa &amp; Agen Pulsa.</p>
       <div id="mpQrisTopupsList"><p style="color:#64748b;font-size:13px;">Memuat permintaan isi saldo QRIS...</p></div>
@@ -12772,6 +12800,7 @@ function loadAdminMasterPulsaTab() {
 
   if (mpListenersStarted) {
     renderAdminMasterPulsaUI();
+    renderAdminMpPriceEditor();
     return;
   }
   mpListenersStarted = true;
@@ -12835,6 +12864,7 @@ function renderAdminMasterPulsaUI() {
   if (elO) elO.textContent = suksesOrders.length;
   if (elF) elF.textContent = rupiah(totalFees);
 
+  renderAdminMpPriceEditor();
   // Recap per master
   const recapEl = document.getElementById('mpRecapList');
   if (recapEl) {
@@ -13041,6 +13071,112 @@ async function rejectMpQrisTopup(id) {
     await db.collection('mpTopups').doc(id).update({ status: 'rejected', rejectedAt: Date.now() });
   } catch (e) {
     alert('Gagal menolak: ' + (e.message || e));
+  }
+}
+
+function renderAdminMpPriceEditor() {
+  const catSel = document.getElementById('mpBulkCat');
+  const listEl = document.getElementById('mpPriceEditorList');
+  if (!listEl) return;
+
+  // Populate category dropdown
+  if (catSel) {
+    const prevVal = catSel.value || '__ALL__';
+    const cats = [...new Set(ppobProductsList.map(p => inferPpobCategory(p)))].sort();
+    catSel.innerHTML = `<option value="__ALL__">Semua Produk PPOB (${ppobProductsList.length})</option>` +
+      cats.map(c => `<option value="${mpEsc(c)}">${mpEsc(c)} (${ppobProductsList.filter(p => inferPpobCategory(p) === c).length})</option>`).join('');
+    if ([...catSel.options].some(o => o.value === prevVal)) catSel.value = prevVal;
+  }
+
+  const q = (document.getElementById('mpPriceSearch')?.value || '').trim().toLowerCase();
+  const filtered = ppobProductsList.filter(p => {
+    if (!q) return true;
+    const hay = `${p.name || ''} ${p.kodeProduk || ''} ${inferPpobCategory(p)} ${p.type || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<p style="color:#64748b;font-size:12px;">Tidak ada produk PPOB yang cocok.</p>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(p => {
+    const cat = inferPpobCategory(p);
+    const modalVal = Number(p.modalPrice || 0);
+    const sellVal = Number(p.sellPrice || 0);
+    const mpMasterVal = modalVal + 100;
+    return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;background:#fff;">
+      <div style="font-weight:700;font-size:13px;color:#0f172a;">${mpEsc(p.name || '')} ${p.kodeProduk ? `<span style="font-size:11px;color:#2563eb;">[${mpEsc(p.kodeProduk)}]</span>` : ''}</div>
+      <div style="font-size:11px;color:#64748b;margin-bottom:6px;">${mpEsc(cat)} • Harga Master Pulsa otomatis: <b>${rupiah(mpMasterVal)}</b></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:end;">
+        <div>
+          <div style="font-size:10px;color:#475569;font-weight:700;">Modal (Rp)</div>
+          <input id="mpEditModal_${p.id}" type="number" value="${modalVal}" style="margin:0;padding:7px 8px;font-size:12px;">
+        </div>
+        <div>
+          <div style="font-size:10px;color:#475569;font-weight:700;">Jual TM (Rp)</div>
+          <input id="mpEditSell_${p.id}" type="number" value="${sellVal}" style="margin:0;padding:7px 8px;font-size:12px;">
+        </div>
+        <button type="button" class="success small" style="padding:8px 10px;" onclick="simpanHargaProdukMp('${p.id}')">💾 Simpan</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function simpanHargaProdukMp(id) {
+  const modalVal = Math.max(0, Math.round(Number(document.getElementById('mpEditModal_' + id)?.value || 0)));
+  const sellVal = Math.max(0, Math.round(Number(document.getElementById('mpEditSell_' + id)?.value || 0)));
+  if (!modalVal && !sellVal) return alert('Harga tidak boleh kosong.');
+  try {
+    await db.collection('ppobProducts').doc(id).update({
+      modalPrice: modalVal,
+      sellPrice: sellVal,
+      priceUpdatedAt: Date.now()
+    });
+    log(`✅ Harga produk diperbarui (Modal: ${rupiah(modalVal)}, Master Pulsa otomatis: ${rupiah(modalVal + 100)}).`, 'mpBulkMsg', 'ok');
+    renderAdminMpPriceEditor();
+  } catch (e) {
+    alert('Gagal menyimpan harga: ' + (e.message || e));
+  }
+}
+
+async function terapkanKenaikanMassalMp() {
+  const cat = document.getElementById('mpBulkCat')?.value || '__ALL__';
+  const delta = Math.round(Number(document.getElementById('mpBulkDelta')?.value || 0));
+  const includeSell = !!document.getElementById('mpBulkIncludeSell')?.checked;
+  if (!delta) return log('Masukkan nominal perubahan harga (misal 500 atau -200).', 'mpBulkMsg', 'err');
+
+  const targets = ppobProductsList.filter(p => cat === '__ALL__' || inferPpobCategory(p) === cat);
+  if (targets.length === 0) return log('Tidak ada produk pada kategori tersebut.', 'mpBulkMsg', 'err');
+
+  const labelCat = cat === '__ALL__' ? 'SEMUA produk PPOB' : `kategori "${cat}"`;
+  const sign = delta > 0 ? '+' : '';
+  if (!confirm(`Ubah harga Modal ${sign}${rupiah(delta)} untuk ${targets.length} produk (${labelCat})${includeSell ? ' + ikut ubah Harga Jual Toko Modern' : ''}?
+
+Perubahan langsung berlaku ke seluruh Master Pulsa & Agen.`)) return;
+
+  try {
+    log(`⏳ Memperbarui ${targets.length} produk...`, 'mpBulkMsg', 'info');
+    // Commit in chunks of 400 (Firestore batch limit is 500)
+    for (let i = 0; i < targets.length; i += 400) {
+      const batch = db.batch();
+      const chunk = targets.slice(i, i + 400);
+      chunk.forEach(p => {
+        const ref = db.collection('ppobProducts').doc(p.id);
+        const newModal = Math.max(0, Math.round(Number(p.modalPrice || 0)) + delta);
+        const upd = { modalPrice: newModal, priceUpdatedAt: Date.now() };
+        if (includeSell) {
+          upd.sellPrice = Math.max(0, Math.round(Number(p.sellPrice || 0)) + delta);
+        }
+        batch.update(ref, upd);
+      });
+      await batch.commit();
+    }
+    document.getElementById('mpBulkDelta').value = '';
+    log(`✅ Berhasil memperbarui ${targets.length} produk (${sign}${rupiah(delta)}) ke seluruh Master Pulsa & Agen!`, 'mpBulkMsg', 'ok');
+    renderAdminMpPriceEditor();
+  } catch (e) {
+    log('❌ Gagal memperbarui massal: ' + (e.message || e), 'mpBulkMsg', 'err');
   }
 }
 </script>
