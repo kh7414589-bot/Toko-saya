@@ -72,6 +72,7 @@
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f0f4f8; color: #1e293b; padding-bottom: 90px; }
@@ -2201,6 +2202,16 @@ const firebaseConfig = {
 };
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
+// Silent Anonymous Auth agar Firestore Rules (request.auth != null) bisa aktif tanpa mengganggu login user/admin
+const authReadyPromise = (async () => {
+  try {
+    if (firebase.auth && !firebase.auth().currentUser) {
+      await firebase.auth().signInAnonymously();
+    }
+  } catch (e) {
+    console.warn('Silent Auth skipped:', e && e.message ? e.message : e);
+  }
+})();
 
 const ADMIN_ID = 'ADMIN';
 const ADMIN_NAME = 'Affiliate System';
