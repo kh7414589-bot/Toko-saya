@@ -8015,6 +8015,62 @@ function renderPpobOptions(){
   const dataList = ppobProductsList.filter(p => p.type === 'data' && p.active !== false);
   const plnList = ppobProductsList.filter(p => p.type === 'pln' && p.active !== false);
 
+function getPpobProviderTheme(o){
+  const cat = String((o && (o.category || '')) || '').toLowerCase();
+  const name = String((o && (o.name || o.label || '')) || '').toLowerCase();
+  const code = String((o && o.kodeProduk) || '').toUpperCase();
+  const type = String((o && o.type) || '').toLowerCase();
+  const hay = cat + ' ' + name;
+
+  // by.U (cek lebih dulu sebelum Telkomsel agar tidak tertangkap kata "t-sel by-u")
+  if(hay.includes('by-u') || hay.includes('by.u') || hay.includes('byu') || code.startsWith('SB') || code.startsWith('BYUB')){
+    return { label: 'by.U', bg: '#ecfeff', border: '#06b6d4', text: '#155e75', price: '#0e7490', activeBg: '#0891b2', activeText: '#ffffff', activePrice: '#cffafe', headerBg: '#cffafe', headerText: '#155e75', headerBorder: '#0891b2' };
+  }
+  // Axis
+  if(hay.includes('axis') || /^AX/.test(code)){
+    return { label: 'AXIS', bg: '#f5f3ff', border: '#8b5cf6', text: '#4c1d95', price: '#6d28d9', activeBg: '#7c3aed', activeText: '#ffffff', activePrice: '#ede9fe', headerBg: '#ede9fe', headerText: '#4c1d95', headerBorder: '#7c3aed' };
+  }
+  // Indosat / IM3
+  if(hay.includes('indosat') || hay.includes('im3') || hay.includes('freedom') || code.startsWith('IDF')){
+    return { label: 'INDOSAT', bg: '#fefce8', border: '#eab308', text: '#713f12', price: '#a16207', activeBg: '#eab308', activeText: '#0f172a', activePrice: '#422006', headerBg: '#fef08a', headerText: '#713f12', headerBorder: '#ca8a04' };
+  }
+  // XL
+  if(/\bxl\b/.test(hay) || code.startsWith('XDFM') || code.startsWith('XL')){
+    return { label: 'XL', bg: '#eff6ff', border: '#3b82f6', text: '#1e3a8a', price: '#1d4ed8', activeBg: '#2563eb', activeText: '#ffffff', activePrice: '#dbeafe', headerBg: '#dbeafe', headerText: '#1e3a8a', headerBorder: '#2563eb' };
+  }
+  // Three / Tri
+  if(hay.includes('three') || /\btri\b/.test(hay) || code.startsWith('TDP')){
+    return { label: 'THREE', bg: '#fdf2f8', border: '#ec4899', text: '#831843', price: '#be185d', activeBg: '#db2777', activeText: '#ffffff', activePrice: '#fce7f3', headerBg: '#fce7f3', headerText: '#831843', headerBorder: '#db2777' };
+  }
+  // Smartfren
+  if(hay.includes('smartfren') || code.startsWith('SM')){
+    return { label: 'SMARTFREN', bg: '#fff1f2', border: '#fb7185', text: '#881337', price: '#be123c', activeBg: '#e11d48', activeText: '#ffffff', activePrice: '#ffe4e6', headerBg: '#ffe4e6', headerText: '#881337', headerBorder: '#e11d48' };
+  }
+  // Telkomsel
+  if(hay.includes('telkomsel') || hay.includes('t-sel') || hay.includes('tsel') || code.startsWith('TMA') || code.startsWith('TVJS') || code.startsWith('TDM') || code.startsWith('TDF')){
+    return { label: 'TELKOMSEL', bg: '#fef2f2', border: '#ef4444', text: '#7f1d1d', price: '#b91c1c', activeBg: '#dc2626', activeText: '#ffffff', activePrice: '#fee2e2', headerBg: '#fee2e2', headerText: '#7f1d1d', headerBorder: '#dc2626' };
+  }
+  // Token PLN (Kuning khas PLN + aksen biru listrik)
+  if(type === 'pln' || hay.includes('pln') || hay.includes('token')){
+    return { label: 'PLN', bg: '#fef9c3', border: '#eab308', text: '#0f172a', price: '#0369a1', activeBg: '#facc15', activeText: '#0f172a', activePrice: '#0c4a6e', headerBg: '#fef08a', headerText: '#0c4a6e', headerBorder: '#0284c7' };
+  }
+  // Default
+  return { label: 'PPOB', bg: '#f8fafc', border: '#cbd5e1', text: '#0f172a', price: '#059669', activeBg: '#0284c7', activeText: '#ffffff', activePrice: '#e0f2fe', headerBg: '#f1f5f9', headerText: '#0f172a', headerBorder: '#0284c7' };
+}
+
+  function renderPpobItemCard(o, isActive, onClickCode){
+    const th = getPpobProviderTheme(o);
+    const bg = isActive ? th.activeBg : th.bg;
+    const tx = isActive ? th.activeText : th.text;
+    const pr = isActive ? th.activePrice : th.price;
+    const bd = isActive ? th.headerBorder : th.border;
+    const shadow = isActive ? `box-shadow:0 3px 10px ${th.border}66;transform:translateY(-1px);` : '';
+    return `<div class="ppob-item ${isActive?'active':''}" style="background:${bg};border-color:${bd};color:${tx};${shadow}" onclick="${onClickCode}">
+      <div class="nom" style="color:${tx};">${o.name}</div>
+      <div class="hrg" style="color:${pr};">${rupiah(o.sellPrice)}</div>
+    </div>`;
+  }
+
   function renderGroupedPpobItems(list, selectedId, varSetterName){
     const groups = new Map();
     list.forEach(o => {
@@ -8024,13 +8080,9 @@ function renderPpobOptions(){
     });
     let html = '';
     for(const [cat, items] of groups.entries()){
-      html += `<div style="grid-column:1/-1;font-weight:700;font-size:12px;color:#0f172a;background:#f1f5f9;padding:6px 10px;border-radius:8px;margin-top:4px;border-left:3px solid #0284c7;">📂 ${cat}</div>`;
-      html += items.map(o => `
-        <div class="ppob-item ${selectedId===o.id?'active':''}" onclick="${varSetterName}='${o.id}';renderPpobOptions();">
-          <div class="nom">${o.name}</div>
-          <div class="hrg">${rupiah(o.sellPrice)}</div>
-        </div>
-      `).join('');
+      const th = getPpobProviderTheme(items[0] || { category: cat });
+      html += `<div style="grid-column:1/-1;font-weight:800;font-size:12px;color:${th.headerText};background:${th.headerBg};padding:6px 10px;border-radius:8px;margin-top:6px;border-left:4px solid ${th.headerBorder};">📂 ${cat}</div>`;
+      html += items.map(o => renderPpobItemCard(o, selectedId===o.id, `${varSetterName}='${o.id}';renderPpobOptions();`)).join('');
     }
     return html;
   }
@@ -8061,12 +8113,7 @@ function renderPpobOptions(){
       pln.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada paket Token PLN yang ditambahkan Admin.</p>';
     } else {
       if(!plnList.some(x => x.id === selectedPlnProdId)) selectedPlnProdId = plnList[0].id;
-      pln.innerHTML = plnList.map(o => `
-        <div class="ppob-item ${selectedPlnProdId===o.id?'active':''}" onclick="selectedPlnProdId='${o.id}';renderPpobOptions();">
-          <div class="nom">${o.name}</div>
-          <div class="hrg">${rupiah(o.sellPrice)}</div>
-        </div>
-      `).join('');
+      pln.innerHTML = plnList.map(o => renderPpobItemCard(o, selectedPlnProdId===o.id, `selectedPlnProdId='${o.id}';renderPpobOptions();`)).join('');
     }
   }
 }
