@@ -2263,7 +2263,29 @@ const DATA_OPTIONS = [
   { category: 'THREE DATA PURE', kodeProduk: 'TDP4GB', label: 'Three Data 4GB 24Jam 30Hari', modal: 25500, harga: 27000 },
   { category: 'THREE DATA PURE', kodeProduk: 'TDP5GB', label: 'Three Data 5GB 24Jam 30Hari', modal: 31500, harga: 33000 },
   { category: 'THREE DATA PURE', kodeProduk: 'TDP6GB', label: 'Three Data 6GB 24Jam 30Hari', modal: 38000, harga: 39500 },
-  { category: 'THREE DATA PURE', kodeProduk: 'TDP7GB', label: 'Three Data 7GB 24Jam 30Hari', modal: 44000, harga: 45500 }
+  { category: 'THREE DATA PURE', kodeProduk: 'TDP7GB', label: 'Three Data 7GB 24Jam 30Hari', modal: 44000, harga: 45500 },
+  // Khusus Tambah Masa Aktif TSEL (markup Toko Modern +Rp 1.500, Master Pulsa +Rp 100 otomatis)
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA5', label: 'TSEL Masa Aktif 5 Hari', modal: 3700, harga: 5200 },
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA10', label: 'TSEL Masa Aktif 10 Hari', modal: 5250, harga: 6750 },
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA15', label: 'TSEL Masa Aktif 15 Hari', modal: 7250, harga: 8750 },
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA30', label: 'TSEL Masa Aktif 30 Hari', modal: 15250, harga: 16750 },
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA90', label: 'TSEL Masa Aktif 90 Hari', modal: 33500, harga: 35000 },
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA180', label: 'TSEL Masa Aktif 180 Hari', modal: 62850, harga: 64350 },
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA300', label: 'TSEL Masa Aktif 300 Hari', modal: 94500, harga: 96000 },
+  { category: 'Khusus Tambah Masa Aktif TSEL', kodeProduk: 'TMA330', label: 'TSEL Masa Aktif 330 Hari', modal: 103000, harga: 104500 },
+  // VOC TSEL DATA SUMBAGUT (Input Voucher: *133*SN#)
+  { category: 'VOC TSEL DATA SUMBAGUT', kodeProduk: 'TVJS1A', label: 'VOC TSEL 4GB Reg+3GB Lokal Z1 Sumbagut 3HR', modal: 15000, harga: 16500 },
+  { category: 'VOC TSEL DATA SUMBAGUT', kodeProduk: 'TVJS2A', label: 'VOC TSEL 1GB Reg+3GB Lokal Z1 Sumbagut 5HR', modal: 16700, harga: 18200 },
+  { category: 'VOC TSEL DATA SUMBAGUT', kodeProduk: 'TVJS3B', label: 'VOC TSEL 0,5GB Nas+1,5GB Z2+1GB Z3 Sumbagut 3HR', modal: 15700, harga: 17200 },
+  { category: 'VOC TSEL DATA SUMBAGUT', kodeProduk: 'TVJS5', label: 'VOC TSEL 6GB Reg+5GB Lokal Z1 Sumbagut 5HR', modal: 24300, harga: 25800 },
+  { category: 'VOC TSEL DATA SUMBAGUT', kodeProduk: 'TVJS7', label: 'VOC TSEL 6GB Reg+5GB Lokal Z1 Sumbagut 7HR', modal: 30150, harga: 31650 },
+  // INDOSAT DATA FREEDOM 5G
+  { category: 'INDOSAT DATA FREEDOM 5G', kodeProduk: 'IDFG5', label: 'Indosat Freedom 5G 2GB+3GB 5G 1HR', modal: 10500, harga: 12000 },
+  { category: 'INDOSAT DATA FREEDOM 5G', kodeProduk: 'IDFG11', label: 'Indosat Freedom 5G 8GB+3GB 5G 3HR', modal: 20500, harga: 22000 },
+  { category: 'INDOSAT DATA FREEDOM 5G', kodeProduk: 'IDFG13', label: 'Indosat Freedom 5G 10GB+3GB 5G 30HR', modal: 38000, harga: 39500 },
+  { category: 'INDOSAT DATA FREEDOM 5G', kodeProduk: 'IDFG20', label: 'Indosat Freedom 5G 17GB+3GB 5G 7HR', modal: 32050, harga: 33550 },
+  { category: 'INDOSAT DATA FREEDOM 5G', kodeProduk: 'IDFG22', label: 'Indosat Freedom 5G 15GB+7GB 5G 30HR', modal: 55500, harga: 57000 },
+  { category: 'INDOSAT DATA FREEDOM 5G', kodeProduk: 'IDFG60', label: 'Indosat Freedom 5G 40GB+20GB 5G 30HR', modal: 96500, harga: 98000 }
 ];
 let motivasiList = [];
 let announcementList = [];
@@ -7646,6 +7668,9 @@ function inferPpobCategory(p){
   if(code.startsWith('BYUB')) return 'BYU DATA 30 HARI';
   if(code.startsWith('IDFIM')) return 'INDOSAT DATA FREEDOM INTERNET';
   if(code.startsWith('TDP')) return 'THREE DATA PURE';
+  if(code.startsWith('TMA')) return 'Khusus Tambah Masa Aktif TSEL';
+  if(code.startsWith('TVJS')) return 'VOC TSEL DATA SUMBAGUT';
+  if(code.startsWith('IDFG')) return 'INDOSAT DATA FREEDOM 5G';
   if(p.type === 'pln') return 'Token PLN';
   if(p.type === 'data') return 'Paket Data Lainnya';
   return 'Telkomsel Reguler';
