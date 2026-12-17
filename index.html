@@ -1912,6 +1912,26 @@
 
     <div id="tabAdminMaintenance" class="hidden">
       <div class="card">
+        <h2>🔐 Keamanan 2FA Admin (Google Authenticator)</h2>
+        <p style="font-size:12px;color:#64748b;margin-top:0;">Tambahkan lapisan keamanan <b>2 faktor</b> khusus untuk login Admin Toko Modern memakai <b>Google Authenticator</b>. Kunci rahasia disimpan aman di <b>Cloudflare Worker Secret</b> (<code>ADMIN_TOTP_SECRET</code>), tidak ditulis di kode aplikasi.</p>
+        <div id="admin2faStatusBadge" style="margin-bottom:10px;"><span class="badge" style="background:#f1f5f9;color:#475569;">Memeriksa status 2FA...</span></div>
+        <div class="flex" style="gap:8px;flex-wrap:wrap;">
+          <button type="button" class="success small" onclick="generateAdmin2faSetup()">🔑 Buat Kunci &amp; QR Code</button>
+          <button type="button" class="small" style="background:#334155;" onclick="checkAdmin2faStatusBadge()">🔄 Cek Status</button>
+        </div>
+        <div id="admin2faSetupBox" class="hidden" style="margin-top:12px;padding:12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
+          <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">1. Scan QR Code ini di aplikasi Google Authenticator:</div>
+          <div id="admin2faQr" style="display:flex;justify-content:center;padding:10px;background:#fff;border-radius:10px;border:1px solid #e2e8f0;margin-bottom:10px;"></div>
+          <div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:4px;">2. Salin kunci ini &amp; simpan di Cloudflare Worker:</div>
+          <input id="admin2faSecretInput" readonly style="font-family:monospace;font-size:13px;font-weight:700;letter-spacing:1.5px;text-align:center;background:#fff;">
+          <button type="button" class="small" style="width:100%;margin-top:6px;" onclick="copyAdmin2faSecret()">📋 Salin Kunci Rahasia</button>
+          <div style="font-size:11px;color:#475569;margin-top:8px;line-height:1.5;">
+            <b>3. Cara aktifkan di Cloudflare:</b> Buka <b>Workers &amp; Pages → tokomodern-ppob-webhook → Settings → Variables and Secrets → Add</b> → Type: <b>Secret</b> → Name: <b>ADMIN_TOTP_SECRET</b> → Value: tempel kunci di atas → <b>Save / Deploy</b>.
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
         <h2>🛠️ Mode Maintenance System</h2>
         <p style="font-size:12px;color:#64748b;margin-bottom:8px;">Saat diaktifkan, semua User & Agen tidak dapat melakukan aktivitas apa pun dan melihat pengumuman maintenance sampai Anda menonaktifkannya.</p>
         <div id="adminMaintStatusBadge" style="margin-bottom:10px;"></div>
@@ -2521,7 +2541,7 @@ function switchTab(id){
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
   if(id==='tabAdminMasterPulsa') loadAdminMasterPulsaTab();
-  if(id==='tabAdminMaintenance') loadBackups();
+  if(id==='tabAdminMaintenance'){ loadBackups(); checkAdmin2faStatusBadge(); }
   const activeTabEl = document.getElementById(id);
   if(activeTabEl) activeTabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
@@ -4100,9 +4120,7 @@ function routeUser(){
   startPpobProductsListener();
   startMaintenanceListener();
   if(currentUser.role === 'admin'){
-    document.getElementById('installGateOverlay')?.classList.add('hidden');
-    show('pageAdmin', true);
-    loadAdmin();
+    enterAdminWith2faCheck();
   } else if(!isAppRunningStandalone()){
     showInstallGateForUser();
   } else {
@@ -4115,7 +4133,7 @@ function routeUser(){
     checkWarungDeepLinkOnLoad();
   }
 }
-function logout(){
+function logout(){ try{ sessionStorage.removeItem('tm_admin_2fa_ok'); }catch(e){}
   try{
     show('runningTextBar', false);
     if(typeof runTextTopupsUnsub === 'function'){ runTextTopupsUnsub(); runTextTopupsUnsub = null; }
@@ -13278,6 +13296,124 @@ Mohon dijaga kerahasiaannya. Terima kasih.`);
 
   el.innerHTML = html || '<p style="color:#64748b;font-size:12px;">Tidak ditemukan akun yang cocok dengan pencarian.</p>';
 }
+
+// ==================== ADMIN 2FA (GOOGLE AUTHENTICATOR VIA WORKER) ====================
+const TM_ADMIN_2FA_WORKER = 'https://tokomodern-ppob-webhook.kh7414589.workers.dev';
+
+async function enterAdminWith2faCheck() {
+  document.getElementById('installGateOverlay')?.classList.add('hidden');
+  try {
+    if (sessionStorage.getItem('tm_admin_2fa_ok') === '1') {
+      show('pageAdmin', true);
+      loadAdmin();
+      return;
+    }
+  } catch (e) {}
+
+  try {
+    const res = await fetch(TM_ADMIN_2FA_WORKER, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'admin-2fa-status' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data && data.enabled === true) {
+      document.getElementById('admin2faCodeInput').value = '';
+      document.getElementById('admin2faMsg').innerHTML = '';
+      document.getElementById('admin2faModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('admin2faCodeInput')?.focus(), 100);
+      return;
+    }
+  } catch (e) {
+    console.warn('2FA status check skipped:', e);
+  }
+  show('pageAdmin', true);
+  loadAdmin();
+}
+
+async function submitAdmin2faCode() {
+  const code = (document.getElementById('admin2faCodeInput')?.value || '').replace(/[^0-9]/g, '');
+  if (code.length !== 6) return log('Masukkan 6 digit angka dari Google Authenticator.', 'admin2faMsg', 'err');
+  const btn = document.getElementById('btnVerifyAdmin2fa');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Memverifikasi...'; }
+  try {
+    const res = await fetch(TM_ADMIN_2FA_WORKER, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'admin-2fa-verify', code })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data && data.verified === true) {
+      try { sessionStorage.setItem('tm_admin_2fa_ok', '1'); } catch (e) {}
+      document.getElementById('admin2faModal').classList.add('hidden');
+      show('pageAdmin', true);
+      loadAdmin();
+    } else {
+      log('❌ ' + (data.error || 'Kode salah atau sudah kedaluwarsa.'), 'admin2faMsg', 'err');
+    }
+  } catch (e) {
+    log('❌ Gagal terhubung ke server verifikasi: ' + (e.message || e), 'admin2faMsg', 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✅ Verifikasi & Masuk Admin'; }
+  }
+}
+
+function cancelAdmin2faLogin() {
+  document.getElementById('admin2faModal').classList.add('hidden');
+  logout();
+}
+
+async function checkAdmin2faStatusBadge() {
+  const el = document.getElementById('admin2faStatusBadge');
+  if (!el) return;
+  try {
+    const res = await fetch(TM_ADMIN_2FA_WORKER, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'admin-2fa-status' })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (data && data.enabled === true) {
+      el.innerHTML = '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#dcfce7;color:#166534;">✅ 2FA Google Authenticator AKTIF</span>';
+    } else {
+      el.innerHTML = '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#fef3c7;color:#92400e;">⚠️ 2FA Belum Diaktifkan di Cloudflare</span>';
+    }
+  } catch (e) {
+    el.innerHTML = '<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#f1f5f9;color:#475569;">Status belum terbaca (cek Worker)</span>';
+  }
+}
+
+function generateAdmin2faSetup() {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const arr = new Uint8Array(20);
+  crypto.getRandomValues(arr);
+  let secret = '';
+  for (let i = 0; i < arr.length; i++) {
+    secret += alphabet[arr[i] % 32];
+  }
+  const otpauth = `otpauth://totp/TokoModern:Admin?secret=${secret}&issuer=TokoModern&algorithm=SHA1&digits=6&period=30`;
+  document.getElementById('admin2faSecretInput').value = secret;
+  const qrBox = document.getElementById('admin2faQr');
+  qrBox.innerHTML = '';
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(qrBox, { text: otpauth, width: 180, height: 180 });
+  } else {
+    qrBox.innerHTML = '<p style="font-size:11px;color:#64748b;">Gunakan "Masukkan kunci penyiapan" di Google Authenticator dengan kunci di bawah.</p>';
+  }
+  document.getElementById('admin2faSetupBox').classList.remove('hidden');
+}
+
+function copyAdmin2faSecret() {
+  const inp = document.getElementById('admin2faSecretInput');
+  if (!inp || !inp.value) return;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(inp.value).then(() => alert('Kunci rahasia 2FA disalin! Tempel sebagai Secret ADMIN_TOTP_SECRET di Cloudflare Worker.'));
+  } else {
+    inp.select();
+    document.execCommand('copy');
+    alert('Kunci rahasia disalin!');
+  }
+}
 </script>
 
 <!-- MODAL PEMUTAR VIDEO UNIVERSAL -->
@@ -13356,6 +13492,19 @@ Mohon dijaga kerahasiaannya. Terima kasih.`);
       <button class="btn-close" onclick="closeMpPreviewModal()">✕</button>
     </div>
     <div id="mpPreviewBody" style="text-align:center;"></div>
+  </div>
+</div>
+
+
+<!-- MODAL VERIFIKASI 2FA GOOGLE AUTHENTICATOR (ADMIN) -->
+<div id="admin2faModal" class="share-modal hidden">
+  <div class="share-content" style="max-width:380px;text-align:center;">
+    <h2 style="margin-top:0;border:none;padding:0;color:#0f172a;">🔐 Verifikasi 2FA Admin</h2>
+    <p style="font-size:12px;color:#64748b;">Masukkan 6 digit kode dari aplikasi <b>Google Authenticator</b> Anda untuk membuka halaman Admin.</p>
+    <input id="admin2faCodeInput" type="tel" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center;font-size:26px;font-weight:800;letter-spacing:8px;margin:10px 0;">
+    <button id="btnVerifyAdmin2fa" class="success" style="width:100%;" onclick="submitAdmin2faCode()">✅ Verifikasi &amp; Masuk Admin</button>
+    <button type="button" style="width:100%;margin-top:8px;background:#e2e8f0;color:#334155;" onclick="cancelAdmin2faLogin()">Batal / Keluar</button>
+    <div id="admin2faMsg"></div>
   </div>
 </div>
 
