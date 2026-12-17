@@ -75,7 +75,7 @@ function readStrField(field) {
 
 module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
-    return res.status(200).json({ ok: true, service: 'Toko Modern QRIS Mutasi Webhook' });
+    return res.status(200).json({ ok: true, service: 'Toko Modern & Master Pulsa QRIS Mutasi Webhook' });
   }
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
@@ -156,12 +156,22 @@ module.exports = async function handler(req, res) {
     const fields = matchedDoc.fields || {};
     const userId = readStrField(fields.userId);
     const userName = readStrField(fields.userName);
+    const source = readStrField(fields.source);
+    const userBrand = readStrField(fields.userBrand) || userName;
+    const isMasterPulsa = source === 'master_pulsa';
 
     if (!userId) {
       return res.status(400).json({ ok: false, error: 'userId kosong pada dokumen topup' });
     }
 
-    const userPath = `projects/${projectId}/databases/(default)/documents/users/${userId}`;
+    const targetCollection = isMasterPulsa ? 'mpUsers' : 'users';
+    const targetSaldoField = isMasterPulsa ? 'depositSaldo' : 'saldoUtama';
+    const transferType = isMasterPulsa ? 'Top Up QRIS Otomatis (Master Pulsa)' : 'Top Up QRIS Otomatis';
+    const transferNote = isMasterPulsa
+      ? `Verifikasi otomatis mutasi QRIS — ${userBrand}`
+      : 'Verifikasi otomatis mutasi QRIS';
+
+    const userPath = `projects/${projectId}/databases/(default)/documents/${targetCollection}/${userId}`;
     const transferDocId = `auto_qris_${now}_${Math.floor(Math.random() * 10000)}`;
     const transferPath = `projects/${projectId}/databases/(default)/documents/transfers/${transferDocId}`;
 
@@ -190,7 +200,7 @@ module.exports = async function handler(req, res) {
               document: userPath,
               fieldTransforms: [
                 {
-                  fieldPath: 'saldoUtama',
+                  fieldPath: targetSaldoField,
                   increment: { integerValue: String(paidAmount) }
                 }
               ]
@@ -200,11 +210,11 @@ module.exports = async function handler(req, res) {
             update: {
               name: transferPath,
               fields: {
-                type: { stringValue: 'Top Up QRIS Otomatis' },
+                type: { stringValue: transferType },
                 toUserId: { stringValue: userId },
-                toUserName: { stringValue: userName },
+                toUserName: { stringValue: isMasterPulsa ? userBrand : userName },
                 amount: { integerValue: String(paidAmount) },
-                note: { stringValue: 'Verifikasi otomatis mutasi QRIS' },
+                note: { stringValue: transferNote },
                 createdAt: { integerValue: String(now) }
               }
             }
@@ -221,10 +231,13 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({
       ok: true,
       matched: true,
+      source: isMasterPulsa ? 'master_pulsa' : 'toko_modern',
       userId,
-      userName,
+      userName: isMasterPulsa ? userBrand : userName,
       paidAmount,
-      message: 'Saldo Utama berhasil ditambahkan otomatis!'
+      message: isMasterPulsa
+        ? 'Saldo Deposit Master/Agen Pulsa berhasil ditambahkan otomatis!'
+        : 'Saldo Utama berhasil ditambahkan otomatis!'
     });
   } catch (err) {
     return res.status(500).json({ ok: false, error: err.message });
