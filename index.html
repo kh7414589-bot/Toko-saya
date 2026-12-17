@@ -2069,6 +2069,14 @@
     </div>
 
     <div class="card">
+      <h2>🔑 Rekap PIN Master &amp; Agen Pulsa (Khusus Admin)</h2>
+      <p style="font-size:12px;color:#64748b;margin-top:0;">Arsip PIN pribadi untuk seluruh <b>Master Pulsa</b> dan <b>Agen Pulsa</b> bawahannya jika ada yang lupa PIN dan bertanya ke Admin. Data ini hanya tampil di halaman Admin Toko Modern.</p>
+      <label>Cari Nama / Konter / No. WA</label>
+      <input id="mpPinSearch" placeholder="Ketik nama, nama konter, atau nomor WA..." oninput="renderAdminMpPinRecap()">
+      <div id="mpPinRecapList" style="margin-top:8px;"><p style="color:#64748b;font-size:13px;">Memuat rekap PIN...</p></div>
+    </div>
+
+    <div class="card">
       <h2>📲 Isi Saldo QRIS Master &amp; Agen (Menunggu / Riwayat)</h2>
       <p style="font-size:12px;color:#64748b;margin-top:0;">Khusus permintaan isi saldo melalui QRIS Toko Modern dari aplikasi Master Pulsa &amp; Agen Pulsa.</p>
       <div id="mpQrisTopupsList"><p style="color:#64748b;font-size:13px;">Memuat permintaan isi saldo QRIS...</p></div>
@@ -12865,6 +12873,7 @@ function renderAdminMasterPulsaUI() {
   if (elF) elF.textContent = rupiah(totalFees);
 
   renderAdminMpPriceEditor();
+  renderAdminMpPinRecap();
   // Recap per master
   const recapEl = document.getElementById('mpRecapList');
   if (recapEl) {
@@ -12911,6 +12920,7 @@ function renderAdminMasterPulsaUI() {
           <div style="font-weight:800;font-size:14px;">${mpEsc(m.brandName || '-')}</div>
           <div style="font-size:12px;color:#334155;">Pemilik: <b>${mpEsc(m.name || '-')}</b> • WA: ${mpEsc(m.phone || '-')}</div>
           <div style="font-size:12px;color:#64748b;">Alamat: ${mpEsc(m.address || '-')}</div>
+          <div style="font-size:12px;color:#0f172a;margin-top:2px;">🔑 PIN: <b style="letter-spacing:2px;background:#fef9c3;padding:1px 6px;border-radius:4px;">${mpEsc(m.pin || '-')}</b></div>
           <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Daftar: ${mpEsc(dt)}</div>
         </div>
         <span style="padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${badgeColor};">${badgeText}</span>
@@ -13178,6 +13188,95 @@ Perubahan langsung berlaku ke seluruh Master Pulsa & Agen.`)) return;
   } catch (e) {
     log('❌ Gagal memperbarui massal: ' + (e.message || e), 'mpBulkMsg', 'err');
   }
+}
+
+function renderAdminMpPinRecap() {
+  const el = document.getElementById('mpPinRecapList');
+  if (!el) return;
+  const q = (document.getElementById('mpPinSearch')?.value || '').trim().toLowerCase();
+
+  const matches = u => {
+    if (!q) return true;
+    const hay = `${u.name || ''} ${u.brandName || ''} ${u.phone || ''}`.toLowerCase();
+    return hay.includes(q);
+  };
+
+  const masters = mpUsersCache.filter(u => u.role === 'master')
+    .sort((a, b) => (a.brandName || a.name || '').localeCompare(b.brandName || b.name || ''));
+  const agens = mpUsersCache.filter(u => u.role === 'agen');
+
+  if (masters.length === 0 && agens.length === 0) {
+    el.innerHTML = '<p style="color:#64748b;font-size:12px;">Belum ada akun Master atau Agen Pulsa terdaftar.</p>';
+    return;
+  }
+
+  let html = '';
+  const shownAgenIds = new Set();
+
+  masters.forEach(m => {
+    const myAgens = agens.filter(a => a.masterId === m.id)
+      .sort((a, b) => (a.brandName || a.name || '').localeCompare(b.brandName || b.name || ''));
+    const masterMatches = matches(m);
+    const filteredAgens = masterMatches ? myAgens : myAgens.filter(matches);
+    if (!masterMatches && filteredAgens.length === 0) return;
+
+    const mWa = formatWaNumber(m.phone);
+    const mMsg = encodeURIComponent(`Halo ${m.name || ''}, ini pengingat PIN akun Master Pulsa *${m.brandName || ''}* Anda:
+No. WA: ${m.phone || ''}
+PIN: ${m.pin || '-'}
+
+Mohon dijaga kerahasiaannya. Terima kasih.`);
+    html += `<div style="border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin-bottom:10px;background:#f8fafc;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:800;font-size:13px;color:#0f172a;">👑 ${mpEsc(m.brandName || m.name || '-')} <span style="font-size:11px;font-weight:600;color:#64748b;">(Master)</span></div>
+          <div style="font-size:12px;color:#475569;">${mpEsc(m.name || '-')} • WA: ${mpEsc(m.phone || '-')}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <span style="font-size:13px;font-weight:800;letter-spacing:2px;background:#fef08a;color:#0f172a;padding:3px 8px;border-radius:6px;">${mpEsc(m.pin || '-')}</span>
+          ${m.pin ? `<button type="button" class="small" style="padding:4px 8px;font-size:11px;" onclick="navigator.clipboard?.writeText('${mpEsc(m.pin)}');alert('PIN Master disalin!')">📋</button>` : ''}
+          ${mWa ? `<a href="https://wa.me/${mWa}?text=${mMsg}" target="_blank" rel="noopener" style="text-decoration:none;"><button type="button" class="success small" style="padding:4px 8px;font-size:11px;">💬 WA</button></a>` : ''}
+        </div>
+      </div>`;
+
+    if (filteredAgens.length > 0) {
+      html += `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+        <div style="font-size:11px;font-weight:700;color:#475569;margin-bottom:6px;">Agen di bawah ${mpEsc(m.brandName || m.name)} (${filteredAgens.length}):</div>` +
+        filteredAgens.map(a => {
+          shownAgenIds.add(a.id);
+          const aWa = formatWaNumber(a.phone);
+          const pinNote = a.mustChangePin === true ? '<span style="font-size:10px;background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:999px;font-weight:700;">PIN Sementara</span>' : '<span style="font-size:10px;background:#dcfce7;color:#166534;padding:1px 6px;border-radius:999px;font-weight:700;">PIN Pribadi</span>';
+          const aMsg = encodeURIComponent(`Halo ${a.name || ''}, ini pengingat PIN akun Agen Pulsa *${a.brandName || ''}* Anda:
+No. WA: ${a.phone || ''}
+PIN: ${a.pin || '-'}
+
+Mohon dijaga kerahasiaannya. Terima kasih.`);
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;margin-bottom:5px;">
+            <div>
+              <div style="font-weight:700;font-size:12px;color:#0f172a;">🏪 ${mpEsc(a.brandName || a.name || '-')} ${pinNote}</div>
+              <div style="font-size:11px;color:#64748b;">${mpEsc(a.name || '-')} • WA: ${mpEsc(a.phone || '-')} • Markup: ${rupiah(a.markup || 0)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;">
+              <span style="font-size:12px;font-weight:800;letter-spacing:2px;background:#e0f2fe;color:#0c4a6e;padding:2px 7px;border-radius:6px;">${mpEsc(a.pin || '-')}</span>
+              ${a.pin ? `<button type="button" class="small" style="padding:3px 7px;font-size:11px;" onclick="navigator.clipboard?.writeText('${mpEsc(a.pin)}');alert('PIN Agen disalin!')">📋</button>` : ''}
+              ${aWa ? `<a href="https://wa.me/${aWa}?text=${aMsg}" target="_blank" rel="noopener" style="text-decoration:none;"><button type="button" class="success small" style="padding:3px 7px;font-size:11px;">💬 WA</button></a>` : ''}
+            </div>
+          </div>`;
+        }).join('') + `</div>`;
+    }
+    html += `</div>`;
+  });
+
+  // Orphans if any agen has missing masterId
+  const orphanAgens = agens.filter(a => !shownAgenIds.has(a.id) && matches(a));
+  if (orphanAgens.length > 0 && !q) {
+    html += orphanAgens.map(a => `<div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;margin-bottom:6px;background:#fff;display:flex;justify-content:space-between;align-items:center;">
+      <div style="font-size:12px;"><b>${mpEsc(a.brandName || a.name)}</b> • ${mpEsc(a.phone || '-')}</div>
+      <span style="font-size:12px;font-weight:800;letter-spacing:2px;background:#e0f2fe;color:#0c4a6e;padding:2px 7px;border-radius:6px;">${mpEsc(a.pin || '-')}</span>
+    </div>`).join('');
+  }
+
+  el.innerHTML = html || '<p style="color:#64748b;font-size:12px;">Tidak ditemukan akun yang cocok dengan pencarian.</p>';
 }
 </script>
 
