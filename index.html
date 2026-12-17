@@ -721,21 +721,13 @@
         ℹ️ <b>Khusus AGEN WARUNG MODERN AFILIATTE:</b> Agen berada langsung di bawah Affiliate System (Admin). Kode akses hanya diberikan oleh admin. Klik <b>Hubungi Admin (WA)</b> untuk menghubungi admin via WhatsApp.
       </div>
 
+      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #cbd5e1;text-align:center;">
+        <div style="font-size:12px;color:#475569;margin-bottom:6px;font-weight:600;">Punya konter pulsa / mau buka brand PPOB sendiri?</div>
+        <button type="button" onclick="openMasterPulsaApp()" style="width:100%;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1px solid #d4af37;font-weight:700;">⚡ Daftar / Masuk Master Pulsa</button>
+      </div>
+
     </div>
 
-    <div class="marketing-banner" style="max-width:420px;margin:0 auto 18px;">
-      <h3>💎 TOKO MODERN AFFILIATE</h3>
-      <p>Gabung program afiliasi kami & bangun penghasilan tambahan dari komunitas mitra.</p>
-      <ul>
-        <li>Komisi Referral Afiliasi 10%</li>
-        <li>Komisi Afiliasi Rp 1.000 s/d 7 Chain</li>
-        <li>Insentif Omzet Agen 1%</li>
-        <li>Tanpa Stok & Modal</li>
-        <li>Tarik Mulai Rp 50.000</li>
-        <li>Transparan via Dashboard</li>
-      </ul>
-      <button class="btn-share" onclick="openShareModal()">📤 Bagikan ke Teman</button>
-    </div>
   </div>
 
   <!-- ===================== HALAMAN USER / AGEN ===================== -->
@@ -1403,6 +1395,7 @@
       <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
       <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">📊 Rekap & Komisi</button>
+      <button data-tab="tabAdminMasterPulsa" onclick="switchTab('tabAdminMasterPulsa')">⚡ Master Pulsa</button>
       <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
     </div>
     </div>
@@ -1996,6 +1989,64 @@
     </div>
   </div>
 
+  <!-- TAB ADMIN MASTER PULSA -->
+  <div id="tabAdminMasterPulsa" class="hidden">
+    <div class="card">
+      <h2>⚡ Pengaturan Link Aplikasi Master Pulsa</h2>
+      <p style="font-size:12px;color:#64748b;margin-top:0;">Tempel URL Vercel dari repo baru <b>master-pulsa</b>. Tombol di halaman Login &amp; link otomatis setelah pendaftaran Master disetujui akan memakai alamat ini.</p>
+      <label>URL Aplikasi Master Pulsa</label>
+      <div class="flex" style="gap:8px;flex-wrap:wrap;">
+        <input id="mpConfigAppUrl" placeholder="https://masterpulsa.vercel.app" style="flex:1;min-width:200px;margin:0;">
+        <button class="success" onclick="saveMpConfigUrl()">💾 Simpan URL</button>
+      </div>
+      <div id="mpConfigMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>📊 Ringkasan Master Pulsa &amp; Fee Rp 100</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px;">
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;">
+          <div style="font-size:11px;color:#64748b;">Master Aktif</div>
+          <div id="mpStatMasters" style="font-size:18px;font-weight:800;color:#0f172a;">0</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;">
+          <div style="font-size:11px;color:#64748b;">Agen Aktif</div>
+          <div id="mpStatAgens" style="font-size:18px;font-weight:800;color:#0f172a;">0</div>
+        </div>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;">
+          <div style="font-size:11px;color:#64748b;">Trx Sukses</div>
+          <div id="mpStatOrders" style="font-size:18px;font-weight:800;color:#15803d;">0</div>
+        </div>
+        <div style="background:#fef9c3;border:1px solid #fde047;border-radius:10px;padding:10px;text-align:center;">
+          <div style="font-size:11px;color:#854d0e;">Total Fee Rp 100</div>
+          <div id="mpStatFees" style="font-size:18px;font-weight:800;color:#854d0e;">Rp 0</div>
+        </div>
+      </div>
+      <div id="mpRecapList"><p style="color:#64748b;font-size:13px;">Memuat rekap Master Pulsa...</p></div>
+    </div>
+
+    <div class="card">
+      <h2>📝 Pendaftaran &amp; Daftar Master Pulsa</h2>
+      <p style="font-size:12px;color:#64748b;margin-top:0;">Foto Selfie &amp; KTP bersifat privat (hanya bisa dilihat Admin Toko Modern). Klik <b>Setujui (OK)</b> untuk mengeluarkan link aplikasi khusus sesuai nama usaha Master.</p>
+      <div id="mpApprovedLinkBox" class="hidden" style="background:#dcfce7;border:1px solid #86efac;border-radius:10px;padding:12px;margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:4px;">✅ Link Aplikasi Master Pulsa Siap Dikirim:</div>
+        <div id="mpApprovedLinkTitle" style="font-size:13px;font-weight:700;color:#0f172a;margin-bottom:4px;"></div>
+        <input id="mpApprovedLinkInput" readonly style="background:#fff;font-size:12px;margin-bottom:8px;">
+        <div class="flex" style="gap:8px;flex-wrap:wrap;">
+          <button type="button" class="small" onclick="copyMpApprovedLink()">📋 Salin Link</button>
+          <a id="mpApprovedWaLink" target="_blank" rel="noopener" style="text-decoration:none;"><button type="button" class="success small">💬 Kirim via WA</button></a>
+        </div>
+      </div>
+      <div id="mpMastersList"><p style="color:#64748b;font-size:13px;">Memuat daftar Master Pulsa...</p></div>
+    </div>
+
+    <div class="card">
+      <h2>📲 Isi Saldo QRIS Master &amp; Agen (Menunggu / Riwayat)</h2>
+      <p style="font-size:12px;color:#64748b;margin-top:0;">Khusus permintaan isi saldo melalui QRIS Toko Modern dari aplikasi Master Pulsa &amp; Agen Pulsa.</p>
+      <div id="mpQrisTopupsList"><p style="color:#64748b;font-size:13px;">Memuat permintaan isi saldo QRIS...</p></div>
+    </div>
+  </div>
+
 </div>
 
 <!-- MODAL EDIT PRODUK ADMIN -->
@@ -2384,7 +2435,7 @@ function switchTab(id){
 
   const tabsMap = {
     pageUser: ['tabBelanja','tabWarungDesa','tabAgenWarung','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabQrisSesama','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis','tabGrupChat'],
-    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminWarung','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminGrupChat','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMaintenance']
+    pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminWarung','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminGrupChat','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMasterPulsa','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
@@ -2411,6 +2462,7 @@ function switchTab(id){
   if(id==='tabAdminSaldo'){ loadHistoriTransfer(); loadAdminStats(); loadAdminTopups(); }
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
+  if(id==='tabAdminMasterPulsa') loadAdminMasterPulsaTab();
   if(id==='tabAdminMaintenance') loadBackups();
   const activeTabEl = document.getElementById(id);
   if(activeTabEl) activeTabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -12602,6 +12654,323 @@ if(document.readyState === 'loading'){
 } else {
   initAdminCollapsibleCards();
 }
+
+// ==================== MASTER PULSA (ADMIN & LOGIN LINK) ====================
+let mpAppUrlCache = 'https://masterpulsa.vercel.app';
+let mpUsersCache = [];
+let mpOrdersCache = [];
+let mpTopupsCache = [];
+let mpListenersStarted = false;
+
+function mpEsc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function mpSlugify(name) {
+  return String(name || 'master')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32) || ('master-' + Math.floor(1000 + Math.random() * 9000));
+}
+
+// Preload Master Pulsa URL so login button always works fast
+try {
+  db.collection('settings').doc('masterPulsaConfig').get().then(doc => {
+    if (doc.exists && doc.data().appUrl) {
+      mpAppUrlCache = String(doc.data().appUrl).trim().replace(/\/+$/, '');
+    }
+  }).catch(() => {});
+} catch (e) {}
+
+async function openMasterPulsaApp() {
+  let url = mpAppUrlCache;
+  try {
+    const doc = await db.collection('settings').doc('masterPulsaConfig').get();
+    if (doc.exists && doc.data().appUrl) {
+      url = String(doc.data().appUrl).trim().replace(/\/+$/, '');
+      mpAppUrlCache = url;
+    }
+  } catch (e) {}
+  window.open(url, '_blank', 'noopener');
+}
+
+function loadAdminMasterPulsaTab() {
+  const input = document.getElementById('mpConfigAppUrl');
+  if (input) input.value = mpAppUrlCache;
+
+  if (mpListenersStarted) {
+    renderAdminMasterPulsaUI();
+    return;
+  }
+  mpListenersStarted = true;
+
+  db.collection('settings').doc('masterPulsaConfig').onSnapshot(doc => {
+    if (doc.exists && doc.data().appUrl) {
+      mpAppUrlCache = String(doc.data().appUrl).trim().replace(/\/+$/, '');
+    }
+    const el = document.getElementById('mpConfigAppUrl');
+    if (el && document.activeElement !== el) el.value = mpAppUrlCache;
+  });
+
+  db.collection('mpUsers').onSnapshot(snap => {
+    mpUsersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderAdminMasterPulsaUI();
+  });
+
+  db.collection('mpOrders').onSnapshot(snap => {
+    mpOrdersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderAdminMasterPulsaUI();
+  });
+
+  db.collection('mpTopups').where('method', '==', 'qris').onSnapshot(snap => {
+    mpTopupsCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    renderAdminMpQrisTopups();
+  });
+}
+
+async function saveMpConfigUrl() {
+  const raw = (document.getElementById('mpConfigAppUrl').value || '').trim().replace(/\/+$/, '');
+  if (!raw || !/^https?:\/\//i.test(raw)) {
+    return log('Masukkan URL valid diawali https://', 'mpConfigMsg', 'err');
+  }
+  try {
+    await db.collection('settings').doc('masterPulsaConfig').set({ appUrl: raw, updatedAt: Date.now() }, { merge: true });
+    mpAppUrlCache = raw;
+    log('✅ URL Master Pulsa disimpan.', 'mpConfigMsg', 'ok');
+  } catch (e) {
+    log('❌ Gagal menyimpan: ' + (e.message || e), 'mpConfigMsg', 'err');
+  }
+}
+
+function renderAdminMasterPulsaUI() {
+  const masters = mpUsersCache.filter(u => u.role === 'master')
+    .sort((a, b) => {
+      const ord = { pending: 0, approved: 1, blocked: 2, rejected: 3 };
+      const diff = (ord[a.status] ?? 9) - (ord[b.status] ?? 9);
+      return diff !== 0 ? diff : ((b.createdAt || 0) - (a.createdAt || 0));
+    });
+  const agens = mpUsersCache.filter(u => u.role === 'agen');
+  const suksesOrders = mpOrdersCache.filter(o => o.status === 'Berhasil');
+  const totalFees = suksesOrders.reduce((s, o) => s + Number(o.systemFee != null ? o.systemFee : 100), 0);
+
+  const elM = document.getElementById('mpStatMasters');
+  const elA = document.getElementById('mpStatAgens');
+  const elO = document.getElementById('mpStatOrders');
+  const elF = document.getElementById('mpStatFees');
+  if (elM) elM.textContent = masters.filter(m => m.status === 'approved').length;
+  if (elA) elA.textContent = agens.filter(a => a.status === 'approved').length;
+  if (elO) elO.textContent = suksesOrders.length;
+  if (elF) elF.textContent = rupiah(totalFees);
+
+  // Recap per master
+  const recapEl = document.getElementById('mpRecapList');
+  if (recapEl) {
+    const approvedMasters = masters.filter(m => m.status === 'approved');
+    if (approvedMasters.length === 0) {
+      recapEl.innerHTML = '<p style="color:#64748b;font-size:13px;">Belum ada Master Pulsa aktif.</p>';
+    } else {
+      recapEl.innerHTML = approvedMasters.map(m => {
+        const myAgens = agens.filter(a => a.masterId === m.id);
+        const myOrders = suksesOrders.filter(o => o.userId === m.id || o.masterId === m.id);
+        const myFee = myOrders.reduce((s, o) => s + Number(o.systemFee != null ? o.systemFee : 100), 0);
+        return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;background:#fff;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:700;font-size:14px;">${mpEsc(m.brandName || m.name)}</div>
+              <div style="font-size:12px;color:#64748b;">Pemilik: ${mpEsc(m.name)} • ${myAgens.length} Agen</div>
+            </div>
+            <div style="text-align:right;font-size:12px;">
+              <div>Trx Sukses: <b>${myOrders.length}</b> • Fee Admin: <b>${rupiah(myFee)}</b></div>
+              <div>Deposit: <b>${rupiah(m.depositSaldo || 0)}</b> • Laba Markup: <b>${rupiah(m.labaMarkup || 0)}</b></div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // Masters registration & list
+  const listEl = document.getElementById('mpMastersList');
+  if (!listEl) return;
+  if (masters.length === 0) {
+    listEl.innerHTML = '<p style="color:#64748b;font-size:13px;">Belum ada pendaftar Master Pulsa.</p>';
+    return;
+  }
+
+  listEl.innerHTML = masters.map(m => {
+    const badgeColor = m.status === 'approved' ? '#dcfce7;color:#166534' : (m.status === 'pending' ? '#fef9c3;color:#854d0e' : '#fee2e2;color:#991b1b');
+    const badgeText = m.status === 'approved' ? 'AKTIF' : (m.status === 'pending' ? 'MENUNGGU' : (m.status === 'blocked' ? 'DIBLOKIR' : 'DITOLAK'));
+    const link = `${mpAppUrlCache}/?brand=${encodeURIComponent(m.brandSlug || mpSlugify(m.brandName))}`;
+    const dt = m.createdAt ? new Date(m.createdAt).toLocaleString('id-ID') : '-';
+    return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:800;font-size:14px;">${mpEsc(m.brandName || '-')}</div>
+          <div style="font-size:12px;color:#334155;">Pemilik: <b>${mpEsc(m.name || '-')}</b> • WA: ${mpEsc(m.phone || '-')}</div>
+          <div style="font-size:12px;color:#64748b;">Alamat: ${mpEsc(m.address || '-')}</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Daftar: ${mpEsc(dt)}</div>
+        </div>
+        <span style="padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${badgeColor};">${badgeText}</span>
+      </div>
+      <div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:10px;">
+        <button type="button" class="small" style="background:#334155;" onclick="previewMpDocs('${m.id}')">👁️ Selfie &amp; KTP</button>
+        ${m.status === 'pending' ? `<button type="button" class="success small" onclick="approveMpMaster('${m.id}')">✅ Setujui (OK)</button>
+        <button type="button" class="danger small" onclick="setMpMasterStatus('${m.id}','rejected')">❌ Tolak</button>` : ''}
+        ${m.status === 'approved' ? `<button type="button" class="small" onclick="showMpApprovedLinkBox('${m.id}')">🔗 Link Aplikasi</button>
+        <button type="button" class="danger small" onclick="setMpMasterStatus('${m.id}','blocked')">🚫 Blokir</button>` : ''}
+        ${m.status === 'blocked' ? `<button type="button" class="success small" onclick="setMpMasterStatus('${m.id}','approved')">♻️ Aktifkan</button>` : ''}
+      </div>
+      ${m.status === 'approved' ? `<div style="margin-top:6px;font-size:11px;color:#475569;word-break:break-all;">Link: <b>${mpEsc(link)}</b></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function previewMpDocs(id) {
+  const m = mpUsersCache.find(x => x.id === id);
+  if (!m) return;
+  document.getElementById('mpPreviewTitle').textContent = 'Dokumen Verifikasi: ' + (m.brandName || m.name || '');
+  const selfie = m.selfieData ? `<div style="margin-bottom:12px;"><div style="font-size:12px;font-weight:700;margin-bottom:4px;">Foto Selfie</div><img src="${m.selfieData}" style="max-width:100%;border-radius:10px;border:1px solid #cbd5e1;"></div>` : '<p style="font-size:12px;color:#64748b;">Tidak ada foto selfie.</p>';
+  const ktp = m.ktpData ? `<div><div style="font-size:12px;font-weight:700;margin-bottom:4px;">Foto KTP / Identitas</div><img src="${m.ktpData}" style="max-width:100%;border-radius:10px;border:1px solid #cbd5e1;"></div>` : '<p style="font-size:12px;color:#64748b;">Tidak ada foto KTP.</p>';
+  document.getElementById('mpPreviewBody').innerHTML = selfie + ktp;
+  document.getElementById('mpPreviewModal').classList.remove('hidden');
+}
+
+function previewMpImage(title, dataUrl) {
+  document.getElementById('mpPreviewTitle').textContent = title || 'Preview';
+  document.getElementById('mpPreviewBody').innerHTML = dataUrl ? `<img src="${dataUrl}" style="max-width:100%;border-radius:10px;border:1px solid #cbd5e1;">` : '<p style="font-size:12px;color:#64748b;">Gambar tidak tersedia.</p>';
+  document.getElementById('mpPreviewModal').classList.remove('hidden');
+}
+
+function closeMpPreviewModal() {
+  document.getElementById('mpPreviewModal').classList.add('hidden');
+}
+
+async function approveMpMaster(id) {
+  const m = mpUsersCache.find(x => x.id === id);
+  if (!m) return;
+  if (!confirm(`Setujui pendaftaran Master Pulsa "${m.brandName || m.name}"?`)) return;
+  const slug = m.brandSlug || mpSlugify(m.brandName || m.name);
+  try {
+    await db.collection('mpUsers').doc(id).update({ status: 'approved', brandSlug: slug, approvedAt: Date.now() });
+    showMpApprovedLinkBox(id, slug);
+  } catch (e) {
+    alert('Gagal menyetujui: ' + (e.message || e));
+  }
+}
+
+async function setMpMasterStatus(id, status) {
+  const label = status === 'rejected' ? 'menolak' : (status === 'blocked' ? 'memblokir' : 'mengaktifkan kembali');
+  if (!confirm(`Yakin ingin ${label} akun Master Pulsa ini?`)) return;
+  try {
+    await db.collection('mpUsers').doc(id).update({ status, updatedAt: Date.now() });
+  } catch (e) {
+    alert('Gagal memperbarui status: ' + (e.message || e));
+  }
+}
+
+function showMpApprovedLinkBox(id, overrideSlug) {
+  const m = mpUsersCache.find(x => x.id === id);
+  if (!m) return;
+  const slug = overrideSlug || m.brandSlug || mpSlugify(m.brandName || m.name);
+  const link = `${mpAppUrlCache}/?brand=${encodeURIComponent(slug)}`;
+  document.getElementById('mpApprovedLinkTitle').textContent = `${m.brandName || m.name} (${m.phone || ''})`;
+  document.getElementById('mpApprovedLinkInput').value = link;
+  const waNum = formatWaNumber(m.phone);
+  const msg = encodeURIComponent(`Halo ${m.name || ''},
+Pendaftaran MASTER PULSA *${m.brandName || ''}* telah disetujui Admin Toko Modern!
+
+Silakan buka link berikut untuk masuk & instal aplikasi dengan nama usaha Anda:
+${link}
+
+Masuk menggunakan No HP terdaftar & PIN 4 angka Anda. Terima kasih.`);
+  document.getElementById('mpApprovedWaLink').href = waNum ? `https://wa.me/${waNum}?text=${msg}` : '#';
+  const box = document.getElementById('mpApprovedLinkBox');
+  box.classList.remove('hidden');
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function copyMpApprovedLink() {
+  const inp = document.getElementById('mpApprovedLinkInput');
+  if (!inp || !inp.value) return;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(inp.value).then(() => alert('Link Master Pulsa disalin!')).catch(() => { inp.select(); document.execCommand('copy'); alert('Link disalin!'); });
+  } else {
+    inp.select();
+    document.execCommand('copy');
+    alert('Link disalin!');
+  }
+}
+
+function renderAdminMpQrisTopups() {
+  const el = document.getElementById('mpQrisTopupsList');
+  if (!el) return;
+  if (mpTopupsCache.length === 0) {
+    el.innerHTML = '<p style="color:#64748b;font-size:13px;">Belum ada permintaan isi saldo QRIS dari Master/Agen.</p>';
+    return;
+  }
+  el.innerHTML = mpTopupsCache.map(t => {
+    const amt = Number(t.exactAmount || t.amount || 0);
+    const badgeColor = t.status === 'approved' ? '#dcfce7;color:#166534' : (t.status === 'rejected' ? '#fee2e2;color:#991b1b' : '#fef9c3;color:#854d0e');
+    const badgeText = t.status === 'approved' ? 'DISETUJUI' : (t.status === 'rejected' ? 'DITOLAK' : 'MENUNGGU');
+    const dt = t.createdAt ? new Date(t.createdAt).toLocaleString('id-ID') : '-';
+    return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:8px;background:#fff;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:700;font-size:14px;">${rupiah(amt)} — ${mpEsc(t.userBrand || t.userName || '-')}</div>
+          <div style="font-size:12px;color:#475569;">${mpEsc(t.userName || '-')} (${t.userRole === 'master' ? 'Master Pulsa' : 'Agen Pulsa'})</div>
+          <div style="font-size:11px;color:#94a3b8;">${mpEsc(dt)}</div>
+        </div>
+        <span style="padding:3px 8px;border-radius:999px;font-size:11px;font-weight:700;background:${badgeColor};">${badgeText}</span>
+      </div>
+      <div class="flex" style="gap:6px;flex-wrap:wrap;margin-top:8px;">
+        ${t.proofData ? `<button type="button" class="small" style="background:#334155;" onclick="previewMpTopupProof('${t.id}')">👁️ Lihat Bukti</button>` : ''}
+        ${t.status === 'pending' ? `<button type="button" class="success small" onclick="approveMpQrisTopup('${t.id}')">✅ Setujui (+Saldo)</button>
+        <button type="button" class="danger small" onclick="rejectMpQrisTopup('${t.id}')">❌ Tolak</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function previewMpTopupProof(id) {
+  const t = mpTopupsCache.find(x => x.id === id);
+  if (!t) return;
+  previewMpImage('Bukti Isi Saldo QRIS — ' + (t.userBrand || t.userName || ''), t.proofData);
+}
+
+async function approveMpQrisTopup(id) {
+  const t = mpTopupsCache.find(x => x.id === id);
+  if (!t) return;
+  const amt = Math.round(Number(t.exactAmount || t.amount || 0));
+  if (!confirm(`Setujui isi saldo QRIS sebesar ${rupiah(amt)} untuk ${t.userBrand || t.userName}?`)) return;
+  try {
+    await db.runTransaction(async tx => {
+      const topRef = db.collection('mpTopups').doc(id);
+      const userRef = db.collection('mpUsers').doc(t.userId);
+      const topDoc = await tx.get(topRef);
+      if (!topDoc.exists || topDoc.data().status !== 'pending') {
+        throw new Error('Permintaan ini sudah diproses.');
+      }
+      const userDoc = await tx.get(userRef);
+      if (!userDoc.exists) throw new Error('Akun Master/Agen tidak ditemukan.');
+      const curSaldo = Number(userDoc.data().depositSaldo || 0);
+      tx.update(userRef, { depositSaldo: curSaldo + amt });
+      tx.update(topRef, { status: 'approved', approvedAt: Date.now() });
+    });
+    alert(`✅ Saldo ${rupiah(amt)} berhasil ditambahkan!`);
+  } catch (e) {
+    alert('❌ Gagal menyetujui: ' + (e.message || e));
+  }
+}
+
+async function rejectMpQrisTopup(id) {
+  if (!confirm('Tolak permintaan isi saldo QRIS ini?')) return;
+  try {
+    await db.collection('mpTopups').doc(id).update({ status: 'rejected', rejectedAt: Date.now() });
+  } catch (e) {
+    alert('Gagal menolak: ' + (e.message || e));
+  }
+}
 </script>
 
 <!-- MODAL PEMUTAR VIDEO UNIVERSAL -->
@@ -12668,6 +13037,18 @@ if(document.readyState === 'loading'){
       <button style="flex:1;background:#e2e8f0;color:#334155;" onclick="closeEditUserModal()">Batal</button>
     </div>
     <div id="editUsrMsg"></div>
+  </div>
+</div>
+
+
+<!-- MODAL PREVIEW PRIVAT ADMIN MASTER PULSA (SELFIE / KTP / BUKTI QRIS) -->
+<div id="mpPreviewModal" class="share-modal hidden" onclick="if(event.target===this) closeMpPreviewModal()">
+  <div class="share-content" style="max-width:460px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h2 id="mpPreviewTitle" style="margin:0;border:none;padding:0;font-size:16px;">Preview</h2>
+      <button class="btn-close" onclick="closeMpPreviewModal()">✕</button>
+    </div>
+    <div id="mpPreviewBody" style="text-align:center;"></div>
   </div>
 </div>
 
