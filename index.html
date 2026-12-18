@@ -4543,6 +4543,8 @@ function renderProductGrid(){
           <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">
             <button class="small" ${outOfStock?'disabled':''} onclick="addCart('${p.id}')">+ Keranjang</button>
             <button class="small" style="background:#10b981;" onclick="openShareModal('${p.id}')">📤 Share</button>
+            ${!isPulsaOrTokenProduct(p) ? `<button type="button" class="small" style="background:#1e3a8a;color:#fde047;" onclick="tmShowAppBenefitsModal('${p.id}')">💡 Manfaat</button>
+            <button type="button" class="small" style="background:#d97706;color:#fff;" onclick="tmOpenAppBannerModal('${p.id}')">🖼️ Banner 9:16</button>` : ''}
           </div>
         </div>
       </div>
@@ -4578,6 +4580,7 @@ function renderAdminProductGrid(){
           <button class="warn small" onclick="openEditProduk('${p.id}')">${(p.videoLink||p.hasVideoChunks) ? '✏️ Edit / Ganti Video' : '✏️ Edit'}</button>
           ${(p.videoLink||p.hasVideoChunks) ? `<button class="danger small" onclick="hapusVideoProdukCepat('${p.id}')">🗑️ Hapus Video</button>` : ''}
           <button class="small" style="background:#0ea5e9;" onclick="openStokModal('${p.id}')">📦 Stok</button>
+          ${!isPulsaOrTokenProduct(p) ? `<button type="button" class="small" style="background:#d97706;color:#fff;" onclick="tmOpenAppBannerModal('${p.id}')">🖼️ Banner 9:16</button>` : ''}
           <button class="danger small" onclick="hapusProduk('${p.id}')">Hapus</button>
         </div>
       </div></div>`;
@@ -14075,6 +14078,303 @@ setTimeout(() => {
     if (typeof isAdmin !== 'undefined' && isAdmin) startAdminEwalletListener();
   } catch (e) {}
 }, 1800);
+</script>
+
+
+<!-- MODAL MANFAAT APLIKASI (TOKO MODERN) -->
+<div id="tmAppBenefitModal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:9998;display:flex;align-items:center;justify-content:center;padding:16px;" onclick="if(event.target===this) tmCloseAppBenefitModal()">
+  <div style="background:#fff;border-radius:16px;max-width:440px;width:100%;max-height:85vh;overflow-y:auto;padding:18px;border:2px solid #facc15;">
+    <h3 id="tmAbmTitle" style="margin:0 0 10px;color:#0f172a;font-size:17px;">Manfaat Aplikasi</h3>
+    <div id="tmAbmBody"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;">
+      <button type="button" id="tmAbmBtnBanner" class="small" style="background:#d97706;color:#fff;font-weight:800;padding:10px 8px;border-radius:10px;">🖼️ Banner 9:16</button>
+      <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;font-weight:800;padding:10px 8px;border-radius:10px;" onclick="tmCloseAppBenefitModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL BANNER 9:16 SATU APLIKASI (TOKO MODERN) -->
+<div id="tmAppBannerModal" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;" onclick="if(event.target===this) tmCloseAppBannerModal()">
+  <div style="background:#0f172a;color:#fff;border-radius:16px;max-width:420px;width:100%;max-height:92vh;overflow-y:auto;padding:14px;border:2px solid #facc15;">
+    <h3 id="tmAbnTitle" style="margin:0 0 10px;color:#fde047;font-size:14px;text-align:center;">Banner 9:16</h3>
+    <canvas id="tmSingleAppBannerCanvas" width="1080" height="1920" style="width:100%;height:auto;display:block;border-radius:10px;border:1px solid #334155;"></canvas>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+      <button type="button" class="success" style="font-weight:800;padding:10px 8px;border-radius:10px;" onclick="tmDownloadSingleAppBannerPng()">📥 Simpan Galeri</button>
+      <button type="button" class="small" style="background:#334155;color:#fff;font-weight:800;padding:10px 8px;border-radius:10px;" onclick="tmCloseAppBannerModal()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// === PER-APP 9:16 BANNER & BENEFITS (TOKO MODERN) ===
+const TM_APP_BENEFITS_MAP = [
+  { k: /pabrik aplikasi/i, b: ['32+ template aplikasi bisnis siap pakai (kasir, jasa, reservasi, SDM, keuangan)', 'Manajemen kasir/karyawan, laporan omzet & struk WhatsApp/cetak otomatis', 'Bisa dipasang langsung ke layar utama HP seperti aplikasi native (PWA)', 'Hemat biaya pembuatan aplikasi & langsung siap digunakan untuk usaha'] },
+  { k: /aneka templ/i, b: ['28+ template desain siap cetak: spanduk jualan, brosur, kartu nama & undangan', 'Bisa edit teks, warna, font, dan upload foto langsung dari HP', 'Tersedia layout undangan 1 lembar, lipat 2 & lipat 3 lengkap garis lipat', 'Download PNG tajam siap kirim atau cetak warna tanpa skill desain rumit'] },
+  { k: /audio afirmasi|keberlimpahan/i, b: ['3 sesi audio afirmasi berurutan untuk menenangkan pikiran & fokus positif', 'Membantu membangun kebiasaan berpikir optimis dan percaya diri', 'Pemutar audio praktis langsung di dalam aplikasi dari HP Anda', 'Cocok diputar pagi hari atau sebelum istirahat malam'] },
+  { k: /protask|daftar tugas/i, b: ['Kelola daftar tugas harian & bulanan rapi dalam satu aplikasi HP', 'Kalender interaktif lengkap hari libur nasional, cuti bersama & pasaran Jawa', 'Ruang rapat lengkap timer, absensi, agenda, notulen (MoM) & tindak lanjut', 'Pengingat alarm otomatis plus ekspor laporan ke WhatsApp atau PDF'] },
+  { k: /toko saya/i, b: ['Kelola stok barang, katalog, dan transaksi toko harian lebih praktis', 'Laporan penjualan langsung rapi tanpa hitung manual di buku', 'Akses aman dengan kode aktivasi khusus per perangkat', 'Cocok untuk toko kelontong, warung, dan usaha rumahan'] },
+  { k: /jajanan|kue/i, b: ['24 resep jajanan & kue laris siap langsung dipraktikkan untuk jualan', 'Dilengkapi estimasi harga jual agar mudah menghitung modal & untung', 'Tips kerenyahan dan pengolahan agar hasil jualan konsisten disukai', 'Cocok untuk pemula maupun pelaku usaha kuliner rumahan'] },
+  { k: /20 resep makanan|makanan murah/i, b: ['20 ide menu makanan modal ringan dengan potensi untung menarik', 'Panduan langkah memasak jelas, praktis, dan mudah diikuti', 'Menghemat waktu riset menu harian untuk jualan atau katering', 'Tampilan ringan & nyaman dibuka langsung di layar HP'] },
+  { k: /perawatan kulit|kecantikan/i, b: ['10 formulasi perawatan kulit & kecantikan alami yang praktis dibuat', 'Langkah penggunaan jelas dan bahan mudah ditemukan', 'Hemat biaya perawatan dengan panduan mandiri yang terstruktur', 'Tersedia referensi bacaan & catatan perawatan rapi'] },
+  { k: /ramuan|52 penyakit/i, b: ['Panduan ramuan herbal tradisional lengkap untuk 52 jenis keluhan', 'Tampilan elegan hitam-emas, nyaman dibaca di HP kapan saja', 'Bahan alami terstruktur berdasarkan jenis keluhan kesehatan', 'Referensi praktis keluarga yang selalu siap di genggaman'] },
+  { k: /rahasia rezeki|magnet uang/i, b: ['Kumpulan panduan inspirasi mindset positif & pengelolaan rezeki', 'Membantu menemukan sudut pandang baru dalam melihat peluang usaha', 'Ringkas, mudah dibaca berulang kali langsung dari HP', 'Cocok sebagai bahan refleksi dan motivasi harian'] }
+];
+
+function tmEscHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function tmGetAppBenefits(p) {
+  const hay = (String(p?.name || '') + ' ' + String(p?.category || '') + ' ' + String(p?.description || ''));
+  for (const row of TM_APP_BENEFITS_MAP) {
+    if (row.k.test(hay)) return row.b;
+  }
+  const desc = String(p?.description || '').trim();
+  if (desc) {
+    const parts = desc.split(/\n+|\.|•|-\s+/).map(x => x.trim()).filter(x => x.length >= 12).slice(0, 4);
+    if (parts.length > 0) return parts;
+  }
+  return [
+    'Praktis dan langsung siap dipakai dari HP maupun laptop',
+    'Membantu menghemat waktu & meningkatkan produktivitas harian',
+    'Akses mudah dengan link & panduan lengkap setelah transaksi berhasil',
+    'Cocok untuk penggunaan pribadi maupun pendukung usaha Anda'
+  ];
+}
+
+function tmRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function tmWrapText(ctx, text, maxW) {
+  const words = String(text || '').split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) {
+      lines.push(line);
+      line = w;
+    } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function tmFitTextCenter(ctx, text, cx, y, maxW, startSize, minSize, fontFamily, weight) {
+  let size = startSize;
+  while (size >= minSize) {
+    ctx.font = `${weight} ${size}px ${fontFamily}`;
+    if (ctx.measureText(text).width <= maxW) break;
+    size -= 2;
+  }
+  ctx.fillText(text, cx, y, maxW);
+}
+
+function tmShowAppBenefitsModal(prodId) {
+  const p = (typeof produkList !== 'undefined' ? produkList : []).find(x => x.id === prodId);
+  if (!p) return;
+  const benefits = tmGetAppBenefits(p);
+  const modal = document.getElementById('tmAppBenefitModal');
+  document.getElementById('tmAbmTitle').textContent = p.name || 'Manfaat Aplikasi';
+  document.getElementById('tmAbmBody').innerHTML =
+    `<div style="font-size:12px;color:#475569;margin-bottom:8px;">${tmEscHtml(p.description || '')}</div>` +
+    `<div style="font-weight:800;font-size:13px;color:#0f172a;margin-bottom:6px;">✅ Manfaat Utama:</div>` +
+    benefits.map(b => `<div style="display:flex;gap:8px;margin-bottom:6px;font-size:12.5px;color:#1e293b;line-height:1.45;"><span>🌟</span><span>${tmEscHtml(b)}</span></div>`).join('');
+  document.getElementById('tmAbmBtnBanner').onclick = () => { tmCloseAppBenefitModal(); tmOpenAppBannerModal(prodId); };
+  if (modal) modal.classList.remove('hidden');
+}
+
+function tmCloseAppBenefitModal() {
+  const modal = document.getElementById('tmAppBenefitModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+let tmActiveSingleBannerName = 'banner-aplikasi';
+
+function tmOpenAppBannerModal(prodId) {
+  const p = (typeof produkList !== 'undefined' ? produkList : []).find(x => x.id === prodId);
+  if (!p) return;
+  tmActiveSingleBannerName = 'banner-9x16-' + String(p.name || 'aplikasi').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  document.getElementById('tmAbnTitle').textContent = '🖼️ Banner 9:16 — ' + (p.name || 'Aplikasi');
+  document.getElementById('tmAppBannerModal').classList.remove('hidden');
+  tmDrawSingleAppBanner(p);
+}
+
+function tmCloseAppBannerModal() {
+  document.getElementById('tmAppBannerModal').classList.add('hidden');
+}
+
+function tmDrawSingleAppBanner(p) {
+  const canvas = document.getElementById('tmSingleAppBannerCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = 1080, H = 1920;
+  const title = String(p.name || 'APLIKASI BERMANFAAT').toUpperCase();
+  const category = String(p.category || 'PRODUK DIGITAL PILIHAN').toUpperCase();
+  const benefits = tmGetAppBenefits(p);
+  const harga = Number(p.price || 0);
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#051024');
+  bg.addColorStop(0.45, '#0e2954');
+  bg.addColorStop(1, '#071731');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const g1 = ctx.createRadialGradient(W / 2, 320, 40, W / 2, 320, 520);
+  g1.addColorStop(0, 'rgba(250,204,21,0.28)');
+  g1.addColorStop(1, 'rgba(250,204,21,0)');
+  ctx.fillStyle = g1;
+  ctx.fillRect(0, 0, W, H);
+
+  const g2 = ctx.createRadialGradient(W / 2, H - 300, 60, W / 2, H - 300, 520);
+  g2.addColorStop(0, 'rgba(56,189,248,0.20)');
+  g2.addColorStop(1, 'rgba(56,189,248,0)');
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, W, H);
+
+  const gold = ctx.createLinearGradient(0, 0, W, H);
+  gold.addColorStop(0, '#fde047');
+  gold.addColorStop(0.5, '#d97706');
+  gold.addColorStop(1, '#fef08a');
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 14;
+  tmRoundRect(ctx, 32, 32, W - 64, H - 64, 42);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(253,224,71,0.42)';
+  ctx.lineWidth = 3;
+  tmRoundRect(ctx, 54, 54, W - 108, H - 108, 30);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = '#facc15';
+  tmRoundRect(ctx, 180, 108, W - 360, 74, 37);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  tmFitTextCenter(ctx, category, W / 2, 146, W - 400, 28, 18, 'Arial, sans-serif', '900');
+
+  ctx.fillStyle = 'rgba(250,204,21,0.14)';
+  ctx.beginPath();
+  ctx.arc(W / 2, 330, 118, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.font = 'bold 110px Arial, sans-serif';
+  ctx.fillStyle = '#fff';
+  ctx.fillText('📱', W / 2, 338);
+
+  ctx.fillStyle = '#fde047';
+  ctx.font = '900 66px Arial, sans-serif';
+  let titleLines = tmWrapText(ctx, title, W - 170);
+  if (titleLines.length > 3) {
+    ctx.font = '900 52px Arial, sans-serif';
+    titleLines = tmWrapText(ctx, title, W - 170);
+  }
+  let ty = 528;
+  titleLines.slice(0, 3).forEach(ln => {
+    ctx.fillText(ln, W / 2, ty, W - 160);
+    ty += 76;
+  });
+
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(W / 2 - 140, ty + 6, 280, 6);
+
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = '900 34px Arial, sans-serif';
+  ctx.fillText('MANFAAT UTAMA APLIKASI', W / 2, ty + 78);
+
+  let by = ty + 132;
+  benefits.slice(0, 4).forEach((b, idx) => {
+    const cardH = 166;
+    ctx.fillStyle = 'rgba(255,255,255,0.09)';
+    tmRoundRect(ctx, 88, by, W - 176, cardH, 26);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(253,224,71,0.55)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(154, by + cardH / 2, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 30px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(idx + 1), 154, by + cardH / 2 + 2);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 28px Arial, sans-serif';
+    const bLines = tmWrapText(ctx, b, W - 320).slice(0, 3);
+    const startTextY = by + cardH / 2 - ((bLines.length - 1) * 18);
+    bLines.forEach((bl, li) => {
+      ctx.fillText(bl, 214, startTextY + li * 36);
+    });
+    by += cardH + 26;
+  });
+
+  ctx.textAlign = 'center';
+  if (harga > 0) {
+    ctx.fillStyle = '#059669';
+    tmRoundRect(ctx, 180, 1528, W - 360, 114, 57);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.fillStyle = '#ecfdf5';
+    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.fillText('HARGA RESMI', W / 2, 1564);
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 46px Arial, sans-serif';
+    ctx.fillText(rupiah(harga), W / 2, 1612);
+  }
+
+  const rib = ctx.createLinearGradient(88, 1700, W - 88, 1810);
+  rib.addColorStop(0, '#eab308');
+  rib.addColorStop(0.5, '#fde047');
+  rib.addColorStop(1, '#d97706');
+  ctx.fillStyle = rib;
+  tmRoundRect(ctx, 88, 1704, W - 176, 108, 28);
+  ctx.fill();
+  ctx.fillStyle = '#0f172a';
+  tmFitTextCenter(ctx, 'TERSEDIA DI TOKO MODERN AFILIATTE', W / 2, 1744, W - 220, 28, 18, 'Arial, sans-serif', '900');
+  ctx.font = 'bold 22px Arial, sans-serif';
+  ctx.fillText('PRAKTIS • AMAN • LANGSUNG SIAP PAKAI', W / 2, 1784);
+}
+
+function tmDownloadSingleAppBannerPng() {
+  const canvas = document.getElementById('tmSingleAppBannerCanvas');
+  if (!canvas) return;
+  const fname = `${tmActiveSingleBannerName}.png`;
+  if (canvas.toBlob) {
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }, 'image/png', 1.0);
+  } else {
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = fname;
+    a.click();
+  }
+}
 </script>
 
 </body>
