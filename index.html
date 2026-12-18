@@ -1001,7 +1001,24 @@
 
     <div id="tabPpob" class="hidden">
       <div id="userPpobNotice"></div>
-      <div class="card">
+      <div class="card" id="ppobQuickLauncher" style="border:2px solid #1e3a8a;background:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+          <h2 style="margin:0;font-size:15px;">⚡ Pilih Menu Transaksi</h2>
+          <button type="button" id="btnPpobFoldAll" class="small hidden" style="background:#e2e8f0;color:#0f172a;font-size:11px;padding:4px 8px;" onclick="resetPpobPanelsCollapsed()">✖ Tutup</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+          <button type="button" id="qlBtn_pulsa" class="small" style="background:#1d4ed8;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="openPpobPanel('pulsa')">📱 Pulsa</button>
+          <button type="button" id="qlBtn_data" class="small" style="background:#0f766e;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="openPpobPanel('data')">🌐 Paket Data</button>
+          <button type="button" id="qlBtn_pln" class="small" style="background:#facc15;color:#0f172a;font-weight:800;padding:12px 8px;border:2px solid #0284c7;border-radius:10px;" onclick="openPpobPanel('pln')">⚡ Token PLN</button>
+          <button type="button" id="qlBtn_history" class="small" style="background:#334155;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="openPpobPanel('history')">📜 Riwayat</button>
+          <button type="button" id="qlBtn_OVO" class="small" style="background:#6d28d9;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="openPpobPanel('ewallet','OVO')">💜 Top Up OVO</button>
+          <button type="button" id="qlBtn_DANA" class="small" style="background:#0284c7;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="openPpobPanel('ewallet','DANA')">💙 Top Up DANA</button>
+          <button type="button" id="qlBtn_ShopeePay" class="small" style="background:#ea580c;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="openPpobPanel('ewallet','ShopeePay')">🧡 ShopeePay</button>
+          <button type="button" id="qlBtn_GoPay" class="small" style="background:#059669;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="openPpobPanel('ewallet','GoPay')">💚 GoPay</button>
+        </div>
+      </div>
+
+      <div class="card hidden" id="cardPpobPulsa">
         <h2>📱 Beli Pulsa All Operator</h2>
         <p style="font-size:12px;color:#64748b;">Khusus pengisian pulsa reguler semua operator. Saldo Utama otomatis berkurang saat transaksi berhasil, dan tidak terpotong jika gagal.</p>
         <label>Nomor HP Tujuan</label>
@@ -1011,7 +1028,7 @@
         <div id="pulsaMsg"></div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="cardPpobData">
         <h2>🌐 Beli Paket Data / Kuota Internet</h2>
         <p style="font-size:12px;color:#64748b;">Khusus pembelian paket kuota internet. Pastikan nomor HP tujuan aktif dan sesuai operator.</p>
         <label>Nomor HP Tujuan (Paket Data)</label>
@@ -1021,7 +1038,7 @@
         <div id="dataMsg"></div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="cardPpobPln">
         <h2>⚡ Beli Token PLN</h2>
         <p style="font-size:12px;color:#64748b;">Masukkan nomor meter PLN & pilih paket token yang tersedia. Saldo otomatis terpotong hanya jika transaksi berhasil.</p>
         <label>Nomor Meter / ID Pelanggan PLN</label>
@@ -1031,7 +1048,7 @@
         <div id="plnMsg"></div>
       </div>
 
-      <div class="card" id="cardTopupEwallet">
+      <div class="card hidden" id="cardTopupEwallet">
         <h2>💳 Top Up E-Wallet (OVO, DANA, ShopeePay, GoPay)</h2>
         <p style="font-size:12px;color:#64748b;">Proses manual oleh Admin dengan notifikasi instan. Biaya admin <b id="ewInfoAdminFee">Rp 2.000</b> per transaksi. Saldo Utama otomatis berkurang hanya jika transaksi berhasil.</p>
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0;">
@@ -1062,12 +1079,12 @@
         <div id="ewalletMsg"></div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="cardEwalletHistory">
         <h2>📜 Riwayat Top Up E-Wallet</h2>
         <div id="userEwalletHistory"><p style="color:#94a3b8;font-size:12px;">Belum ada transaksi E-Wallet.</p></div>
       </div>
 
-      <div class="card">
+      <div class="card hidden" id="cardPpobHistory">
         <h2>📜 Riwayat Transaksi Pulsa, Paket Data & Token PLN</h2>
         <div id="userPpobHistory"></div>
       </div>
@@ -2604,7 +2621,7 @@ function switchTab(id){
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
-  if(id==='tabPpob'){ renderPpobOptions(); startUserPpobListener(); if(typeof initEwalletRealtimeConfig==='function') initEwalletRealtimeConfig(); if(typeof startUserEwalletListener==='function') startUserEwalletListener(); }
+  if(id==='tabPpob'){ renderPpobOptions(); startUserPpobListener(); if(typeof initEwalletRealtimeConfig==='function') initEwalletRealtimeConfig(); if(typeof startUserEwalletListener==='function') startUserEwalletListener(); if(typeof resetPpobPanelsCollapsed==='function') resetPpobPanelsCollapsed(); }
   if(id==='tabTopup'){ startUserTopupListener(); }
   if(id==='tabTransfer'){ loadUserTransferTab(); }
   if(id==='tabQrisSesama'){ loadQrisSesamaTab(); } else { stopQrisSesamaCamera(); }
@@ -13694,6 +13711,49 @@ async function saveEwalletConfig() {
   }, { merge: true });
   const msg = document.getElementById('ewCfgMsg');
   if (msg) msg.innerHTML = '<div class="msg ok">✅ Pengaturan harga modal & biaya admin E-Wallet berhasil disimpan dan langsung aktif di Toko Modern & Master Pulsa.</div>';
+}
+
+
+function resetPpobPanelsCollapsed() {
+  ['cardPpobPulsa', 'cardPpobData', 'cardPpobPln', 'cardTopupEwallet', 'cardEwalletHistory', 'cardPpobHistory'].forEach(cid => {
+    const el = document.getElementById(cid);
+    if (el) el.classList.add('hidden');
+  });
+  ['pulsa', 'data', 'pln', 'history', 'OVO', 'DANA', 'ShopeePay', 'GoPay'].forEach(k => {
+    const btn = document.getElementById('qlBtn_' + k);
+    if (btn) btn.style.boxShadow = 'none';
+  });
+  const foldBtn = document.getElementById('btnPpobFoldAll');
+  if (foldBtn) foldBtn.classList.add('hidden');
+}
+
+function openPpobPanel(mode, ewalletProvider) {
+  resetPpobPanelsCollapsed();
+  let targetId = '';
+  let activeKey = mode;
+  if (mode === 'pulsa') targetId = 'cardPpobPulsa';
+  else if (mode === 'data') targetId = 'cardPpobData';
+  else if (mode === 'pln') targetId = 'cardPpobPln';
+  else if (mode === 'ewallet') {
+    targetId = 'cardTopupEwallet';
+    activeKey = ewalletProvider || 'OVO';
+    if (typeof selectEwalletProvider === 'function') selectEwalletProvider(activeKey);
+    const ewHist = document.getElementById('cardEwalletHistory');
+    if (ewHist) ewHist.classList.remove('hidden');
+  } else if (mode === 'history') {
+    const h1 = document.getElementById('cardPpobHistory');
+    const h2 = document.getElementById('cardEwalletHistory');
+    if (h1) h1.classList.remove('hidden');
+    if (h2) h2.classList.remove('hidden');
+    targetId = 'cardPpobHistory';
+  }
+  const targetEl = document.getElementById(targetId);
+  if (targetEl) targetEl.classList.remove('hidden');
+  const activeBtn = document.getElementById('qlBtn_' + activeKey);
+  if (activeBtn) activeBtn.style.boxShadow = '0 0 0 3px #fde047';
+  const foldBtn = document.getElementById('btnPpobFoldAll');
+  if (foldBtn) foldBtn.classList.remove('hidden');
+  if (targetEl) targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function selectEwalletProvider(provider) {
