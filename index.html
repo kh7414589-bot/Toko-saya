@@ -1031,6 +1031,42 @@
         <div id="plnMsg"></div>
       </div>
 
+      <div class="card" id="cardTopupEwallet">
+        <h2>💳 Top Up E-Wallet (OVO, DANA, ShopeePay, GoPay)</h2>
+        <p style="font-size:12px;color:#64748b;">Proses manual oleh Admin dengan notifikasi instan. Biaya admin <b id="ewInfoAdminFee">Rp 2.000</b> per transaksi. Saldo Utama otomatis berkurang hanya jika transaksi berhasil.</p>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0;">
+          <button type="button" id="ewBtnOVO" class="small" style="background:#6d28d9;color:#fff;font-weight:800;padding:12px 8px;border:3px solid #fde047;border-radius:10px;" onclick="selectEwalletProvider('OVO')">💜 OVO</button>
+          <button type="button" id="ewBtnDANA" class="small" style="background:#0284c7;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="selectEwalletProvider('DANA')">💙 DANA</button>
+          <button type="button" id="ewBtnShopeePay" class="small" style="background:#ea580c;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="selectEwalletProvider('ShopeePay')">🧡 ShopeePay</button>
+          <button type="button" id="ewBtnGoPay" class="small" style="background:#059669;color:#fff;font-weight:800;padding:12px 8px;border:2px solid transparent;border-radius:10px;" onclick="selectEwalletProvider('GoPay')">💚 GoPay (Go-Jek)</button>
+        </div>
+        <label id="ewPhoneLabel">Nomor HP Tujuan (OVO)</label>
+        <div class="flex" style="gap:6px;">
+          <input id="ewalletPhone" type="tel" placeholder="Contoh: 081234567890" style="flex:1;">
+          <button type="button" class="small" style="background:#0ea5e9;color:#fff;white-space:nowrap;" onclick="pickContactForInput('ewalletPhone')">📒 Kontak</button>
+        </div>
+        <label>Pilih / Ketik Nominal Top Up (Min Rp 10.000)</label>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setEwalletNominal(10000)">10rb</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setEwalletNominal(20000)">20rb</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setEwalletNominal(25000)">25rb</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setEwalletNominal(50000)">50rb</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setEwalletNominal(100000)">100rb</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setEwalletNominal(200000)">200rb</button>
+        </div>
+        <input id="ewalletNominal" type="number" min="10000" placeholder="Contoh: 50000" oninput="updateEwalletBreakdown()">
+        <div id="ewBreakdownBox" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:10px;margin:10px 0;font-size:12px;line-height:1.6;">
+          Pilih nominal untuk melihat rincian biaya.
+        </div>
+        <button type="button" id="btnAjukanEwallet" class="success" style="width:100%;font-weight:800;" onclick="ajukanEwallet()">💳 Ajukan Top Up E-Wallet</button>
+        <div id="ewalletMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>📜 Riwayat Top Up E-Wallet</h2>
+        <div id="userEwalletHistory"><p style="color:#94a3b8;font-size:12px;">Belum ada transaksi E-Wallet.</p></div>
+      </div>
+
       <div class="card">
         <h2>📜 Riwayat Transaksi Pulsa, Paket Data & Token PLN</h2>
         <div id="userPpobHistory"></div>
@@ -1557,6 +1593,46 @@
         </div>
         <div id="adminPpobProfitBox" class="msg info" style="margin-top:10px;">Memuat rekap keuntungan...</div>
         <div id="adminPpobList" style="margin-top:10px;"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px;border:2px solid #7c3aed;">
+        <h2>⚙️ Pengaturan Harga Modal & Biaya Admin E-Wallet</h2>
+        <p style="font-size:12px;color:#64748b;">Ubah harga modal atau biaya admin di sini kapan saja. Perubahan langsung berlaku otomatis di Toko Modern & Master Pulsa.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:8px;">
+          <div>
+            <label>Biaya Admin Pelanggan (Rp)</label>
+            <input id="ewCfgBiayaAdmin" type="number" min="0" value="2000">
+          </div>
+          <div>
+            <label>Fee Sistem / Admin MP (Rp)</label>
+            <input id="ewCfgSystemFee" type="number" min="0" value="100">
+          </div>
+          <div>
+            <label>Modal OVO (Rp)</label>
+            <input id="ewCfgModalOVO" type="number" min="0" value="500">
+          </div>
+          <div>
+            <label>Modal DANA (Rp)</label>
+            <input id="ewCfgModalDANA" type="number" min="0" value="500">
+          </div>
+          <div>
+            <label>Modal ShopeePay (Rp)</label>
+            <input id="ewCfgModalShopeePay" type="number" min="0" value="500">
+          </div>
+          <div>
+            <label>Modal GoPay / Go-Jek (Rp)</label>
+            <input id="ewCfgModalGoPay" type="number" min="0" value="500">
+          </div>
+        </div>
+        <button type="button" class="success" style="margin-top:10px;" onclick="saveEwalletConfig()">💾 Simpan Pengaturan E-Wallet</button>
+        <div id="ewCfgMsg"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px;border:2px solid #0284c7;">
+        <h2>💳 Antrean Top Up E-Wallet (Manual — Toko Modern & Master Pulsa)</h2>
+        <p style="font-size:12px;color:#64748b;">Notifikasi WhatsApp otomatis masuk ke <b>081346657177</b> saat ada pesanan baru walau Admin sedang logout. Klik <b>Selesai</b> setelah transfer E-Wallet berhasil dilakukan.</p>
+        <div id="adminEwalletProfitBox" class="msg info" style="margin-top:8px;">Memuat data E-Wallet...</div>
+        <div id="adminEwalletList" style="margin-top:10px;overflow-x:auto;"></div>
       </div>
     </div>
 
@@ -2528,14 +2604,14 @@ function switchTab(id){
   };
   tabsMap[page].forEach(t=>show(t, t===id));
 
-  if(id==='tabPpob'){ renderPpobOptions(); startUserPpobListener(); }
+  if(id==='tabPpob'){ renderPpobOptions(); startUserPpobListener(); if(typeof initEwalletRealtimeConfig==='function') initEwalletRealtimeConfig(); if(typeof startUserEwalletListener==='function') startUserEwalletListener(); }
   if(id==='tabTopup'){ startUserTopupListener(); }
   if(id==='tabTransfer'){ loadUserTransferTab(); }
   if(id==='tabQrisSesama'){ loadQrisSesamaTab(); } else { stopQrisSesamaCamera(); }
   if(id==='tabWarungDesa'){ loadWarungDesaTab(); }
   if(id==='tabAgenWarung'){ loadAgenWarungTab(); }
   if(id==='tabAdminWarung'){ loadAdminWarungTab(); }
-  if(id==='tabAdminPpob'){ loadAdminPpobList(); renderAdminPpobProductsList(); }
+  if(id==='tabAdminPpob'){ loadAdminPpobList(); renderAdminPpobProductsList(); if(typeof loadAdminEwalletConfig==='function') loadAdminEwalletConfig(); if(typeof loadAdminEwalletList==='function') loadAdminEwalletList(); }
   if(id==='tabAdminMotivasi'){ renderAdminMotivasiList(); }
   if(id==='tabAdminPengumuman'){ renderAdminAnnList(); }
   if(id==='tabAdminQna'){ renderAdminQnaLists(); }
@@ -13518,6 +13594,428 @@ function copyAdmin2faSecret() {
     <div id="admin2faMsg"></div>
   </div>
 </div>
+
+
+<script>
+// === TOP UP E-WALLET MODULE (OVO, DANA, ShopeePay, GoPay) ===
+const EWALLET_WORKER_URL = 'https://tokomodern-ppob-webhook.kh7414589.workers.dev';
+const EWALLET_DEFAULT_CFG = {
+  biayaAdmin: 2000,
+  systemFee: 100,
+  modalFees: { OVO: 500, DANA: 500, ShopeePay: 500, GoPay: 500 }
+};
+const EWALLET_COLORS = {
+  OVO: '#6d28d9',
+  DANA: '#0284c7',
+  ShopeePay: '#ea580c',
+  GoPay: '#059669'
+};
+let ewalletConfig = JSON.parse(JSON.stringify(EWALLET_DEFAULT_CFG));
+let selectedEwalletProvider = 'OVO';
+let ewCfgUnsub = null;
+let ewUserUnsub = null;
+let ewAdminUnsub = null;
+
+function getEwalletModalFee(provider) {
+  const mf = ewalletConfig.modalFees || {};
+  return mf[provider] != null ? Number(mf[provider]) : 500;
+}
+
+function initEwalletRealtimeConfig() {
+  if (typeof db === 'undefined' || !db || ewCfgUnsub) return;
+  ewCfgUnsub = db.collection('settings').doc('ewalletConfig').onSnapshot(doc => {
+    if (doc.exists) {
+      const d = doc.data() || {};
+      ewalletConfig = {
+        biayaAdmin: d.biayaAdmin != null ? Number(d.biayaAdmin) : 2000,
+        systemFee: d.systemFee != null ? Number(d.systemFee) : 100,
+        modalFees: {
+          OVO: d.modalFees?.OVO != null ? Number(d.modalFees.OVO) : 500,
+          DANA: d.modalFees?.DANA != null ? Number(d.modalFees.DANA) : 500,
+          ShopeePay: d.modalFees?.ShopeePay != null ? Number(d.modalFees.ShopeePay) : 500,
+          GoPay: d.modalFees?.GoPay != null ? Number(d.modalFees.GoPay) : 500
+        }
+      };
+    }
+    const feeEl = document.getElementById('ewInfoAdminFee');
+    if (feeEl) feeEl.textContent = rupiah(ewalletConfig.biayaAdmin);
+    updateEwalletBreakdown();
+    fillAdminEwalletConfigInputs();
+  }, err => console.warn('ewalletConfig snapshot error', err));
+}
+
+function fillAdminEwalletConfigInputs() {
+  const map = {
+    ewCfgBiayaAdmin: ewalletConfig.biayaAdmin,
+    ewCfgSystemFee: ewalletConfig.systemFee,
+    ewCfgModalOVO: getEwalletModalFee('OVO'),
+    ewCfgModalDANA: getEwalletModalFee('DANA'),
+    ewCfgModalShopeePay: getEwalletModalFee('ShopeePay'),
+    ewCfgModalGoPay: getEwalletModalFee('GoPay')
+  };
+  Object.keys(map).forEach(id => {
+    const el = document.getElementById(id);
+    if (el && document.activeElement !== el) el.value = map[id];
+  });
+}
+
+async function loadAdminEwalletConfig() {
+  initEwalletRealtimeConfig();
+  try {
+    const doc = await db.collection('settings').doc('ewalletConfig').get();
+    if (doc.exists) {
+      const d = doc.data() || {};
+      ewalletConfig = {
+        biayaAdmin: d.biayaAdmin != null ? Number(d.biayaAdmin) : 2000,
+        systemFee: d.systemFee != null ? Number(d.systemFee) : 100,
+        modalFees: {
+          OVO: d.modalFees?.OVO != null ? Number(d.modalFees.OVO) : 500,
+          DANA: d.modalFees?.DANA != null ? Number(d.modalFees.DANA) : 500,
+          ShopeePay: d.modalFees?.ShopeePay != null ? Number(d.modalFees.ShopeePay) : 500,
+          GoPay: d.modalFees?.GoPay != null ? Number(d.modalFees.GoPay) : 500
+        }
+      };
+    }
+    fillAdminEwalletConfigInputs();
+  } catch (e) { console.warn('loadAdminEwalletConfig error', e); }
+}
+
+async function saveEwalletConfig() {
+  const biayaAdmin = Math.max(0, Math.round(Number(document.getElementById('ewCfgBiayaAdmin').value || 0)));
+  const systemFee = Math.max(0, Math.round(Number(document.getElementById('ewCfgSystemFee').value || 0)));
+  const modalFees = {
+    OVO: Math.max(0, Math.round(Number(document.getElementById('ewCfgModalOVO').value || 0))),
+    DANA: Math.max(0, Math.round(Number(document.getElementById('ewCfgModalDANA').value || 0))),
+    ShopeePay: Math.max(0, Math.round(Number(document.getElementById('ewCfgModalShopeePay').value || 0))),
+    GoPay: Math.max(0, Math.round(Number(document.getElementById('ewCfgModalGoPay').value || 0)))
+  };
+  await db.collection('settings').doc('ewalletConfig').set({
+    biayaAdmin, systemFee, modalFees, updatedAt: Date.now()
+  }, { merge: true });
+  const msg = document.getElementById('ewCfgMsg');
+  if (msg) msg.innerHTML = '<div class="msg ok">✅ Pengaturan harga modal & biaya admin E-Wallet berhasil disimpan dan langsung aktif di Toko Modern & Master Pulsa.</div>';
+}
+
+function selectEwalletProvider(provider) {
+  selectedEwalletProvider = provider;
+  ['OVO', 'DANA', 'ShopeePay', 'GoPay'].forEach(p => {
+    const btn = document.getElementById('ewBtn' + p);
+    if (!btn) return;
+    btn.style.border = p === provider ? '3px solid #fde047' : '2px solid transparent';
+    btn.style.opacity = p === provider ? '1' : '0.82';
+  });
+  const lbl = document.getElementById('ewPhoneLabel');
+  if (lbl) lbl.textContent = `Nomor HP Tujuan (${provider})`;
+  updateEwalletBreakdown();
+}
+
+function setEwalletNominal(val) {
+  const el = document.getElementById('ewalletNominal');
+  if (el) el.value = val;
+  updateEwalletBreakdown();
+}
+
+function updateEwalletBreakdown() {
+  const box = document.getElementById('ewBreakdownBox');
+  if (!box) return;
+  const nominal = Math.round(Number(document.getElementById('ewalletNominal')?.value || 0));
+  const biayaAdmin = Number(ewalletConfig.biayaAdmin || 2000);
+  if (!nominal || nominal < 10000) {
+    box.innerHTML = `E-Wallet: <b>${selectedEwalletProvider}</b> • Biaya Admin: <b>${rupiah(biayaAdmin)}</b><br><span style="color:#64748b;">Masukkan nominal minimal Rp 10.000</span>`;
+    return;
+  }
+  const total = nominal + biayaAdmin;
+  box.innerHTML = `
+    <div>E-Wallet: <b style="color:${EWALLET_COLORS[selectedEwalletProvider] || '#0f172a'};">${selectedEwalletProvider}</b></div>
+    <div>Nominal Top Up: <b>${rupiah(nominal)}</b></div>
+    <div>Biaya Admin: <b>${rupiah(biayaAdmin)}</b></div>
+    <div style="border-top:1px dashed #cbd5e1;margin-top:4px;padding-top:4px;">Total Potong Saldo Utama: <b style="color:#0f172a;font-size:14px;">${rupiah(total)}</b></div>
+  `;
+}
+
+async function ajukanEwallet() {
+  const msg = document.getElementById('ewalletMsg');
+  if (!currentUser) return;
+  const phone = (document.getElementById('ewalletPhone').value || '').replace(/[^0-9]/g, '');
+  const nominal = Math.round(Number(document.getElementById('ewalletNominal').value || 0));
+  if (phone.length < 9) {
+    msg.innerHTML = '<div class="msg err">Nomor HP tujuan tidak valid.</div>';
+    return;
+  }
+  if (!nominal || nominal < 10000) {
+    msg.innerHTML = '<div class="msg err">Nominal top up minimal Rp 10.000.</div>';
+    return;
+  }
+  const biayaAdmin = Number(ewalletConfig.biayaAdmin || 2000);
+  const modalFee = getEwalletModalFee(selectedEwalletProvider);
+  const totalCharge = nominal + biayaAdmin;
+  if ((currentUser.saldoUtama || 0) < totalCharge) {
+    msg.innerHTML = `<div class="msg err">Saldo Utama tidak mencukupi. Butuh <b>${rupiah(totalCharge)}</b>, saldo Anda <b>${rupiah(currentUser.saldoUtama || 0)}</b>.</div>`;
+    return;
+  }
+  const btn = document.getElementById('btnAjukanEwallet');
+  btn.disabled = true;
+  btn.textContent = '⏳ Mengirim pesanan...';
+  try {
+    const autoReply = 'Mohon menunggu beberapa saat, transaksi sedang di proses';
+    const ref = await db.collection('ewalletOrders').add({
+      source: 'toko_modern',
+      brandName: 'TOKO MODERN AFILIATTE',
+      userId: currentUser.id,
+      userName: currentUser.name || 'Afiliator',
+      userPhone: currentUser.phone || '',
+      userRole: 'member',
+      provider: selectedEwalletProvider,
+      targetNumber: phone,
+      nominal,
+      biayaAdmin,
+      modalFee,
+      systemFee: 0,
+      masterMarkup: 0,
+      komisiPerChain: 100,
+      totalCharge,
+      status: 'Pending',
+      replyMessage: autoReply,
+      createdAt: Date.now()
+    });
+    fetch(EWALLET_WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'ewallet-notify', orderId: ref.id })
+    }).catch(e => console.warn('ewallet-notify err', e));
+
+    msg.innerHTML = `<div class="msg ok">⏳ <b>${autoReply}</b><br>Pesanan <b>${selectedEwalletProvider} ${rupiah(nominal)}</b> ke <b>${phone}</b> sudah dikirim ke Admin (notifikasi WA aktif).</div>`;
+    document.getElementById('ewalletNominal').value = '';
+    updateEwalletBreakdown();
+    startUserEwalletListener();
+  } catch (e) {
+    msg.innerHTML = `<div class="msg err">Gagal mengajukan top up: ${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '💳 Ajukan Top Up E-Wallet';
+  }
+}
+
+function startUserEwalletListener() {
+  if (!currentUser || typeof db === 'undefined' || !db) return;
+  if (ewUserUnsub) ewUserUnsub();
+  ewUserUnsub = db.collection('ewalletOrders').where('userId', '==', currentUser.id).onSnapshot(snap => {
+    const box = document.getElementById('userEwalletHistory');
+    if (!box) return;
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(x => x.source === 'toko_modern')
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (list.length === 0) {
+      box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada transaksi E-Wallet.</p>';
+      return;
+    }
+    box.innerHTML = list.slice(0, 30).map(x => {
+      const badgeCls = x.status === 'Berhasil' ? 'approved' : (x.status === 'Gagal' ? 'rejected' : 'pending');
+      return `<div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <b>${x.provider} ${rupiah(x.nominal || 0)}</b>
+          <span class="badge ${badgeCls}">${x.status || 'Pending'}</span>
+        </div>
+        <div style="color:#475569;margin-top:3px;">Tujuan: <b>${x.targetNumber}</b> • Total Potong: <b>${rupiah(x.totalCharge || 0)}</b></div>
+        <div style="color:#64748b;margin-top:2px;">${x.replyMessage || ''}</div>
+        <div style="color:#94a3b8;font-size:11px;margin-top:2px;">${new Date(x.createdAt || Date.now()).toLocaleString('id-ID')}</div>
+      </div>`;
+    }).join('');
+  }, err => console.warn('userEwalletHistory err', err));
+}
+
+function startAdminEwalletListener() {
+  if (typeof db === 'undefined' || !db || ewAdminUnsub) return;
+  let initDone = false;
+  const seen = new Set();
+  ewAdminUnsub = db.collection('ewalletOrders').onSnapshot(snap => {
+    if (!initDone) {
+      snap.docs.forEach(d => seen.add(d.id));
+      initDone = true;
+    } else {
+      snap.docChanges().forEach(ch => {
+        if (ch.type === 'added' && !seen.has(ch.doc.id)) {
+          seen.add(ch.doc.id);
+          const x = ch.doc.data() || {};
+          if ((x.status || 'Pending') === 'Pending' && typeof triggerTxAlert === 'function') {
+            triggerTxAlert('ppob', `💳 Top Up ${x.provider || 'E-Wallet'} Baru!`, `${x.userName || 'User'} (${x.source === 'master_pulsa' ? 'Master Pulsa' : 'Toko Modern'}) • ${rupiah(x.nominal || 0)} ke ${x.targetNumber}`);
+          }
+        }
+      });
+    }
+    const tab = document.getElementById('tabAdminPpob');
+    if (tab && !tab.classList.contains('hidden')) renderAdminEwalletList(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  }, err => console.warn('admin ewalletOrders err', err));
+}
+
+async function loadAdminEwalletList() {
+  initEwalletRealtimeConfig();
+  startAdminEwalletListener();
+  const snap = await db.collection('ewalletOrders').get();
+  renderAdminEwalletList(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+}
+
+function renderAdminEwalletList(rawList) {
+  const listEl = document.getElementById('adminEwalletList');
+  const boxEl = document.getElementById('adminEwalletProfitBox');
+  if (!listEl) return;
+  const list = rawList.slice().sort((a, b) => {
+    const ap = a.status === 'Pending' ? 0 : 1;
+    const bp = b.status === 'Pending' ? 0 : 1;
+    if (ap !== bp) return ap - bp;
+    return (b.createdAt || 0) - (a.createdAt || 0);
+  });
+  const okList = list.filter(x => x.status === 'Berhasil');
+  const totalPending = list.filter(x => x.status === 'Pending').length;
+  const totalNominal = okList.reduce((s, x) => s + (Number(x.nominal) || 0), 0);
+  const totalNetAdmin = okList.reduce((s, x) => s + (Number(x.keuntunganBersihAdmin) || 0), 0);
+  const totalKomisi = okList.reduce((s, x) => s + (Number(x.totalKomisiDistributed) || 0), 0);
+  if (boxEl) {
+    boxEl.innerHTML = `⏳ Pending: <b>${totalPending}</b> • ✅ Berhasil: <b>${okList.length}</b> • Nominal: <b>${rupiah(totalNominal)}</b> • Komisi 7 Chain: <b>${rupiah(totalKomisi)}</b> • Laba Bersih / Fee Admin: <b style="color:#059669;">${rupiah(totalNetAdmin)}</b>`;
+  }
+  if (list.length === 0) {
+    listEl.innerHTML = '<p style="color:#94a3b8;">Belum ada pesanan Top Up E-Wallet.</p>';
+    return;
+  }
+  listEl.innerHTML = '<table><tr><th>Tanggal</th><th>Sumber / Pemesan</th><th>E-Wallet & Tujuan</th><th>Nominal & Potong</th><th>Laba Admin</th><th>Status</th><th>Aksi Admin</th></tr>' +
+    list.map(x => {
+      const srcTag = x.source === 'master_pulsa'
+        ? `<span class="badge" style="background:#7c3aed;color:#fff;">MP ${x.userRole === 'agen' ? 'AGEN' : 'MASTER'}</span><br><small>${x.brandName || '-'}</small>`
+        : `<span class="badge" style="background:#0284c7;color:#fff;">TOKO MODERN</span>`;
+      const badgeCls = x.status === 'Berhasil' ? 'approved' : (x.status === 'Gagal' ? 'rejected' : 'pending');
+      return `<tr>
+        <td>${new Date(x.createdAt || Date.now()).toLocaleString('id-ID')}</td>
+        <td>${srcTag}<br><b>${x.userName || '-'}</b><br><small>${x.userPhone || ''}</small></td>
+        <td><b style="color:${EWALLET_COLORS[x.provider] || '#0f172a'};">${x.provider}</b><br><b>${x.targetNumber}</b></td>
+        <td>${rupiah(x.nominal || 0)}<br><small>Potong: <b>${rupiah(x.totalCharge || 0)}</b><br>Modal fee: ${rupiah(x.modalFee || 0)}</small></td>
+        <td><b style="color:#059669;">${x.keuntunganBersihAdmin != null ? rupiah(x.keuntunganBersihAdmin) : '-'}</b></td>
+        <td><span class="badge ${badgeCls}">${x.status || 'Pending'}</span></td>
+        <td>${x.status === 'Pending'
+          ? `<button class="success small" onclick="eksekusiEwalletBerhasil('${x.id}')">✅ Selesai</button>
+             <button class="danger small" onclick="eksekusiEwalletGagal('${x.id}')">❌ Gagal</button>`
+          : `<small>${x.replyMessage || '-'}</small>`}</td>
+      </tr>`;
+    }).join('') + '</table>';
+}
+
+async function eksekusiEwalletBerhasil(id) {
+  const doc = await db.collection('ewalletOrders').doc(id).get();
+  if (!doc.exists) return;
+  const x = doc.data();
+  if (x.status !== 'Pending') return;
+  const sn = prompt(`Masukkan No Referensi / Catatan transfer ${x.provider} ${rupiah(x.nominal)} ke ${x.targetNumber} (opsional):`, '') ?? '';
+  const nominal = Number(x.nominal || 0);
+  const modalFee = Number(x.modalFee != null ? x.modalFee : getEwalletModalFee(x.provider));
+  const totalCharge = Number(x.totalCharge || 0);
+  const brandName = x.brandName || (x.source === 'master_pulsa' ? 'MASTER PULSA' : 'TOKO MODERN AFILIATTE');
+
+  let totalKomisiDistributed = 0;
+  let adminKomisiRef = 0;
+  let keuntunganBersihAdmin = 0;
+  const komisiRecipients = [];
+
+  if (x.source === 'master_pulsa') {
+    const buyerRef = db.collection('mpUsers').doc(x.userId);
+    const buyerSnap = await buyerRef.get();
+    if (!buyerSnap.exists) return alert('Akun Master Pulsa / Agen tidak ditemukan.');
+    if ((buyerSnap.data().depositSaldo || 0) < totalCharge) return alert('Saldo deposit pemesan tidak mencukupi!');
+    const systemFee = Number(x.systemFee != null ? x.systemFee : 100);
+    const masterMarkup = Number(x.masterMarkup || 0);
+
+    await buyerRef.update({
+      depositSaldo: firebase.firestore.FieldValue.increment(-totalCharge)
+    });
+    if (x.userRole === 'agen' && x.masterId && masterMarkup > 0) {
+      await db.collection('mpUsers').doc(x.masterId).update({
+        labaMarkup: firebase.firestore.FieldValue.increment(masterMarkup)
+      });
+    }
+    keuntunganBersihAdmin = systemFee;
+    await db.collection('settings').doc('adminSaldo').set({
+      saldo: firebase.firestore.FieldValue.increment(systemFee)
+    }, { merge: true });
+  } else {
+    const uRef = db.collection('users').doc(x.userId);
+    const uSnap = await uRef.get();
+    if (!uSnap.exists) return alert('Akun user Toko Modern tidak ditemukan.');
+    if ((uSnap.data().saldoUtama || 0) < totalCharge) return alert('Saldo Utama user tidak mencukupi!');
+    const komisiPerChain = Number(x.komisiPerChain != null ? x.komisiPerChain : 100);
+
+    await uRef.update({
+      saldoUtama: firebase.firestore.FieldValue.increment(-totalCharge),
+      totalItemsBought: firebase.firestore.FieldValue.increment(1),
+      lastShoppedAt: Date.now()
+    });
+
+    const allUsersSnap = await db.collection('users').get();
+    const allUsers = allUsersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+    let currId = uSnap.data().parentId || ADMIN_ID;
+    let memberKomisiPaid = 0;
+    for (let depth = 1; depth <= 7 && currId && komisiPerChain > 0; depth++) {
+      if (currId === ADMIN_ID) {
+        adminKomisiRef += komisiPerChain;
+        break;
+      }
+      const upline = allUsers.find(u => u.id === currId);
+      if (!upline) break;
+      await db.collection('users').doc(upline.id).update({
+        komisiReferral: firebase.firestore.FieldValue.increment(komisiPerChain)
+      });
+      memberKomisiPaid += komisiPerChain;
+      komisiRecipients.push({ userId: upline.id, userName: upline.name || 'Afiliator', amount: komisiPerChain, chain: depth });
+      currId = upline.parentId || ADMIN_ID;
+    }
+    totalKomisiDistributed = memberKomisiPaid + adminKomisiRef;
+    const modalPrice = nominal + modalFee;
+    keuntunganBersihAdmin = totalCharge - modalPrice - totalKomisiDistributed;
+    await db.collection('settings').doc('adminSaldo').set({
+      saldo: firebase.firestore.FieldValue.increment(keuntunganBersihAdmin),
+      komisiReferral: firebase.firestore.FieldValue.increment(adminKomisiRef)
+    }, { merge: true });
+  }
+
+  const replyMessage = `[${brandName}] Top Up ${x.provider} ${rupiah(nominal)} ke ${x.targetNumber} Berhasil. Saldo terpotong ${rupiah(totalCharge)}.${sn.trim() ? ' Ref: ' + sn.trim() : ''}`;
+  await db.collection('ewalletOrders').doc(id).update({
+    status: 'Berhasil',
+    replyMessage,
+    komisiRecipients,
+    totalKomisiDistributed,
+    keuntunganBersihAdmin,
+    completedAt: Date.now()
+  });
+  if (typeof sendViaFonnte === 'function' && x.userPhone) {
+    sendViaFonnte(x.userPhone, replyMessage).catch(() => {});
+  }
+  loadAdminEwalletList();
+}
+
+async function eksekusiEwalletGagal(id) {
+  const doc = await db.collection('ewalletOrders').doc(id).get();
+  if (!doc.exists) return;
+  const x = doc.data();
+  if (x.status !== 'Pending') return;
+  const brandName = x.brandName || (x.source === 'master_pulsa' ? 'MASTER PULSA' : 'TOKO MODERN AFILIATTE');
+  const replyMessage = `[${brandName}] Top Up ${x.provider} ${rupiah(x.nominal || 0)} ke ${x.targetNumber} Gagal. Saldo Anda tidak terpotong.`;
+  await db.collection('ewalletOrders').doc(id).update({
+    status: 'Gagal',
+    replyMessage,
+    completedAt: Date.now()
+  });
+  if (typeof sendViaFonnte === 'function' && x.userPhone) {
+    sendViaFonnte(x.userPhone, replyMessage).catch(() => {});
+  }
+  loadAdminEwalletList();
+}
+
+// Auto-init E-Wallet config & listeners when app is ready
+setTimeout(() => {
+  try {
+    initEwalletRealtimeConfig();
+    if (typeof currentUser !== 'undefined' && currentUser) startUserEwalletListener();
+    if (typeof isAdmin !== 'undefined' && isAdmin) startAdminEwalletListener();
+  } catch (e) {}
+}, 1800);
+</script>
 
 </body>
 </html>
