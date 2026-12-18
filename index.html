@@ -2196,6 +2196,15 @@
       <div id="mpQrisTopupsList"><p style="color:#64748b;font-size:13px;">Memuat permintaan isi saldo QRIS...</p></div>
     </div>
 
+    <div class="card" style="border:2px solid #ea580c;background:#fff7ed;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;color:#9a3412;">🚨 Laporan Kecurangan Master / Agen (Bukti &amp; Konfirmasi 2 Pihak)</h2>
+        <button type="button" class="small" style="background:#9a3412;color:#fff;" onclick="loadAdminFraudReports()">🔄 Refresh Laporan</button>
+      </div>
+      <p style="font-size:12px;color:#7c2d12;margin:6px 0 8px;">Periksa bukti transfer serta status konfirmasi dari <b>Pelapor</b> &amp; <b>Terlapor</b> sebelum memutuskan tarik paksa saldo.</p>
+      <div id="adminFraudReportsList" style="font-size:12px;"><p style="color:#64748b;">Memuat laporan...</p></div>
+    </div>
+
     <div class="card" style="border:2px solid #dc2626;background:#fef2f2;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <h2 style="margin:0;color:#991b1b;">🛡️ Tarik Paksa / Pindah Saldo (Sengketa 2 Arah)</h2>
@@ -2671,7 +2680,7 @@ function switchTab(id){
   if(id==='tabAdminSaldo'){ loadHistoriTransfer(); loadAdminStats(); loadAdminTopups(); }
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
-  if(id==='tabAdminMasterPulsa'){ loadAdminMasterPulsaTab(); if(typeof loadAdminDisputeUsers==='function') loadAdminDisputeUsers(); }
+  if(id==='tabAdminMasterPulsa'){ loadAdminMasterPulsaTab(); if(typeof loadAdminDisputeUsers==='function') loadAdminDisputeUsers(); if(typeof loadAdminFraudReports==='function') loadAdminFraudReports(); }
   if(id==='tabAdminMaintenance'){ loadBackups(); checkAdmin2faStatusBadge(); }
   const activeTabEl = document.getElementById(id);
   if(activeTabEl) activeTabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -14510,6 +14519,85 @@ async function eksekusiTarikPaksaSengketa() {
   } catch (e) {
     msg.innerHTML = `<div class="msg err">Gagal memproses tarik paksa: ${e.message}</div>`;
   }
+}
+</script>
+
+
+<script>
+// === ADMIN LAPORAN KECURANGAN MASTER / AGEN ===
+let adminFraudReportsCache = [];
+
+async function loadAdminFraudReports() {
+  const box = document.getElementById('adminFraudReportsList');
+  if (!box || typeof db === 'undefined' || !db) return;
+  try {
+    const snap = await db.collection('mpFraudReports').get();
+    adminFraudReportsCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => {
+      const aOpen = (a.status || '').startsWith('Selesai') || a.status === 'Ditolak' ? 1 : 0;
+      const bOpen = (b.status || '').startsWith('Selesai') || b.status === 'Ditolak' ? 1 : 0;
+      if (aOpen !== bOpen) return aOpen - bOpen;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    if (adminFraudReportsCache.length === 0) {
+      box.innerHTML = '<p style="color:#64748b;">Belum ada laporan kecurangan.</p>';
+      return;
+    }
+    box.innerHTML = adminFraudReportsCache.map(r => {
+      const bCls = (r.status || '').startsWith('Selesai') ? 'approved' : (r.status === 'Ditolak' ? 'rejected' : 'pending');
+      const tResp = r.reportedResponse === 'admit'
+        ? '<b style="color:#059669;">✅ Mengakui Benar</b>'
+        : (r.reportedResponse === 'deny' ? '<b style="color:#dc2626;">❌ Membantah</b>' : '<b style="color:#d97706;">⏳ Menunggu Konfirmasi</b>');
+      const isClosed = (r.status || '').startsWith('Selesai') || r.status === 'Ditolak';
+      return `<div style="background:#fff;border:1px solid #fdba74;border-radius:10px;padding:12px;margin-bottom:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <b>${rupiah(r.amount || 0)} • ${escDisp(r.issueType)}</b>
+          <span class="badge ${bCls}">${escDisp(r.status || 'Menunggu')}</span>
+        </div>
+        <div style="margin-top:4px;color:#334155;">
+          Pelapor: <b>${escDisp(r.reporterName)}</b> (${escDisp(r.reporterRole)}) • ${escDisp(r.reporterPhone || '-')}<br>
+          Terlapor: <b>${escDisp(r.reportedName)}</b> (${escDisp(r.reportedRole)}) • ${escDisp(r.reportedPhone || '-')}
+        </div>
+        <div style="margin-top:4px;color:#475569;">Kronologi: ${escDisp(r.description)}</div>
+        <div style="margin-top:6px;background:#f8fafc;padding:6px 8px;border-radius:6px;">
+          Pelapor: <b style="color:#059669;">✅ Sudah Konfirmasi</b> &nbsp;|&nbsp; Terlapor: ${tResp}
+          ${r.reportedNote ? `<div style="color:#475569;margin-top:2px;">Catatan Terlapor: "${escDisp(r.reportedNote)}"</div>` : ''}
+        </div>
+        ${r.evidenceDataUrl ? `<div style="margin-top:6px;"><a href="${r.evidenceDataUrl}" target="_blank" style="display:inline-block;"><img src="${r.evidenceDataUrl}" style="max-width:100%;max-height:220px;border-radius:8px;border:1px solid #cbd5e1;"></a></div>` : '<div style="font-size:11px;color:#94a3b8;margin-top:4px;">(Tanpa foto bukti)</div>'}
+        ${r.adminNote ? `<div style="margin-top:6px;background:#ecfdf5;padding:6px 8px;border-radius:6px;color:#065f46;">Keputusan Admin: <b>${escDisp(r.adminNote)}</b></div>` : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+          ${!isClosed ? `<button type="button" class="danger small" onclick="prefillDisputeFromReport('${r.id}')">↩️ Isi Form Tarik Paksa</button>
+          <button type="button" class="success small" onclick="updateFraudReportStatus('${r.id}','Selesai')">✅ Tandai Selesai</button>
+          <button type="button" class="small" style="background:#64748b;color:#fff;" onclick="updateFraudReportStatus('${r.id}','Ditolak')">❌ Tolak</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    box.innerHTML = `<p style="color:#dc2626;">Gagal memuat laporan: ${e.message}</p>`;
+  }
+}
+
+function prefillDisputeFromReport(reportId) {
+  const r = adminFraudReportsCache.find(x => x.id === reportId);
+  if (!r) return;
+  const fromSel = document.getElementById('dispFromUser');
+  const toSel = document.getElementById('dispToUser');
+  const amtEl = document.getElementById('dispAmount');
+  const rsnEl = document.getElementById('dispReason');
+  if (fromSel) fromSel.value = r.reportedId || '';
+  if (toSel) toSel.value = r.reporterId || '';
+  if (amtEl) amtEl.value = r.amount || '';
+  if (rsnEl) rsnEl.value = `Laporan #${reportId.slice(0,6)}: ${r.issueType || ''} (${r.description || ''})`;
+  if (fromSel) fromSel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+async function updateFraudReportStatus(reportId, newStatus) {
+  const note = prompt(`Catatan keputusan Admin untuk status "${newStatus}" (opsional):`, '') ?? '';
+  await db.collection('mpFraudReports').doc(reportId).update({
+    status: newStatus,
+    adminNote: note.trim(),
+    decidedAt: Date.now()
+  });
+  loadAdminFraudReports();
 }
 </script>
 
