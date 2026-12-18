@@ -2195,6 +2195,33 @@
       <p style="font-size:12px;color:#64748b;margin-top:0;">Khusus permintaan isi saldo melalui QRIS Toko Modern dari aplikasi Master Pulsa &amp; Agen Pulsa.</p>
       <div id="mpQrisTopupsList"><p style="color:#64748b;font-size:13px;">Memuat permintaan isi saldo QRIS...</p></div>
     </div>
+
+    <div class="card" style="border:2px solid #dc2626;background:#fef2f2;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h2 style="margin:0;color:#991b1b;">🛡️ Tarik Paksa / Pindah Saldo (Sengketa 2 Arah)</h2>
+        <button type="button" class="small" style="background:#0f172a;color:#fff;" onclick="loadAdminDisputeUsers()">🔄 Refresh Akun</button>
+      </div>
+      <p style="font-size:12px;color:#7f1d1d;margin:6px 0 10px;">
+        Gunakan hanya jika ada laporan sengketa terbukti: <b>Master terima uang tapi tidak kirim saldo</b>, atau <b>Agen sudah terima saldo tapi tidak bayar tunai</b>. Semua perpindahan tercatat permanen di log arbitrase Admin.
+      </p>
+      <label>Tarik Paksa DARI Akun (Master / Agen)</label>
+      <select id="dispFromUser"></select>
+      <label>Kembalikan / Pindahkan KE Akun (Master / Agen)</label>
+      <select id="dispToUser"></select>
+      <label>Nominal Tarik Paksa (Rp)</label>
+      <input id="dispAmount" type="number" min="1" placeholder="Contoh: 50000">
+      <label>Alasan / Catatan Sengketa</label>
+      <input id="dispReason" type="text" placeholder="Contoh: Agen belum bayar tunai / Master belum kirim saldo">
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-top:8px;cursor:pointer;color:#7f1d1d;">
+        <input id="dispSuspendSource" type="checkbox" style="width:auto;margin:0;"> Bekukan (Suspend) akun yang ditarik saldonya
+      </label>
+      <button type="button" class="danger" style="width:100%;margin-top:10px;font-weight:800;" onclick="eksekusiTarikPaksaSengketa()">↩️ Eksekusi Tarik Paksa &amp; Pindah Saldo</button>
+      <div id="dispMsg" style="margin-top:8px;"></div>
+      <div style="margin-top:12px;border-top:1px dashed #fca5a5;padding-top:10px;">
+        <h3 style="font-size:13px;margin:0 0 6px;color:#991b1b;">📜 Riwayat Arbitrase / Tarik Paksa</h3>
+        <div id="dispLogsList" style="font-size:12px;"><p style="color:#64748b;">Memuat riwayat...</p></div>
+      </div>
+    </div>
   </div>
 
 </div>
@@ -2644,7 +2671,7 @@ function switchTab(id){
   if(id==='tabAdminSaldo'){ loadHistoriTransfer(); loadAdminStats(); loadAdminTopups(); }
   if(id==='tabAdminTarik') loadPermintaanTarik();
   if(id==='tabAdminRekap') loadRekapFull();
-  if(id==='tabAdminMasterPulsa') loadAdminMasterPulsaTab();
+  if(id==='tabAdminMasterPulsa'){ loadAdminMasterPulsaTab(); if(typeof loadAdminDisputeUsers==='function') loadAdminDisputeUsers(); }
   if(id==='tabAdminMaintenance'){ loadBackups(); checkAdmin2faStatusBadge(); }
   const activeTabEl = document.getElementById(id);
   if(activeTabEl) activeTabEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -14373,6 +14400,115 @@ function tmDownloadSingleAppBannerPng() {
     a.href = canvas.toDataURL('image/png');
     a.download = fname;
     a.click();
+  }
+}
+</script>
+
+
+<script>
+// === ARBITRASE / TARIK PAKSA 2 ARAH (MASTER <-> AGEN) ===
+let dispUsersCache = [];
+
+function escDisp(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+async function loadAdminDisputeUsers() {
+  if (typeof db === 'undefined' || !db) return;
+  const fromSel = document.getElementById('dispFromUser');
+  const toSel = document.getElementById('dispToUser');
+  if (!fromSel || !toSel) return;
+  try {
+    const snap = await db.collection('mpUsers').get();
+    dispUsersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(a.role || '').localeCompare(String(b.role || '')) || String(a.name || '').localeCompare(String(b.name || '')));
+    const opts = '<option value="">-- Pilih Akun --</option>' + dispUsersCache.map(u => {
+      const roleLbl = u.role === 'master' ? 'MASTER' : 'AGEN';
+      const brand = u.brandName ? ` (${u.brandName})` : '';
+      const susp = u.suspended ? ' [BEKU]' : '';
+      return `<option value="${u.id}">[${roleLbl}] ${escDisp(u.name || '-')}${escDisp(brand)} • ${u.phone || '-'} • Saldo ${rupiah(u.depositSaldo || 0)}${susp}</option>`;
+    }).join('');
+    fromSel.innerHTML = opts;
+    toSel.innerHTML = opts;
+    loadAdminDisputeLogs();
+  } catch (e) {
+    console.warn('loadAdminDisputeUsers err', e);
+  }
+}
+
+async function loadAdminDisputeLogs() {
+  const box = document.getElementById('dispLogsList');
+  if (!box) return;
+  try {
+    const snap = await db.collection('mpDisputeLogs').get();
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    if (list.length === 0) {
+      box.innerHTML = '<p style="color:#64748b;">Belum ada riwayat tarik paksa / arbitrase.</p>';
+      return;
+    }
+    box.innerHTML = list.slice(0, 25).map(l => `<div style="background:#fff;border:1px solid #fecaca;border-radius:8px;padding:8px 10px;margin-bottom:6px;">
+      <div><b>${rupiah(l.amount || 0)}</b>: <b>${escDisp(l.fromName)}</b> (${l.fromRole || ''}) → <b>${escDisp(l.toName)}</b> (${l.toRole || ''}) ${l.suspendedSource ? '<span class="badge rejected">DIBEKUKAN</span>' : ''}</div>
+      <div style="color:#475569;margin-top:2px;">Alasan: ${escDisp(l.reason || '-')}</div>
+      <div style="color:#94a3b8;font-size:11px;margin-top:2px;">${new Date(l.createdAt || Date.now()).toLocaleString('id-ID')}</div>
+    </div>`).join('');
+  } catch (e) {
+    box.innerHTML = '<p style="color:#64748b;">Gagal memuat riwayat.</p>';
+  }
+}
+
+async function eksekusiTarikPaksaSengketa() {
+  const msg = document.getElementById('dispMsg');
+  const fromId = document.getElementById('dispFromUser').value;
+  const toId = document.getElementById('dispToUser').value;
+  const amount = Math.round(Number(document.getElementById('dispAmount').value || 0));
+  const reason = (document.getElementById('dispReason').value || '').trim();
+  const suspendSource = !!document.getElementById('dispSuspendSource').checked;
+
+  if (!fromId || !toId) return (msg.innerHTML = '<div class="msg err">Pilih akun sumber dan akun tujuan.</div>');
+  if (fromId === toId) return (msg.innerHTML = '<div class="msg err">Akun sumber dan tujuan tidak boleh sama.</div>');
+  if (!amount || amount <= 0) return (msg.innerHTML = '<div class="msg err">Masukkan nominal yang valid.</div>');
+  if (!reason) return (msg.innerHTML = '<div class="msg err">Wajib isi alasan sengketa sebagai arsip audit.</div>');
+
+  const fromRef = db.collection('mpUsers').doc(fromId);
+  const toRef = db.collection('mpUsers').doc(toId);
+  const [fromSnap, toSnap] = await Promise.all([fromRef.get(), toRef.get()]);
+  if (!fromSnap.exists || !toSnap.exists) return (msg.innerHTML = '<div class="msg err">Salah satu akun tidak ditemukan.</div>');
+
+  const fData = fromSnap.data() || {};
+  const tData = toSnap.data() || {};
+  const avail = Number(fData.depositSaldo || 0);
+  if (avail < amount) {
+    return (msg.innerHTML = `<div class="msg err">Saldo deposit <b>${escDisp(fData.name)}</b> hanya <b>${rupiah(avail)}</b> (tidak cukup untuk menarik ${rupiah(amount)}).</div>`);
+  }
+
+  const ok = confirm(
+    `KONFIRMASI TARIK PAKSA SALDO:\n\n` +
+    `DARI: ${fData.name} (${fData.role})\n` +
+    `KE: ${tData.name} (${tData.role})\n` +
+    `NOMINAL: ${rupiah(amount)}\n` +
+    `ALASAN: ${reason}\n` +
+    `${suspendSource ? '⚠️ Akun sumber juga akan DIBEKUKAN (suspended).' : ''}\n\n` +
+    `Lanjutkan?`
+  );
+  if (!ok) return;
+
+  try {
+    const updFrom = { depositSaldo: firebase.firestore.FieldValue.increment(-amount) };
+    if (suspendSource) updFrom.suspended = true;
+    await fromRef.update(updFrom);
+    await toRef.update({ depositSaldo: firebase.firestore.FieldValue.increment(amount) });
+    await db.collection('mpDisputeLogs').add({
+      fromId, fromName: fData.name || '-', fromPhone: fData.phone || '', fromRole: fData.role || '',
+      toId, toName: tData.name || '-', toPhone: tData.phone || '', toRole: tData.role || '',
+      amount, reason, suspendedSource: suspendSource, createdAt: Date.now()
+    });
+    msg.innerHTML = `<div class="msg ok">✅ Berhasil memindahkan <b>${rupiah(amount)}</b> dari <b>${escDisp(fData.name)}</b> ke <b>${escDisp(tData.name)}</b>${suspendSource ? ' dan akun sumber dibekukan' : ''}.</div>`;
+    document.getElementById('dispAmount').value = '';
+    document.getElementById('dispReason').value = '';
+    document.getElementById('dispSuspendSource').checked = false;
+    loadAdminDisputeUsers();
+  } catch (e) {
+    msg.innerHTML = `<div class="msg err">Gagal memproses tarik paksa: ${e.message}</div>`;
   }
 }
 </script>
