@@ -2174,6 +2174,7 @@
           <input id="mpBulkIncludeSell" type="checkbox" checked style="width:auto;margin:0;"> Ikut ubah Harga Jual Toko Modern dengan nominal yang sama
         </label>
         <button type="button" class="success" style="width:100%;margin-top:10px;" onclick="terapkanKenaikanMassalMp()">🚀 Terapkan ke Seluruh Master Pulsa</button>
+        <button type="button" class="small" style="width:100%;margin-top:8px;background:#facc15;color:#0f172a;font-weight:800;padding:10px;border:2px solid #0284c7;border-radius:8px;" onclick="syncTokenPlnAdmin2500()">⚡ Update Semua Token PLN (Admin Rp 2.500 / Modal Rp 1.000)</button>
         <div id="mpBulkMsg"></div>
       </div>
 
@@ -2362,11 +2363,13 @@ const PULSA_OPTIONS = [
   { label: '50K', nominal: 50000, harga: 52000 },
   { label: '100K', nominal: 100000, harga: 102000 }
 ];
+const PLN_ADMIN_FEE = 2500;
+const PLN_MODAL_ADMIN = 1000;
 const PLN_OPTIONS = [
-  { label: '20rb', nominal: 20000, harga: 24000 },
-  { label: '50rb', nominal: 50000, harga: 54000 },
-  { label: '100rb', nominal: 100000, harga: 104000 },
-  { label: '500rb', nominal: 500000, harga: 504000 }
+  { label: '20rb', nominal: 20000, harga: 22500 },
+  { label: '50rb', nominal: 50000, harga: 52500 },
+  { label: '100rb', nominal: 100000, harga: 102500 },
+  { label: '500rb', nominal: 500000, harga: 502500 }
 ];
 const BYU_PULSA_OPTIONS = [
   { category: 'T-sel By-u', kodeProduk: 'SB5', label: 'T-sel By-u 5K', modal: 5400, harga: 7000 },
@@ -7911,7 +7914,7 @@ async function seedDefaultPpobProducts(){
     ...BYU_PULSA_OPTIONS.map(o => ({ type: 'pulsa', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
     ...AXIS_PULSA_OPTIONS.map(o => ({ type: 'pulsa', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
     ...DATA_OPTIONS.map(o => ({ type: 'data', category: o.category, kodeProduk: o.kodeProduk, name: o.label, modalPrice: o.modal, sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() })),
-    ...PLN_OPTIONS.map(o => ({ type: 'pln', category: 'Token PLN', kodeProduk: '', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + 1500), sellPrice: o.harga, komisiPerChain: 100, active: true, createdAt: Date.now() }))
+    ...PLN_OPTIONS.map(o => ({ type: 'pln', category: 'Token PLN', kodeProduk: '', name: 'Token PLN ' + o.label, modalPrice: Math.max(0, o.nominal + PLN_MODAL_ADMIN), sellPrice: o.nominal + PLN_ADMIN_FEE, komisiPerChain: 100, active: true, createdAt: Date.now() }))
   ];
   for(const item of defaults){
     await db.collection('ppobProducts').add(item);
@@ -14598,6 +14601,51 @@ async function updateFraudReportStatus(reportId, newStatus) {
     decidedAt: Date.now()
   });
   loadAdminFraudReports();
+}
+</script>
+
+
+<script>
+async function syncTokenPlnAdmin2500() {
+  if (typeof db === 'undefined' || !db) return;
+  const ok = confirm(
+    'Update SEMUA produk Token PLN aktif ke skema baru?\n\n' +
+    '• Biaya Admin Pelanggan: Rp 2.500 (jual = nominal + 2.500)\n' +
+    '• Modal Admin: Rp 1.000 (modal = nominal + 1.000)\n' +
+    '• Sisa Margin: Rp 1.500\n' +
+    '  - Toko Modern: 7 chain × Rp 100, sisa ke Toko Modern\n' +
+    '  - Master Pulsa: Admin Rp 100, Master sesuai markup, sisa laba untuk Agen\n\n' +
+    'Lanjutkan update?'
+  );
+  if (!ok) return;
+  const msg = document.getElementById('mpBulkMsg');
+  try {
+    const snap = await db.collection('ppobProducts').get();
+    let count = 0;
+    for (const d of snap.docs) {
+      const p = d.data() || {};
+      const isPln = p.type === 'pln' || /token\s*pln/i.test(String(p.name || '') + ' ' + String(p.category || ''));
+      if (!isPln) continue;
+      const m = String(p.name || '').match(/(\d+)\s*(rb|k)?/i);
+      if (!m) continue;
+      let nom = Number(m[1]);
+      if ((m[2] && /rb|k/i.test(m[2])) || nom < 1000) nom *= 1000;
+      const newModal = nom + 1000;
+      const newSell = nom + 2500;
+      await db.collection('ppobProducts').doc(d.id).update({
+        modalPrice: newModal,
+        sellPrice: newSell,
+        komisiPerChain: 100,
+        updatedAt: Date.now()
+      });
+      count++;
+    }
+    if (msg) msg.innerHTML = `<div class="msg ok">✅ Berhasil memperbarui <b>${count}</b> produk Token PLN ke skema <b>Admin Rp 2.500 / Modal Rp 1.000</b>. Perubahan langsung aktif di Toko Modern &amp; Master Pulsa!</div>`;
+    if (typeof renderAdminMpPriceEditor === 'function') renderAdminMpPriceEditor();
+    if (typeof renderAdminPpobProductsList === 'function') renderAdminPpobProductsList();
+  } catch (e) {
+    if (msg) msg.innerHTML = `<div class="msg err">Gagal update Token PLN: ${e.message}</div>`;
+  }
 }
 </script>
 
