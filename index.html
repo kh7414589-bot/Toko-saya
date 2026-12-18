@@ -5965,7 +5965,7 @@ function renderAdminLiveInbox(){
     items.push(`
       <div class="live-inbox-item topup">
         <div>
-          <b>💳 Permintaan Top Up QRIS — ${t.userName || 'Afiliator'}</b>
+          <b>${t.mode === 'auto_qris' ? '⚡ Top Up QRIS Otomatis' : '💳 Permintaan Top Up QRIS'} — ${t.userName || 'Afiliator'}</b>
           <div style="font-size:12px;color:#334155;">Nominal: <b>${rupiah(t.amount||0)}</b> • ${t.note || 'Tanpa catatan'}</div>
           <div style="font-size:10px;color:#64748b;">${new Date(t.createdAt||Date.now()).toLocaleString('id-ID')}</div>
         </div>
@@ -7816,25 +7816,46 @@ async function loadAdminTopups(){
 }
 
 async function approveTopup(id){
-  const doc = await db.collection('topups').doc(id).get();
-  if(!doc.exists) return;
-  const t = doc.data();
-  if(t.status !== 'pending') return;
-  await db.collection('users').doc(t.userId).update({ saldoUtama: firebase.firestore.FieldValue.increment(t.amount) });
-  await db.collection('transfers').add({
-    type: 'Top Up QRIS',
-    toUserId: t.userId,
-    toUserName: t.userName,
-    amount: t.amount,
-    ket: t.note || 'Top Up Saldo via QRIS',
-    createdAt: Date.now()
-  });
-  await db.collection('topups').doc(id).update({ status: 'approved', approvedAt: Date.now() });
-  loadAdminTopups();
+  try {
+    const doc = await db.collection('topups').doc(id).get();
+    if(!doc.exists) return alert('Data top up tidak ditemukan.');
+    const t = doc.data() || {};
+    if(t.status !== 'pending') return alert('Top up ini sudah diproses (' + (t.status || '-') + ').');
+    const isMp = t.source === 'master_pulsa';
+    const targetCol = isMp ? 'mpUsers' : 'users';
+    const targetField = isMp ? 'depositSaldo' : 'saldoUtama';
+    const nominal = Number(t.exactAmount || t.amount || 0);
+    if(!nominal || nominal <= 0) return alert('Nominal top up tidak valid.');
+    const targetRef = db.collection(targetCol).doc(t.userId);
+    const targetSnap = await targetRef.get();
+    if(!targetSnap.exists) return alert(`Akun tujuan tidak ditemukan di ${targetCol} (ID: ${t.userId}).`);
+
+    await targetRef.update({ [targetField]: firebase.firestore.FieldValue.increment(nominal) });
+    await db.collection('transfers').add({
+      type: isMp ? 'Top Up QRIS (Master Pulsa)' : 'Top Up QRIS',
+      toUserId: t.userId,
+      toUserName: isMp ? (t.userBrand || t.userName || '-') : (t.userName || '-'),
+      amount: nominal,
+      ket: t.note || (isMp ? 'Approve manual QRIS Master Pulsa' : 'Top Up Saldo via QRIS'),
+      createdAt: Date.now()
+    });
+    await db.collection('topups').doc(id).update({ status: 'approved', approvedAt: Date.now(), approvedBy: 'admin_manual' });
+    alert(`✅ Top Up ${rupiah(nominal)} untuk ${t.userName || '-'} (${isMp ? 'Master Pulsa' : 'Toko Modern'}) berhasil disetujui & saldo langsung masuk!`);
+    if(typeof loadAdminTopups === 'function') loadAdminTopups();
+    if(typeof renderAdminLiveInbox === 'function') renderAdminLiveInbox();
+  } catch (err) {
+    alert('❌ Gagal approve top up: ' + (err.message || err));
+  }
 }
 async function rejectTopup(id){
-  await db.collection('topups').doc(id).update({ status: 'rejected', rejectedAt: Date.now() });
-  loadAdminTopups();
+  try {
+    if(!confirm('Tolak permintaan top up ini?')) return;
+    await db.collection('topups').doc(id).update({ status: 'rejected', rejectedAt: Date.now() });
+    if(typeof loadAdminTopups === 'function') loadAdminTopups();
+    if(typeof renderAdminLiveInbox === 'function') renderAdminLiveInbox();
+  } catch (err) {
+    alert('❌ Gagal menolak top up: ' + (err.message || err));
+  }
 }
 async function hapusTopup(id){
   if(!confirm('Hapus data top up ini?')) return;
