@@ -4895,10 +4895,33 @@ async function checkout(){
   const totalQty = cart.reduce((s,c)=>s+(c.qty||1),0);
   const ppobQty = cart.reduce((s,c)=>(isPulsaOrTokenProduct(c) ? s + (c.qty||1) : s), 0);
   const eligibleVoucherTotal = cart.reduce((s, c) => (isPulsaOrTokenProduct(c) ? s : s + c.price * (c.qty || 1)), 0);
-  const voucherUsed = Math.min(buyer.saldoVoucherDigital || 0, eligibleVoucherTotal);
-  const cashRequired = Math.max(0, total - voucherUsed);
-  if((buyer.saldoUtama || 0) < cashRequired){
-    return alert('Saldo Utama tidak mencukupi.\nTotal: ' + rupiah(total) + (voucherUsed > 0 ? '\nPotongan Saldo Belanja Digital: ' + rupiah(voucherUsed) : '') + '\nSisa wajib Saldo Utama: ' + rupiah(cashRequired) + '\nSaldo Utama Anda: ' + rupiah(buyer.saldoUtama || 0));
+  const ppobTotal = Math.max(0, total - eligibleVoucherTotal);
+  const saldoUtamaAvail = Number(buyer.saldoUtama || 0);
+  const saldoVoucherAvail = Number(buyer.saldoVoucherDigital || 0);
+
+  // Tidak ada pembayaran sebagian/campuran untuk Non-PPOB:
+  // - Jika saldoVoucherDigital cukup 100% menutup total Non-PPOB -> bayar penuh Non-PPOB pakai Voucher (komisi Non-PPOB = 0).
+  // - Jika tidak cukup -> WAJIB bayar penuh pakai Saldo Utama (komisi Non-PPOB = 100%).
+  // - Salah satu saldo harus cukup penuh; jika tidak cukup maka transaksi ditolak.
+  let voucherUsed = 0;
+  let cashRequired = total;
+  if (eligibleVoucherTotal > 0 && saldoVoucherAvail >= eligibleVoucherTotal) {
+    // Non-PPOB 100% dari Saldo Voucher Digital (PPOB jika ada tetap dari Saldo Utama)
+    voucherUsed = eligibleVoucherTotal;
+    cashRequired = ppobTotal;
+    if (saldoUtamaAvail < cashRequired) {
+      return alert('❌ Transaksi dibatalkan.\nUntuk item PPOB wajib dibayar penuh dari Saldo Utama.\nTotal PPOB: ' + rupiah(cashRequired) + '\nSaldo Utama Anda: ' + rupiah(saldoUtamaAvail));
+    }
+  } else {
+    // Bayar 100% dari Saldo Utama (tidak boleh dicampur/sebagian dengan Voucher Digital)
+    voucherUsed = 0;
+    cashRequired = total;
+    if (saldoUtamaAvail < cashRequired) {
+      const infoVoucher = eligibleVoucherTotal > 0
+        ? '\nSaldo Voucher Digital Anda: ' + rupiah(saldoVoucherAvail) + ' (tidak cukup untuk ' + rupiah(eligibleVoucherTotal) + ')'
+        : '';
+      return alert('❌ Saldo tidak mencukupi.\nTidak bisa bayar sebagian — salah satu saldo harus cukup penuh.\nTotal Belanja: ' + rupiah(total) + '\nSaldo Utama Anda: ' + rupiah(saldoUtamaAvail) + infoVoucher);
+    }
   }
   const cashRatio = total > 0 ? (cashRequired / total) : 0;
 
@@ -4963,11 +4986,17 @@ async function checkout(){
     for(let i=0;i<q;i++) flatItems.push({ ...item, referralPerProduct: refVal });
   });
 
+  // Aturan tegas (tanpa bayar sebagian): Non-PPOB hanya bernilai 1 (full komisi) jika dibayar 100% dari Saldo Utama,
+  // dan 0 (tanpa komisi sama sekali) jika dibayar dari Saldo Voucher Digital.
+  const nonPpobCashRatio = (eligibleVoucherTotal > 0 && voucherUsed === 0) ? 1 : 0;
+
   const referralBonusPerChain = {};
   let totalReferralDistributed = 0;
   flatItems.forEach(item => {
     const refVal = (item.referralPerProduct != null ? item.referralPerProduct : DEFAULT_REFERRAL);
-    const scaledRefVal = Math.floor(refVal * cashRatio);
+    const itemIsPpob = isPulsaOrTokenProduct(item);
+    const itemCashRatio = itemIsPpob ? 1 : nonPpobCashRatio;
+    const scaledRefVal = Math.floor(refVal * itemCashRatio);
     if(scaledRefVal > 0){
       referralChain.forEach(node => {
         referralBonusPerChain[node.id] = (referralBonusPerChain[node.id]||0) + scaledRefVal;
@@ -4994,6 +5023,7 @@ async function checkout(){
     referralBonusPerChain, totalReferralDistributed,
     stockistId, komisiOmzetTotal,
     adminNetPenjualan, adminKomisiAfiliasi, adminKomisiReferral,
+    voucherUsed, cashRequired, nonPpobCashRatio,
     deliveredCodes,
     status: 'paid', createdAt: Date.now()
   }});
