@@ -819,6 +819,12 @@
     <div id="eomReminderBanner" class="hidden" style="margin-bottom:12px;"></div>
     <div id="userAutoReplyBanner" class="hidden" style="margin-bottom:12px;"></div>
 
+    <div id="userFlyerSection" class="card hidden">
+      <h2>🖼️ Flyer Presentasi & Promosi</h2>
+      <p style="font-size:12px;color:#64748b;margin-bottom:12px;">Klik gambar untuk memperbesar, simpan ke galeri, atau bagikan ke calon mitra Anda.</p>
+      <div id="userFlyerGrid" class="flyer-strip"></div>
+    </div>
+
     <div id="tabBelanja">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
@@ -1400,11 +1406,6 @@
       <div id="userMotivasiGrid" class="motivasi-strip"></div>
     </div>
 
-    <div id="userFlyerSection" class="card hidden">
-      <h2>🖼️ Flyer Presentasi & Promosi</h2>
-      <p style="font-size:12px;color:#64748b;margin-bottom:12px;">Klik gambar untuk memperbesar, simpan ke galeri, atau bagikan ke calon mitra Anda.</p>
-      <div id="userFlyerGrid" class="flyer-strip"></div>
-    </div>
 
     <div id="userWarungAdsSection" class="card hidden">
       <h2>🎬 Video &amp; Iklan Warung Modern Afiliatte</h2>
@@ -2557,7 +2558,7 @@ let freeLinksUnsub = null;
 let flImagesData = [];
 let flVideoFileObj = null;
 let editingFreeLinkId = null;
-const foldedProductIds = new Set();
+const openedProductIds = new Set();
 let groupChatList = [];
 let groupChatUnsub = null;
 let groupChatInitialized = false;
@@ -4276,7 +4277,26 @@ function routeUser(){
     checkWarungDeepLinkOnLoad();
   }
 }
+
+function notifyAdminBg(title, details, source){
+  try {
+    if (typeof EWALLET_WORKER_URL !== 'undefined' && EWALLET_WORKER_URL) {
+      fetch(EWALLET_WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'admin-event-notify',
+          title: title || 'NOTIFIKASI ADMIN',
+          details: details || '',
+          source: source || 'TOKO MODERN AFFILIATE'
+        })
+      }).catch(e => console.warn('notifyAdminBg err', e));
+    }
+  } catch (e) {}
+}
+
 function logout(){ try{ sessionStorage.removeItem('tm_admin_2fa_ok'); }catch(e){}
+  try{ openedProductIds.clear(); }catch(e){}
   try{
     show('runningTextBar', false);
     if(typeof runTextTopupsUnsub === 'function'){ runTextTopupsUnsub(); runTextTopupsUnsub = null; }
@@ -4535,12 +4555,12 @@ function getDisplayedSoldCount(p){
 }
 
 function toggleProductCard(id){
-  if(foldedProductIds.has(id)) foldedProductIds.delete(id);
-  else foldedProductIds.add(id);
+  if(openedProductIds.has(id)) openedProductIds.delete(id);
+  else openedProductIds.add(id);
   const body = document.getElementById('prodFoldBody_' + id);
   const btn = document.getElementById('prodFoldBtn_' + id);
   if(body && btn){
-    const isFolded = foldedProductIds.has(id);
+    const isFolded = !openedProductIds.has(id);
     body.classList.toggle('hidden', isFolded);
     btn.innerHTML = isFolded ? '▶️ Buka Produk' : '🔽 Lipat / Tutup';
   }
@@ -4556,8 +4576,8 @@ function renderProductGrid(){
   grid.innerHTML = filtered.map((p, idx)=>{
     const isPO = p.availability === 'po';
     const outOfStock = (!isPO && p.stock !== undefined && p.stock !== null && p.stock <= 0);
-    const canFold = !isPulsaOrTokenProduct(p);
-    const isFolded = canFold && foldedProductIds.has(p.id);
+    const canFold = true;
+    const isFolded = !openedProductIds.has(p.id);
     return `<div class="product-card">
       <div style="padding:8px 10px 4px 10px;background:#fff;">
         ${renderUniqueProductTitleHTML(p, idx)}
@@ -5124,6 +5144,7 @@ async function checkout(){
       body: JSON.stringify({ action: 'digital-app-notify', orderId: orderRef.id })
     }).catch(e => console.warn('digital-app-notify err', e));
   } else {
+    notifyAdminBg('CHECKOUT PRODUK BARU', `Pembeli: ${currentUser.name} (${currentUser.phone||'-'})\nProduk: ${produkNames}\nTotal: ${totalFormatted}`, 'TOKO MODERN AFFILIATE');
     window.open(`https://wa.me/${WA_ADMIN}?text=${waMsg}`, '_blank');
   }
 
@@ -7756,6 +7777,7 @@ async function buatTagihanTopupOtomatis(){
       createdAt: now,
       expiresAt
     });
+  notifyAdminBg('TOP UP SALDO BARU', `User: ${currentUser?.name || 'Member'} (${currentUser?.phone || '-'})\nCek menu Top Up di Admin atau tunggu auto-QRIS.`, 'TOKO MODERN AFFILIATE');
     lastAutoTopupExact = exactAmount;
     const box = document.getElementById('autoTopupBillBox');
     const exactEl = document.getElementById('autoTopupExactText');
@@ -7801,6 +7823,7 @@ async function ajukanTopupQris(){
     status: 'pending',
     createdAt: Date.now()
   });
+  notifyAdminBg('TOP UP SALDO BARU', `User: ${currentUser?.name || 'Member'} (${currentUser?.phone || '-'})\nCek menu Top Up di Admin atau tunggu auto-QRIS.`, 'TOKO MODERN AFFILIATE');
   document.getElementById('topupAmount').value = '';
   document.getElementById('topupNote').value = '';
   document.getElementById('topupProofFile').value = '';
@@ -12476,9 +12499,9 @@ const foldedAgenProdIds = new Set();
 function toggleAllUserProducts(collapse){
   const visible = produkList.filter(p => !p.status || p.status === 'active');
   if(collapse){
-    visible.forEach(p => { if(!isPulsaOrTokenProduct(p)) foldedProductIds.add(p.id); });
+    openedProductIds.clear();
   } else {
-    foldedProductIds.clear();
+    visible.forEach(p => openedProductIds.add(p.id));
   }
   renderProductGrid();
 }
