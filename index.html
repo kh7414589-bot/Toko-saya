@@ -2106,6 +2106,19 @@
 
   <!-- TAB ADMIN MASTER PULSA -->
   <div id="tabAdminMasterPulsa" class="hidden">
+    <div class="card" style="border-left:4px solid #f59e0b;margin-bottom:14px;">
+      <h2 style="margin-top:0;">📢 Running Text Master Pulsa &amp; Agen</h2>
+      <p style="font-size:12px;color:#64748b;margin-bottom:10px;">Atur teks berjalan terpisah untuk <b>Master Pulsa</b> dan <b>Agen</b>. Perubahan langsung tampil real-time di aplikasi Master Pulsa.</p>
+      <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">👑 Running Text untuk MASTER</label>
+      <textarea id="mpRtMasterInput" rows="2" placeholder="Contoh: Promo Master minggu ini! Setiap tambah 10 Agen aktif dapat apresiasi..." style="width:100%;margin-bottom:10px;"></textarea>
+      <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">👤 Running Text untuk AGEN</label>
+      <textarea id="mpRtAgenInput" rows="2" placeholder="Contoh: Semangat bertransaksi! Pulsa, Data, Token PLN &amp; E-Wallet siap 24 jam..." style="width:100%;margin-bottom:10px;"></textarea>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;margin-bottom:10px;cursor:pointer;">
+        <input type="checkbox" id="mpRtEnabledInput" checked style="width:auto;margin:0;"> Aktifkan Running Text
+      </label>
+      <button type="button" class="success" onclick="saveMpRunningTextAdmin()" style="width:100%;">💾 Simpan Running Text</button>
+      <div id="mpRtStatusMsg" style="font-size:12px;margin-top:8px;"></div>
+    </div>
     <div class="card">
       <h2>⚡ Pengaturan Link Aplikasi Master Pulsa</h2>
       <p style="font-size:12px;color:#64748b;margin-top:0;">Tempel URL Vercel dari repo baru <b>master-pulsa</b>. Tombol di halaman Login &amp; link otomatis setelah pendaftaran Master disetujui akan memakai alamat ini.</p>
@@ -13086,7 +13099,45 @@ async function openMasterPulsaApp() {
   window.open(url, '_blank', 'noopener');
 }
 
+
+async function loadMpRunningTextAdmin(){
+  try {
+    const doc = await db.collection('settings').doc('mpRunningText').get();
+    const d = doc.exists ? (doc.data() || {}) : {};
+    const mEl = document.getElementById('mpRtMasterInput');
+    const aEl = document.getElementById('mpRtAgenInput');
+    const eEl = document.getElementById('mpRtEnabledInput');
+    if (mEl) mEl.value = d.masterText || '';
+    if (aEl) aEl.value = d.agenText || '';
+    if (eEl) eEl.checked = d.enabled !== false;
+  } catch (e) {
+    console.warn('loadMpRunningTextAdmin err', e);
+  }
+}
+
+async function saveMpRunningTextAdmin(){
+  const mEl = document.getElementById('mpRtMasterInput');
+  const aEl = document.getElementById('mpRtAgenInput');
+  const eEl = document.getElementById('mpRtEnabledInput');
+  const msgEl = document.getElementById('mpRtStatusMsg');
+  const masterText = (mEl?.value || '').trim();
+  const agenText = (aEl?.value || '').trim();
+  const enabled = !!(eEl ? eEl.checked : true);
+  try {
+    await db.collection('settings').doc('mpRunningText').set({
+      masterText,
+      agenText,
+      enabled,
+      updatedAt: Date.now()
+    }, { merge: true });
+    if (msgEl) msgEl.innerHTML = '<div class="msg ok">✅ Running Text Master &amp; Agen berhasil disimpan dan langsung aktif!</div>';
+  } catch (e) {
+    if (msgEl) msgEl.innerHTML = '<div class="msg err">❌ Gagal menyimpan: ' + (e.message || e) + '</div>';
+  }
+}
+
 function loadAdminMasterPulsaTab() {
+  loadMpRunningTextAdmin();
   const input = document.getElementById('mpConfigAppUrl');
   if (input) input.value = mpAppUrlCache;
 
