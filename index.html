@@ -2519,6 +2519,11 @@ let runTextAgenRewardsUnsub = null;
 let runTextDailyRewardsUnsub = null;
 let latestDailyRewardTexts = [];
 let dailyDigitalRewardUnsub = null;
+let dailyRewardScheduleList = [];
+let dailyRewardScheduleUnsub = null;
+let dailyRewardHistoryUnsub = null;
+const dailyRewardClaimedUserIds = new Set();
+const dailyRewardScheduledUserIds = new Set();
 let isClaimingDailyReward = false;
 let komisiMoveHistoryUnsub = null;
 let latestPpobTexts = [];
@@ -4272,19 +4277,20 @@ function routeUser(){
   showFloatingShare();
   show('pageUser', false);
   show('pageAdmin', false);
-  startFlyersListener();
-  startQrisListener();
-  startMotivasiListener();
-  startAnnouncementsListener();
-  startAturanListener();
-  startQnaListener();
-  startFreeLinksListener();
-  startGroupChatListener();
-  startPpobConfigListener();
-  startWaGatewayListener();
-  startDailyDigitalRewardListener();
-  startPpobProductsListener();
-  startMaintenanceListener();
+  const _safeStart = (fn) => { try { if (typeof fn === 'function') fn(); } catch(e) { console.warn('listener start err:', e); } };
+  _safeStart(startFlyersListener);
+  _safeStart(startQrisListener);
+  _safeStart(startMotivasiListener);
+  _safeStart(startAnnouncementsListener);
+  _safeStart(startAturanListener);
+  _safeStart(startQnaListener);
+  _safeStart(startFreeLinksListener);
+  _safeStart(startGroupChatListener);
+  _safeStart(startPpobConfigListener);
+  _safeStart(startWaGatewayListener);
+  _safeStart(startDailyDigitalRewardListener);
+  _safeStart(startPpobProductsListener);
+  _safeStart(startMaintenanceListener);
   if(currentUser.role === 'admin'){
     enterAdminWith2faCheck();
   } else if(!isAppRunningStandalone()){
@@ -10274,11 +10280,7 @@ function getTodayWibDateStr(){
   return `${y}-${m}-${d}`;
 }
 
-let dailyRewardScheduleList = [];
-let dailyRewardScheduleUnsub = null;
-let dailyRewardHistoryUnsub = null;
-const dailyRewardClaimedUserIds = new Set();
-const dailyRewardScheduledUserIds = new Set();
+// (dailyReward* globals dipindahkan ke atas untuk mencegah TDZ)
 
 function getNextAvailableDateWib(){
   const usedDates = new Set(dailyRewardScheduleList.map(x => x.dateWib || x.id));
@@ -10506,6 +10508,7 @@ async function claimDailyDigitalRewardIfEligible(d){
 }
 
 function startDailyDigitalRewardListener(){
+  try {
   if(dailyDigitalRewardUnsub) dailyDigitalRewardUnsub();
   if(dailyRewardScheduleUnsub) dailyRewardScheduleUnsub();
   if(dailyRewardHistoryUnsub) dailyRewardHistoryUnsub();
@@ -10544,6 +10547,7 @@ function startDailyDigitalRewardListener(){
       claimDailyDigitalRewardIfEligible(d);
     }
   }, err => console.warn('dailyDigitalReward listener error', err));
+  } catch(e) { console.warn('startDailyDigitalRewardListener err', e); }
 }
 
 window.simpanDailyDigitalReward = simpanDailyDigitalReward;
