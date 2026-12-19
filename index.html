@@ -4918,8 +4918,10 @@ async function checkout(){
       }
       const assigned = fresh.accessCodes.slice(0, q);
       const remaining = fresh.accessCodes.slice(q);
-      deliveredCodes.push({ productId: item.id, productName: fresh.name || item.name, codes: assigned });
+      deliveredCodes.push({ productId: item.id, productName: fresh.name || item.name, codes: assigned, link: (fresh.link || item.link || '').trim() });
       productCodeUpdates.push({ ref: db.collection('products').doc(item.id), remaining });
+    } else if(isDigitalNonPpob && (fresh?.link || item.link)){
+      deliveredCodes.push({ productId: item.id, productName: (fresh?.name || item.name || 'Aplikasi'), codes: [], link: (fresh?.link || item.link || '').trim() });
     }
   }
 
@@ -4987,7 +4989,7 @@ async function checkout(){
   const ops = [];
   const orderRef = db.collection('orders').doc();
   ops.push({ type: 'set', ref: orderRef, data: {
-    userId: currentUser.id, userName: currentUser.name, items: cart, total, totalQty,
+    userId: currentUser.id, userName: currentUser.name, userPhone: currentUser.phone || '', items: cart, total, totalQty,
     registrarId, komisiAfiliasiTarget: registrarId, komisiAfiliasiTotal,
     referralBonusPerChain, totalReferralDistributed,
     stockistId, komisiOmzetTotal,
@@ -5084,7 +5086,16 @@ async function checkout(){
     `✅ Data sudah tercatat di sistem.\n` +
     `Mohon dicek di dashboard admin.`
   );
-  window.open(`https://wa.me/${WA_ADMIN}?text=${waMsg}`, '_blank');
+  const hasDigitalDelivery = deliveredCodes.some(dc => (dc.codes && dc.codes.length > 0) || dc.link);
+  if(hasDigitalDelivery && typeof EWALLET_WORKER_URL !== 'undefined' && EWALLET_WORKER_URL){
+    fetch(EWALLET_WORKER_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'digital-app-notify', orderId: orderRef.id })
+    }).catch(e => console.warn('digital-app-notify err', e));
+  } else {
+    window.open(`https://wa.me/${WA_ADMIN}?text=${waMsg}`, '_blank');
+  }
 
   currentUser.saldoUtama = (buyer.saldoUtama || 0) - cashRequired;
   currentUser.saldoVoucherDigital = Math.max(0, (buyer.saldoVoucherDigital || 0) - voucherUsed);
@@ -5093,22 +5104,33 @@ async function checkout(){
     currentUser.lastShoppedAt = Date.now();
   }
   cart = []; localStorage.removeItem('cart');
-  const allCodesFlat = deliveredCodes.flatMap(dc => dc.codes.map(c => `${dc.productName}: ${c}`));
-  if(allCodesFlat.length > 0){
-    const codeMsg = allCodesFlat.join(' | ');
-    const fullSuccessMsg = `✅ Transaksi Berhasil! Kode akses Anda adalah: ${codeMsg}`;
-    triggerTxAlert('order', '✅ Transaksi Berhasil!', `Kode akses Anda adalah: ${codeMsg}`, true);
+  const deliveryLinesText = deliveredCodes.map(dc => {
+    const parts = [`📱 ${dc.productName}`];
+    if(dc.codes && dc.codes.length) parts.push(`🔑 Kode Akses: ${dc.codes.join(', ')}`);
+    if(dc.link) parts.push(`🔗 Link: ${dc.link}`);
+    return parts.join('\n');
+  });
+  const deliveryLinesHtml = deliveredCodes.map(dc => {
+    const parts = [`<b>📱 ${dc.productName}</b>`];
+    if(dc.codes && dc.codes.length) parts.push(`🔑 Kode Akses: <b style="font-size:15px;color:#0f172a;background:#fef08a;padding:2px 6px;border-radius:4px;">${dc.codes.join(', ')}</b>`);
+    if(dc.link) parts.push(`🔗 Link: <a href="${dc.link}" target="_blank" style="color:#0284c7;font-weight:700;word-break:break-all;">${dc.link}</a>`);
+    return parts.join('<br>');
+  }).join('<hr style="border:none;border-top:1px dashed #cbd5e1;margin:6px 0;">');
+  if(hasDigitalDelivery){
+    const plainDetail = deliveryLinesText.join('\n\n');
+    const fullSuccessMsg = `✅ Transaksi Berhasil! Link & kode akses sudah dikirim otomatis ke WhatsApp Anda.\n\n${plainDetail}`;
+    triggerTxAlert('order', '✅ Transaksi Berhasil!', `Link & kode akses sudah dikirim otomatis ke WhatsApp Anda.`, true);
     const banner = document.getElementById('userAutoReplyBanner');
     if(banner){
       banner.classList.remove('hidden');
-      banner.innerHTML = `<div class="msg ok" style="border-left:5px solid #10b981;"><b>✅ Transaksi Berhasil!</b><br>Kode akses Anda adalah: <b style="font-size:15px;color:#0f172a;background:#fef08a;padding:2px 6px;border-radius:4px;">${codeMsg}</b></div>`;
+      banner.innerHTML = `<div class="msg ok" style="border-left:5px solid #10b981;"><b>✅ Transaksi Berhasil!</b><br><span style="font-size:12px;color:#047857;">Link & kode akses juga dikirim otomatis ke WhatsApp Anda.</span><div style="margin-top:6px;">${deliveryLinesHtml}</div></div>`;
     }
     const delBox = document.getElementById('userDeliveredCodesBox');
     if(delBox){
-      delBox.innerHTML = `<div class="msg ok" style="margin-bottom:12px;"><b>🔑 Kode Akses Produk Anda:</b><br><b style="font-size:15px;color:#0f172a;">${codeMsg}</b></div>`;
+      delBox.innerHTML = `<div class="msg ok" style="margin-bottom:12px;"><b>🔑 Link & Kode Akses Produk Anda:</b><div style="margin-top:6px;">${deliveryLinesHtml}</div></div>`;
     }
     if(hasTraining){
-      alert('Terima Kasih sudah bergabung bersama kami\nTeam kami akan segera menghubungi anda untuk mengatur jadwal pertemuan nya, mohon menunggu\n\nKode akses Anda adalah: ' + codeMsg);
+      alert('Terima Kasih sudah bergabung bersama kami\nTeam kami akan segera menghubungi anda untuk mengatur jadwal pertemuan nya, mohon menunggu\n\n' + plainDetail);
     } else {
       alert(fullSuccessMsg);
     }
