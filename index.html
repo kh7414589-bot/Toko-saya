@@ -13035,8 +13035,14 @@ function loadAdminMasterPulsaTab() {
     renderAdminMasterPulsaUI();
   });
 
+  window.mpEwalletOrdersCache = window.mpEwalletOrdersCache || [];
   db.collection('mpOrders').onSnapshot(snap => {
     mpOrdersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderAdminMasterPulsaUI();
+  });
+  db.collection('ewalletOrders').onSnapshot(snap => {
+    window.mpEwalletOrdersCache = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .filter(x => x.source === 'master_pulsa');
     renderAdminMasterPulsaUI();
   });
 
@@ -13069,7 +13075,8 @@ function renderAdminMasterPulsaUI() {
       return diff !== 0 ? diff : ((b.createdAt || 0) - (a.createdAt || 0));
     });
   const agens = mpUsersCache.filter(u => u.role === 'agen');
-  const suksesOrders = mpOrdersCache.filter(o => o.status === 'Berhasil');
+  const ewSukses = (window.mpEwalletOrdersCache || []).filter(o => o.status === 'Berhasil');
+  const suksesOrders = [...mpOrdersCache.filter(o => o.status === 'Berhasil'), ...ewSukses];
   const totalFees = suksesOrders.reduce((s, o) => s + Number(o.systemFee != null ? o.systemFee : 100), 0);
 
   const elM = document.getElementById('mpStatMasters');
