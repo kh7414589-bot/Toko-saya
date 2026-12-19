@@ -1902,20 +1902,29 @@
 
     <div id="tabAdminSaldo" class="hidden">
       <div class="card" style="border:2px solid #0ea5e9;background:linear-gradient(135deg,#f0f9ff 0%,#ffffff 100%);">
-        <h2>🎁 Saldo Belanja Digital Harian (Pilihan Admin)</h2>
-        <p style="font-size:12px;color:#475569;margin-bottom:8px;">Pilih akun penerima saldo digital hari ini. Saat akun tersebut <b>login</b>, saldo langsung masuk otomatis, muncul pemberitahuan ke semua akun, dan tampil di <b>Running Text</b>.</p>
-        <div id="dailyRewardAdminStatus" style="font-size:12px;color:#334155;background:#fff;border:1px solid #bae6fd;border-radius:8px;padding:8px;margin-bottom:10px;">⏳ Memuat status penerima hari ini...</div>
+        <h2>🎁 Jadwal Saldo Belanja Digital Harian (Pilihan Admin)</h2>
+        <p style="font-size:12px;color:#475569;margin-bottom:8px;">Jadwalkan beberapa penerima sekaligus dengan tanggal berbeda. <b>1 hari hanya boleh 1 penerima</b>, dan akun yang <b>sudah pernah menerima / sudah terjadwal</b> otomatis terkunci tidak bisa diinput ulang. Saat tanggal tiba &amp; akun login, saldo masuk otomatis + tampil di <b>Running Text</b>.</p>
+        <div id="dailyRewardAdminStatus" style="font-size:12px;color:#334155;background:#fff;border:1px solid #bae6fd;border-radius:8px;padding:8px;margin-bottom:10px;">⏳ Memuat jadwal penerima...</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;">
+          <div>
+            <label>📅 Tanggal Penerima (WIB)</label>
+            <input id="dailyRewardDateInput" type="date" style="margin:0;">
+          </div>
+          <div>
+            <label>💰 Nominal (Rp)</label>
+            <input id="dailyRewardAmount" type="number" value="50000" placeholder="50000" style="margin:0;">
+          </div>
+        </div>
         <label>Cari Akun Penerima (Nama / No HP)</label>
         <input id="dailyRewardUserSearch" type="text" placeholder="Ketik nama atau nomor HP untuk filter..." oninput="renderDailyRewardUserOptions()">
-        <label style="margin-top:6px;">Pilih Akun Penerima</label>
+        <label style="margin-top:6px;">Pilih Akun Penerima <span id="dailyRewardExcludedInfo" style="font-size:11px;color:#dc2626;font-weight:600;"></span></label>
         <select id="dailyRewardUserSelect"></select>
-        <label style="margin-top:6px;">Nominal Saldo Belanja Digital (Rp)</label>
-        <input id="dailyRewardAmount" type="number" value="50000" placeholder="Contoh: 50000">
         <div class="flex" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
-          <button class="success" style="flex:1;" onclick="simpanDailyDigitalReward()">🎁 Tetapkan Penerima Hari Ini</button>
-          <button class="danger small" onclick="hapusDailyDigitalReward()">🗑️ Batalkan Pilihan</button>
+          <button class="success" style="flex:1;" onclick="simpanDailyDigitalReward()">➕ Tambah ke Jadwal</button>
+          <button class="danger small" onclick="hapusDailyDigitalReward()">🗑️ Hapus Hari Ini</button>
         </div>
-        <div id="dailyRewardAdminMsg"></div>
+        <div id="dailyRewardAdminMsg" style="margin-top:6px;"></div>
+        <div id="dailyRewardScheduleList" style="margin-top:12px;"></div>
       </div>
       <div class="card">
         <h2>Edit / Input Saldo Utama Admin</h2>
@@ -4332,6 +4341,8 @@ function logout(){ try{ sessionStorage.removeItem('tm_admin_2fa_ok'); }catch(e){
     if(typeof runTextDailyRewardsUnsub === 'function'){ runTextDailyRewardsUnsub(); runTextDailyRewardsUnsub = null; }
     latestDailyRewardTexts = [];
     if(typeof dailyDigitalRewardUnsub === 'function'){ dailyDigitalRewardUnsub(); dailyDigitalRewardUnsub = null; }
+    if(typeof dailyRewardScheduleUnsub === 'function'){ dailyRewardScheduleUnsub(); dailyRewardScheduleUnsub = null; }
+    if(typeof dailyRewardHistoryUnsub === 'function'){ dailyRewardHistoryUnsub(); dailyRewardHistoryUnsub = null; }
     if(typeof komisiMoveHistoryUnsub === 'function'){ komisiMoveHistoryUnsub(); komisiMoveHistoryUnsub = null; }
     if(typeof userPpobUnsub === 'function'){ userPpobUnsub(); userPpobUnsub = null; }
     if(typeof globalTodayPpobUnsub === 'function'){ globalTodayPpobUnsub(); globalTodayPpobUnsub = null; }
@@ -6502,18 +6513,20 @@ function renderDailyRewardUserOptions(){
   const sel = document.getElementById('dailyRewardUserSelect');
   if(!sel) return;
   const q = (document.getElementById('dailyRewardUserSearch')?.value || '').trim().toLowerCase();
-  const prevVal = sel.value;
-  const list = userList.filter(u => {
-    if(!u || u.id === ADMIN_ID || u.role === 'admin') return false;
-    if(!q) return true;
-    return String(u.name || '').toLowerCase().includes(q) || String(u.phone || '').toLowerCase().includes(q);
-  });
-  if(list.length === 0){
-    sel.innerHTML = '<option value="">-- Tidak ada akun cocok --</option>';
+  const excludedIds = new Set([...dailyRewardClaimedUserIds, ...dailyRewardScheduledUserIds]);
+  const infoEl = document.getElementById('dailyRewardExcludedInfo');
+  if(infoEl){
+    infoEl.textContent = excludedIds.size > 0 ? `(${excludedIds.size} akun sudah terima/terjadwal disembunyikan)` : '';
+  }
+  const eligible = userList
+    .filter(u => u && u.role !== 'admin' && !excludedIds.has(u.id))
+    .filter(u => !q || String(u.name||'').toLowerCase().includes(q) || String(u.phone||'').toLowerCase().includes(q))
+    .sort((a,b) => String(a.name||'').localeCompare(String(b.name||'')));
+  if(eligible.length === 0){
+    sel.innerHTML = '<option value="">-- Tidak ada akun yang memenuhi syarat --</option>';
     return;
   }
-  sel.innerHTML = list.map(u => `<option value="${u.id}">${u.name} (${u.phone || '-'}) • ${roleDisplayLabel(u.role)} • Digital: ${rupiah(u.saldoVoucherDigital || 0)}</option>`).join('');
-  if(prevVal && list.some(u => u.id === prevVal)) sel.value = prevVal;
+  sel.innerHTML = '<option value="">-- Pilih Akun Penerima --</option>' + eligible.map(u => `<option value="${u.id}">${u.name || 'Mitra'} (${u.phone || '-'})</option>`).join('');
 }
 
 function renderSaldoSelect(){
@@ -10261,19 +10274,64 @@ function getTodayWibDateStr(){
   return `${y}-${m}-${d}`;
 }
 
+let dailyRewardScheduleList = [];
+let dailyRewardScheduleUnsub = null;
+let dailyRewardHistoryUnsub = null;
+const dailyRewardClaimedUserIds = new Set();
+const dailyRewardScheduledUserIds = new Set();
+
+function getNextAvailableDateWib(){
+  const usedDates = new Set(dailyRewardScheduleList.map(x => x.dateWib || x.id));
+  const baseMs = Date.now() + 7 * 60 * 60 * 1000;
+  for(let i = 0; i < 365; i++){
+    const dt = new Date(baseMs + i * 86400000);
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    const ds = `${y}-${m}-${d}`;
+    if(!usedDates.has(ds)) return ds;
+  }
+  return getTodayWibDateStr();
+}
+
 async function simpanDailyDigitalReward(){
+  const dateInput = document.getElementById('dailyRewardDateInput');
+  const dateWib = (dateInput?.value || getTodayWibDateStr()).trim();
   const uid = document.getElementById('dailyRewardUserSelect')?.value || '';
   const amount = Math.round(Number(document.getElementById('dailyRewardAmount')?.value || 0));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dateWib)) return log('Pilih tanggal yang valid.', 'dailyRewardAdminMsg');
   if(!uid) return log('Pilih akun penerima terlebih dahulu.', 'dailyRewardAdminMsg');
   if(!amount || amount <= 0) return log('Masukkan nominal saldo digital yang valid (> 0).', 'dailyRewardAdminMsg');
   const u = userList.find(x => x.id === uid);
   if(!u) return log('Akun penerima tidak ditemukan.', 'dailyRewardAdminMsg');
-  const todayWib = getTodayWibDateStr();
-  const grantId = 'dr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+
   try{
-    await db.collection('settings').doc('dailyDigitalReward').set({
+    // 1. Cek apakah user sudah pernah terima di riwayat dailyDigitalRewards
+    const prevClaimSnap = await db.collection('dailyDigitalRewards').where('userId', '==', u.id).limit(1).get();
+    if(!prevClaimSnap.empty){
+      dailyRewardClaimedUserIds.add(u.id);
+      renderDailyRewardUserOptions();
+      return log(`❌ <b>${u.name}</b> sudah pernah menerima Saldo Digital sebelumnya! Akun tidak bisa diinput ulang.`, 'dailyRewardAdminMsg');
+    }
+    // 2. Cek apakah user sudah terjadwal di dailyDigitalSchedule
+    const prevSchedSnap = await db.collection('dailyDigitalSchedule').where('targetUserId', '==', u.id).limit(1).get();
+    if(!prevSchedSnap.empty){
+      dailyRewardScheduledUserIds.add(u.id);
+      renderDailyRewardUserOptions();
+      return log(`❌ <b>${u.name}</b> sudah ada di jadwal tanggal lain! Akun tidak bisa diinput dua kali.`, 'dailyRewardAdminMsg');
+    }
+    // 3. Pastikan 1 hari hanya 1 penerima
+    const dateRef = db.collection('dailyDigitalSchedule').doc(dateWib);
+    const dateDoc = await dateRef.get();
+    if(dateDoc.exists){
+      const existing = dateDoc.data() || {};
+      return log(`❌ Tanggal <b>${dateWib}</b> sudah terisi oleh <b>${existing.targetUserName || 'Mitra'}</b>. 1 hari hanya boleh 1 penerima.`, 'dailyRewardAdminMsg');
+    }
+
+    const grantId = 'dr_' + dateWib.replace(/-/g, '') + '_' + Math.random().toString(36).slice(2, 6);
+    const payload = {
       grantId,
-      dateWib: todayWib,
+      dateWib,
       targetUserId: u.id,
       targetUserName: u.name || 'Mitra',
       targetUserPhone: u.phone || '',
@@ -10281,35 +10339,95 @@ async function simpanDailyDigitalReward(){
       claimed: false,
       claimedAt: null,
       assignedAt: Date.now()
-    });
-    log(`✅ Penerima Saldo Digital hari ini (${todayWib}) ditetapkan ke <b>${u.name}</b> sebesar <b>${rupiah(amount)}</b>. Saldo otomatis masuk saat ${u.name} login!`, 'dailyRewardAdminMsg', 'ok');
+    };
+    await dateRef.set(payload);
+
+    // Sinkronkan juga ke settings/dailyDigitalReward bila tanggal = hari ini
+    if(dateWib === getTodayWibDateStr()){
+      await db.collection('settings').doc('dailyDigitalReward').set(payload);
+    }
+
+    dailyRewardScheduledUserIds.add(u.id);
+    renderDailyRewardUserOptions();
+    if(dateInput) dateInput.value = getNextAvailableDateWib();
+    log(`✅ <b>${u.name}</b> dijadwalkan untuk tanggal <b>${dateWib}</b> sebesar <b>${rupiah(amount)}</b>!`, 'dailyRewardAdminMsg', 'ok');
   }catch(e){
-    log('❌ Gagal menyimpan: ' + (e.message || e), 'dailyRewardAdminMsg');
+    log('❌ Gagal menyimpan jadwal: ' + (e.message || e), 'dailyRewardAdminMsg');
   }
 }
 
-async function hapusDailyDigitalReward(){
-  if(!confirm('Batalkan/hapus pilihan penerima Saldo Digital hari ini?')) return;
+async function hapusJadwalDailyReward(dateWib){
+  const item = dailyRewardScheduleList.find(x => (x.dateWib || x.id) === dateWib);
+  if(item && item.claimed){
+    return alert('Jadwal ini sudah diklaim sehingga tidak dapat dihapus.');
+  }
+  if(!confirm(`Hapus penerima tanggal ${dateWib}${item ? ' (' + item.targetUserName + ')' : ''}?`)) return;
   try{
-    await db.collection('settings').doc('dailyDigitalReward').delete();
-    log('Pilihan penerima Saldo Digital hari ini dibatalkan.', 'dailyRewardAdminMsg', 'info');
+    await db.collection('dailyDigitalSchedule').doc(dateWib).delete();
+    if(dateWib === getTodayWibDateStr()){
+      await db.collection('settings').doc('dailyDigitalReward').delete().catch(()=>{});
+    }
+    if(item && item.targetUserId) dailyRewardScheduledUserIds.delete(item.targetUserId);
+    renderDailyRewardUserOptions();
+    log(`Jadwal tanggal <b>${dateWib}</b> berhasil dihapus.`, 'dailyRewardAdminMsg', 'info');
   }catch(e){
     log('❌ Gagal menghapus: ' + (e.message || e), 'dailyRewardAdminMsg');
   }
 }
 
-function renderDailyRewardAdminBox(d){
-  const box = document.getElementById('dailyRewardAdminStatus');
-  if(!box) return;
+async function hapusDailyDigitalReward(){
   const todayWib = getTodayWibDateStr();
-  if(!d || !d.targetUserId || d.dateWib !== todayWib){
-    box.innerHTML = `📅 Hari ini (<b>${todayWib}</b>): <span class="badge pending">Belum ada penerima yang ditetapkan</span>`;
+  await hapusJadwalDailyReward(todayWib);
+}
+
+function renderDailyRewardScheduleList(){
+  const wrap = document.getElementById('dailyRewardScheduleList');
+  const box = document.getElementById('dailyRewardAdminStatus');
+  const dateInput = document.getElementById('dailyRewardDateInput');
+  const todayWib = getTodayWibDateStr();
+
+  if(dateInput && !dateInput.value){
+    dateInput.value = getNextAvailableDateWib();
+  }
+
+  const todayItem = dailyRewardScheduleList.find(x => (x.dateWib || x.id) === todayWib);
+  if(box){
+    if(!todayItem){
+      box.innerHTML = `📅 Hari ini (<b>${todayWib}</b>): <span class="badge pending">Belum ada penerima</span> • Total Jadwal: <b>${dailyRewardScheduleList.length}</b> • Sudah Pernah Terima: <b>${dailyRewardClaimedUserIds.size}</b> akun`;
+    } else {
+      const stBadge = todayItem.claimed
+        ? `<span class="badge approved">✅ Sudah Login &amp; Diklaim (${todayItem.claimedAt ? new Date(todayItem.claimedAt).toLocaleTimeString('id-ID') : ''})</span>`
+        : `<span class="badge pending">⏳ Menunggu ${todayItem.targetUserName} Login</span>`;
+      box.innerHTML = `📅 Hari ini (<b>${todayWib}</b>): <b>${todayItem.targetUserName}</b> (${todayItem.targetUserPhone || '-'}) • <b>${rupiah(todayItem.amount || 0)}</b><br>${stBadge}`;
+    }
+  }
+
+  if(!wrap) return;
+  if(dailyRewardScheduleList.length === 0){
+    wrap.innerHTML = '<div style="font-size:12px;color:#64748b;text-align:center;padding:8px;border:1px dashed #cbd5e1;border-radius:8px;">Belum ada jadwal penerima Saldo Digital.</div>';
     return;
   }
-  const stBadge = d.claimed
-    ? `<span class="badge approved">✅ Sudah Login &amp; Diklaim (${d.claimedAt ? new Date(d.claimedAt).toLocaleTimeString('id-ID') : ''})</span>`
-    : `<span class="badge pending">⏳ Menunggu ${d.targetUserName} Login</span>`;
-  box.innerHTML = `📅 Hari ini (<b>${d.dateWib}</b>): <b>${d.targetUserName}</b> (${d.targetUserPhone || '-'}) • Nominal: <b>${rupiah(d.amount || 0)}</b><br>${stBadge}`;
+
+  const sorted = [...dailyRewardScheduleList].sort((a,b) => String(b.dateWib||b.id).localeCompare(String(a.dateWib||a.id)));
+  wrap.innerHTML = `<div style="font-size:12px;font-weight:700;color:#0f172a;margin-bottom:6px;">📋 Daftar Jadwal Penerima (1 Hari = 1 Penerima)</div>` +
+    sorted.map(x => {
+      const dt = x.dateWib || x.id;
+      const isToday = dt === todayWib;
+      const badge = x.claimed
+        ? '<span class="badge approved">✅ Diklaim</span>'
+        : (isToday ? '<span class="badge pending">⏳ Hari Ini</span>' : '<span class="badge" style="background:#e0f2fe;color:#0369a1;">🗓️ Terjadwal</span>');
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;margin-bottom:6px;background:${isToday ? '#fefce8' : '#fff'};border:1px solid ${isToday ? '#facc15' : '#e2e8f0'};border-radius:8px;font-size:12px;">
+        <div>
+          <b>${dt}</b> • <b>${x.targetUserName || 'Mitra'}</b> (${x.targetUserPhone || '-'})<br>
+          <span style="color:#059669;font-weight:700;">${rupiah(x.amount || 0)}</span> ${badge}
+        </div>
+        ${!x.claimed ? `<button type="button" class="danger small" style="padding:5px 8px;font-size:11px;" onclick="hapusJadwalDailyReward('${dt}')">🗑️</button>` : ''}
+      </div>`;
+    }).join('');
+}
+
+function renderDailyRewardAdminBox(d){
+  renderDailyRewardScheduleList();
 }
 
 async function claimDailyDigitalRewardIfEligible(d){
@@ -10320,17 +10438,23 @@ async function claimDailyDigitalRewardIfEligible(d){
 
   if(d.targetUserId === currentUser.id && d.claimed === false && Number(d.amount) > 0){
     isClaimingDailyReward = true;
+    const schedRef = db.collection('dailyDigitalSchedule').doc(todayWib);
     const rewardRef = db.collection('settings').doc('dailyDigitalReward');
     const userRef = db.collection('users').doc(currentUser.id);
     const expectedGrantId = d.grantId;
     const expectedAmount = Number(d.amount);
     try{
       const didClaim = await db.runTransaction(async tx => {
-        const snap = await tx.get(rewardRef);
-        if(!snap.exists) return false;
-        const cur = snap.data() || {};
+        const snap = await tx.get(schedRef);
+        const curRef = snap.exists ? schedRef : rewardRef;
+        const activeSnap = snap.exists ? snap : await tx.get(rewardRef);
+        if(!activeSnap.exists) return false;
+        const cur = activeSnap.data() || {};
         if(cur.grantId !== expectedGrantId || cur.targetUserId !== currentUser.id || cur.claimed !== false || cur.dateWib !== todayWib) return false;
-        tx.update(rewardRef, { claimed: true, claimedAt: Date.now() });
+        tx.update(curRef, { claimed: true, claimedAt: Date.now() });
+        if(snap.exists){
+          tx.set(rewardRef, { ...cur, claimed: true, claimedAt: Date.now() }, { merge: true });
+        }
         tx.update(userRef, { saldoVoucherDigital: firebase.firestore.FieldValue.increment(expectedAmount) });
         return true;
       });
@@ -10383,9 +10507,39 @@ async function claimDailyDigitalRewardIfEligible(d){
 
 function startDailyDigitalRewardListener(){
   if(dailyDigitalRewardUnsub) dailyDigitalRewardUnsub();
+  if(dailyRewardScheduleUnsub) dailyRewardScheduleUnsub();
+  if(dailyRewardHistoryUnsub) dailyRewardHistoryUnsub();
+
+  dailyRewardHistoryUnsub = db.collection('dailyDigitalRewards').onSnapshot(snap => {
+    dailyRewardClaimedUserIds.clear();
+    snap.forEach(doc => {
+      const uid = doc.data()?.userId;
+      if(uid) dailyRewardClaimedUserIds.add(uid);
+    });
+    renderDailyRewardUserOptions();
+    renderDailyRewardScheduleList();
+  }, err => console.warn('dailyDigitalRewards history err', err));
+
+  dailyRewardScheduleUnsub = db.collection('dailyDigitalSchedule').onSnapshot(snap => {
+    dailyRewardScheduleList = [];
+    dailyRewardScheduledUserIds.clear();
+    const todayWib = getTodayWibDateStr();
+    let todayData = null;
+    snap.forEach(doc => {
+      const data = { id: doc.id, ...doc.data() };
+      dailyRewardScheduleList.push(data);
+      if(data.targetUserId) dailyRewardScheduledUserIds.add(data.targetUserId);
+      if((data.dateWib || doc.id) === todayWib) todayData = data;
+    });
+    renderDailyRewardUserOptions();
+    renderDailyRewardScheduleList();
+    if(todayData && currentUser && currentUser.role !== 'admin'){
+      claimDailyDigitalRewardIfEligible(todayData);
+    }
+  }, err => console.warn('dailyDigitalSchedule listener err', err));
+
   dailyDigitalRewardUnsub = db.collection('settings').doc('dailyDigitalReward').onSnapshot(doc => {
     const d = doc.exists ? (doc.data() || null) : null;
-    renderDailyRewardAdminBox(d);
     if(d && currentUser && currentUser.role !== 'admin'){
       claimDailyDigitalRewardIfEligible(d);
     }
@@ -10394,6 +10548,7 @@ function startDailyDigitalRewardListener(){
 
 window.simpanDailyDigitalReward = simpanDailyDigitalReward;
 window.hapusDailyDigitalReward = hapusDailyDigitalReward;
+window.hapusJadwalDailyReward = hapusJadwalDailyReward;
 window.renderDailyRewardUserOptions = renderDailyRewardUserOptions;
 window.eksekusiPpobBerhasil = eksekusiPpobBerhasil;
 window.eksekusiPpobGagal = eksekusiPpobGagal;
