@@ -787,6 +787,41 @@
       <div id="userSecBannerMsg"></div>
     </div>
 
+    <div id="userMisiBisnisCard" class="card" style="background:linear-gradient(145deg,#0b132b 0%,#172554 55%,#0c4a6e 100%);border:2px solid #f59e0b;box-shadow:0 10px 26px rgba(15,23,42,0.35);color:#f8fafc;padding:14px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <div style="font-size:14px;font-weight:900;color:#fde68a;letter-spacing:0.2px;">🎯 MISI SYSTEM BUSINESS TOKO MODERN</div>
+        <span id="misiKsdLiveBadge" style="font-size:11px;font-weight:800;background:rgba(245,158,11,0.18);color:#fde68a;border:1px solid rgba(251,191,36,0.5);padding:3px 9px;border-radius:999px;">KSD: Rp 0</span>
+      </div>
+
+      <!-- MISI KE-1 -->
+      <div style="background:rgba(15,23,42,0.58);border:1px solid rgba(251,191,36,0.45);border-radius:12px;padding:11px;margin-bottom:10px;">
+        <button type="button" onclick="openMisi1Daftar()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13px;padding:11px 12px;border-radius:10px;border:none;box-shadow:0 4px 12px rgba(245,158,11,0.35);cursor:pointer;text-align:center;">
+          🚀 MISI KE-1 = BANGUN SYSTEM BISNIS GRATIS
+        </button>
+        <div style="font-size:12px;line-height:1.5;color:#e2e8f0;margin-top:8px;">
+          • Dapatkan <b style="color:#fde68a;">KOMISI SALDO DIGITAL (KSD) Rp 10.000</b> setiap mendaftarkan user baru — <b>tidak terbatas</b> sampai berapa user pun.<br>
+          • <b style="color:#7dd3fc;">KSD bisa dipakai belanja apa saja yang Non-PPOB kapan saja</b> dan ambil manfaat produk Non-PPOB.<br>
+          • <b style="color:#fca5a5;">Info Penting (Anti Asal Daftar):</b> Pastikan user baru yang Anda daftarkan <b>login terlebih dahulu</b> menggunakan kode aksesnya, baru Komisi Saldo Digital Rp 10.000 otomatis masuk ke akun Anda.
+        </div>
+        <div id="misi1ProgressLine" style="margin-top:7px;font-size:11px;color:#fde68a;font-weight:700;"></div>
+      </div>
+
+      <!-- MISI KE-2 -->
+      <div style="background:rgba(15,23,42,0.58);border:1px solid rgba(56,189,248,0.45);border-radius:12px;padding:11px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <span style="font-size:12px;font-weight:800;color:#7dd3fc;">⚡ Status Bulan Ini</span>
+          <span id="misi2StatusBadge" style="font-size:11px;font-weight:800;background:#334155;color:#e2e8f0;padding:2px 8px;border-radius:999px;">Memuat...</span>
+        </div>
+        <button type="button" onclick="openMisi2Ppob()" style="width:100%;background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#ffffff;font-weight:900;font-size:13px;padding:11px 12px;border-radius:10px;border:none;box-shadow:0 4px 12px rgba(14,165,233,0.35);cursor:pointer;text-align:center;">
+          📱 MISI KE-2 = BELANJA PPOB MIN 1× /BULAN
+        </button>
+        <div style="font-size:12px;line-height:1.5;color:#e2e8f0;margin-top:8px;">
+          • Wajib belanja <b style="color:#7dd3fc;">Produk PPOB minimal 1× /bulan</b> nominal berapa saja (<b style="color:#fde68a;">belanja apa saja dari Saldo Utama</b>) sebagai syarat untuk mendapatkan <b style="color:#86efac;">KOMISI 10%</b> dan <b style="color:#86efac;">KOMISI CHAIN</b> sesuai chain yang terjadi di group Anda.<br>
+          • Semakin banyak terjadi pertumbuhan <b>system business</b> Anda, maka semakin besar <b style="color:#fde68a;">KOMISI BULANAN</b> Anda.
+        </div>
+      </div>
+    </div>
+
     <div class="menu-app-box">
       <div class="menu-app-title">💎 MENU APLIKASI</div>
     <div class="tabbar">
@@ -3210,6 +3245,7 @@ function renderMonthlyRuleStatus(){
   if(banner) banner.innerHTML = html;
   if(box) box.innerHTML = html;
   updateTarikButtonState();
+  renderUserMisiBisnisCard();
 }
 
 function updateTarikButtonState(){
@@ -4539,6 +4575,7 @@ async function loadUser(){
   await loadJaringan();
   await loadRiwayatTarik();
   renderPpobOptions();
+  renderUserMisiBisnisCard();
   startUserPpobListener();
   startUserTopupListener();
   startUserWithdrawNotifListener();
@@ -5758,6 +5795,8 @@ async function daftarkanUser(){
     parentId, registeredBy: currentUser.id,
     blocked:false, deviceId:'', accessCode: code,
     saldoUtama:0, saldoVoucherDigital:0, komisiAfiliasi:0, komisiReferral:0, komisiOmzet:0, omzetDitarik:0,
+    regDigitalRewardPaid: (role === 'user' && currentUser.id !== ADMIN_ID) ? false : true,
+    regDigitalRewardAmount: (role === 'user' && currentUser.id !== ADMIN_ID) ? 10000 : 0,
     totalItemsBought: 0, createdAt: Date.now()
   });
 
@@ -5800,7 +5839,7 @@ async function daftarkanUser(){
     const p1 = document.getElementById('regWarungPhotoPreview'); if(p1) p1.innerHTML = '';
     const p2 = document.getElementById('regOwnerPhotoPreview'); if(p2) p2.innerHTML = '';
   } else {
-    log(`✅ User <b>${name}</b> didaftarkan secara GRATIS (dapatkan komisi 10% dari TRANSAKSI DIGITAL user yang Anda daftarkan langsung).<br>Kode akses: <span class="access-code">${code}</span>`, 'regMsg', 'ok');
+    log(`✅ User <b>${name}</b> didaftarkan secara GRATIS!<br>Kode akses: <span class="access-code">${code}</span><br><small>🎁 <b>Komisi Saldo Digital (KSD) Rp 10.000</b> otomatis masuk ke akun Anda setelah user baru ini <b>login pertama kali</b> (bisa dipakai belanja apa saja Non-PPOB kapan saja). Juga berhak atas komisi 10% dari transaksi digitalnya.</small>`, 'regMsg', 'ok');
   }
   document.getElementById('regName').value=''; document.getElementById('regPhone').value='';
   await loadJaringan();
@@ -6400,6 +6439,118 @@ function renderAdminTree(){
   el.innerHTML = renderChainTableHTML(rows, true, 'adminChainSearch');
 }
 
+function openMisi1Daftar(){
+  switchTab('tabJaringan');
+  setTimeout(() => {
+    const el = document.getElementById('regName');
+    if(el){
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      try { el.focus(); } catch(e){}
+    }
+  }, 120);
+}
+
+function openMisi2Ppob(){
+  switchTab('tabPpob');
+  setTimeout(() => {
+    const el = document.getElementById('tabPpob');
+    if(el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 100);
+}
+
+function renderUserMisiBisnisCard(){
+  if(!currentUser || currentUser.role === 'admin') return;
+  const ksdBadge = document.getElementById('misiKsdLiveBadge');
+  if(ksdBadge){
+    ksdBadge.textContent = 'KSD: ' + rupiah(currentUser.saldoVoucherDigital || 0);
+  }
+  const stBadge = document.getElementById('misi2StatusBadge');
+  if(stBadge && typeof getMonthlyShoppingStatus === 'function'){
+    const st = getMonthlyShoppingStatus(currentUser);
+    if(st.eligible){
+      stBadge.textContent = `✅ Aktif (${st.bought}× / ${st.required}×)`;
+      stBadge.style.background = '#059669';
+      stBadge.style.color = '#ffffff';
+    } else {
+      stBadge.textContent = `⚠️ Kurang ${st.shortfall}× PPOB`;
+      stBadge.style.background = '#d97706';
+      stBadge.style.color = '#0f172a';
+    }
+  }
+  const p1 = document.getElementById('misi1ProgressLine');
+  if(p1 && Array.isArray(userList)){
+    const directUsers = userList.filter(u => u.registeredBy === currentUser.id && u.role !== 'stockist');
+    const verifiedCount = directUsers.filter(u => u.regDigitalRewardPaid === true || (u.loginCount || 0) > 0 || (u.lastLoginAt || 0) > 0).length;
+    const pendingCount = Math.max(0, directUsers.length - verifiedCount);
+    if(directUsers.length > 0){
+      p1.textContent = `📊 Pendaftar langsung Anda: ${directUsers.length} user (${verifiedCount} sudah login, ${pendingCount} menunggu login)`;
+    } else {
+      p1.textContent = '💡 Belum ada user yang Anda daftarkan. Yuk mulai MISI KE-1 sekarang!';
+    }
+  }
+}
+
+async function claimFirstLoginDigitalRewardIfEligible(){
+  if(!currentUser || currentUser.role === 'admin' || !currentUser.id) return;
+  if(currentUser.role === 'stockist') return;
+  if(currentUser.regDigitalRewardPaid === true) return;
+  const sponsorId = currentUser.registeredBy;
+  if(!sponsorId || sponsorId === ADMIN_ID) return;
+
+  const guardKey = 'ksdRegRewardChecked_' + currentUser.id;
+  if(sessionStorage.getItem(guardKey)) return;
+  sessionStorage.setItem(guardKey, '1');
+
+  const userRef = db.collection('users').doc(currentUser.id);
+  const sponsorRef = db.collection('users').doc(sponsorId);
+  try {
+    let awardedAmt = 0;
+    let sponsorName = 'Pengajak';
+    const newUserName = currentUser.name || 'User Baru';
+    await db.runTransaction(async (tx) => {
+      const uSnap = await tx.get(userRef);
+      if(!uSnap.exists) return;
+      const uData = uSnap.data() || {};
+      if(uData.regDigitalRewardPaid !== false) return;
+      if(uData.role === 'stockist') return;
+      if(!uData.registeredBy || uData.registeredBy === ADMIN_ID) return;
+
+      const sSnap = await tx.get(sponsorRef);
+      if(!sSnap.exists) return;
+      const sData = sSnap.data() || {};
+      sponsorName = sData.name || 'Pengajak';
+
+      awardedAmt = Number(uData.regDigitalRewardAmount || 10000);
+      if(awardedAmt <= 0) return;
+
+      tx.update(userRef, {
+        regDigitalRewardPaid: true,
+        regDigitalRewardPaidAt: Date.now(),
+        firstLoginAt: uData.firstLoginAt || Date.now()
+      });
+      tx.update(sponsorRef, {
+        saldoVoucherDigital: firebase.firestore.FieldValue.increment(awardedAmt)
+      });
+    });
+
+    if(awardedAmt > 0){
+      currentUser.regDigitalRewardPaid = true;
+      currentUser.regDigitalRewardPaidAt = Date.now();
+      try {
+        await db.collection('announcements').add({
+          text: `🎉 MISI KE-1 TERCAPAI! ${sponsorName} menerima Komisi Saldo Digital (KSD) ${rupiah(awardedAmt)} karena ${newUserName} telah login pertama kali.`,
+          active: true,
+          autoType: 'ksd_reward',
+          createdAt: Date.now()
+        });
+      } catch(e){}
+    }
+  } catch(err){
+    console.warn('claimFirstLoginDigitalRewardIfEligible error:', err);
+    try { sessionStorage.removeItem(guardKey); } catch(e){}
+  }
+}
+
 function trackUserLoginActivity(){
   if(!currentUser || currentUser.role === 'admin' || !currentUser.id) return;
   const now = Date.now();
@@ -6411,6 +6562,7 @@ function trackUserLoginActivity(){
     upd.loginCount = firebase.firestore.FieldValue.increment(1);
   }
   db.collection('users').doc(currentUser.id).update(upd).catch(()=>{});
+  claimFirstLoginDigitalRewardIfEligible();
   if(userActiveHeartbeatTimer) clearInterval(userActiveHeartbeatTimer);
   userActiveHeartbeatTimer = setInterval(() => {
     if(currentUser && currentUser.role !== 'admin' && currentUser.id){
