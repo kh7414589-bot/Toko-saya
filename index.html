@@ -15089,7 +15089,7 @@ async function syncTokenPlnAdmin2500() {
         </div>
         <div>
           <label style="font-size:10px;font-weight:700;display:block;margin-bottom:2px;">🔍 Zoom: <span id="kal2027ZoomVal">100%</span></label>
-          <input type="range" id="kal2027Zoom" min="100" max="220" value="100" oninput="updateKalender2027Preview()" style="width:100%;margin:0;">
+          <input type="range" id="kal2027Zoom" min="30" max="220" value="100" oninput="updateKalender2027Preview()" style="width:100%;margin:0;">
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
@@ -15126,6 +15126,7 @@ async function syncTokenPlnAdmin2500() {
     <div id="kal2027PreviewWrap" style="border:2px solid #d4af37;border-radius:16px;overflow:hidden;background:#ffffff;box-shadow:0 8px 28px rgba(15,23,42,0.12);">
       <!-- BAGIAN ATAS: FOTO & UKIRAN NAMA MENUTUP PENUH EDGE-TO-EDGE -->
       <div style="position:relative;width:100%;aspect-ratio:16/10;min-height:230px;max-height:380px;overflow:hidden;border-bottom:4px solid #d4af37;background:#ffffff;">
+        <div id="kal2027BgBlur" style="position:absolute;inset:-14px;background-size:cover;background-position:center;filter:blur(14px) brightness(0.88);display:none;"></div>
         <div id="kal2027BgLayer" style="position:absolute;inset:0;width:100%;height:100%;background-size:cover;background-position:50% 25%;background-repeat:no-repeat;"></div>
         <!-- Gradasi halus bawah foto agar ukiran emas tajam terbaca tanpa menutup wajah -->
         <div style="position:absolute;left:0;right:0;bottom:0;height:44%;background:linear-gradient(to top,rgba(15,23,42,0.88) 0%,rgba(15,23,42,0.48) 55%,rgba(15,23,42,0) 100%);pointer-events:none;"></div>
@@ -15375,13 +15376,23 @@ function updateKalender2027Preview(){
   const zmV = document.getElementById('kal2027ZoomVal'); if(zmV) zmV.textContent = zoom + '%';
 
   if(ov) ov.style.background = `rgba(255,255,255,${op.toFixed(2)})`;
+  const bgBlur = document.getElementById('kal2027BgBlur');
+  if(bgBlur){
+    bgBlur.style.backgroundImage = kal2027PhotoDataUrl ? `url("${kal2027PhotoDataUrl}")` : 'none';
+    bgBlur.style.display = (zoom < 100 && kal2027PhotoDataUrl) ? 'block' : 'none';
+  }
   if(bg){
     bg.style.backgroundImage = kal2027PhotoDataUrl ? `url("${kal2027PhotoDataUrl}")` : 'none';
     bg.style.backgroundPosition = `${posX}% ${posY}%`;
-    bg.style.backgroundSize = zoom <= 100 ? 'cover' : `${zoom}% auto`;
-    bg.style.transform = zoom <= 100 ? 'none' : `scale(${(zoom / 100).toFixed(2)})`;
-    bg.style.transformOrigin = `${posX}% ${posY}%`;
-    if(zoom > 100) bg.style.backgroundSize = 'cover';
+    if(zoom < 100){
+      bg.style.backgroundSize = 'contain';
+      bg.style.transform = `scale(${Math.max(0.4, zoom / 100 * 1.18).toFixed(2)})`;
+      bg.style.transformOrigin = `${posX}% ${posY}%`;
+    } else {
+      bg.style.backgroundSize = 'cover';
+      bg.style.transform = zoom === 100 ? 'none' : `scale(${(zoom / 100).toFixed(2)})`;
+      bg.style.transformOrigin = `${posX}% ${posY}%`;
+    }
   }
   const rawT = (titIn?.value || '').trim(); if(titOut) titOut.textContent = rawT ? `✦ ${rawT} ✦` : '✦ Keluarga Bahagia ✦';
 }
@@ -15592,8 +15603,16 @@ function buildKalender2027Canvas(){
     const posX = Number(document.getElementById('kal2027PosX')?.value ?? 50) / 100;
     const posY = Number(document.getElementById('kal2027PosY')?.value ?? 25) / 100;
     const zoom = Number(document.getElementById('kal2027Zoom')?.value ?? 100) / 100;
-    const scale = Math.max(W / iw, heroH / ih) * zoom;
+    const coverScale = Math.max(W / iw, heroH / ih);
+    const scale = coverScale * zoom;
     const dw = iw * scale, dh = ih * scale;
+    if(dw < W || dh < heroH){
+      ctx.save();
+      ctx.filter = 'blur(26px) brightness(0.82)';
+      const bgW = iw * coverScale, bgH = ih * coverScale;
+      ctx.drawImage(kal2027PhotoImg, (W - bgW) / 2, (heroH - bgH) / 2, bgW, bgH);
+      ctx.restore();
+    }
     const dx = (W - dw) * posX;
     const dy = (heroH - dh) * posY;
     ctx.drawImage(kal2027PhotoImg, dx, dy, dw, dh);
@@ -15932,7 +15951,7 @@ window.onKalenderScrollSync = onKalenderScrollSync;
           </div>
           <div>
             <label style="font-size:10px;font-weight:700;display:block;">Zoom Isi Foto: <span id="kartuZoomVal">100%</span></label>
-            <input id="kartuZoom" type="range" min="100" max="220" value="100" style="width:100%;margin:0;" oninput="renderKartuPreview()">
+            <input id="kartuZoom" type="range" min="30" max="220" value="100" style="width:100%;margin:0;" oninput="renderKartuPreview()">
           </div>
           <div>
             <label style="font-size:10px;font-weight:700;display:block;">Geser Wajah Y: <span id="kartuCropYVal">25%</span></label>
@@ -16521,8 +16540,16 @@ function drawKartuToCanvas(canvas, mode){
       const zoom = Number(document.getElementById('kartuZoom')?.value ?? 100) / 100;
       const cropY = Number(document.getElementById('kartuCropY')?.value ?? 25) / 100;
       const cropX = Number(document.getElementById('kartuFrameX')?.value ?? 50) / 100;
-      const scale = Math.max(W / iw, H / ih) * zoom;
+      const coverScale = Math.max(W / iw, H / ih);
+      const scale = coverScale * zoom;
       const dw = iw * scale, dh = ih * scale;
+      if(dw < W || dh < H){
+        ctx.save();
+        ctx.filter = 'blur(28px) brightness(0.75)';
+        const bgW = iw * coverScale, bgH = ih * coverScale;
+        ctx.drawImage(kartuPhotoImg, (W - bgW) / 2, (H - bgH) / 2, bgW, bgH);
+        ctx.restore();
+      }
       ctx.drawImage(kartuPhotoImg, (W - dw) * cropX, (H - dh) * cropY, dw, dh);
     }
 
