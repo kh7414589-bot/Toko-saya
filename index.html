@@ -15109,15 +15109,17 @@ async function syncTokenPlnAdmin2500() {
 
     <!-- Pratinjau Kalender Mewah: FOTO DI ATAS (TENGAH PRESISI) + UKIRAN NAMA + 2 HALAMAN (PER 6 BULAN) -->
     <div id="kal2027PreviewWrap" style="border:2px solid #d4af37;border-radius:16px;overflow:hidden;background:#ffffff;box-shadow:0 8px 28px rgba(15,23,42,0.12);">
-      <!-- BAGIAN ATAS: FRAME FOTO KELUARGA PRESISI DI TENGAH -->
-      <div style="background:linear-gradient(135deg,#0f172a 0%,#064e3b 50%,#0f172a 100%);padding:18px 16px 14px;text-align:center;position:relative;border-bottom:3px solid #d4af37;">
-        <div style="width:100%;max-width:340px;aspect-ratio:4/3;margin:0 auto;border-radius:14px;overflow:hidden;border:3px solid #f0c94a;box-shadow:0 8px 24px rgba(0,0,0,0.45),0 0 0 2px rgba(212,175,55,0.35);background:#1e293b;position:relative;">
-          <div id="kal2027BgLayer" style="position:absolute;inset:0;background-size:cover;background-position:50% 25%;background-repeat:no-repeat;"></div>
-        </div>
-        <!-- PLAKAT UKIRAN EMAS NAMA KELUARGA -->
-        <div style="margin:12px auto 0;max-width:440px;padding:8px 18px;border:1.5px solid #d4af37;border-radius:10px;background:rgba(15,23,42,0.72);box-shadow:inset 0 0 0 1px rgba(240,201,74,0.35);">
-          <div id="kal2027DisplayTitle" style="font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:700;letter-spacing:1.2px;color:#fef08a;text-shadow:0 2px 6px rgba(0,0,0,0.65);line-height:1.25;">✦ Keluarga Bahagia ✦</div>
-          <div style="font-size:10px;letter-spacing:2px;color:#cbd5e1;margin-top:2px;text-transform:uppercase;">KALENDER RESMI INDONESIA • 2027</div>
+      <!-- BAGIAN ATAS: FOTO & UKIRAN NAMA MENUTUP PENUH EDGE-TO-EDGE -->
+      <div style="position:relative;width:100%;aspect-ratio:16/10;min-height:230px;max-height:380px;overflow:hidden;border-bottom:4px solid #d4af37;background:#ffffff;">
+        <div id="kal2027BgLayer" style="position:absolute;inset:0;width:100%;height:100%;background-size:cover;background-position:50% 25%;background-repeat:no-repeat;"></div>
+        <!-- Gradasi halus bawah foto agar ukiran emas tajam terbaca tanpa menutup wajah -->
+        <div style="position:absolute;left:0;right:0;bottom:0;height:44%;background:linear-gradient(to top,rgba(15,23,42,0.88) 0%,rgba(15,23,42,0.48) 55%,rgba(15,23,42,0) 100%);pointer-events:none;"></div>
+        <!-- UKIRAN EMAS NAMA KELUARGA FULL-WIDTH DI BAGIAN BAWAH FOTO -->
+        <div style="position:absolute;left:0;right:0;bottom:0;padding:10px 14px 12px;text-align:center;z-index:2;">
+          <div style="display:inline-block;padding:4px 18px 5px;border-top:1px solid rgba(254,240,138,0.65);border-bottom:1px solid rgba(254,240,138,0.65);">
+            <div id="kal2027DisplayTitle" style="font-family:Georgia,'Times New Roman',serif;font-size:clamp(17px,4.5vw,23px);font-weight:700;letter-spacing:1.2px;color:#fef08a;text-shadow:0 2px 8px rgba(0,0,0,0.85);line-height:1.2;">✦ Keluarga Bahagia ✦</div>
+            <div style="font-size:10px;letter-spacing:2.2px;color:#f1f5f9;margin-top:2px;text-transform:uppercase;text-shadow:0 1px 4px rgba(0,0,0,0.85);">KALENDER RESMI INDONESIA • 2027</div>
+          </div>
         </div>
       </div>
 
@@ -15560,43 +15562,14 @@ function buildKalender2027Canvas(){
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  // 1. BAGIAN ATAS: BACKGROUND LUXURY NAVY-EMERALD + FOTO DI TENGAH PRESISI
+  // 1. BAGIAN ATAS: FOTO MENUTUP PENUH EDGE-TO-EDGE (TANPA BACKGROUND HITAM)
   const heroH = Math.round(H * (monthCount === 6 ? 0.44 : 0.34));
-  const bgGrad = ctx.createLinearGradient(0, 0, W, heroH);
-  bgGrad.addColorStop(0, '#0f172a');
-  bgGrad.addColorStop(0.5, '#064e3b');
-  bgGrad.addColorStop(1, '#0f172a');
-  ctx.fillStyle = bgGrad;
-  ctx.fillRect(0, 0, W, heroH);
-
-  // Garis pembatas emas mewah
-  ctx.fillStyle = '#d4af37';
-  ctx.fillRect(0, heroH - 6, W, 6);
-
-  // Frame Foto tepat di tengah
-  const maxFrameH = heroH - (isStory ? 160 : 200);
-  const frameH = Math.max(220, maxFrameH);
-  const frameW = Math.min(W - (isStory ? 100 : 220), Math.round(frameH * 1.38));
-  const frameX = Math.round((W - frameW) / 2);
-  const frameY = isStory ? 34 : 44;
-
-  // Border luar emas ganda
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 24;
-  ctx.fillStyle = '#f0c94a';
-  ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(frameX - 7, frameY - 7, frameW + 14, frameH + 14, 22) : ctx.rect(frameX - 7, frameY - 7, frameW + 14, frameH + 14);
-  ctx.fill();
-  ctx.restore();
-
-  // Clip gambar tepat di dalam frame
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(frameX, frameY, frameW, frameH, 16) : ctx.rect(frameX, frameY, frameW, frameH);
+  ctx.rect(0, 0, W, heroH);
   ctx.clip();
-  ctx.fillStyle = '#1e293b';
-  ctx.fillRect(frameX, frameY, frameW, frameH);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, W, heroH);
 
   if(kal2027PhotoImg){
     const iw = kal2027PhotoImg.naturalWidth || kal2027PhotoImg.width;
@@ -15604,49 +15577,63 @@ function buildKalender2027Canvas(){
     const posX = Number(document.getElementById('kal2027PosX')?.value ?? 50) / 100;
     const posY = Number(document.getElementById('kal2027PosY')?.value ?? 25) / 100;
     const zoom = Number(document.getElementById('kal2027Zoom')?.value ?? 100) / 100;
-    const scale = Math.max(frameW / iw, frameH / ih) * zoom;
+    const scale = Math.max(W / iw, heroH / ih) * zoom;
     const dw = iw * scale, dh = ih * scale;
-    const dx = frameX + (frameW - dw) * posX;
-    const dy = frameY + (frameH - dh) * posY;
+    const dx = (W - dw) * posX;
+    const dy = (heroH - dh) * posY;
     ctx.drawImage(kal2027PhotoImg, dx, dy, dw, dh);
   }
-  ctx.restore();
 
-  // 2. PLAKAT UKIRAN EMAS NAMA KELUARGA (presisi di tengah bawah foto)
+  // Gradasi halus di bagian bawah foto agar ukiran emas tajam terbaca
+  const scrimH = Math.round(heroH * 0.36);
+  const scrimGrad = ctx.createLinearGradient(0, heroH - scrimH, 0, heroH);
+  scrimGrad.addColorStop(0, 'rgba(15,23,42,0)');
+  scrimGrad.addColorStop(0.55, 'rgba(15,23,42,0.52)');
+  scrimGrad.addColorStop(1, 'rgba(15,23,42,0.88)');
+  ctx.fillStyle = scrimGrad;
+  ctx.fillRect(0, heroH - scrimH, W, scrimH);
+
+  // 2. UKIRAN EMAS NAMA KELUARGA FULL-BLEED DI BAGIAN BAWAH FOTO
   const rawFam = (document.getElementById('kal2027TitleInput')?.value || '').trim();
   const famText = rawFam ? `✦  ${rawFam}  ✦` : '✦  Keluarga Bahagia  ✦';
-  const plaqueW = Math.min(W - (isStory ? 80 : 180), Math.max(520, famText.length * (isStory ? 28 : 34)));
-  const plaqueH = isStory ? 92 : 112;
-  const plaqueX = Math.round((W - plaqueW) / 2);
-  const plaqueY = frameY + frameH + (isStory ? 22 : 26);
+  const subPeriod = pageMode === 'h1' ? 'JANUARI – JUNI 2027' : (pageMode === 'h2' ? 'JULI – DESEMBER 2027' : 'KALENDER RESMI INDONESIA • 2027');
 
-  ctx.fillStyle = 'rgba(15,23,42,0.88)';
-  ctx.strokeStyle = '#d4af37';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(plaqueX, plaqueY, plaqueW, plaqueH, 16) : ctx.rect(plaqueX, plaqueY, plaqueW, plaqueH);
-  ctx.fill(); ctx.stroke();
+  const lineW = Math.min(W - (isStory ? 120 : 280), Math.max(520, famText.length * (isStory ? 34 : 44)));
+  const lineX = Math.round((W - lineW) / 2);
+  const topLineY = heroH - (isStory ? 126 : 148);
+  const botLineY = heroH - (isStory ? 24 : 28);
 
-  // Inner engraving frame
-  ctx.strokeStyle = 'rgba(254,240,138,0.4)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(254,240,138,0.72)';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(plaqueX + 8, plaqueY + 8, plaqueW - 16, plaqueH - 16, 11) : ctx.rect(plaqueX + 8, plaqueY + 8, plaqueW - 16, plaqueH - 16);
+  ctx.moveTo(lineX, topLineY);
+  ctx.lineTo(lineX + lineW, topLineY);
+  ctx.moveTo(lineX, botLineY);
+  ctx.lineTo(lineX + lineW, botLineY);
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  const goldTextGrad = ctx.createLinearGradient(plaqueX, plaqueY, plaqueX + plaqueW, plaqueY + plaqueH);
-  goldTextGrad.addColorStop(0, '#fef08a');
-  goldTextGrad.addColorStop(0.5, '#d4af37');
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.85)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 3;
+  const goldTextGrad = ctx.createLinearGradient(lineX, topLineY, lineX + lineW, botLineY);
+  goldTextGrad.addColorStop(0, '#fef9c3');
+  goldTextGrad.addColorStop(0.5, '#f0c94a');
   goldTextGrad.addColorStop(1, '#fef08a');
   ctx.fillStyle = goldTextGrad;
-  ctx.font = `700 ${isStory ? 34 : 42}px Georgia, "Times New Roman", serif`;
-  ctx.fillText(famText, W / 2, plaqueY + (isStory ? 48 : 58));
+  ctx.font = `700 ${isStory ? 44 : 58}px Georgia, "Times New Roman", serif`;
+  ctx.fillText(famText, W / 2, topLineY + (isStory ? 56 : 68));
+  ctx.restore();
 
-  const subPeriod = pageMode === 'h1' ? 'JANUARI – JUNI 2027' : (pageMode === 'h2' ? 'JULI – DESEMBER 2027' : 'KALENDER RESMI INDONESIA • 2027');
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = `600 ${isStory ? 16 : 20}px sans-serif`;
-  ctx.fillText(subPeriod, W / 2, plaqueY + (isStory ? 76 : 90));
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 ${isStory ? 18 : 22}px sans-serif`;
+  ctx.fillText(subPeriod, W / 2, botLineY - (isStory ? 16 : 20));
+  ctx.restore();
+
+  // Garis pembatas emas mewah antara foto penuh dan grid kalender putih
+  ctx.fillStyle = '#d4af37';
+  ctx.fillRect(0, heroH - 7, W, 7);
 
   // 3. BAGIAN BAWAH: BERSIH PUTIH (TANPA FOTO MENGGANGGU ANGKA)
   ctx.fillStyle = '#ffffff';
