@@ -896,6 +896,14 @@
             </div>
           </div>
         </div>
+        <div style="margin:12px 0;background:linear-gradient(135deg,#0f172a,#1e293b);border:1.5px solid #f59e0b;border-radius:14px;padding:12px;color:#f8fafc;">
+          <button type="button" onclick="toggleStudioSuiteGrid()" style="width:100%;background:none;border:none;color:#fde68a;font-weight:900;font-size:13px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:2px 0;">
+            <span>🧰 15 STUDIO PRODUK DIGITAL NON-PPOB (Rp 5.000 – Rp 10.000)</span>
+            <span id="studioSuiteArrow" style="font-size:11px;color:#7dd3fc;">▼ Buka Semua</span>
+          </button>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Bisa dibeli pakai <b>Komisi Saldo Digital (KSD)</b> atau Saldo Utama (10% + 7 chain).</div>
+          <div id="studioSuiteGrid" class="hidden" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px;"></div>
+        </div>
         <div id="userCatFilter" class="cat-filter"></div>
         <div id="productGrid" class="grid"></div>
       </div>
@@ -15268,7 +15276,7 @@ async function _beliProdukStudio(cfg){
   if(!currentUser) return alert('Silakan login terlebih dahulu.');
   if(cfg.isOwned()) return cfg.open();
   if(_studioBuyBusy) return;
-  const ok = confirm(`Beli ${cfg.title} seharga Rp 5.000?\n\nAturan pembayaran:\n• Jika Saldo Voucher Digital cukup penuh Rp 5.000 → dipakai (tanpa komisi).\n• Jika tidak, Saldo Utama harus cukup penuh Rp 5.000 (berlaku komisi 10% + 7 chain).\n• Tidak bisa bayar sebagian.`);
+  const ok = confirm(`Beli ${cfg.title} seharga ${rupiah(cfg.price)}?\n\nAturan pembayaran:\n• Jika Komisi Saldo Digital (KSD) cukup penuh ${rupiah(cfg.price)} → dipakai (tanpa komisi).\n• Jika tidak, Saldo Utama harus cukup penuh ${rupiah(cfg.price)} (berlaku komisi 10% + 7 chain).\n• Tidak bisa bayar sebagian.`);
   if(!ok) return;
   _studioBuyBusy = true;
   try{
@@ -15288,7 +15296,7 @@ async function _beliProdukStudio(cfg){
     let voucherUsed = 0, cashRequired = price;
     if(saldoVoucherAvail >= price){ voucherUsed = price; cashRequired = 0; }
     else if(saldoUtamaAvail < price){
-      return alert(`❌ Saldo tidak mencukupi.\nTidak bisa bayar sebagian — salah satu saldo harus cukup penuh Rp 5.000.\nSaldo Utama: ${rupiah(saldoUtamaAvail)}\nSaldo Voucher Digital: ${rupiah(saldoVoucherAvail)}`);
+      return alert(`❌ Saldo tidak mencukupi.\nTidak bisa bayar sebagian — salah satu saldo harus cukup penuh ${rupiah(price)}.\nSaldo Utama: ${rupiah(saldoUtamaAvail)}\nKomisi Saldo Digital (KSD): ${rupiah(saldoVoucherAvail)}`);
     }
     const isPaidFromSaldoUtama = voucherUsed === 0;
     const buyerParentId = buyer.parentId || ADMIN_ID;
@@ -15338,7 +15346,7 @@ async function _beliProdukStudio(cfg){
     currentUser[cfg.flag] = true;
     saveSession(currentUser);
     cfg.refresh();
-    notifyAdminBg(`PEMBELIAN ${cfg.title}`, `Pembeli: ${currentUser.name} (${currentUser.phone||'-'})\nBayar: ${isPaidFromSaldoUtama?'Saldo Utama Rp 5.000':'Saldo Voucher Digital Rp 5.000'}`, 'TOKO MODERN AFFILIATE');
+    notifyAdminBg(`PEMBELIAN ${cfg.title}`, `Pembeli: ${currentUser.name} (${currentUser.phone||'-'})\nBayar: ${isPaidFromSaldoUtama?'Saldo Utama':'KSD'} ${rupiah(price)}`, 'TOKO MODERN AFFILIATE');
     alert(`✅ Berhasil membeli ${cfg.title}!\nMengarahkan ke halaman Studio...`);
     cfg.open();
   }catch(e){
@@ -15369,6 +15377,83 @@ window.beliKalender2027 = beliKalender2027;
 window.beliKartuUcapan = beliKartuUcapan;
 window.refreshKalender2027CardUI = refreshKalender2027CardUI;
 window.refreshKartuUcapanCardUI = refreshKartuUcapanCardUI;
+
+// ==================== 15 STUDIO PRODUK DIGITAL NON-PPOB ====================
+const DIGITAL_STUDIO_SUITE = [
+  { id:'poster_promo', ico:'🏷️', title:'Studio Poster & Flyer Promo Jualan', price:7000, desc:'Flyer diskon & menu UMKM siap sebar ke Status WA.' },
+  { id:'menu_digital', ico:'🍽️', title:'Studio Daftar Menu Digital', price:8000, desc:'Katalog menu warung/cafe + harga, ekspor PNG & PDF.' },
+  { id:'nota_digital', ico:'🧾', title:'Pembuat Struk & Nota Digital', price:7000, desc:'Nota penjualan otomatis lengkap total, diskon & ongkir.' },
+  { id:'stiker_label', ico:'📦', title:'Studio Stiker & Label Pengiriman', price:5000, desc:'Label alamat paket FRAGILE/COD & stiker kemasan.' },
+  { id:'undangan_digital', ico:'💌', title:'Studio Undangan Digital & Video', price:10000, desc:'Undangan nikah, khitan, ultah, pengajian + musik.' },
+  { id:'twibbon', ico:'🖼️', title:'Studio Twibbon & Bingkai Foto', price:5000, desc:'Bingkai foto 17-an, reuni, pengajian & komunitas.' },
+  { id:'kolase_slideshow', ico:'🎞️', title:'Kolase Foto & Video Kenangan', price:10000, desc:'Gabung 2–6 foto jadi kolase PNG / video musik.' },
+  { id:'sertifikat', ico:'🏆', title:'Studio Sertifikat & Piagam Otomatis', price:8000, desc:'Piagam lomba, pelatihan & penghargaan HD siap cetak.' },
+  { id:'cv_lamaran', ico:'📄', title:'Pembuat CV & Surat Lamaran Kerja', price:8000, desc:'CV estetik & surat lamaran siap cetak PDF A4.' },
+  { id:'kasir_pembukuan', ico:'💰', title:'Kasir & Pembukuan Harian Mini', price:10000, desc:'Catat pemasukan, pengeluaran & kasbon offline + CSV.' },
+  { id:'kalkulator_hpp', ico:'🧮', title:'Kalkulator HPP & Harga Jual', price:5000, desc:'Hitung modal porsi, target untung, harga jual & BEP.' },
+  { id:'jadwal_planner', ico:'🗓️', title:'Jadwal Pelajaran, Piket & Planner', price:5000, desc:'Jadwal sekolah, piket & planner harian siap cetak A4.' },
+  { id:'doa_harian', ico:'🤲', title:'Studio Poster & Video Doa Harian', price:7000, desc:'18+ doa & dzikir Arab-Latin-Arti + PNG & Video.' },
+  { id:'kalender_konten', ico:'✍️', title:'Generator Kalender Konten & Caption', price:7000, desc:'30 ide konten & caption jualan UMKM siap salin.' },
+  { id:'kartu_nama_qr', ico:'💳', title:'Kartu Nama Digital & QR Kontak', price:6000, desc:'Kartu nama elegan + QR kontak WA siap scan.' }
+];
+
+function isDigitalToolOwned(id){
+  if(!currentUser) return false;
+  return currentUser.role === 'admin' || !!currentUser['ownedTool_' + id];
+}
+
+function openDigitalTool(id){
+  const uid = currentUser?.id ? `&uid=${encodeURIComponent(currentUser.id)}` : '';
+  window.location.href = `./studio-digital.html?tool=${encodeURIComponent(id)}${uid}`;
+}
+
+function toggleStudioSuiteGrid(){
+  const g = document.getElementById('studioSuiteGrid');
+  const a = document.getElementById('studioSuiteArrow');
+  if(!g) return;
+  const hidden = g.classList.toggle('hidden');
+  if(a) a.textContent = hidden ? '▼ Buka Semua' : '▲ Tutup';
+  if(!hidden) renderStudioSuiteGrid();
+}
+
+function renderStudioSuiteGrid(){
+  const g = document.getElementById('studioSuiteGrid');
+  if(!g) return;
+  g.innerHTML = DIGITAL_STUDIO_SUITE.map(t => {
+    const owned = isDigitalToolOwned(t.id);
+    return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.35)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#f8fafc;">${t.ico} ${t.title}</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.35;">${t.desc}</div>
+        <div style="font-size:12px;font-weight:800;color:#fde68a;margin-top:4px;">${rupiah(t.price)} ${owned?'<span class="badge approved" style="font-size:9px;margin-left:4px;">✅ Aktif</span>':''}</div>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button type="button" class="small" style="flex:1;background:#334155;color:#fff;font-size:11px;padding:6px 8px;border-radius:7px;" onclick="openDigitalTool('${t.id}')">👁️ Buka</button>
+        <button type="button" class="small ${owned?'':'success'}" style="flex:1;font-size:11px;padding:6px 8px;border-radius:7px;font-weight:700;${owned?'background:#059669;color:#fff;':''}" onclick="beliDigitalTool('${t.id}')">${owned?'🚀 Pakai':'🛒 Beli'}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function beliDigitalTool(id){
+  const t = DIGITAL_STUDIO_SUITE.find(x => x.id === id);
+  if(!t) return;
+  return _beliProdukStudio({
+    id: 'tool_' + t.id,
+    title: t.title,
+    price: t.price,
+    flag: 'ownedTool_' + t.id,
+    isOwned: () => isDigitalToolOwned(t.id),
+    refresh: renderStudioSuiteGrid,
+    open: () => openDigitalTool(t.id)
+  });
+}
+
+window.toggleStudioSuiteGrid = toggleStudioSuiteGrid;
+window.renderStudioSuiteGrid = renderStudioSuiteGrid;
+window.openDigitalTool = openDigitalTool;
+window.beliDigitalTool = beliDigitalTool;
+setTimeout(() => { try{ renderStudioSuiteGrid(); }catch(e){} }, 1200);
 </script>
 
 </body>
