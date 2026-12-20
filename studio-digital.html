@@ -319,13 +319,54 @@ function ensureOwnedForExport(){
   return false;
 }
 
+function showSaveImageFallback(dataUrl, filename){
+  let m = document.getElementById('saveImgFallbackModal');
+  if (!m){
+    m = document.createElement('div');
+    m.id = 'saveImgFallbackModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;';
+    m.innerHTML = `<div style="max-width:460px;width:100%;background:#0f172a;border:1.5px solid #f59e0b;border-radius:16px;padding:14px;text-align:center;color:#f8fafc;">
+      <div style="font-weight:900;color:#fde68a;font-size:14px;margin-bottom:6px;">📲 Simpan Gambar ke Galeri</div>
+      <div style="font-size:11px;color:#cbd5e1;margin-bottom:10px;">Jika unduhan otomatis belum masuk di HP Anda, <b>tekan tahan gambar di bawah → pilih "Download / Simpan gambar"</b>.</div>
+      <img id="saveImgFallbackEl" style="max-width:100%;max-height:58vh;border-radius:10px;border:1px solid #334155;">
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <a id="saveImgFallbackLink" class="btn btn-gold" style="flex:1;text-decoration:none;">💾 Coba Download Lagi</a>
+        <button class="btn" onclick="document.getElementById('saveImgFallbackModal').remove()">Tutup</button>
+      </div>
+    </div>`;
+    document.body.appendChild(m);
+  }
+  document.getElementById('saveImgFallbackEl').src = dataUrl;
+  const lnk = document.getElementById('saveImgFallbackLink');
+  lnk.href = dataUrl; lnk.download = filename;
+}
+
 function downloadCanvasPNG(canvas, filename){
   if (!ensureOwnedForExport()) return;
-  const a = document.createElement('a');
-  a.download = filename;
-  a.href = canvas.toDataURL('image/png', 1.0);
-  a.click();
-  toast('✅ Gambar HD berhasil diunduh!');
+  const triggerBlob = (blob) => {
+    try {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch(e){} }, 15000);
+      toast('✅ Gambar HD dikirim ke Unduhan HP!');
+    } catch(e){
+      try { showSaveImageFallback(canvas.toDataURL('image/png', 0.96), filename); } catch(err){}
+    }
+  };
+  if (canvas.toBlob){
+    canvas.toBlob(blob => {
+      if (blob) triggerBlob(blob);
+      else showSaveImageFallback(canvas.toDataURL('image/png', 0.96), filename);
+    }, 'image/png', 1.0);
+  } else {
+    showSaveImageFallback(canvas.toDataURL('image/png', 0.96), filename);
+  }
 }
 
 function printArea(){
@@ -1737,4 +1778,3 @@ function openTool(id){
 </script>
 </body>
 </html>
-
