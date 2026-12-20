@@ -574,7 +574,10 @@ function drawFestiveHeaderAndFooter(ctx, W, H, theme, emojis, lightBg){
   }
 }
 
-function drawCard(canvas, timeMs){
+let _staticLayerCanvas = null;
+let _staticLayerDirty = true;
+
+function drawStaticLayer(canvas){
   const mode = document.getElementById('sizeSelect')?.value || 'story';
   const isStory = mode === 'story', isCard = mode === 'card';
   const W = isCard ? 1600 : 1080;
@@ -623,7 +626,7 @@ function drawCard(canvas, timeMs){
       drawLantern(ctx, pad+(isStory?92:74), isStory?275:180, lS, theme.id==='imlek'?'#dc2626':'#d97706');
       drawLantern(ctx, W-pad-(isStory?92:74), isStory?275:180, lS, theme.id==='imlek'?'#dc2626':'#d97706');
     } else {
-      drawParticles(ctx, W, H, 'snow', timeMs + 1000);
+      drawParticles(ctx, W, H, 'snow', 1000);
     }
     ctx.textAlign='center';
     ctx.font=`${isStory?66:48}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
@@ -860,19 +863,40 @@ function drawCard(canvas, timeMs){
   const isLightLayout = ['postcard','polaroid','minimal_cream','double_frame','ticket_vip'].includes(L);
   drawFestiveHeaderAndFooter(ctx, W, H, theme, emojis, isLightLayout);
 
-  // Animated overlay particles (for live preview & recorded video)
+}
+
+function drawCard(canvas, timeMs){
+  const mode = document.getElementById('sizeSelect')?.value || 'story';
+  const isStory = mode === 'story', isCard = mode === 'card';
+  const W = isCard ? 1600 : 1080;
+  const H = isStory ? 1920 : (isCard ? 1200 : 1080);
+  if(!_staticLayerCanvas) _staticLayerCanvas = document.createElement('canvas');
+  if(_staticLayerDirty || _staticLayerCanvas.width !== W || _staticLayerCanvas.height !== H){
+    drawStaticLayer(_staticLayerCanvas);
+    _staticLayerDirty = false;
+  }
+  if(canvas.width !== W || canvas.height !== H){ canvas.width = W; canvas.height = H; }
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(_staticLayerCanvas, 0, 0);
+  const theme = getTheme();
   drawParticles(ctx, W, H, theme.particle || 'stars', timeMs);
 }
 
 function renderFrameOnce(){
+  _staticLayerDirty = true;
   const c = document.getElementById('previewCanvas');
   if(c) drawCard(c, performance.now());
 }
 
 function startAnimLoop(){
   if(animRaf) cancelAnimationFrame(animRaf);
+  let _lastDrawT = 0;
   const loop = (t) => {
-    renderFrameOnce();
+    if(t - _lastDrawT >= 45){
+      _lastDrawT = t;
+      const c = document.getElementById('previewCanvas');
+      if(c) drawCard(c, t);
+    }
     if(animOn || window.__recording) animRaf = requestAnimationFrame(loop);
   };
   animRaf = requestAnimationFrame(loop);
@@ -1127,7 +1151,7 @@ async function recordVideoWithMusic(){
   if(!musicPlaying) startMusic(); else ensureAudio();
 
   const canvas = document.getElementById('previewCanvas');
-  const vStream = canvas.captureStream(24);
+  const vStream = canvas.captureStream(20);
   const combined = new MediaStream([
     ...vStream.getVideoTracks(),
     ...(audioDest ? audioDest.stream.getAudioTracks() : [])
@@ -1139,7 +1163,7 @@ async function recordVideoWithMusic(){
   }
   const ext = mime.includes('mp4') ? 'mp4' : 'webm';
   const chunks = [];
-  const rec = mime ? new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 3500000 }) : new MediaRecorder(combined);
+  const rec = mime ? new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 2200000, audioBitsPerSecond: 128000 }) : new MediaRecorder(combined);
   rec.ondataavailable = e => { if(e.data && e.data.size > 0) chunks.push(e.data); };
   const selDur = document.getElementById('videoDurSelect')?.value || '30';
   let targetSec = 30;
@@ -1169,7 +1193,7 @@ async function recordVideoWithMusic(){
   btn.disabled = true; st.classList.remove('hidden');
   let left = targetSec;
   st.textContent = `🔴 Merekam kartu + animasi + musik... (${left} detik)`;
-  rec.start();
+  rec.start(250);
   const countdown = setInterval(()=>{
     left--;
     if(left > 0) st.textContent = `🔴 Merekam kartu + animasi + musik... (${left} detik)`;
