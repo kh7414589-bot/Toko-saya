@@ -848,6 +848,19 @@
             </div>
           </div>
         </div>
+        <div id="kartuUcapanPromoCard" style="margin-bottom:12px;border:2px solid #ec4899;border-radius:14px;padding:12px;background:linear-gradient(135deg,#fdf2f8 0%,#ffffff 100%);box-shadow:0 3px 10px rgba(236,72,153,0.12);">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+            <div style="flex:1;min-width:190px;">
+              <div style="font-size:15px;font-weight:800;color:#0f172a;">💌 KARTU UCAPAN SPESIAL (Musik + Foto Bebas)</div>
+              <div style="font-size:12px;color:#475569;margin-top:3px;">Kartu ucapan <b>Natal, Tahun Baru, Imlek, Idul Fitri, Idul Adha, Nyepi, Galungan, Waisak, Paskah, 1 Muharam, Isra Mikraj &amp; Ulang Tahun</b>. Lengkap <b>nuansa musik sesuai perayaan</b>, karakter unik, kata menyentuh &amp; posisi foto bebas di mana saja.</div>
+              <div style="font-size:14px;font-weight:800;color:#059669;margin-top:5px;">Rp 5.000 <span id="kartuOwnedBadge" class="badge approved hidden" style="margin-left:6px;font-size:10px;">✅ Sudah Dibeli</span></div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="small" style="background:#db2777;color:#fff;font-weight:700;padding:8px 12px;border-radius:8px;" onclick="openKartuUcapanModal()">👁️ Preview / Buka</button>
+              <button type="button" id="btnBuyKartuCard" class="small success" style="font-weight:700;padding:8px 12px;border-radius:8px;" onclick="beliKartuUcapan()">🛒 Beli Rp 5.000</button>
+            </div>
+          </div>
+        </div>
         <div id="userCatFilter" class="cat-filter"></div>
         <div id="productGrid" class="grid"></div>
       </div>
@@ -1442,6 +1455,7 @@
           <button class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllAdminCards(false)">📂 Buka Semua</button>
           <button class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllAdminCards(true)">🔽 Lipat Semua</button>
           <button class="small" style="background:#f59e0b;color:#0f172a;font-weight:800;" onclick="openKalender2027Modal()">📅 Edit Kalender 2027</button>
+          <button class="small" style="background:#ec4899;color:#fff;font-weight:800;" onclick="openKartuUcapanModal()">💌 Edit Kartu Ucapan</button>
           <span id="adminAudioUnlockStatus" style="font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;padding:4px 8px;border-radius:6px;cursor:pointer;" onclick="testAdminTxSound()">🔇 Ketuk layar / tombol Tes untuk aktifkan suara</span>
         </div>
       </div>
@@ -4353,6 +4367,7 @@ function routeUser(){
     startUserSelfListener();
     loadUser();
     try{ if(typeof refreshKalender2027CardUI==='function') refreshKalender2027CardUI(); }catch(_){}
+    try{ if(typeof refreshKartuUcapanCardUI==='function') refreshKartuUcapanCardUI(); }catch(_){}
     checkWarungDeepLinkOnLoad();
   }
 }
@@ -15791,6 +15806,1106 @@ window.downloadKalender2027Png = downloadKalender2027Png;
 window.printKalender2027 = printKalender2027;
 window.scrollKalenderPage = scrollKalenderPage;
 window.onKalenderScrollSync = onKalenderScrollSync;
+</script>
+
+
+<!-- ==================== MODAL KARTU UCAPAN SPESIAL ==================== -->
+<div id="kartuUcapanModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.82);overflow-y:auto;padding:12px;">
+  <div style="max-width:780px;margin:0 auto 24px;background:#fff;border-radius:16px;padding:14px;box-shadow:0 20px 50px rgba(0,0,0,0.45);position:relative;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;">
+      <div>
+        <div style="font-size:17px;font-weight:800;color:#0f172a;">💌 KARTU UCAPAN SPESIAL</div>
+        <div id="kartuSubtitle" style="font-size:11px;color:#64748b;">Semua Hari Raya Indonesia, Tahun Baru &amp; Ulang Tahun • Musik &amp; Foto Bebas</div>
+      </div>
+      <button type="button" class="danger small" onclick="closeKartuUcapanModal()">✕ Tutup</button>
+    </div>
+
+    <!-- Banner Terkunci (belum beli & bukan Admin) -->
+    <div id="kartuLockBanner" class="hidden" style="background:#fdf2f8;border:1.5px solid #f472b6;border-radius:12px;padding:10px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="font-size:12px;color:#831843;flex:1;min-width:190px;">
+        🔒 <b>Mode Preview:</b> Anda dapat mencoba memilih tema, mendengarkan musik &amp; melihat contoh. Beli <b>Rp 5.000</b> untuk upload foto sendiri, edit bebas &amp; simpan PNG HD.
+      </div>
+      <button type="button" class="small success" style="font-weight:800;padding:8px 12px;" onclick="beliKartuUcapan()">🛒 Beli Rp 5.000</button>
+    </div>
+
+    <!-- Bar Tema + Kontrol Musik (selalu bisa dicoba saat preview) -->
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;">
+      <div style="flex:1;min-width:180px;">
+        <label style="font-size:10px;font-weight:800;color:#334155;display:block;margin-bottom:2px;">🎉 Pilih Momen / Hari Raya</label>
+        <select id="kartuThemeSelect" style="margin:0;font-size:12px;font-weight:700;padding:7px 8px;" onchange="onKartuThemeChange()"></select>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button type="button" id="kartuMusicBtn" class="small" style="background:#7c3aed;color:#fff;font-weight:800;padding:8px 12px;border-radius:8px;" onclick="toggleKartuMusic()">🎵 Putar Musik</button>
+        <input id="kartuMusicVol" type="range" min="10" max="100" value="65" style="width:70px;margin:0;" title="Volume Musik" oninput="updateKartuMusicVolume()">
+      </div>
+    </div>
+
+    <!-- Panel Editor Lengkap (hanya terbuka jika sudah beli atau Admin) -->
+    <div id="kartuEditorPanel" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px;margin-bottom:10px;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">📷 Upload Foto (Bebas)</label>
+          <input type="file" id="kartuPhotoInput" accept="image/*" style="margin:0;font-size:11px;padding:5px;" onchange="onKartuPhotoChange(event)">
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">✨ Karakter &amp; Ornamen Unik</label>
+          <select id="kartuStickerPack" style="margin:0;font-size:11px;padding:6px 8px;" onchange="renderKartuPreview()"></select>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Dari (Pengirim)</label>
+          <input id="kartuFromInput" placeholder="Contoh: Keluarga Besar Budi" style="margin:0;font-size:12px;padding:7px 9px;" oninput="renderKartuPreview()">
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:700;display:block;margin-bottom:2px;">Untuk (Penerima)</label>
+          <input id="kartuToInput" placeholder="Contoh: Ayah, Ibu & Sahabat Tercinta" style="margin:0;font-size:12px;padding:7px 9px;" oninput="renderKartuPreview()">
+        </div>
+      </div>
+
+      <div style="margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+          <label style="font-size:11px;font-weight:700;">💌 Kata-Kata Menyentuh (bisa diubah bebas)</label>
+          <div id="kartuQuoteBtns" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+        </div>
+        <textarea id="kartuMessageInput" rows="3" style="margin:0;font-size:12px;padding:7px 9px;width:100%;box-sizing:border-box;border-radius:8px;border:1px solid #cbd5e1;" oninput="renderKartuPreview()"></textarea>
+      </div>
+
+      <!-- Kontrol Posisi Foto Bebas -->
+      <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin-bottom:8px;">
+        <div style="font-size:11px;font-weight:800;color:#0f172a;margin-bottom:6px;">🎯 Posisi &amp; Bentuk Foto Bebas (Atau geser langsung foto di preview!)</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;">
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Pilihan Letak Foto</label>
+            <select id="kartuLayoutPreset" style="margin:0;font-size:11px;padding:6px;" onchange="applyKartuLayoutPreset()">
+              <option value="top_center">Atas Tengah</option>
+              <option value="top_full">Penuh Atas (Full-Bleed)</option>
+              <option value="center_circle">Lingkaran Tengah</option>
+              <option value="corner_tl">Sudut Kiri Atas</option>
+              <option value="corner_tr">Sudut Kanan Atas</option>
+              <option value="corner_bl">Sudut Kiri Bawah</option>
+              <option value="corner_br">Sudut Kanan Bawah</option>
+              <option value="polaroid">Polaroid Miring Estetik</option>
+              <option value="full_bg">Latar Belakang Penuh</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Bentuk Bingkai Foto</label>
+            <select id="kartuPhotoShape" style="margin:0;font-size:11px;padding:6px;" onchange="renderKartuPreview()">
+              <option value="gold">Bingkai Emas Elegan</option>
+              <option value="circle">Lingkaran / Bulat</option>
+              <option value="rounded">Kotak Melengkung</option>
+              <option value="polaroid">Polaroid Putih</option>
+              <option value="oval">Oval Klasik</option>
+              <option value="rect">Penuh Tanpa Bingkai</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:6px;">
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Posisi Kiri-Kanan: <span id="kartuFrameXVal">50%</span></label>
+            <input id="kartuFrameX" type="range" min="0" max="100" value="50" style="width:100%;margin:0;" oninput="renderKartuPreview()">
+          </div>
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Posisi Atas-Bawah: <span id="kartuFrameYVal">28%</span></label>
+            <input id="kartuFrameY" type="range" min="0" max="100" value="28" style="width:100%;margin:0;" oninput="renderKartuPreview()">
+          </div>
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Ukuran Foto: <span id="kartuFrameSizeVal">46%</span></label>
+            <input id="kartuFrameSize" type="range" min="22" max="100" value="46" style="width:100%;margin:0;" oninput="renderKartuPreview()">
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Rotasi: <span id="kartuFrameRotVal">0°</span></label>
+            <input id="kartuFrameRot" type="range" min="-20" max="20" value="0" style="width:100%;margin:0;" oninput="renderKartuPreview()">
+          </div>
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Zoom Isi Foto: <span id="kartuZoomVal">100%</span></label>
+            <input id="kartuZoom" type="range" min="100" max="220" value="100" style="width:100%;margin:0;" oninput="renderKartuPreview()">
+          </div>
+          <div>
+            <label style="font-size:10px;font-weight:700;display:block;">Geser Wajah Y: <span id="kartuCropYVal">25%</span></label>
+            <input id="kartuCropY" type="range" min="0" max="100" value="25" style="width:100%;margin:0;" oninput="renderKartuPreview()">
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <select id="kartuSizeSelect" style="margin:0;font-size:11px;padding:7px 8px;flex:1;min-width:165px;">
+          <option value="story">📱 Story / Status WA 9:16 (1080×1920)</option>
+          <option value="square">📸 Feed IG / Square 1:1 (1080×1080)</option>
+          <option value="card">🖼️ Kartu Cetak 4:3 (1600×1200)</option>
+        </select>
+        <button type="button" class="success small" onclick="downloadKartuPng()" style="flex:1;padding:9px 10px;font-weight:800;">💾 Simpan PNG HD</button>
+        <button type="button" class="small" style="background:#0284c7;color:#fff;flex:1;padding:9px 10px;font-weight:800;" onclick="printKartuUcapan()">🖨️ Cetak / PDF</button>
+        <button type="button" class="small" style="background:#334155;color:#fff;padding:9px 10px;font-weight:700;" onclick="resetKartuSamplePhoto()">↩️ Foto Contoh</button>
+      </div>
+    </div>
+
+    <!-- Live Canvas Preview (1:1 sama persis dengan PNG hasil unduhan & bisa drag foto langsung!) -->
+    <div style="text-align:center;background:#0f172a;border-radius:14px;padding:10px;">
+      <div style="font-size:10.5px;color:#cbd5e1;margin-bottom:6px;">✨ Pratinjau Langsung — hasil unduhan PNG 100% persis seperti tampilan di bawah</div>
+      <canvas id="kartuPreviewCanvas" style="max-width:100%;max-height:540px;width:auto;height:auto;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,0.45);touch-action:none;cursor:grab;"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== KARTU UCAPAN SPESIAL (ALL INDONESIAN HOLIDAYS + BIRTHDAY + MUSIC) ====================
+const KARTU_UCAPAN_PRICE = 5000;
+const KARTU_UCAPAN_THEMES = [
+  {
+    id: 'natal',
+    label: '🎄 Hari Raya Natal',
+    title: 'Selamat Hari Natal',
+    sub: 'KEDAMAIAN • KASIH • HARAPAN',
+    bg: ['#064e3b', '#0f3d2e', '#7f1d1d'],
+    accent: '#facc15',
+    text: '#fefce8',
+    subText: '#fde68a',
+    music: 'natal',
+    musicLabel: 'Nuansa Lonceng Natal',
+    stickers: [
+      { id: 'classic', label: '🎅 Santa, Rusa & Lonceng', items: ['🎅','🦌','🎄','🔔','🎁','❄️','⭐','✨'] },
+      { id: 'warm', label: '🕯️ Lilin, Bintang & Salju', items: ['🕯️','⭐','❄️','🌟','🎄','✨','🕊️','🔔'] },
+      { id: 'cute', label: '⛄ Manusia Salju & Kado', items: ['⛄','🎁','🧦','🍬','🎄','❄️','🎀','✨'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Semoga damai Natal menyelimuti rumah kita, menghangatkan setiap pelukan, dan membawa terang harapan bagi langkah kita di tahun mendatang.',
+      'Di hari yang penuh kasih ini, semoga cinta, sukacita, dan kesehatan senantiasa menyertai Anda beserta keluarga tercinta.',
+      'Natal adalah tentang berbagi senyum dan syukur. Terima kasih telah menjadi bagian terindah dalam perjalanan hidup kami.'
+    ]
+  },
+  {
+    id: 'tahun_baru',
+    label: '🎆 Tahun Baru Masehi',
+    title: 'Selamat Tahun Baru 2027',
+    sub: 'LEMBAR BARU • HARAPAN BARU',
+    bg: ['#0f172a', '#1e1b4b', '#312e81'],
+    accent: '#fbbf24',
+    text: '#ffffff',
+    subText: '#fde68a',
+    music: 'tahun_baru',
+    musicLabel: 'Nuansa Fanfare Tahun Baru',
+    stickers: [
+      { id: 'party', label: '🎆 Kembang Api & Bintang', items: ['🎆','🎇','✨','🎉','🎊','🥂','⭐','🌟'] },
+      { id: 'luxury', label: '👑 Emas, Jam & Mahkota', items: ['👑','🕰️','✨','🌟','💎','🥂','⭐','🎆'] },
+      { id: 'cute', label: '🎈 Balon & Terompet', items: ['🎈','🎉','🥳','🎊','⭐','✨','🎁','🌟'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Selamat datang tahun baru! Semoga setiap doa yang belum terjawab segera menjadi kenyataan yang melampaui harapan terbaik kita.',
+      'Mari tinggalkan lelah di tahun lalu dan sambut hari esok dengan semangat baru, rezeki yang lapang, dan keluarga yang selalu bahagia.',
+      'Satu tahun baru berarti 365 kesempatan baru untuk mencintai lebih dalam, bersyukur lebih banyak, dan bersinar lebih terang.'
+    ]
+  },
+  {
+    id: 'imlek',
+    label: '🧧 Tahun Baru Imlek',
+    title: 'Gong Xi Fa Cai',
+    sub: 'SELAMAT TAHUN BARU IMLEK • XIN NIAN KUAI LE',
+    bg: ['#7f1d1d', '#991b1b', '#450a0a'],
+    accent: '#fbbf24',
+    text: '#fef3c7',
+    subText: '#fde68a',
+    music: 'imlek',
+    musicLabel: 'Nuansa Pentatonik Oriental',
+    stickers: [
+      { id: 'classic', label: '🧧 Lampion, Naga & Angpao', items: ['🏮','🐉','🧧','🎆','🍊','🪙','✨','🌸'] },
+      { id: 'blossom', label: '🌸 Sakura, Kipas & Emas', items: ['🌸','🪭','🏮','🪙','✨','🌺','🧧','🌟'] },
+      { id: 'prosper', label: '🪙 Koin Emas & Barongsai', items: ['🪙','🏮','🧧','🐉','🍊','💰','✨','🎊'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Semoga keberuntungan, kesehatan, kedamaian, dan rezeki berlimpah senantiasa mengalir deras bagi Anda dan seluruh keluarga besar.',
+      'Gong Xi Fa Cai! Di bawah sinar lampion merah, semoga setiap langkah di tahun baru ini dipenuhi keharmonisan dan kesuksesan gemilang.',
+      'Selamat merayakan Imlek bersama orang-orang tersayang. Semoga kebahagiaan selalu mekar indah seperti bunga di musim semi.'
+    ]
+  },
+  {
+    id: 'idul_fitri',
+    label: '🕌 Hari Raya Idul Fitri',
+    title: 'Selamat Idul Fitri',
+    sub: 'MINAL AIDIN WAL FAIZIN • MOHON MAAF LAHIR & BATIN',
+    bg: ['#064e3b', '#047857', '#022c22'],
+    accent: '#facc15',
+    text: '#f0fdf4',
+    subText: '#fde68a',
+    music: 'idul_fitri',
+    musicLabel: 'Nuansa Harmoni Syahdu',
+    stickers: [
+      { id: 'classic', label: '🕌 Masjid, Ketupat & Bulan', items: ['🕌','🌙','✨','⭐','🤲','🏮','🌿','💫'] },
+      { id: 'elegant', label: '🌙 Bulan Sabit & Lentera', items: ['🌙','⭐','🏮','✨','🌟','🕊️','🌿','💛'] },
+      { id: 'warm', label: '💐 Bunga, Salam & Cahaya', items: ['💐','🌙','✨','🕌','🌸','🤲','⭐','🤍'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Taqabbalallahu minna wa minkum. Di hari kemenangan yang fitri ini, izinkan kami memohon maaf atas segala khilaf kata dan laku.',
+      'Semoga amal ibadah kita diterima, hati kembali suci seperti embun pagi, dan rumah kita selalu dipenuhi berkah serta kedamaian.',
+      'Jarak boleh memisahkan raga, namun doa dan silaturahmi selalu menyatukan hati. Selamat Idul Fitri untuk Anda dan keluarga tercinta.'
+    ]
+  },
+  {
+    id: 'idul_adha',
+    label: '🕋 Hari Raya Idul Adha',
+    title: 'Selamat Idul Adha',
+    sub: 'SEMANGAT KURBAN • IKHLAS • BERBAGI',
+    bg: ['#115e59', '#0f766e', '#042f2e'],
+    accent: '#fbbf24',
+    text: '#f0fdfa',
+    subText: '#fde68a',
+    music: 'idul_adha',
+    musicLabel: 'Nuansa Khidmat Idul Adha',
+    stickers: [
+      { id: 'classic', label: '🕋 Ka’bah, Bulan & Lentera', items: ['🕋','🌙','⭐','✨','🤲','🐑','🌿','💫'] },
+      { id: 'soft', label: '🌙 Bintang & Damai', items: ['🌙','🕌','✨','🕊️','🌟','🌿','💛','🤲'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Selamat Hari Raya Idul Adha. Semoga keikhlasan berkurban melembutkan hati kita dan membawa keberkahan yang tiada putus bagi keluarga.',
+      'Hidup yang paling indah adalah hidup yang penuh pengabdian, keikhlasan, dan kepedulian kepada sesama. Selamat merayakan Idul Adha.',
+      'Semoga setiap doa tulus di hari yang mulia ini dijabah oleh-Nya, melapangkan rezeki, dan menguatkan iman kita bersama.'
+    ]
+  },
+  {
+    id: 'isra_maulid',
+    label: '🌙 Isra Mikraj & Maulid Nabi',
+    title: 'Salam Isra Mikraj & Maulid',
+    sub: 'CAHAYA IMAN • TELADAN KASIH',
+    bg: ['#1e3a8a', '#172554', '#0f172a'],
+    accent: '#facc15',
+    text: '#eff6ff',
+    subText: '#fde68a',
+    music: 'islami',
+    musicLabel: 'Nuansa Islami Tenang',
+    stickers: [
+      { id: 'classic', label: '🌙 Bulan, Bintang & Masjid', items: ['🌙','🕌','✨','⭐','💫','🤲','🌿','🌟'] },
+      { id: 'rose', label: '🌹 Mawar & Cahaya', items: ['🌹','🌙','✨','🕊️','⭐','🤍','🌿','🌟'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Semoga cahaya keteladanan Nabi senantiasa menerangi langkah hidup kita dengan kelembutan akhlak, kejujuran, dan kasih sayang.',
+      'Di momen penuh hikmah ini, mari kita perkuat doa, menjaga shalat, dan menebarkan kebaikan kepada siapa pun di sekitar kita.',
+      'Semoga damai, berkah, dan syafaat selalu menyertai Anda beserta keluarga tercinta sepanjang masa.'
+    ]
+  },
+  {
+    id: 'muharam',
+    label: '☪️ Tahun Baru Islam (1 Muharam)',
+    title: 'Selamat 1 Muharam',
+    sub: 'HIJRAH MENUJU KEBAIKAN & BERKAH',
+    bg: ['#0f172a', '#064e3b', '#1e3a8a'],
+    accent: '#fbbf24',
+    text: '#f8fafc',
+    subText: '#fde68a',
+    music: 'islami',
+    musicLabel: 'Nuansa Hijriyah Lembut',
+    stickers: [
+      { id: 'classic', label: '🌙 Bulan Sabit & Lentera', items: ['🌙','🏮','✨','⭐','🕌','🌿','💫','🤲'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Selamat Tahun Baru Islam 1 Muharam. Semoga hijrah kita membawa hati yang lebih tenang, langkah yang lebih lurus, dan berkah berlimpah.',
+      'Mari buka lembaran hijriyah yang baru dengan niat baik, doa tulus, dan semangat memperbaiki diri setiap hari.'
+    ]
+  },
+  {
+    id: 'nyepi',
+    label: '🕉️ Hari Raya Nyepi (Hindu)',
+    title: 'Selamat Hari Raya Nyepi',
+    sub: 'RAHINAN NYEPI • CAKA 1949 • DAMAI DALAM HENING',
+    bg: ['#3b0764', '#581c87', '#7c2d12'],
+    accent: '#fbbf24',
+    text: '#fdf4ff',
+    subText: '#fed7aa',
+    music: 'nyepi',
+    musicLabel: 'Nuansa Gamelan Hening',
+    stickers: [
+      { id: 'classic', label: '🕉️ Teratai, Lilin & Damai', items: ['🕉️','🪷','🕯️','✨','🌙','🕊️','🌸','🌟'] },
+      { id: 'bali', label: '🌺 Kamboja & Cahaya', items: ['🌺','🪷','✨','🕯️','🙏','🌸','⭐','💫'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Rahajeng Rahina Nyepi. Dalam keheningan Catur Brata Penyepian, semoga kita menemukan kedamaian sejati dan cahaya baru di dalam hati.',
+      'Semoga semesta kembali selaras, pikiran menjadi jernih, dan setiap langkah di tahun Saka yang baru dipenuhi kebahagiaan serta kebijaksanaan.'
+    ]
+  },
+  {
+    id: 'galungan',
+    label: '🌺 Galungan & Kuningan (Hindu)',
+    title: 'Rahajeng Galungan & Kuningan',
+    sub: 'KEMENANGAN DHARMA ATAS ADHARMA',
+    bg: ['#7c2d12', '#9a3412', '#451a03'],
+    accent: '#facc15',
+    text: '#fffbeb',
+    subText: '#fde68a',
+    music: 'galungan',
+    musicLabel: 'Nuansa Harmoni Bali',
+    stickers: [
+      { id: 'classic', label: '🌺 Bunga, Lentera & Penjor', items: ['🌺','🌸','🪔','✨','🙏','🌼','🌟','🪷'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Rahajeng Rahina Galungan lan Kuningan. Semoga kemenangan Dharma senantiasa menerangi kehidupan kita dengan kedamaian, kesehatan, dan kemakmuran.',
+      'Semoga Ida Sang Hyang Widhi Wasa melimpahkan anugerah terindah bagi Anda dan seluruh keluarga tercinta.'
+    ]
+  },
+  {
+    id: 'waisak',
+    label: '🪷 Hari Raya Waisak (Buddha)',
+    title: 'Selamat Hari Raya Waisak',
+    sub: 'SABBE SATTA BHAVANTU SUKHITATTA',
+    bg: ['#4a044e', '#701a75', '#1e1b4b'],
+    accent: '#fde047',
+    text: '#fdf4ff',
+    subText: '#fef08a',
+    music: 'waisak',
+    musicLabel: 'Nuansa Singing Bowl Damai',
+    stickers: [
+      { id: 'classic', label: '🪷 Teratai, Lentera & Damai', items: ['🪷','🪔','🕊️','✨','🌸','🙏','🌟','💫'] },
+      { id: 'lantern', label: '🏮 Lentera Terbang & Cahaya', items: ['🏮','🪷','✨','🕯️','⭐','🙏','🌸','🤍'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Selamat Hari Raya Waisak. Semoga semua makhluk hidup berbahagia, terbebas dari derita, dan selalu dinaungi cahaya welas asih.',
+      'Dalam ketenangan batin lahir kebijaksanaan sejati. Semoga kedamaian Waisak mengisi rumah dan hati Anda sepanjang waktu.'
+    ]
+  },
+  {
+    id: 'paskah',
+    label: '✝️ Wafat Yesus & Paskah',
+    title: 'Selamat Hari Paskah',
+    sub: 'HARAPAN BARU • KASIH & KEBANGKITAN',
+    bg: ['#4c1d95', '#5b21b6', '#1e1b4b'],
+    accent: '#fde047',
+    text: '#faf5ff',
+    subText: '#fef08a',
+    music: 'paskah',
+    musicLabel: 'Nuansa Paduan Damai',
+    stickers: [
+      { id: 'classic', label: '🕊️ Merpati, Bunga & Cahaya', items: ['🕊️','✝️','🌸','✨','🕯️','🌷','⭐','🤍'] },
+      { id: 'spring', label: '🥚 Telur Paskah & Bunga', items: ['🥚','🐰','🌷','🌼','✨','🦋','🌸','🌟'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Selamat Paskah! Semoga kasih dan pengorbanan-Nya memulihkan hati, menghidupkan harapan baru, dan memberkati keluarga Anda berlimpah.',
+      'Setelah malam yang gelap selalu ada fajar kebangkitan yang indah. Semoga sukacita Paskah menyertai setiap langkah Anda.'
+    ]
+  },
+  {
+    id: 'ulang_tahun',
+    label: '🎂 Selamat Ulang Tahun',
+    title: 'Selamat Ulang Tahun!',
+    sub: 'PANJANG UMUR • SEHAT • BAHAGIA SELALU',
+    bg: ['#831843', '#be185d', '#4c1d95'],
+    accent: '#fde047',
+    text: '#fff1f2',
+    subText: '#fef08a',
+    music: 'ulang_tahun',
+    musicLabel: 'Melodi Ulang Tahun Ceria',
+    stickers: [
+      { id: 'party', label: '🎂 Kue, Balon & Kado', items: ['🎂','🎈','🎁','🎉','🎊','🥳','✨','💖'] },
+      { id: 'royal', label: '👑 Mahkota, Bintang & Bunga', items: ['👑','🌹','✨','🎂','💖','🌟','🎀','🎉'] },
+      { id: 'cute', label: '🧸 Lucu, Pelangi & Hati', items: ['🧸','🎈','🧁','🌈','💕','🎉','✨','🎁'] },
+      { id: 'none', label: 'Tanpa Karakter', items: [] }
+    ],
+    quotes: [
+      'Selamat ulang tahun! Terima kasih telah hadir dan membawa begitu banyak tawa, warna, serta kehangatan dalam hidup kami. Semoga sehat, panjang umur, dan segala impian tercapai!',
+      'Bertambah usia bukan sekadar angka, melainkan tentang betapa berharganya dirimu bagi orang-orang di sekitarmu. Bahagia selalu hari ini dan selamanya!',
+      'Di hari spesialmu ini, semoga langkahmu selalu dimudahkan, rezekimu dilapangkan, dan senyummu tak pernah pudar. Doa terbaik selalu untukmu!'
+    ]
+  }
+];
+
+let kartuPhotoImg = null;
+let kartuBusy = false;
+let kartuAudioCtx = null;
+let kartuMusicTimer = null;
+let kartuMusicPlaying = false;
+let kartuMusicStep = 0;
+let kartuDragState = null;
+
+function isKartuOwnedOrAdmin(){
+  if(!currentUser) return false;
+  if(currentUser.role === 'admin') return true;
+  return !!currentUser.ownedKartuUcapan;
+}
+
+function refreshKartuUcapanCardUI(){
+  const owned = isKartuOwnedOrAdmin();
+  const badge = document.getElementById('kartuOwnedBadge');
+  const buyBtn = document.getElementById('btnBuyKartuCard');
+  if(badge) badge.classList.toggle('hidden', !owned);
+  if(buyBtn){
+    if(owned){
+      buyBtn.textContent = currentUser?.role === 'admin' ? '🎨 Edit (Admin)' : '🎨 Buat Kartu';
+      buyBtn.onclick = openKartuUcapanModal;
+    } else {
+      buyBtn.textContent = '🛒 Beli Rp 5.000';
+      buyBtn.onclick = beliKartuUcapan;
+    }
+  }
+}
+
+function getSelectedKartuTheme(){
+  const id = document.getElementById('kartuThemeSelect')?.value || 'natal';
+  return KARTU_UCAPAN_THEMES.find(t => t.id === id) || KARTU_UCAPAN_THEMES[0];
+}
+
+function initKartuThemeSelect(){
+  const sel = document.getElementById('kartuThemeSelect');
+  if(!sel || sel.options.length > 0) return;
+  sel.innerHTML = KARTU_UCAPAN_THEMES.map(t => `<option value="${t.id}">${t.label}</option>`).join('');
+}
+
+function populateKartuThemeControls(resetQuote){
+  const theme = getSelectedKartuTheme();
+  const stickerSel = document.getElementById('kartuStickerPack');
+  if(stickerSel){
+    stickerSel.innerHTML = theme.stickers.map(s => `<option value="${s.id}">${s.label}</option>`).join('');
+  }
+  const qBtns = document.getElementById('kartuQuoteBtns');
+  if(qBtns){
+    qBtns.innerHTML = theme.quotes.map((q, idx) =>
+      `<button type="button" class="small" style="padding:3px 7px;font-size:10px;background:#e0e7ff;color:#1e3a8a;border:1px solid #c7d2fe;border-radius:6px;" onclick="setKartuQuote(${idx})">Kata ${idx+1}</button>`
+    ).join('');
+  }
+  const msgEl = document.getElementById('kartuMessageInput');
+  if(msgEl && (resetQuote || !msgEl.value.trim())){
+    msgEl.value = theme.quotes[0] || '';
+  }
+  const fromEl = document.getElementById('kartuFromInput');
+  if(fromEl && !fromEl.value.trim() && currentUser?.name){
+    fromEl.value = `Keluarga ${currentUser.name}`;
+  }
+  const toEl = document.getElementById('kartuToInput');
+  if(toEl && !toEl.value.trim()){
+    toEl.value = 'Orang Tersayang & Sahabat';
+  }
+  const mBtn = document.getElementById('kartuMusicBtn');
+  if(mBtn && !kartuMusicPlaying){
+    mBtn.textContent = `🎵 Putar (${theme.musicLabel})`;
+  }
+}
+
+function setKartuQuote(idx){
+  const theme = getSelectedKartuTheme();
+  const msgEl = document.getElementById('kartuMessageInput');
+  if(msgEl && theme.quotes[idx]){
+    msgEl.value = theme.quotes[idx];
+    renderKartuPreview();
+  }
+}
+
+function onKartuThemeChange(){
+  populateKartuThemeControls(true);
+  if(kartuMusicPlaying){
+    stopKartuMusic();
+    startKartuMusic();
+  }
+  renderKartuPreview();
+}
+
+function ensureKartuSamplePhoto(cb){
+  if(kartuPhotoImg){ if(cb) cb(); return; }
+  const src = (typeof KALENDER_2027_SAMPLE_PHOTO === 'string' && KALENDER_2027_SAMPLE_PHOTO) ? KALENDER_2027_SAMPLE_PHOTO : '';
+  if(!src){ if(cb) cb(); return; }
+  const img = new Image();
+  img.onload = () => { kartuPhotoImg = img; if(cb) cb(); };
+  img.onerror = () => { if(cb) cb(); };
+  img.src = src;
+}
+
+function resetKartuSamplePhoto(){
+  kartuPhotoImg = null;
+  const inp = document.getElementById('kartuPhotoInput');
+  if(inp) inp.value = '';
+  ensureKartuSamplePhoto(() => renderKartuPreview());
+}
+
+function onKartuPhotoChange(ev){
+  if(!isKartuOwnedOrAdmin()) return;
+  const file = ev.target?.files?.[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      kartuPhotoImg = img;
+      renderKartuPreview();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function applyKartuLayoutPreset(){
+  const preset = document.getElementById('kartuLayoutPreset')?.value || 'top_center';
+  const fx = document.getElementById('kartuFrameX');
+  const fy = document.getElementById('kartuFrameY');
+  const fs = document.getElementById('kartuFrameSize');
+  const fr = document.getElementById('kartuFrameRot');
+  const sh = document.getElementById('kartuPhotoShape');
+  const map = {
+    top_center:    { x:50, y:26, s:52, r:0, shape:'gold' },
+    top_full:      { x:50, y:0,  s:100, r:0, shape:'rect' },
+    center_circle: { x:50, y:44, s:54, r:0, shape:'circle' },
+    corner_tl:     { x:12, y:10, s:32, r:-6, shape:'polaroid' },
+    corner_tr:     { x:88, y:10, s:32, r:6, shape:'polaroid' },
+    corner_bl:     { x:12, y:88, s:30, r:-5, shape:'circle' },
+    corner_br:     { x:88, y:88, s:30, r:5, shape:'circle' },
+    polaroid:      { x:50, y:30, s:56, r:-4, shape:'polaroid' },
+    full_bg:       { x:50, y:50, s:100, r:0, shape:'rect' }
+  };
+  const cfg = map[preset] || map.top_center;
+  if(fx) fx.value = cfg.x;
+  if(fy) fy.value = cfg.y;
+  if(fs) fs.value = cfg.s;
+  if(fr) fr.value = cfg.r;
+  if(sh) sh.value = cfg.shape;
+  renderKartuPreview();
+}
+
+function wrapKartuText(ctx, text, maxWidth){
+  const paras = String(text || '').split('\n');
+  const lines = [];
+  paras.forEach(p => {
+    const words = p.trim().split(/\s+/).filter(Boolean);
+    if(!words.length){ lines.push(''); return; }
+    let cur = words[0];
+    for(let i = 1; i < words.length; i++){
+      const test = cur + ' ' + words[i];
+      if(ctx.measureText(test).width <= maxWidth){ cur = test; }
+      else { lines.push(cur); cur = words[i]; }
+    }
+    lines.push(cur);
+  });
+  return lines;
+}
+
+function getKartuFrameRect(W, H, mode){
+  const preset = document.getElementById('kartuLayoutPreset')?.value || 'top_center';
+  const fx = Number(document.getElementById('kartuFrameX')?.value ?? 50) / 100;
+  const fy = Number(document.getElementById('kartuFrameY')?.value ?? 26) / 100;
+  const sizePct = Number(document.getElementById('kartuFrameSize')?.value ?? 52) / 100;
+  const shape = document.getElementById('kartuPhotoShape')?.value || 'gold';
+  const rotDeg = Number(document.getElementById('kartuFrameRot')?.value ?? 0);
+
+  if(preset === 'full_bg'){
+    return { x: 0, y: 0, w: W, h: H, rot: 0, shape: 'rect', isFullBg: true, isTopFull: false };
+  }
+  if(preset === 'top_full'){
+    const h = Math.round(H * Math.min(0.62, Math.max(0.32, sizePct * 0.56)));
+    return { x: 0, y: 0, w: W, h, rot: 0, shape: 'rect', isFullBg: false, isTopFull: true };
+  }
+  const base = Math.min(W, H);
+  const w = Math.round(base * sizePct * (shape === 'circle' ? 0.92 : 1.0));
+  const h = shape === 'circle' ? w : (shape === 'oval' ? Math.round(w * 0.78) : Math.round(w * 0.75));
+  const x = Math.round((W - w) * fx);
+  const y = Math.round((H - h) * fy);
+  return { x, y, w, h, rot: rotDeg, shape, isFullBg: false, isTopFull: false };
+}
+
+function drawKartuToCanvas(canvas, mode){
+  const isStory = mode === 'story';
+  const isCard = mode === 'card';
+  const W = isCard ? 1600 : 1080;
+  const H = isStory ? 1920 : (isCard ? 1200 : 1080);
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const theme = getSelectedKartuTheme();
+
+  // 1. Background gradient tema
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, theme.bg[0]);
+  bg.addColorStop(0.55, theme.bg[1]);
+  bg.addColorStop(1, theme.bg[2]);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Cahaya radial lembut di tengah
+  const rad = ctx.createRadialGradient(W * 0.5, H * 0.35, 40, W * 0.5, H * 0.45, Math.max(W, H) * 0.72);
+  rad.addColorStop(0, 'rgba(255,255,255,0.14)');
+  rad.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = rad;
+  ctx.fillRect(0, 0, W, H);
+
+  const fr = getKartuFrameRect(W, H, mode);
+  const drawUserPhoto = () => {
+    if(!kartuPhotoImg) return;
+    const iw = kartuPhotoImg.naturalWidth || kartuPhotoImg.width;
+    const ih = kartuPhotoImg.naturalHeight || kartuPhotoImg.height;
+    const zoom = Number(document.getElementById('kartuZoom')?.value ?? 100) / 100;
+    const cropY = Number(document.getElementById('kartuCropY')?.value ?? 25) / 100;
+    const scale = Math.max(fr.w / iw, fr.h / ih) * zoom;
+    const dw = iw * scale, dh = ih * scale;
+    const localDx = (fr.w - dw) * 0.5 - fr.w / 2;
+    const localDy = (fr.h - dh) * cropY - fr.h / 2;
+    ctx.drawImage(kartuPhotoImg, localDx, localDy, dw, dh);
+  };
+
+  // Jika full_bg atau top_full, gambar foto dulu sebelum bingkai teks
+  if(fr.isFullBg || fr.isTopFull){
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(fr.x, fr.y, fr.w, fr.h);
+    ctx.clip();
+    if(kartuPhotoImg){
+      const iw = kartuPhotoImg.naturalWidth || kartuPhotoImg.width;
+      const ih = kartuPhotoImg.naturalHeight || kartuPhotoImg.height;
+      const zoom = Number(document.getElementById('kartuZoom')?.value ?? 100) / 100;
+      const cropY = Number(document.getElementById('kartuCropY')?.value ?? 25) / 100;
+      const scale = Math.max(fr.w / iw, fr.h / ih) * zoom;
+      const dw = iw * scale, dh = ih * scale;
+      ctx.drawImage(kartuPhotoImg, fr.x + (fr.w - dw) * 0.5, fr.y + (fr.h - dh) * cropY, dw, dh);
+    }
+    ctx.restore();
+    if(fr.isFullBg){
+      const scrim = ctx.createLinearGradient(0, 0, 0, H);
+      scrim.addColorStop(0, 'rgba(15,23,42,0.28)');
+      scrim.addColorStop(0.5, 'rgba(15,23,42,0.45)');
+      scrim.addColorStop(1, 'rgba(15,23,42,0.88)');
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, 0, W, H);
+    } else {
+      ctx.fillStyle = theme.accent;
+      ctx.fillRect(0, fr.h - 6, W, 6);
+    }
+  }
+
+  // Ornamen bingkai emas luar
+  const pad = Math.round(Math.min(W, H) * 0.035);
+  ctx.save();
+  ctx.strokeStyle = theme.accent;
+  ctx.globalAlpha = 0.72;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(pad, pad, W - pad * 2, H - pad * 2, 26) : ctx.rect(pad, pad, W - pad * 2, H - pad * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 0.35;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(pad + 12, pad + 12, W - (pad + 12) * 2, H - (pad + 12) * 2, 20) : ctx.rect(pad + 12, pad + 12, W - (pad + 12) * 2, H - (pad + 12) * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Gambar karakter unik / stiker tema di sekeliling kartu
+  const packId = document.getElementById('kartuStickerPack')?.value;
+  const pack = theme.stickers.find(s => s.id === packId) || theme.stickers[0];
+  if(pack && pack.items && pack.items.length){
+    const spots = [
+      [0.10, 0.09, 1.0], [0.90, 0.09, 1.0],
+      [0.09, 0.48, 0.78], [0.91, 0.48, 0.78],
+      [0.11, 0.90, 0.95], [0.89, 0.90, 0.95],
+      [0.24, 0.06, 0.65], [0.76, 0.06, 0.65]
+    ];
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const baseEmoji = Math.round(Math.min(W, H) * 0.068);
+    spots.forEach((sp, i) => {
+      const em = pack.items[i % pack.items.length];
+      ctx.font = `${Math.round(baseEmoji * sp[2])}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+      ctx.fillText(em, W * sp[0], H * sp[1]);
+    });
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  // Jika bukan full_bg/top_full, gambar frame foto di posisi bebas (sesuai rotasi & bentuk!)
+  if(!fr.isFullBg && !fr.isTopFull){
+    ctx.save();
+    ctx.translate(fr.x + fr.w / 2, fr.y + fr.h / 2);
+    ctx.rotate((fr.rot * Math.PI) / 180);
+
+    // Shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.48)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 10;
+    const isPol = fr.shape === 'polaroid';
+    ctx.fillStyle = isPol ? '#ffffff' : theme.accent;
+    ctx.beginPath();
+    if(fr.shape === 'circle'){
+      ctx.arc(0, 0, fr.w / 2 + 10, 0, Math.PI * 2);
+    } else if(fr.shape === 'oval'){
+      ctx.ellipse(0, 0, fr.w / 2 + 10, fr.h / 2 + 10, 0, 0, Math.PI * 2);
+    } else if(isPol){
+      ctx.rect(-fr.w / 2 - 14, -fr.h / 2 - 14, fr.w + 28, fr.h + 70);
+    } else {
+      const r = fr.shape === 'rect' ? 4 : 22;
+      ctx.roundRect ? ctx.roundRect(-fr.w / 2 - 8, -fr.h / 2 - 8, fr.w + 16, fr.h + 16, r) : ctx.rect(-fr.w / 2 - 8, -fr.h / 2 - 8, fr.w + 16, fr.h + 16);
+    }
+    ctx.fill();
+    ctx.restore();
+
+    // Clip foto
+    ctx.save();
+    ctx.beginPath();
+    if(fr.shape === 'circle'){
+      ctx.arc(0, 0, fr.w / 2, 0, Math.PI * 2);
+    } else if(fr.shape === 'oval'){
+      ctx.ellipse(0, 0, fr.w / 2, fr.h / 2, 0, 0, Math.PI * 2);
+    } else if(fr.shape === 'rounded' || fr.shape === 'gold'){
+      ctx.roundRect ? ctx.roundRect(-fr.w / 2, -fr.h / 2, fr.w, fr.h, 18) : ctx.rect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
+    } else {
+      ctx.rect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
+    }
+    ctx.clip();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
+    drawUserPhoto();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  // Panel teks ucapan (judul emas serif + kata menyentuh + pengirim/penerima)
+  const textAreaTop = fr.isTopFull ? (fr.h + (isStory ? 44 : 28)) : (isStory ? Math.round(H * 0.56) : Math.round(H * 0.58));
+  const boxW = W - pad * 2 - 56;
+  const boxX = (W - boxW) / 2;
+  const boxY = Math.min(textAreaTop, H - (isStory ? 660 : 410));
+  const boxH = H - boxY - pad - 24;
+
+  if(!fr.isTopFull && !fr.isFullBg){
+    ctx.save();
+    ctx.fillStyle = 'rgba(15,23,42,0.52)';
+    ctx.strokeStyle = 'rgba(254,240,138,0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(boxX, boxY, boxW, boxH, 22) : ctx.rect(boxX, boxY, boxW, boxH);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.textAlign = 'center';
+  const titleFont = isStory ? 62 : (isCard ? 54 : 46);
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.65)';
+  ctx.shadowBlur = 12;
+  const gText = ctx.createLinearGradient(boxX, boxY, boxX + boxW, boxY + 90);
+  gText.addColorStop(0, '#fef9c3');
+  gText.addColorStop(0.5, theme.accent);
+  gText.addColorStop(1, '#fef08a');
+  ctx.fillStyle = gText;
+  ctx.font = `700 ${titleFont}px Georgia, "Times New Roman", serif`;
+  ctx.fillText(theme.title, W / 2, boxY + (isStory ? 84 : 64));
+  ctx.restore();
+
+  ctx.fillStyle = theme.subText;
+  ctx.font = `700 ${isStory ? 21 : 17}px sans-serif`;
+  ctx.fillText(theme.sub, W / 2, boxY + (isStory ? 122 : 94));
+
+  const toName = (document.getElementById('kartuToInput')?.value || '').trim();
+  const fromName = (document.getElementById('kartuFromInput')?.value || '').trim();
+  let curY = boxY + (isStory ? 178 : 132);
+  if(toName){
+    ctx.fillStyle = '#fde68a';
+    ctx.font = `700 ${isStory ? 28 : 22}px Georgia, serif`;
+    ctx.fillText(`Untuk: ${toName}`, W / 2, curY);
+    curY += isStory ? 54 : 38;
+  }
+
+  const msg = (document.getElementById('kartuMessageInput')?.value || theme.quotes[0] || '').trim();
+  const msgFont = isStory ? 31 : (isCard ? 26 : 22);
+  ctx.fillStyle = theme.text;
+  ctx.font = `italic 500 ${msgFont}px Georgia, "Times New Roman", serif`;
+  const lines = wrapKartuText(ctx, msg, boxW - 56);
+  const lineH = Math.round(msgFont * 1.48);
+  const maxLines = Math.max(2, Math.floor((boxY + boxH - curY - (isStory ? 115 : 80)) / lineH));
+  lines.slice(0, maxLines).forEach(ln => {
+    ctx.fillText(ln, W / 2, curY);
+    curY += lineH;
+  });
+
+  if(fromName){
+    ctx.fillStyle = theme.accent;
+    ctx.font = `700 ${isStory ? 26 : 21}px sans-serif`;
+    ctx.fillText(`— ${fromName} —`, W / 2, boxY + boxH - (isStory ? 44 : 28));
+  }
+}
+
+function renderKartuPreview(){
+  const setLbl = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
+  setLbl('kartuFrameXVal', (document.getElementById('kartuFrameX')?.value ?? 50) + '%');
+  setLbl('kartuFrameYVal', (document.getElementById('kartuFrameY')?.value ?? 26) + '%');
+  setLbl('kartuFrameSizeVal', (document.getElementById('kartuFrameSize')?.value ?? 52) + '%');
+  setLbl('kartuFrameRotVal', (document.getElementById('kartuFrameRot')?.value ?? 0) + '°');
+  setLbl('kartuZoomVal', (document.getElementById('kartuZoom')?.value ?? 100) + '%');
+  setLbl('kartuCropYVal', (document.getElementById('kartuCropY')?.value ?? 25) + '%');
+  const canvas = document.getElementById('kartuPreviewCanvas');
+  if(!canvas) return;
+  const mode = document.getElementById('kartuSizeSelect')?.value || 'story';
+  drawKartuToCanvas(canvas, mode);
+}
+
+// Drag langsung foto di atas canvas preview
+(function bindKartuCanvasDrag(){
+  function getPos(e, canvas){
+    const r = canvas.getBoundingClientRect();
+    const p = e.touches ? e.touches[0] : e;
+    return { x: (p.clientX - r.left) / r.width, y: (p.clientY - r.top) / r.height };
+  }
+  document.addEventListener('pointerdown', e => {
+    const canvas = document.getElementById('kartuPreviewCanvas');
+    if(!canvas || e.target !== canvas || !isKartuOwnedOrAdmin()) return;
+    const preset = document.getElementById('kartuLayoutPreset')?.value;
+    if(preset === 'full_bg' || preset === 'top_full') return;
+    kartuDragState = getPos(e, canvas);
+    canvas.setPointerCapture?.(e.pointerId);
+  });
+  document.addEventListener('pointermove', e => {
+    if(!kartuDragState) return;
+    const canvas = document.getElementById('kartuPreviewCanvas');
+    if(!canvas) return;
+    const cur = getPos(e, canvas);
+    const fx = document.getElementById('kartuFrameX');
+    const fy = document.getElementById('kartuFrameY');
+    if(fx) fx.value = Math.max(0, Math.min(100, Math.round(cur.x * 100)));
+    if(fy) fy.value = Math.max(0, Math.min(100, Math.round(cur.y * 100)));
+    renderKartuPreview();
+  });
+  document.addEventListener('pointerup', () => { kartuDragState = null; });
+})();
+
+// ==================== WEB AUDIO API MUSIC SYNTHESIZER ====================
+const KARTU_MELODIES = {
+  natal:       { tempo: 290, wave: 'triangle', notes: [659,659,659,0, 659,659,659,0, 659,784,523,587, 659,0,0,0, 698,698,698,698, 698,659,659,659, 659,587,587,659, 587,0,784,0] },
+  tahun_baru:  { tempo: 240, wave: 'sine',     notes: [523,659,784,1047, 784,1047,0, 659,784,988,1175, 988,784,0, 587,740,880,1175, 880,659,523,0] },
+  imlek:       { tempo: 280, wave: 'triangle', notes: [523,587,659,784, 880,784,659,587, 523,0,659,784, 880,1047,880,784, 659,587,523,0] },
+  idul_fitri:  { tempo: 420, wave: 'sine',     notes: [440,554,587,659, 587,554,440,0, 494,587,659,740, 659,587,554,440, 0] },
+  idul_adha:   { tempo: 460, wave: 'sine',     notes: [392,494,523,587, 523,494,392,0, 440,523,587,659, 587,523,494,392, 0] },
+  islami:      { tempo: 440, wave: 'sine',     notes: [440,494,587,659, 587,494,440,0, 392,440,494,587, 494,440,0] },
+  nyepi:       { tempo: 580, wave: 'sine',     notes: [392,0,494,0, 523,0,659,0, 523,0,392,0, 330,0,0,0] },
+  galungan:    { tempo: 360, wave: 'triangle', notes: [523,587,784,880, 784,587,523,0, 659,784,880,1047, 880,784,659,523] },
+  waisak:      { tempo: 620, wave: 'sine',     notes: [432,0,512,0, 648,0,512,0, 432,0,384,0, 0,0] },
+  paskah:      { tempo: 380, wave: 'triangle', notes: [523,659,784,0, 659,784,1047,0, 880,784,659,587, 523,0,0,0] },
+  ulang_tahun: { tempo: 290, wave: 'triangle', notes: [523,523,587,0, 523,0,698,0, 659,0,0,0, 523,523,587,0, 523,0,784,0, 698,0,0,0, 523,523,1047,0, 880,0,698,0, 659,0,587,0] }
+};
+
+function startKartuMusic(){
+  try{
+    if(!kartuAudioCtx) kartuAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(kartuAudioCtx.state === 'suspended') kartuAudioCtx.resume();
+    const theme = getSelectedKartuTheme();
+    const mel = KARTU_MELODIES[theme.music] || KARTU_MELODIES.natal;
+    kartuMusicPlaying = true;
+    kartuMusicStep = 0;
+    const btn = document.getElementById('kartuMusicBtn');
+    if(btn){ btn.textContent = '⏹️ Stop Musik'; btn.style.background = '#dc2626'; }
+    const playStep = () => {
+      if(!kartuMusicPlaying) return;
+      const freq = mel.notes[kartuMusicStep % mel.notes.length];
+      kartuMusicStep++;
+      if(freq > 0){
+        const vol = (Number(document.getElementById('kartuMusicVol')?.value ?? 65) / 100) * 0.16;
+        const osc = kartuAudioCtx.createOscillator();
+        const gain = kartuAudioCtx.createGain();
+        osc.type = mel.wave || 'sine';
+        osc.frequency.setValueAtTime(freq, kartuAudioCtx.currentTime);
+        gain.gain.setValueAtTime(0.001, kartuAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.005, vol), kartuAudioCtx.currentTime + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0008, kartuAudioCtx.currentTime + (mel.tempo / 1000) * 1.35);
+        osc.connect(gain); gain.connect(kartuAudioCtx.destination);
+        osc.start();
+        osc.stop(kartuAudioCtx.currentTime + (mel.tempo / 1000) * 1.4);
+      }
+      kartuMusicTimer = setTimeout(playStep, mel.tempo);
+    };
+    playStep();
+  }catch(e){
+    console.warn('Audio error:', e);
+  }
+}
+
+function stopKartuMusic(){
+  kartuMusicPlaying = false;
+  if(kartuMusicTimer){ clearTimeout(kartuMusicTimer); kartuMusicTimer = null; }
+  const theme = getSelectedKartuTheme();
+  const btn = document.getElementById('kartuMusicBtn');
+  if(btn){ btn.textContent = `🎵 Putar (${theme.musicLabel})`; btn.style.background = '#7c3aed'; }
+}
+
+function toggleKartuMusic(){
+  if(kartuMusicPlaying) stopKartuMusic();
+  else startKartuMusic();
+}
+
+function updateKartuMusicVolume(){ /* Volume dibaca dinamis tiap nada */ }
+
+async function openKartuUcapanModal(){
+  if(currentUser && currentUser.id && currentUser.role !== 'admin' && !currentUser.ownedKartuUcapan){
+    try{
+      const uDoc = await db.collection('users').doc(currentUser.id).get();
+      if(uDoc.exists && uDoc.data()?.ownedKartuUcapan){
+        currentUser.ownedKartuUcapan = true;
+        saveSession(currentUser);
+      }
+    }catch(_){}
+  }
+  refreshKartuUcapanCardUI();
+  initKartuThemeSelect();
+  populateKartuThemeControls(false);
+  const owned = isKartuOwnedOrAdmin();
+  document.getElementById('kartuLockBanner')?.classList.toggle('hidden', owned);
+  document.getElementById('kartuEditorPanel')?.classList.toggle('hidden', !owned);
+  document.getElementById('kartuUcapanModal')?.classList.remove('hidden');
+  ensureKartuSamplePhoto(() => renderKartuPreview());
+}
+
+function closeKartuUcapanModal(){
+  stopKartuMusic();
+  document.getElementById('kartuUcapanModal')?.classList.add('hidden');
+}
+
+async function beliKartuUcapan(){
+  if(!currentUser) return alert('Silakan login terlebih dahulu.');
+  if(isKartuOwnedOrAdmin()) return openKartuUcapanModal();
+  if(kartuBusy) return;
+  const ok = confirm('Beli KARTU UCAPAN SPESIAL seharga Rp 5.000?\n\nAturan pembayaran:\n• Jika Saldo Voucher Digital cukup penuh Rp 5.000 → dipakai (tanpa komisi).\n• Jika tidak, Saldo Utama harus cukup penuh Rp 5.000 (berlaku komisi 10% + 7 chain).\n• Tidak bisa bayar sebagian.\n\nSetelah dibeli, Anda bebas membuat kartu untuk semua hari raya, ulang tahun, musik & posisi foto bebas.');
+  if(!ok) return;
+  kartuBusy = true;
+  try{
+    const userRef = db.collection('users').doc(currentUser.id);
+    const snap = await userRef.get();
+    if(!snap.exists) throw new Error('Data akun tidak ditemukan.');
+    const buyer = snap.data();
+    if(buyer.ownedKartuUcapan){
+      currentUser.ownedKartuUcapan = true;
+      refreshKartuUcapanCardUI();
+      openKartuUcapanModal();
+      return;
+    }
+
+    const price = KARTU_UCAPAN_PRICE;
+    const saldoUtamaAvail = Number(buyer.saldoUtama || 0);
+    const saldoVoucherAvail = Number(buyer.saldoVoucherDigital || 0);
+    let voucherUsed = 0, cashRequired = price;
+    if(saldoVoucherAvail >= price){
+      voucherUsed = price;
+      cashRequired = 0;
+    } else if(saldoUtamaAvail < price){
+      return alert(`❌ Saldo tidak mencukupi.\nTidak bisa bayar sebagian — salah satu saldo harus cukup penuh Rp 5.000.\nSaldo Utama: ${rupiah(saldoUtamaAvail)}\nSaldo Voucher Digital: ${rupiah(saldoVoucherAvail)}`);
+    }
+
+    const isPaidFromSaldoUtama = voucherUsed === 0;
+    const buyerParentId = buyer.parentId || ADMIN_ID;
+    const registrarId = buyer.registeredBy || buyerParentId || ADMIN_ID;
+    const komisiAfiliasiTotal = isPaidFromSaldoUtama ? Math.floor(price * 0.10) : 0;
+
+    const referralPerChain = {};
+    let totalReferralDistributed = 0;
+    if(isPaidFromSaldoUtama){
+      let curr = buyerParentId, step = 1;
+      while(curr && step <= 7){
+        if(curr === ADMIN_ID){
+          referralPerChain[ADMIN_ID] = (referralPerChain[ADMIN_ID] || 0) + DEFAULT_REFERRAL;
+          totalReferralDistributed += DEFAULT_REFERRAL;
+          break;
+        }
+        const d = await db.collection('users').doc(curr).get();
+        if(!d.exists) break;
+        referralPerChain[curr] = (referralPerChain[curr] || 0) + DEFAULT_REFERRAL;
+        totalReferralDistributed += DEFAULT_REFERRAL;
+        curr = d.data().parentId || ADMIN_ID;
+        step++;
+      }
+    }
+
+    const adminNet = Math.max(0, cashRequired - komisiAfiliasiTotal - totalReferralDistributed);
+    const batch = db.batch();
+    const orderRef = db.collection('orders').doc();
+    batch.set(orderRef, {
+      userId: currentUser.id,
+      userName: currentUser.name || 'Mitra',
+      userPhone: currentUser.phone || '',
+      items: [{ id: 'kartu_ucapan_spesial', name: 'KARTU UCAPAN SPESIAL (Semua Hari Raya + Musik)', price, qty: 1 }],
+      total: price,
+      totalQty: 1,
+      voucherUsed,
+      cashRequired,
+      komisiAfiliasiTotal,
+      totalReferralDistributed,
+      adminNetPenjualan: adminNet,
+      status: 'paid',
+      createdAt: Date.now()
+    });
+    batch.update(userRef, {
+      saldoUtama: firebase.firestore.FieldValue.increment(-cashRequired),
+      saldoVoucherDigital: firebase.firestore.FieldValue.increment(-voucherUsed),
+      ownedKartuUcapan: true,
+      ownedKartuUcapanAt: Date.now()
+    });
+    if(isPaidFromSaldoUtama && registrarId && registrarId !== ADMIN_ID && komisiAfiliasiTotal > 0){
+      batch.update(db.collection('users').doc(registrarId), { komisiAfiliasi: firebase.firestore.FieldValue.increment(komisiAfiliasiTotal) });
+    }
+    Object.keys(referralPerChain).forEach(uid => {
+      if(uid !== ADMIN_ID && referralPerChain[uid] > 0){
+        batch.update(db.collection('users').doc(uid), { komisiReferral: firebase.firestore.FieldValue.increment(referralPerChain[uid]) });
+      }
+    });
+    batch.set(db.collection('settings').doc('adminSaldo'), { saldo: firebase.firestore.FieldValue.increment(adminNet) }, { merge: true });
+    await batch.commit();
+
+    currentUser.saldoUtama = Math.max(0, (buyer.saldoUtama || 0) - cashRequired);
+    currentUser.saldoVoucherDigital = Math.max(0, (buyer.saldoVoucherDigital || 0) - voucherUsed);
+    currentUser.ownedKartuUcapan = true;
+    saveSession(currentUser);
+    refreshKartuUcapanCardUI();
+    notifyAdminBg('PEMBELIAN KARTU UCAPAN SPESIAL', `Pembeli: ${currentUser.name} (${currentUser.phone||'-'})\nBayar: ${isPaidFromSaldoUtama ? 'Saldo Utama Rp 5.000' : 'Saldo Voucher Digital Rp 5.000'}`, 'TOKO MODERN AFFILIATE');
+    alert('✅ Berhasil membeli Kartu Ucapan Spesial!\nSekarang Anda bebas membuat kartu untuk semua hari raya & ulang tahun.');
+    openKartuUcapanModal();
+  }catch(e){
+    alert('Gagal membeli Kartu Ucapan: ' + (e.message || e));
+  }finally{
+    kartuBusy = false;
+  }
+}
+
+function downloadKartuPng(){
+  if(!isKartuOwnedOrAdmin()) return alert('Silakan beli Kartu Ucapan Spesial terlebih dahulu.');
+  const mode = document.getElementById('kartuSizeSelect')?.value || 'story';
+  const theme = getSelectedKartuTheme();
+  const c = document.createElement('canvas');
+  drawKartuToCanvas(c, mode);
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = `kartu-${theme.id}-${mode}.png`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function printKartuUcapan(){
+  if(!isKartuOwnedOrAdmin()) return alert('Silakan beli Kartu Ucapan Spesial terlebih dahulu.');
+  const mode = document.getElementById('kartuSizeSelect')?.value || 'card';
+  const c = document.createElement('canvas');
+  drawKartuToCanvas(c, mode);
+  const imgUrl = c.toDataURL('image/png');
+  const orient = mode === 'card' ? 'landscape' : 'portrait';
+  const win = window.open('', '_blank');
+  if(!win) return alert('Popup diblokir browser. Gunakan tombol Simpan PNG HD lalu cetak dari galeri.');
+  win.document.write(`<!DOCTYPE html><html><head><title>Cetak Kartu Ucapan</title><style>
+    @page { size: ${orient}; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #fff; text-align: center; }
+    img { max-width: 100vw; max-height: 100vh; width: auto; height: auto; display: block; margin: 0 auto; }
+  </style></head><body><img src="${imgUrl}" onload="setTimeout(()=>window.print(), 250)"></body></html>`);
+  win.document.close();
+}
+
+window.openKartuUcapanModal = openKartuUcapanModal;
+window.closeKartuUcapanModal = closeKartuUcapanModal;
+window.beliKartuUcapan = beliKartuUcapan;
+window.onKartuThemeChange = onKartuThemeChange;
+window.setKartuQuote = setKartuQuote;
+window.onKartuPhotoChange = onKartuPhotoChange;
+window.resetKartuSamplePhoto = resetKartuSamplePhoto;
+window.applyKartuLayoutPreset = applyKartuLayoutPreset;
+window.renderKartuPreview = renderKartuPreview;
+window.toggleKartuMusic = toggleKartuMusic;
+window.updateKartuMusicVolume = updateKartuMusicVolume;
+window.downloadKartuPng = downloadKartuPng;
+window.printKartuUcapan = printKartuUcapan;
 </script>
 
 </body>
