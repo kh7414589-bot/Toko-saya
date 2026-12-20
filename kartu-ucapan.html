@@ -156,12 +156,34 @@
   <div class="preview-box">
     <div style="font-size:11px;color:#cbd5e1;margin-bottom:6px;">✨ Pratinjau Hidup (Animasi + Musik) — hasil PNG &amp; Video 100% persis seperti tampilan ini</div>
     <canvas id="previewCanvas"></canvas>
+    <div id="quickZoomBar" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;text-align:left;background:#0f172a;padding:8px 10px;border-radius:10px;border:1px solid #334155;">
+      <div>
+        <label style="margin:0;font-size:10px;">🔍 Zoom Foto: <span id="qZoomVal">100%</span> (bisa &lt;100%)</label>
+        <input type="range" id="qZoomRange" min="30" max="220" value="100" oninput="setQuickZoom(this.value)">
+      </div>
+      <div>
+        <label style="margin:0;font-size:10px;">↔️ Geser Kiri-Kanan: <span id="qPosXVal">50%</span></label>
+        <input type="range" id="qPosXRange" min="0" max="100" value="50" oninput="setQuickPosX(this.value)">
+      </div>
+    </div>
     <div id="recStatus" class="status-line hidden"></div>
-    <div id="previewExportRow" class="export-bar hidden">
-      <button type="button" class="btn btn-green" onclick="downloadPng()">💾 Simpan PNG HD</button>
-      <button type="button" id="recVideoBtn" class="btn btn-pink" onclick="recordVideoWithMusic()">🎬 Simpan Video Bermusik (10 dtk)</button>
-      <button type="button" class="btn btn-blue" onclick="printCard()">🖨️ Cetak / PDF</button>
-      <button type="button" class="btn btn-dark" onclick="resetSamplePhoto()">↩️ Foto Contoh</button>
+    <div id="previewExportRow" class="hidden" style="margin-top:8px;">
+      <div style="margin-bottom:8px;text-align:left;">
+        <label style="margin:0 0 3px;font-size:10px;color:#cbd5e1;">⏱️ Durasi Rekam Video Bermusik</label>
+        <select id="videoDurSelect" style="margin:0;padding:7px 9px;font-size:12px;">
+          <option value="10">10 detik (Cepat / Ringan)</option>
+          <option value="15">15 detik</option>
+          <option value="30" selected>30 detik (Status WA / Reels)</option>
+          <option value="60">60 detik (1 menit)</option>
+          <option value="full">🎵 Penuh Mengikuti Durasi Lagu (maks 3 menit)</option>
+        </select>
+      </div>
+      <div class="export-bar" style="margin-top:0;">
+        <button type="button" class="btn btn-green" onclick="downloadPng()">💾 Simpan PNG HD</button>
+        <button type="button" id="recVideoBtn" class="btn btn-pink" onclick="recordVideoWithMusic()">🎬 Simpan Video Bermusik</button>
+        <button type="button" class="btn btn-blue" onclick="printCard()">🖨️ Cetak / PDF</button>
+        <button type="button" class="btn btn-dark" onclick="resetSamplePhoto()">↩️ Foto Contoh</button>
+      </div>
     </div>
   </div>
 
@@ -355,7 +377,8 @@ function drawSmartPhoto(ctx, img, x, y, w, h, posX, posY, zoom, darkBlur){
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
   const cover = Math.max(w / iw, h / ih);
-  const scale = cover * zoom;
+  const contain = Math.min(w / iw, h / ih);
+  const scale = zoom < 1 ? (contain + (cover - contain) * zoom) : (cover * zoom);
   const dw = iw * scale, dh = ih * scale;
   if(dw < w || dh < h){
     ctx.save();
@@ -556,9 +579,9 @@ function drawCard(canvas, timeMs){
       ctx.font=`${isStory?86:62}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
       ctx.fillText(emojis[0], pad+80, H-pad-24); ctx.fillText(emojis[1]||emojis[0], W-pad-80, H-pad-24);
     }
-    const base = H - pad - (isStory?250:175);
+    const base = H - pad - (isStory?285:195);
     drawGoldTitle(ctx, theme, W/2, base, bigSz, scrSz, false);
-    drawTextBlock(ctx, theme, W/2, base + (isStory?46:32), W-pad*2-190, isStory?3:2, false, isStory);
+    drawTextBlock(ctx, theme, W/2, base + (isStory?44:30), W-pad*2-(theme.islamic?330:220), isStory?3:2, false, false);
 
   } else if(L === 'split_vertical'){
     const phH = Math.round(H * 0.56);
@@ -795,9 +818,23 @@ function toggleAnim(){
   if(animOn) startAnimLoop(); else renderFrameOnce();
 }
 
+function setQuickZoom(v){
+  document.getElementById('zoomRange').value = v;
+  syncLabelsAndRender();
+}
+function setQuickPosX(v){
+  document.getElementById('posXRange').value = v;
+  syncLabelsAndRender();
+}
 function syncLabelsAndRender(){
-  document.getElementById('zoomVal').textContent = document.getElementById('zoomRange').value + '%';
-  document.getElementById('posXVal').textContent = document.getElementById('posXRange').value + '%';
+  const zv = document.getElementById('zoomRange').value;
+  const xv = document.getElementById('posXRange').value;
+  document.getElementById('zoomVal').textContent = zv + '%';
+  document.getElementById('posXVal').textContent = xv + '%';
+  const qz = document.getElementById('qZoomRange'), qzv = document.getElementById('qZoomVal');
+  const qx = document.getElementById('qPosXRange'), qxv = document.getElementById('qPosXVal');
+  if(qz) qz.value = zv; if(qzv) qzv.textContent = zv + '%';
+  if(qx) qx.value = xv; if(qxv) qxv.textContent = xv + '%';
   document.getElementById('posYVal').textContent = document.getElementById('posYRange').value + '%';
   document.getElementById('frameSizeVal').textContent = document.getElementById('frameSizeRange').value + '%';
   document.getElementById('frameRotVal').textContent = document.getElementById('frameRotRange').value + '°';
@@ -1009,10 +1046,22 @@ async function recordVideoWithMusic(){
   const chunks = [];
   const rec = mime ? new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 3500000 }) : new MediaRecorder(combined);
   rec.ondataavailable = e => { if(e.data && e.data.size > 0) chunks.push(e.data); };
+  const selDur = document.getElementById('videoDurSelect')?.value || '30';
+  let targetSec = 30;
+  if(selDur === 'full'){
+    if(customAudioUrl && customAudioEl && isFinite(customAudioEl.duration) && customAudioEl.duration > 1){
+      targetSec = Math.min(180, Math.ceil(customAudioEl.duration));
+    } else {
+      targetSec = 30;
+    }
+  } else {
+    targetSec = Math.max(5, Math.min(180, Number(selDur) || 30));
+  }
+
   rec.onstop = () => {
     window.__recording = false;
-    btn.disabled = false; btn.textContent = '🎬 Simpan Video Bermusik (10 dtk)';
-    st.textContent = `✅ Video (${ext.toUpperCase()}) dengan musik berhasil dibuat & diunduh!`;
+    btn.disabled = false; btn.textContent = '🎬 Simpan Video Bermusik';
+    st.textContent = `✅ Video (${ext.toUpperCase()}, ${targetSec} dtk) dengan musik berhasil dibuat & diunduh!`;
     const blob = new Blob(chunks, { type: mime || 'video/webm' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1022,7 +1071,7 @@ async function recordVideoWithMusic(){
   };
 
   btn.disabled = true; st.classList.remove('hidden');
-  let left = 10;
+  let left = targetSec;
   st.textContent = `🔴 Merekam kartu + animasi + musik... (${left} detik)`;
   rec.start();
   const countdown = setInterval(()=>{
@@ -1089,6 +1138,7 @@ async function verifyAccess(){
   document.getElementById('lockBanner').classList.toggle('hidden', hasAccess);
   document.getElementById('editorPanel').classList.toggle('hidden', !hasAccess);
   document.getElementById('quickPhotoRow')?.classList.toggle('hidden', !hasAccess);
+  document.getElementById('quickZoomBar')?.classList.toggle('hidden', !hasAccess);
   document.getElementById('previewExportRow').classList.toggle('hidden', !hasAccess);
   renderFrameOnce();
 }
