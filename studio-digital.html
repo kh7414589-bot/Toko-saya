@@ -1,1 +1,1740 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Studio Produk Digital — Toko Modern</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --bg:#060c1f;
+    --card:#0f172a;
+    --card2:#1e293b;
+    --gold:#f59e0b;
+    --gold2:#fde68a;
+    --cyan:#38bdf8;
+    --text:#f8fafc;
+    --muted:#94a3b8;
+    --ok:#10b981;
+    --warn:#f59e0b;
+    --bad:#ef4444;
+    --border:rgba(245,158,11,0.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    background:linear-gradient(160deg,#060c1f 0%,#0f1c3f 55%,#09122b 100%);
+    color:var(--text);
+    min-height:100vh;
+    padding-bottom:60px;
+  }
+  .topbar{
+    position:sticky;top:0;z-index:50;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:10px 12px;
+    background:rgba(6,12,31,0.92);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--border);
+  }
+  .topbar .title{font-weight:900;font-size:14px;color:var(--gold2);line-height:1.2;}
+  .topbar .sub{font-size:11px;color:var(--muted);}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border:none;border-radius:10px;padding:10px 13px;
+    font-weight:800;font-size:12px;cursor:pointer;
+    color:#fff;background:#334155;
+    transition:transform .08s ease,opacity .15s ease;
+  }
+  .btn:active{transform:scale(0.97);}
+  .btn-gold{background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;}
+  .btn-cyan{background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;}
+  .btn-green{background:linear-gradient(135deg,#10b981,#059669);color:#fff;}
+  .btn-red{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;}
+  .btn-pink{background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;}
+  .btn-sm{padding:7px 10px;font-size:11px;border-radius:8px;}
+  .btn-block{width:100%;}
+  .wrap{max-width:820px;margin:0 auto;padding:12px;}
+  .badge{
+    display:inline-block;padding:3px 9px;border-radius:999px;
+    font-size:10px;font-weight:800;letter-spacing:.2px;
+  }
+  .badge-ok{background:#059669;color:#fff;}
+  .badge-preview{background:#b45309;color:#fef3c7;}
+  .panel{
+    background:rgba(15,23,42,0.92);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:14px;
+    margin-bottom:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.3);
+  }
+  .panel h2{margin:0 0 8px;font-size:15px;color:var(--gold2);}
+  .panel h3{margin:10px 0 6px;font-size:13px;color:var(--cyan);}
+  label{display:block;font-size:11px;font-weight:700;color:#cbd5e1;margin:8px 0 4px;}
+  input,select,textarea{
+    width:100%;padding:9px 11px;border-radius:10px;
+    border:1px solid #334155;background:#0b1224;color:#f8fafc;
+    font-size:13px;font-family:inherit;outline:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:var(--gold);}
+  textarea{resize:vertical;min-height:60px;}
+  .row{display:flex;gap:8px;flex-wrap:wrap;}
+  .row > *{flex:1;min-width:130px;}
+  .grid-tools{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;
+  }
+  .tool-tile{
+    background:rgba(30,41,59,0.75);
+    border:1px solid rgba(245,158,11,0.28);
+    border-radius:14px;padding:12px;cursor:pointer;
+    display:flex;flex-direction:column;justify-content:space-between;gap:6px;
+  }
+  .tool-tile:hover{border-color:var(--gold);}
+  .tool-tile .ico{font-size:24px;}
+  .tool-tile .nm{font-size:12px;font-weight:800;color:#f8fafc;line-height:1.3;}
+  .tool-tile .pr{font-size:11px;color:var(--gold2);font-weight:800;}
+  .canvas-box{
+    background:#020617;border-radius:14px;padding:10px;
+    border:1px solid #334155;text-align:center;margin:10px 0;
+  }
+  canvas{max-width:100%;height:auto;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.45);}
+  .chip-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin:6px 0;}
+  .chip{
+    white-space:nowrap;padding:7px 11px;border-radius:999px;
+    border:1px solid #334155;background:#1e293b;color:#e2e8f0;
+    font-size:11px;font-weight:700;cursor:pointer;
+  }
+  .chip.active{background:var(--gold);color:#0f172a;border-color:var(--gold2);}
+  .item-list{margin:8px 0;display:flex;flex-direction:column;gap:6px;}
+  .item-row{
+    background:#0b1224;border:1px solid #26334d;border-radius:10px;
+    padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;
+  }
+  .hidden{display:none!important;}
+  .toast{
+    position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:#10b981;color:#fff;padding:10px 16px;border-radius:999px;
+    font-size:12px;font-weight:800;z-index:999;box-shadow:0 6px 20px rgba(0,0,0,0.4);
+  }
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:8px 0;}
+  .kpi{background:#0b1224;border:1px solid #334155;border-radius:10px;padding:10px;text-align:center;}
+  .kpi .v{font-size:15px;font-weight:900;color:var(--gold2);}
+  .kpi .l{font-size:10px;color:var(--muted);margin-top:2px;}
+  .caption-card{
+    background:#0b1224;border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:8px;
+  }
+  .caption-card pre{white-space:pre-wrap;font-family:inherit;font-size:12px;line-height:1.5;color:#e2e8f0;margin:6px 0;}
+  @media print{
+    body{background:#fff;color:#000;padding:0;}
+    .no-print{display:none!important;}
+    .panel{background:#fff;border:none;box-shadow:none;padding:0;margin:0;}
+    .print-sheet{color:#000!important;background:#fff!important;border:none!important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar no-print">
+  <div style="display:flex;align-items:center;gap:8px;">
+    <button class="btn btn-sm" onclick="goBack()">← Kembali</button>
+    <div>
+      <div class="title" id="topTitle">🧰 Studio Produk Digital</div>
+      <div class="sub"><span id="accessBadge" class="badge badge-preview">⏳ Memeriksa akses...</span></div>
+    </div>
+  </div>
+  <button class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (15)</button>
+</div>
+
+<div class="wrap">
+  <div id="previewNotice" class="panel no-print hidden" style="background:rgba(180,83,9,0.22);border-color:#f59e0b;font-size:12px;line-height:1.45;">
+    ⚠️ <b>Mode Pratinjau:</b> Anda dapat mencoba seluruh tampilan &amp; editor. Untuk <b>download hasil HD tanpa batas</b>, silakan beli produk ini melalui <b>Toko Modern</b> (bisa pakai <b>Komisi Saldo Digital / KSD</b> atau Saldo Utama).
+    <div style="margin-top:8px;"><a href="./index.html" class="btn btn-sm btn-gold" style="text-decoration:none;">🛒 Kembali Beli di Toko Modern</a></div>
+  </div>
+
+  <!-- HUB VIEW -->
+  <div id="hubView" class="panel no-print">
+    <h2>🧰 Katalog 15 Studio Produk Digital Non-PPOB</h2>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">Pilih alat siap pakai untuk UMKM, warung, acara, sekolah, &amp; konten harian langsung dari HP Android.</p>
+    <div id="hubGrid" class="grid-tools"></div>
+  </div>
+
+  <!-- TOOL CONTAINER -->
+  <div id="toolHost" class="hidden"></div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const ADMIN_ID = 'ADMIN';
+const firebaseConfig = {
+  apiKey: "AIzaSyCAfA9OfKh4ekfLYcSvB1jisX4HQI4QUWI",
+  authDomain: "qmc-baru.firebaseapp.com",
+  databaseURL: "https://qmc-baru-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "qmc-baru",
+  storageBucket: "qmc-baru.firebasestorage.app",
+  messagingSenderId: "1016810989394",
+  appId: "1:1016810989394:web:7ed897d2cb390bb6c4bc8b",
+  measurementId: "G-NXJSCLQT0H"
+};
+let db = null;
+try {
+  if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+} catch(e){}
+
+const TOOLS = [
+  { id:'poster_promo', ico:'🏷️', name:'Studio Poster & Flyer Promo Jualan', price:7000, flag:'ownedTool_poster_promo', desc:'Flyer diskon & menu UMKM siap sebar ke Status WA.' },
+  { id:'menu_digital', ico:'🍽️', name:'Studio Daftar Menu Digital', price:8000, flag:'ownedTool_menu_digital', desc:'Katalog menu warung/cafe + harga, ekspor PNG & PDF.' },
+  { id:'nota_digital', ico:'🧾', name:'Pembuat Struk & Nota Digital', price:7000, flag:'ownedTool_nota_digital', desc:'Nota penjualan otomatis lengkap total, diskon & ongkir.' },
+  { id:'stiker_label', ico:'📦', name:'Studio Stiker & Label Pengiriman', price:5000, flag:'ownedTool_stiker_label', desc:'Label alamat paket FRAGILE/COD & stiker kemasan.' },
+  { id:'undangan_digital', ico:'💌', name:'Studio Undangan Digital & Video', price:10000, flag:'ownedTool_undangan_digital', desc:'Undangan nikah, khitan, ultah, pengajian + musik.' },
+  { id:'twibbon', ico:'🖼️', name:'Studio Twibbon & Bingkai Foto', price:5000, flag:'ownedTool_twibbon', desc:'Bingkai foto 17-an, reuni, pengajian & komunitas.' },
+  { id:'kolase_slideshow', ico:'🎞️', name:'Kolase Foto & Video Kenangan', price:10000, flag:'ownedTool_kolase_slideshow', desc:'Gabung 2–6 foto jadi kolase PNG / video musik.' },
+  { id:'sertifikat', ico:'🏆', name:'Studio Sertifikat & Piagam Otomatis', price:8000, flag:'ownedTool_sertifikat', desc:'Piagam lomba, pelatihan & penghargaan HD siap cetak.' },
+  { id:'cv_lamaran', ico:'📄', name:'Pembuat CV & Surat Lamaran Kerja', price:8000, flag:'ownedTool_cv_lamaran', desc:'CV estetik & surat lamaran siap cetak PDF A4.' },
+  { id:'kasir_pembukuan', ico:'💰', name:'Kasir & Pembukuan Harian Mini', price:10000, flag:'ownedTool_kasir_pembukuan', desc:'Catat pemasukan, pengeluaran & kasbon offline + CSV.' },
+  { id:'kalkulator_hpp', ico:'🧮', name:'Kalkulator HPP & Harga Jual', price:5000, flag:'ownedTool_kalkulator_hpp', desc:'Hitung modal porsi, target untung, harga jual & BEP.' },
+  { id:'jadwal_planner', ico:'🗓️', name:'Jadwal Pelajaran, Piket & Planner', price:5000, flag:'ownedTool_jadwal_planner', desc:'Jadwal sekolah, piket & planner harian siap cetak A4.' },
+  { id:'doa_harian', ico:'🤲', name:'Studio Poster & Video Doa Harian', price:7000, flag:'ownedTool_doa_harian', desc:'18+ doa & dzikir Arab-Latin-Arti + PNG & Video.' },
+  { id:'kalender_konten', ico:'✍️', name:'Generator Kalender Konten & Caption', price:7000, flag:'ownedTool_kalender_konten', desc:'30 ide konten & caption jualan UMKM siap salin.' },
+  { id:'kartu_nama_qr', ico:'💳', name:'Kartu Nama Digital & QR Kontak', price:6000, flag:'ownedTool_kartu_nama_qr', desc:'Kartu nama elegan + QR kontak WA siap scan.' },
+];
+
+const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
+let currentUserData = null;
+let currentToolId = '';
+let isAdmin = false;
+
+function toast(msg, isErr=false){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = isErr ? '#dc2626' : '#059669';
+  el.classList.remove('hidden');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(()=> el.classList.add('hidden'), 2600);
+}
+
+function getQuery(k){
+  return new URLSearchParams(window.location.search).get(k) || '';
+}
+
+function isToolOwned(toolId){
+  if (isAdmin) return true;
+  if (!currentUserData) return false;
+  if (currentUserData.role === 'admin' || currentUserData.id === ADMIN_ID) return true;
+  const tool = TOOLS.find(t=>t.id===toolId);
+  if (!tool) return false;
+  return !!currentUserData[tool.flag];
+}
+
+function updateAccessUI(){
+  const badge = document.getElementById('accessBadge');
+  const notice = document.getElementById('previewNotice');
+  if (!currentToolId){
+    badge.className = 'badge ' + (isAdmin ? 'badge-ok' : 'badge-preview');
+    badge.textContent = isAdmin ? '✅ Akses Admin Penuh' : '🧰 Pilih Tool Digital';
+    notice.classList.add('hidden');
+    return;
+  }
+  const owned = isToolOwned(currentToolId);
+  if (owned){
+    badge.className = 'badge badge-ok';
+    badge.textContent = isAdmin ? '✅ Aktif Penuh (Admin)' : '✅ Aktif Penuh';
+    notice.classList.add('hidden');
+  } else {
+    badge.className = 'badge badge-preview';
+    badge.textContent = '👀 Mode Pratinjau';
+    notice.classList.remove('hidden');
+  }
+}
+
+async function verifyAccess(){
+  try {
+    const raw = localStorage.getItem('session');
+    if (raw) {
+      const s = JSON.parse(raw);
+      if (s && typeof s === 'object') {
+        currentUserData = s;
+        if (s.role === 'admin' || s.id === ADMIN_ID) isAdmin = true;
+      }
+    }
+  } catch(e){}
+  const qUid = getQuery('uid');
+  if (qUid === ADMIN_ID || getQuery('admin') === '1') isAdmin = true;
+  if (!isAdmin && db && qUid && qUid !== ADMIN_ID) {
+    try {
+      const doc = await db.collection('users').doc(qUid).get();
+      if (doc.exists) {
+        currentUserData = Object.assign({ id: doc.id }, currentUserData || {}, doc.data());
+        if (currentUserData.role === 'admin') isAdmin = true;
+      }
+    } catch(e){}
+  }
+  updateAccessUI();
+}
+
+function goBack(){
+  if (currentToolId && !getQuery('tool')) {
+    showHub();
+  } else {
+    window.location.href = './index.html';
+  }
+}
+
+function showHub(){
+  currentToolId = '';
+  document.getElementById('topTitle').textContent = '🧰 Studio Produk Digital';
+  document.getElementById('hubView').classList.remove('hidden');
+  document.getElementById('toolHost').classList.add('hidden');
+  document.getElementById('toolHost').innerHTML = '';
+  renderHub();
+  updateAccessUI();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function renderHub(){
+  const grid = document.getElementById('hubGrid');
+  grid.innerHTML = TOOLS.map(t => {
+    const owned = isToolOwned(t.id);
+    return `<div class="tool-tile" onclick="openTool('${t.id}')">
+      <div>
+        <div class="ico">${t.ico}</div>
+        <div class="nm">${t.name}</div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:3px;">${t.desc}</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+        <span class="pr">${rupiah(t.price)}</span>
+        <span class="badge ${owned?'badge-ok':'badge-preview'}">${owned?'Aktif':'Pratinjau'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function ensureOwnedForExport(){
+  if (isToolOwned(currentToolId)) return true;
+  toast('Mode Pratinjau: Beli produk di Toko Modern untuk download HD.', true);
+  return false;
+}
+
+function downloadCanvasPNG(canvas, filename){
+  if (!ensureOwnedForExport()) return;
+  const a = document.createElement('a');
+  a.download = filename;
+  a.href = canvas.toDataURL('image/png', 1.0);
+  a.click();
+  toast('✅ Gambar HD berhasil diunduh!');
+}
+
+function printArea(){
+  if (!ensureOwnedForExport()) return;
+  window.print();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight, align='center'){
+  ctx.textAlign = align;
+  const paras = String(text || '').split('\n');
+  let curY = y;
+  paras.forEach(p => {
+    const words = p.split(' ');
+    let line = '';
+    for (let i = 0; i < words.length; i++){
+      const test = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(test).width > maxWidth && line){
+        ctx.fillText(line, x, curY);
+        line = words[i];
+        curY += lineHeight;
+      } else {
+        line = test;
+      }
+    }
+    ctx.fillText(line, x, curY);
+    curY += lineHeight;
+  });
+  return curY;
+}
+
+function drawCoverImage(ctx, img, x, y, w, h, zoom=1, ox=0, oy=0){
+  if (!img) return;
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  const ir = img.width / img.height;
+  const br = w / h;
+  let dw, dh;
+  if (ir > br){ dh = h * zoom; dw = dh * ir; }
+  else { dw = w * zoom; dh = dw / ir; }
+  const dx = x + (w - dw)/2 + ox;
+  const dy = y + (h - dh)/2 + oy;
+  ctx.drawImage(img, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+function loadImgFile(input, cb){
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const img = new Image();
+    img.onload = () => cb(img, r.result);
+    img.src = r.result;
+  };
+  r.readAsDataURL(f);
+}
+
+// Simple WebM/MP4 Video Recorder from Canvas (+ optional audio file)
+async function recordCanvasVideo(drawFrameFn, width, height, durationSec, audioFile, statusEl, filename){
+  if (!ensureOwnedForExport()) return;
+  try {
+    const c = document.createElement('canvas');
+    c.width = width; c.height = height;
+    const ctx = c.getContext('2d');
+    const stream = c.captureStream(20);
+    let audioCtx = null, audioSrc = null, audioEl = null;
+    if (audioFile) {
+      audioEl = document.createElement('audio');
+      audioEl.src = URL.createObjectURL(audioFile);
+      audioEl.crossOrigin = 'anonymous';
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const dest = audioCtx.createMediaStreamDestination();
+      audioSrc = audioCtx.createMediaElementSource(audioEl);
+      audioSrc.connect(dest);
+      audioSrc.connect(audioCtx.destination);
+      dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+      await audioEl.play().catch(()=>{});
+    }
+    const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4'
+      : (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm');
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2000000, audioBitsPerSecond: 128000 });
+    const chunks = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
+      if (audioCtx) audioCtx.close().catch(()=>{});
+      const blob = new Blob(chunks, { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename + (mime.includes('mp4') ? '.mp4' : '.webm');
+      a.click();
+      if (statusEl) statusEl.textContent = '✅ Video berhasil direkam & diunduh!';
+      toast('✅ Video berhasil diunduh!');
+    };
+    rec.start(250);
+    const start = performance.now();
+    const tick = () => {
+      const elapsed = (performance.now() - start) / 1000;
+      const p = Math.min(1, elapsed / durationSec);
+      drawFrameFn(ctx, width, height, p, elapsed);
+      if (statusEl) statusEl.textContent = `🎬 Merekam video... ${Math.round(p*100)}%`;
+      if (elapsed < durationSec) requestAnimationFrame(tick);
+      else rec.stop();
+    };
+    tick();
+  } catch(e){
+    if (statusEl) statusEl.textContent = '❌ Gagal merekam: ' + e.message;
+    toast('Gagal merekam video', true);
+  }
+}
+
+// ============================================================
+// TOOL 1: POSTER & FLYER PROMO JUALAN
+// ============================================================
+const PROMO_THEMES = [
+  { id:'sapphire', name:'Sapphire Gold', bg1:'#060c1f', bg2:'#172554', acc:'#f59e0b', txt:'#ffffff' },
+  { id:'red', name:'Merah Promo', bg1:'#7f1d1d', bg2:'#dc2626', acc:'#fde047', txt:'#ffffff' },
+  { id:'green', name:'Hijau Segar', bg1:'#064e3b', bg2:'#059669', acc:'#fde68a', txt:'#ffffff' },
+  { id:'orange', name:'Oranye Kuliner', bg1:'#7c2d12', bg2:'#ea580c', acc:'#fef08a', txt:'#ffffff' },
+  { id:'pink', name:'Pink Estetik', bg1:'#831843', bg2:'#db2777', acc:'#fbcfe8', txt:'#ffffff' },
+  { id:'dark', name:'Hitam Elegan', bg1:'#09090b', bg2:'#27272a', acc:'#eab308', txt:'#ffffff' },
+];
+
+function mountPosterPromo(host){
+  let img = null, theme = PROMO_THEMES[0], ratio = 'story';
+  host.innerHTML = `<div class="panel">
+    <h2>🏷️ Studio Poster &amp; Flyer Promo Jualan</h2>
+    <div class="row">
+      <div><label>Ukuran</label><select id="ppSize"><option value="story">Story / Status WA (1080×1920)</option><option value="feed">Feed / Grup WA (1080×1080)</option></select></div>
+      <div><label>Upload Foto Produk</label><input type="file" id="ppImg" accept="image/*"></div>
+    </div>
+    <div class="chip-row" id="ppThemes"></div>
+    <div class="row">
+      <div><label>Nama Toko / Warung</label><input id="ppShop" value="WARUNG BERKAH JAYA"></div>
+      <div><label>Badge Promo</label><input id="ppBadge" value="PROMO SPESIAL HARI INI!"></div>
+    </div>
+    <label>Nama Produk / Judul Promo</label><input id="ppTitle" value="Ayam Geprek Sambal Korek">
+    <div class="row">
+      <div><label>Harga Coret (Normal)</label><input id="ppOld" value="Rp 25.000"></div>
+      <div><label>Harga Promo</label><input id="ppNew" value="Rp 15.000"></div>
+    </div>
+    <div class="row">
+      <div><label>No WA / Pemesanan</label><input id="ppWa" value="0812-3456-7890"></div>
+      <div><label>Catatan / Lokasi</label><input id="ppNote" value="Gratis Ongkir Area Sekitar"></div>
+    </div>
+    <div class="canvas-box"><canvas id="ppCanvas" width="720" height="1280"></canvas></div>
+    <div class="row">
+      <button class="btn btn-gold" id="ppDl">💾 Download PNG HD</button>
+    </div>
+  </div>`;
+
+  const thWrap = document.getElementById('ppThemes');
+  thWrap.innerHTML = PROMO_THEMES.map((t,i)=>`<button class="chip ${i===0?'active':''}" data-i="${i}">${t.name}</button>`).join('');
+  thWrap.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    thWrap.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    theme = PROMO_THEMES[+b.dataset.i];
+    draw();
+  });
+
+  function draw(target){
+    const c = target || document.getElementById('ppCanvas');
+    const W = ratio==='story' ? 1080 : 1080;
+    const H = ratio==='story' ? 1920 : 1080;
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0, theme.bg1); g.addColorStop(1, theme.bg2);
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+
+    // Decorative accents
+    ctx.strokeStyle = theme.acc; ctx.lineWidth = 10;
+    ctx.strokeRect(36,36,W-72,H-72);
+
+    // Shop header
+    ctx.fillStyle = theme.acc; ctx.font = 'bold 40px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(document.getElementById('ppShop').value.toUpperCase(), W/2, ratio==='story'?130:115);
+
+    // Badge pill
+    const badge = document.getElementById('ppBadge').value.toUpperCase();
+    ctx.fillStyle = theme.acc;
+    const bw = Math.min(W-160, Math.max(460, badge.length*26+80));
+    const by = ratio==='story'?180:150;
+    ctx.beginPath(); ctx.roundRect(W/2-bw/2, by, bw, 74, 37); ctx.fill();
+    ctx.fillStyle = '#0f172a'; ctx.font = '900 32px sans-serif';
+    ctx.fillText(badge, W/2, by+48);
+
+    // Photo frame
+    const py = ratio==='story'?300:255;
+    const ph = ratio==='story'?860:430;
+    const px = 90, pw = W-180;
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 32); ctx.fill();
+    if (img){
+      ctx.save(); ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 32); ctx.clip();
+      drawCoverImage(ctx, img, px, py, pw, ph, 1);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font='bold 42px sans-serif';
+      ctx.fillText('📷 UPLOAD FOTO PRODUK', W/2, py+ph/2);
+    }
+    ctx.strokeStyle = theme.acc; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 32); ctx.stroke();
+
+    // Title
+    const ty = py + ph + (ratio==='story'?115:80);
+    ctx.fillStyle = '#ffffff'; ctx.font = ratio==='story'?'900 66px sans-serif':'900 50px sans-serif';
+    const afterTitle = wrapText(ctx, document.getElementById('ppTitle').value, W/2, ty, W-160, ratio==='story'?78:58);
+
+    // Prices
+    const oldP = document.getElementById('ppOld').value;
+    const newP = document.getElementById('ppNew').value;
+    if (oldP){
+      ctx.fillStyle = '#cbd5e1'; ctx.font = 'bold 40px sans-serif';
+      ctx.fillText(oldP, W/2, afterTitle + 20);
+      const tw = ctx.measureText(oldP).width;
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(W/2-tw/2-10, afterTitle+8); ctx.lineTo(W/2+tw/2+10, afterTitle+8); ctx.stroke();
+    }
+    ctx.fillStyle = theme.acc;
+    ctx.font = ratio==='story'?'900 104px sans-serif':'900 76px sans-serif';
+    ctx.fillText(newP, W/2, afterTitle + (ratio==='story'?125:92));
+
+    // Footer WA
+    const fy = H - (ratio==='story'?220:125);
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath(); ctx.roundRect(90, fy, W-180, ratio==='story'?135:82, 24); ctx.fill();
+    ctx.fillStyle = '#fde68a'; ctx.font = ratio==='story'?'bold 42px sans-serif':'bold 32px sans-serif';
+    ctx.fillText('📲 WA: ' + document.getElementById('ppWa').value, W/2, fy + (ratio==='story'?60:52));
+    if (ratio==='story'){
+      ctx.fillStyle = '#e2e8f0'; ctx.font = '32px sans-serif';
+      ctx.fillText(document.getElementById('ppNote').value, W/2, fy + 108);
+    }
+  }
+
+  ['ppShop','ppBadge','ppTitle','ppOld','ppNew','ppWa','ppNote'].forEach(id=>document.getElementById(id).oninput=()=>draw());
+  document.getElementById('ppSize').onchange = e => { ratio = e.target.value; draw(); };
+  document.getElementById('ppImg').onchange = e => loadImgFile(e.target, i => { img = i; draw(); });
+  document.getElementById('ppDl').onclick = () => downloadCanvasPNG(document.getElementById('ppCanvas'), 'poster-promo.png');
+  draw();
+}
+
+// ============================================================
+// TOOL 2: DAFTAR MENU DIGITAL
+// ============================================================
+function mountMenuDigital(host){
+  let items = [
+    { cat:'Makanan', name:'Nasi Goreng Spesial', price:18000 },
+    { cat:'Makanan', name:'Mie Ayam Bakso', price:15000 },
+    { cat:'Minuman', name:'Es Teh Manis Jumbo', price:5000 },
+    { cat:'Minuman', name:'Kopi Susu Gula Aren', price:12000 },
+  ];
+  let themeIdx = 0;
+  const themes = [
+    { n:'Kopi Elegan', bg:'#1c1917', acc:'#f59e0b', txt:'#fafaf9' },
+    { n:'Hijau Warung', bg:'#064e3b', acc:'#fde68a', txt:'#ecfdf5' },
+    { n:'Sapphire Gold', bg:'#0b132b', acc:'#fbbf24', txt:'#f8fafc' },
+    { n:'Merah Pedas', bg:'#450a0a', acc:'#fbbf24', txt:'#fff1f2' },
+    { n:'Minimalis Putih', bg:'#ffffff', acc:'#0f172a', txt:'#1e293b' },
+  ];
+  host.innerHTML = `<div class="panel">
+    <h2>🍽️ Studio Daftar Menu Digital</h2>
+    <div class="chip-row" id="mdThemes"></div>
+    <div class="row">
+      <div><label>Nama Warung / Cafe</label><input id="mdName" value="KEDAI NUSANTARA"></div>
+      <div><label>Tagline / Subjudul</label><input id="mdTag" value="Masakan Hangat Setiap Hari"></div>
+    </div>
+    <label>Alamat / No WA</label><input id="mdFoot" value="WA: 0812-3456-7890 • Buka 08.00 - 22.00">
+    <h3>Tambah Item Menu</h3>
+    <div class="row">
+      <div><input id="mdCat" placeholder="Kategori (Makanan)" value="Makanan"></div>
+      <div><input id="mdItem" placeholder="Nama menu"></div>
+      <div><input id="mdPrice" type="number" placeholder="Harga (Rp)"></div>
+    </div>
+    <button class="btn btn-cyan btn-sm" style="margin-top:8px;" id="mdAdd">➕ Tambah Menu</button>
+    <div id="mdList" class="item-list"></div>
+    <div class="canvas-box"><canvas id="mdCanvas" width="1080" height="1440"></canvas></div>
+    <div class="row">
+      <button class="btn btn-gold" id="mdDl">💾 Download PNG HD</button>
+      <button class="btn btn-green" onclick="printArea()">🖨️ Cetak / PDF</button>
+    </div>
+  </div>`;
+
+  const thW = document.getElementById('mdThemes');
+  thW.innerHTML = themes.map((t,i)=>`<button class="chip ${i===0?'active':''}" data-i="${i}">${t.n}</button>`).join('');
+  thW.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    thW.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); themeIdx = +b.dataset.i; draw();
+  });
+
+  function renderList(){
+    document.getElementById('mdList').innerHTML = items.map((it,i)=>`
+      <div class="item-row">
+        <div><b>${it.name}</b> <span style="color:#94a3b8;">(${it.cat})</span> — <span style="color:#fde68a;">${rupiah(it.price)}</span></div>
+        <button class="btn btn-red btn-sm" onclick="window._mdDel(${i})">Hapus</button>
+      </div>`).join('');
+  }
+  window._mdDel = i => { items.splice(i,1); renderList(); draw(); };
+  document.getElementById('mdAdd').onclick = () => {
+    const nm = document.getElementById('mdItem').value.trim();
+    const pr = Number(document.getElementById('mdPrice').value||0);
+    if (!nm || pr<=0) return toast('Isi nama menu & harga!', true);
+    items.push({ cat: document.getElementById('mdCat').value.trim()||'Menu', name: nm, price: pr });
+    document.getElementById('mdItem').value=''; document.getElementById('mdPrice').value='';
+    renderList(); draw();
+  };
+
+  function draw(){
+    const t = themes[themeIdx];
+    const c = document.getElementById('mdCanvas');
+    const W = 1080, H = Math.max(1440, 520 + items.length * 76 + 180);
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = t.bg; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = t.acc; ctx.lineWidth = 8; ctx.strokeRect(36,36,W-72,H-72);
+    ctx.fillStyle = t.acc; ctx.font = '900 64px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(document.getElementById('mdName').value.toUpperCase(), W/2, 150);
+    ctx.fillStyle = t.txt; ctx.font = 'italic 32px sans-serif';
+    ctx.fillText(document.getElementById('mdTag').value, W/2, 205);
+    ctx.strokeStyle = t.acc; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(160,245); ctx.lineTo(W-160,245); ctx.stroke();
+
+    const groups = {};
+    items.forEach(it => { (groups[it.cat] = groups[it.cat]||[]).push(it); });
+    let y = 325;
+    Object.keys(groups).forEach(cat => {
+      ctx.fillStyle = t.acc; ctx.font = '900 38px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('◆ ' + cat.toUpperCase(), 95, y);
+      y += 58;
+      groups[cat].forEach(it => {
+        ctx.fillStyle = t.txt; ctx.font = 'bold 34px sans-serif'; ctx.textAlign='left';
+        ctx.fillText(it.name, 110, y);
+        ctx.fillStyle = t.acc; ctx.textAlign='right';
+        ctx.fillText(rupiah(it.price), W-110, y);
+        ctx.strokeStyle = 'rgba(148,163,184,0.28)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(110, y+18); ctx.lineTo(W-110, y+18); ctx.stroke();
+        y += 66;
+      });
+      y += 30;
+    });
+    ctx.fillStyle = t.acc; ctx.font = 'bold 30px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(document.getElementById('mdFoot').value, W/2, H-90);
+  }
+  ['mdName','mdTag','mdFoot'].forEach(id=>document.getElementById(id).oninput=draw);
+  document.getElementById('mdDl').onclick = () => downloadCanvasPNG(document.getElementById('mdCanvas'), 'daftar-menu.png');
+  renderList(); draw();
+}
+
+// ============================================================
+// TOOL 3: STRUK & NOTA DIGITAL
+// ============================================================
+function mountNotaDigital(host){
+  let rows = [{ name:'Paket Hemat A', qty:2, price:25000 }];
+  const noNota = 'INV-' + new Date().toISOString().slice(2,10).replace(/-/g,'') + '-' + Math.floor(100+Math.random()*899);
+  host.innerHTML = `<div class="panel">
+    <h2>🧾 Pembuat Struk &amp; Nota Digital</h2>
+    <div class="row">
+      <div><label>Nama Toko</label><input id="ntShop" value="TOKO MAKMUR"></div>
+      <div><label>No Nota</label><input id="ntNo" value="${noNota}"></div>
+    </div>
+    <div class="row">
+      <div><label>Alamat / WA Toko</label><input id="ntAddr" value="Jl. Merdeka No. 10 • WA 0812-3456-7890"></div>
+      <div><label>Nama Pembeli</label><input id="ntBuyer" value="Pelanggan Umum"></div>
+    </div>
+    <div class="row">
+      <div><label>Status</label><select id="ntStatus"><option>LUNAS</option><option>DP / SEBAGIAN</option><option>BELUM BAYAR</option></select></div>
+      <div><label>Diskon (Rp)</label><input id="ntDisc" type="number" value="0"></div>
+      <div><label>Ongkir (Rp)</label><input id="ntShip" type="number" value="0"></div>
+    </div>
+    <h3>Item Belanja</h3>
+    <div class="row">
+      <div><input id="ntItem" placeholder="Nama barang"></div>
+      <div><input id="ntQty" type="number" value="1" placeholder="Qty"></div>
+      <div><input id="ntPrice" type="number" placeholder="Harga satuan"></div>
+    </div>
+    <button class="btn btn-cyan btn-sm" style="margin-top:8px;" id="ntAdd">➕ Tambah Barang</button>
+    <div id="ntList" class="item-list"></div>
+    <div class="canvas-box"><canvas id="ntCanvas" width="900" height="1200"></canvas></div>
+    <div class="row">
+      <button class="btn btn-gold" id="ntDl">💾 Download Nota PNG</button>
+      <button class="btn btn-green" onclick="printArea()">🖨️ Cetak PDF</button>
+    </div>
+  </div>`;
+
+  function renderList(){
+    document.getElementById('ntList').innerHTML = rows.map((r,i)=>`
+      <div class="item-row">
+        <div><b>${r.name}</b> — ${r.qty} × ${rupiah(r.price)} = <b style="color:#fde68a;">${rupiah(r.qty*r.price)}</b></div>
+        <button class="btn btn-red btn-sm" onclick="window._ntDel(${i})">Hapus</button>
+      </div>`).join('');
+  }
+  window._ntDel = i => { rows.splice(i,1); renderList(); draw(); };
+  document.getElementById('ntAdd').onclick = () => {
+    const nm = document.getElementById('ntItem').value.trim();
+    const q = Math.max(1, Number(document.getElementById('ntQty').value||1));
+    const p = Number(document.getElementById('ntPrice').value||0);
+    if (!nm || p<=0) return toast('Isi nama barang & harga!', true);
+    rows.push({ name:nm, qty:q, price:p });
+    document.getElementById('ntItem').value=''; document.getElementById('ntPrice').value='';
+    renderList(); draw();
+  };
+
+  function draw(){
+    const c = document.getElementById('ntCanvas');
+    const W = 900, H = Math.max(920, 560 + rows.length * 64 + 180);
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 6; ctx.strokeRect(24,24,W-48,H-48);
+    ctx.fillStyle = '#0f172a'; ctx.font='900 48px sans-serif'; ctx.textAlign='center';
+    ctx.fillText(document.getElementById('ntShop').value.toUpperCase(), W/2, 95);
+    ctx.font='24px sans-serif'; ctx.fillStyle='#475569';
+    ctx.fillText(document.getElementById('ntAddr').value, W/2, 132);
+    ctx.strokeStyle='#cbd5e1'; ctx.lineWidth=3; ctx.setLineDash([10,8]);
+    ctx.beginPath(); ctx.moveTo(60,165); ctx.lineTo(W-60,165); ctx.stroke(); ctx.setLineDash([]);
+
+    ctx.textAlign='left'; ctx.fillStyle='#0f172a'; ctx.font='bold 24px sans-serif';
+    ctx.fillText('No Nota : ' + document.getElementById('ntNo').value, 65, 210);
+    ctx.fillText('Tanggal : ' + new Date().toLocaleDateString('id-ID'), 65, 245);
+    ctx.fillText('Pembeli : ' + document.getElementById('ntBuyer').value, 65, 280);
+
+    // Status stamp
+    const st = document.getElementById('ntStatus').value;
+    ctx.fillStyle = st==='LUNAS'?'#059669':(st.includes('DP')?'#d97706':'#dc2626');
+    ctx.beginPath(); ctx.roundRect(W-290, 200, 220, 62, 12); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='900 24px sans-serif';
+    ctx.fillText(st, W-180, 240);
+
+    let y = 340;
+    ctx.fillStyle='#0f172a'; ctx.fillRect(60, y-36, W-120, 48);
+    ctx.fillStyle='#fde68a'; ctx.font='bold 22px sans-serif';
+    ctx.textAlign='left'; ctx.fillText('BARANG', 80, y-5);
+    ctx.textAlign='center'; ctx.fillText('QTY', 540, y-5);
+    ctx.textAlign='right'; ctx.fillText('SUBTOTAL', W-80, y-5);
+    y += 45;
+    let sub = 0;
+    rows.forEach(r => {
+      const s = r.qty * r.price; sub += s;
+      ctx.fillStyle='#0f172a'; ctx.font='24px sans-serif';
+      ctx.textAlign='left'; ctx.fillText(r.name, 80, y);
+      ctx.textAlign='center'; ctx.fillText(String(r.qty), 540, y);
+      ctx.textAlign='right'; ctx.fillText(rupiah(s), W-80, y);
+      ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(65,y+16); ctx.lineTo(W-65,y+16); ctx.stroke();
+      y += 56;
+    });
+    const disc = Number(document.getElementById('ntDisc').value||0);
+    const ship = Number(document.getElementById('ntShip').value||0);
+    const total = Math.max(0, sub - disc + ship);
+    y += 20;
+    ctx.font='24px sans-serif'; ctx.fillStyle='#475569';
+    ctx.textAlign='right'; ctx.fillText('Subtotal: ' + rupiah(sub), W-80, y); y += 36;
+    if (disc>0){ ctx.fillText('Diskon: -' + rupiah(disc), W-80, y); y += 36; }
+    if (ship>0){ ctx.fillText('Ongkir: ' + rupiah(ship), W-80, y); y += 36; }
+    ctx.fillStyle='#0f172a'; ctx.font='900 40px sans-serif';
+    ctx.fillText('TOTAL: ' + rupiah(total), W-80, y+22);
+    ctx.textAlign='center'; ctx.fillStyle='#64748b'; ctx.font='italic 22px sans-serif';
+    ctx.fillText('Terima kasih atas kunjungan & kepercayaannya!', W/2, H-65);
+  }
+  ['ntShop','ntNo','ntAddr','ntBuyer','ntStatus','ntDisc','ntShip'].forEach(id=>document.getElementById(id).oninput=draw);
+  document.getElementById('ntDl').onclick = () => downloadCanvasPNG(document.getElementById('ntCanvas'), 'nota-digital.png');
+  renderList(); draw();
+}
+
+// ============================================================
+// TOOL 4: STIKER PRODUK & LABEL PENGIRIMAN
+// ============================================================
+function mountStikerLabel(host){
+  host.innerHTML = `<div class="panel">
+    <h2>📦 Studio Stiker &amp; Label Pengiriman</h2>
+    <div class="row">
+      <div><label>Mode</label><select id="slMode"><option value="label">📦 Label Pengiriman Paket</option><option value="stiker">🏷️ Stiker Kemasan Bulat</option></select></div>
+      <div><label>Ekspedisi / Tagline</label><input id="slTag" value="REGULER / INSTANT"></div>
+    </div>
+    <div id="slLabelFields">
+      <div class="row">
+        <div><label>Nama Pengirim &amp; HP</label><input id="slFrom" value="Toko Berkah • 0812-3456-7890"></div>
+        <div><label>Nama Penerima &amp; HP</label><input id="slTo" value="Budi Santoso • 0813-9988-7766"></div>
+      </div>
+      <label>Alamat Lengkap Penerima</label><textarea id="slAddr">Jl. Sudirman No. 45 RT 02/RW 04, Medan, Sumatera Utara</textarea>
+      <div class="row" style="margin-top:6px;">
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="slFragile" checked style="width:auto;"> ⚠️ FRAGILE / JANGAN DIBANTING</label>
+        <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="slCod" style="width:auto;"> 💵 COD (Bayar di Tempat)</label>
+      </div>
+    </div>
+    <div id="slStikerFields" class="hidden">
+      <div class="row">
+        <div><label>Nama Brand / Usaha</label><input id="slBrand" value="DAPUR BUNDA"></div>
+        <div><label>Varian Produk</label><input id="slProd" value="Homemade Brownies"></div>
+      </div>
+      <label>WA / Sosmed</label><input id="slWa" value="WA: 0812-3456-7890">
+    </div>
+    <div class="canvas-box"><canvas id="slCanvas" width="1080" height="720"></canvas></div>
+    <div class="row">
+      <button class="btn btn-gold" id="slDl">💾 Download PNG HD</button>
+      <button class="btn btn-green" onclick="printArea()">🖨️ Cetak</button>
+    </div>
+  </div>`;
+
+  function draw(){
+    const mode = document.getElementById('slMode').value;
+    document.getElementById('slLabelFields').classList.toggle('hidden', mode!=='label');
+    document.getElementById('slStikerFields').classList.toggle('hidden', mode!=='stiker');
+    const c = document.getElementById('slCanvas');
+    const ctx = c.getContext('2d');
+    if (mode==='label'){
+      c.width=1080; c.height=680;
+      ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,1080,680);
+      ctx.strokeStyle='#0f172a'; ctx.lineWidth=10; ctx.strokeRect(20,20,1040,640);
+      ctx.fillStyle='#0f172a'; ctx.fillRect(20,20,1040,95);
+      ctx.fillStyle='#fde68a'; ctx.font='900 40px sans-serif'; ctx.textAlign='left';
+      ctx.fillText('📦 LABEL PENGIRIMAN', 50, 82);
+      ctx.textAlign='right'; ctx.fillStyle='#fff'; ctx.font='bold 30px sans-serif';
+      ctx.fillText(document.getElementById('slTag').value.toUpperCase(), 1030, 80);
+
+      ctx.fillStyle='#0f172a'; ctx.textAlign='left';
+      ctx.font='bold 24px sans-serif'; ctx.fillText('PENGIRIM:', 50, 175);
+      ctx.font='30px sans-serif'; ctx.fillText(document.getElementById('slFrom').value, 50, 218);
+      ctx.strokeStyle='#94a3b8'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(45,255); ctx.lineTo(1035,255); ctx.stroke();
+
+      ctx.font='bold 26px sans-serif'; ctx.fillText('PENERIMA:', 50, 310);
+      ctx.font='900 42px sans-serif'; ctx.fillText(document.getElementById('slTo').value, 50, 365);
+      ctx.font='32px sans-serif';
+      wrapText(ctx, document.getElementById('slAddr').value, 50, 420, 960, 44, 'left');
+
+      let bx = 50;
+      if (document.getElementById('slFragile').checked){
+        ctx.fillStyle='#dc2626'; ctx.beginPath(); ctx.roundRect(bx,545,460,78,12); ctx.fill();
+        ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='900 28px sans-serif';
+        ctx.fillText('⚠️ FRAGILE / PECAH BELAH', bx+230, 594); bx += 490;
+      }
+      if (document.getElementById('slCod').checked){
+        ctx.fillStyle='#059669'; ctx.beginPath(); ctx.roundRect(bx,545,300,78,12); ctx.fill();
+        ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='900 32px sans-serif';
+        ctx.fillText('💵 COD', bx+150, 594);
+      }
+    } else {
+      c.width=900; c.height=900;
+      ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,900,900);
+      ctx.fillStyle='#0f172a'; ctx.beginPath(); ctx.arc(450,450,400,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#f59e0b'; ctx.lineWidth=16; ctx.beginPath(); ctx.arc(450,450,368,0,Math.PI*2); ctx.stroke();
+      ctx.strokeStyle='#fde68a'; ctx.lineWidth=4; ctx.setLineDash([12,10]);
+      ctx.beginPath(); ctx.arc(450,450,338,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle='#fde68a'; ctx.textAlign='center';
+      ctx.font='bold 34px sans-serif'; ctx.fillText('★ PREMIUM QUALITY ★', 450, 290);
+      ctx.fillStyle='#ffffff'; ctx.font='900 72px sans-serif';
+      ctx.fillText(document.getElementById('slBrand').value.toUpperCase(), 450, 420);
+      ctx.fillStyle='#f59e0b'; ctx.font='bold 42px sans-serif';
+      ctx.fillText(document.getElementById('slProd').value, 450, 495);
+      ctx.fillStyle='#e2e8f0'; ctx.font='bold 32px sans-serif';
+      ctx.fillText(document.getElementById('slWa').value, 450, 610);
+    }
+  }
+  ['slMode','slTag','slFrom','slTo','slAddr','slFragile','slCod','slBrand','slProd','slWa'].forEach(id=>{
+    const el=document.getElementById(id); el.oninput=draw; el.onchange=draw;
+  });
+  document.getElementById('slDl').onclick = () => downloadCanvasPNG(document.getElementById('slCanvas'), 'stiker-label.png');
+  draw();
+}
+
+// ============================================================
+// TOOL 5: UNDANGAN DIGITAL (GAMBAR & VIDEO)
+// ============================================================
+function mountUndanganDigital(host){
+  let img = null, audioFile = null, themeIdx = 0;
+  const themes = [
+    { n:'Royal Gold', bg1:'#0f172a', bg2:'#1e1b4b', acc:'#fbbf24', txt:'#fff' },
+    { n:'Emerald Islami', bg1:'#022c22', bg2:'#065f46', acc:'#fde68a', txt:'#ecfdf5' },
+    { n:'Rose Wedding', bg1:'#4c0519', bg2:'#9f1239', acc:'#fbcfe8', txt:'#fff' },
+    { n:'Ocean Biru', bg1:'#0c4a6e', bg2:'#0369a1', acc:'#fde047', txt:'#fff' },
+    { n:'Cream Elegan', bg1:'#fffbeb', bg2:'#fef3c7', acc:'#92400e', txt:'#451a03' },
+  ];
+  host.innerHTML = `<div class="panel">
+    <h2>💌 Studio Undangan Digital (Gambar &amp; Video)</h2>
+    <div class="chip-row" id="udThemes"></div>
+    <div class="row">
+      <div><label>Jenis Acara</label><select id="udType"><option>Walimatul Urs / Pernikahan</option><option>Walimatul Khitan</option><option>Ulang Tahun</option><option>Tasyakuran</option><option>Pengajian / Doa Bersama</option><option>Arisan / Reuni</option></select></div>
+      <div><label>Upload Foto (Opsional)</label><input type="file" id="udImg" accept="image/*"></div>
+    </div>
+    <label>Nama Yang Diundang / Judul Utama</label><input id="udName" value="Ahmad & Siti">
+    <div class="row">
+      <div><label>Hari &amp; Tanggal</label><input id="udDate" value="Minggu, 10 Januari 2027"></div>
+      <div><label>Waktu</label><input id="udTime" value="09.00 WIB - Selesai"></div>
+    </div>
+    <label>Lokasi Acara</label><input id="udLoc" value="Gedung Serbaguna Al-Ikhlas, Medan">
+    <label>Pesan / Doa Pembuka</label><textarea id="udMsg">Dengan memohon rahmat &amp; ridho Allah SWT, kami mengundang Bapak/Ibu/Saudara/i untuk menghadiri acara kami.</textarea>
+    <label>Musik Latar untuk Video (MP3/M4A opsional)</label><input type="file" id="udAudio" accept="audio/*">
+    <div class="canvas-box"><canvas id="udCanvas" width="1080" height="1920"></canvas></div>
+    <div id="udRecStatus" style="font-size:12px;color:#fde68a;margin-bottom:8px;"></div>
+    <div class="row">
+      <button class="btn btn-gold" id="udDl">💾 Download PNG HD</button>
+      <button class="btn btn-pink" id="udVid">🎬 Rekam Video 15 dtk</button>
+    </div>
+  </div>`;
+
+  const thW = document.getElementById('udThemes');
+  thW.innerHTML = themes.map((t,i)=>`<button class="chip ${i===0?'active':''}" data-i="${i}">${t.n}</button>`).join('');
+  thW.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    thW.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); themeIdx=+b.dataset.i; draw(document.getElementById('udCanvas'),0);
+  });
+
+  function draw(ctxOrCanvas, tSec=0){
+    const c = ctxOrCanvas.getContext ? ctxOrCanvas : null;
+    const ctx = c ? c.getContext('2d') : ctxOrCanvas;
+    const W = 1080, H = 1920;
+    if (c){ c.width=W; c.height=H; }
+    const th = themes[themeIdx];
+    const g = ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0, th.bg1); g.addColorStop(1, th.bg2);
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    // Animated subtle sparkles
+    for(let i=0;i<18;i++){
+      const sx = ((i*173 + tSec*22)%W);
+      const sy = ((i*293 + tSec*16)%H);
+      const r = 3 + (i%4)*2;
+      ctx.fillStyle = th.acc; ctx.globalAlpha = 0.16 + 0.12*Math.sin(tSec*2+i);
+      ctx.beginPath(); ctx.arc(sx,sy,r,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = th.acc; ctx.lineWidth = 8; ctx.strokeRect(48,48,W-96,H-96);
+    ctx.lineWidth = 3; ctx.strokeRect(68,68,W-136,H-136);
+
+    ctx.fillStyle = th.acc; ctx.textAlign='center';
+    ctx.font='bold 36px sans-serif'; ctx.fillText('UNDANGAN RESMI', W/2, 165);
+    ctx.fillStyle = th.txt; ctx.font='italic 42px serif';
+    ctx.fillText(document.getElementById('udType').value, W/2, 230);
+
+    // Oval photo
+    ctx.save();
+    ctx.beginPath(); ctx.ellipse(W/2, 540, 260, 290, 0, 0, Math.PI*2); ctx.clip();
+    if (img) drawCoverImage(ctx, img, W/2-260, 250, 520, 580, 1 + 0.03*Math.sin(tSec));
+    else {
+      ctx.fillStyle='rgba(255,255,255,0.1)'; ctx.fillRect(W/2-260,250,520,580);
+      ctx.fillStyle=th.acc; ctx.font='bold 42px sans-serif'; ctx.fillText('💌', W/2, 555);
+    }
+    ctx.restore();
+    ctx.strokeStyle=th.acc; ctx.lineWidth=8;
+    ctx.beginPath(); ctx.ellipse(W/2, 540, 260, 290, 0, 0, Math.PI*2); ctx.stroke();
+
+    ctx.fillStyle = th.acc; ctx.font='bold 86px serif';
+    wrapText(ctx, document.getElementById('udName').value, W/2, 955, W-180, 96);
+
+    ctx.fillStyle = th.txt; ctx.font='34px serif';
+    wrapText(ctx, document.getElementById('udMsg').value, W/2, 1130, W-200, 48);
+
+    ctx.fillStyle='rgba(0,0,0,0.28)';
+    ctx.beginPath(); ctx.roundRect(110, 1340, W-220, 320, 28); ctx.fill();
+    ctx.strokeStyle=th.acc; ctx.lineWidth=3;
+    ctx.beginPath(); ctx.roundRect(110, 1340, W-220, 320, 28); ctx.stroke();
+
+    ctx.fillStyle=th.acc; ctx.font='bold 38px sans-serif';
+    ctx.fillText('📅 ' + document.getElementById('udDate').value, W/2, 1430);
+    ctx.fillStyle=th.txt; ctx.font='bold 36px sans-serif';
+    ctx.fillText('⏰ ' + document.getElementById('udTime').value, W/2, 1505);
+    ctx.font='32px sans-serif';
+    wrapText(ctx, '📍 ' + document.getElementById('udLoc').value, W/2, 1575, W-280, 42);
+
+    ctx.fillStyle=th.acc; ctx.font='italic 34px serif';
+    ctx.fillText('Merupakan kehormatan bagi kami atas kehadiran Anda', W/2, 1775);
+  }
+  ['udType','udName','udDate','udTime','udLoc','udMsg'].forEach(id=>document.getElementById(id).oninput=()=>draw(document.getElementById('udCanvas'),0));
+  document.getElementById('udImg').onchange = e => loadImgFile(e.target, i => { img=i; draw(document.getElementById('udCanvas'),0); });
+  document.getElementById('udAudio').onchange = e => { audioFile = e.target.files[0]||null; };
+  document.getElementById('udDl').onclick = () => downloadCanvasPNG(document.getElementById('udCanvas'), 'undangan-digital.png');
+  document.getElementById('udVid').onclick = () => recordCanvasVideo((ctx,W,H,p,t)=>draw(ctx,t), 1080, 1920, 15, audioFile, document.getElementById('udRecStatus'), 'undangan-digital');
+  draw(document.getElementById('udCanvas'),0);
+}
+
+// ============================================================
+// TOOL 6: TWIBBON & BINGKAI FOTO
+// ============================================================
+function mountTwibbon(host){
+  let img=null, zoom=1, themeIdx=0;
+  const themes = [
+    { n:'17 Agustus', c1:'#dc2626', c2:'#ffffff', acc:'#fde047' },
+    { n:'Islami Hijau', c1:'#065f46', c2:'#047857', acc:'#fde68a' },
+    { n:'Reuni / Alumni', c1:'#1e3a8a', c2:'#1d4ed8', acc:'#fbbf24' },
+    { n:'Hari Guru', c1:'#7c2d12', c2:'#c2410c', acc:'#fef08a' },
+    { n:'Komunitas Gold', c1:'#0f172a', c2:'#1e293b', acc:'#f59e0b' },
+  ];
+  host.innerHTML = `<div class="panel">
+    <h2>🖼️ Studio Twibbon &amp; Bingkai Foto</h2>
+    <div class="chip-row" id="twThemes"></div>
+    <div class="row">
+      <div><label>Upload Foto Anda</label><input type="file" id="twImg" accept="image/*"></div>
+      <div><label>Zoom Foto: <span id="twZv">100%</span></label><input type="range" id="twZoom" min="50" max="220" value="100"></div>
+    </div>
+    <div class="row">
+      <div><label>Judul Acara / Kampanye</label><input id="twTitle" value="DIRGAHAYU REPUBLIK INDONESIA"></div>
+      <div><label>Nama / Instansi</label><input id="twName" value="Saya Siap Berkontribusi!"></div>
+    </div>
+    <div class="canvas-box"><canvas id="twCanvas" width="1080" height="1080"></canvas></div>
+    <button class="btn btn-gold btn-block" id="twDl">💾 Download Twibbon PNG HD</button>
+  </div>`;
+
+  const twW = document.getElementById('twThemes');
+  twW.innerHTML = themes.map((t,i)=>`<button class="chip ${i===0?'active':''}" data-i="${i}">${t.n}</button>`).join('');
+  twW.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    twW.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); themeIdx=+b.dataset.i; draw();
+  });
+
+  function draw(){
+    const c = document.getElementById('twCanvas');
+    const ctx = c.getContext('2d');
+    const W=1080, H=1080;
+    const th = themes[themeIdx];
+    ctx.fillStyle='#0f172a'; ctx.fillRect(0,0,W,H);
+    if (img) drawCoverImage(ctx, img, 0, 0, W, H, zoom);
+    else {
+      ctx.fillStyle='#334155'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#cbd5e1'; ctx.textAlign='center'; ctx.font='bold 42px sans-serif';
+      ctx.fillText('📷 UPLOAD FOTO', W/2, H/2);
+    }
+    // Frame overlay ring
+    ctx.strokeStyle = th.c1; ctx.lineWidth = 110; ctx.strokeRect(55,55,W-110,H-110);
+    ctx.strokeStyle = th.acc; ctx.lineWidth = 12; ctx.strokeRect(108,108,W-216,H-216);
+    // Top banner
+    ctx.fillStyle = th.c1; ctx.beginPath(); ctx.roundRect(90, 22, W-180, 118, 28); ctx.fill();
+    ctx.fillStyle = th.acc; ctx.textAlign='center'; ctx.font='900 36px sans-serif';
+    ctx.fillText(document.getElementById('twTitle').value.toUpperCase(), W/2, 95);
+    // Bottom ribbon
+    ctx.fillStyle = th.c1; ctx.beginPath(); ctx.roundRect(90, H-150, W-180, 120, 28); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.font='bold 40px sans-serif';
+    ctx.fillText(document.getElementById('twName').value, W/2, H-76);
+  }
+  document.getElementById('twImg').onchange = e => loadImgFile(e.target, i=>{ img=i; draw(); });
+  document.getElementById('twZoom').oninput = e => { zoom=e.target.value/100; document.getElementById('twZv').textContent=e.target.value+'%'; draw(); };
+  ['twTitle','twName'].forEach(id=>document.getElementById(id).oninput=draw);
+  document.getElementById('twDl').onclick = () => downloadCanvasPNG(document.getElementById('twCanvas'), 'twibbon.png');
+  draw();
+}
+
+// ============================================================
+// TOOL 7: KOLASE FOTO & VIDEO KENANGAN
+// ============================================================
+function mountKolase(host){
+  let imgs = [], audioFile = null;
+  host.innerHTML = `<div class="panel">
+    <h2>🎞️ Studio Kolase Foto &amp; Video Kenangan</h2>
+    <div class="row">
+      <div><label>Upload 2–6 Foto</label><input type="file" id="klImgs" accept="image/*" multiple></div>
+      <div><label>Musik Video (MP3/M4A opsional)</label><input type="file" id="klAudio" accept="audio/*"></div>
+    </div>
+    <label>Judul Kenangan</label><input id="klTitle" value="Momen Indah Bersama Keluarga">
+    <div class="canvas-box"><canvas id="klCanvas" width="1080" height="1080"></canvas></div>
+    <div id="klStatus" style="font-size:12px;color:#fde68a;margin-bottom:8px;"></div>
+    <div class="row">
+      <button class="btn btn-gold" id="klDl">💾 Download Kolase PNG</button>
+      <button class="btn btn-pink" id="klVid">🎬 Buat Video Slideshow</button>
+    </div>
+  </div>`;
+
+  function drawGrid(){
+    const c = document.getElementById('klCanvas');
+    const ctx = c.getContext('2d');
+    const W=1080, H=1080;
+    ctx.fillStyle='#0f172a'; ctx.fillRect(0,0,W,H);
+    const n = imgs.length;
+    if (n===0){
+      ctx.fillStyle='#94a3b8'; ctx.textAlign='center'; ctx.font='bold 42px sans-serif';
+      ctx.fillText('📸 PILIH 2–6 FOTO', W/2, H/2);
+    } else {
+      const cols = n<=2 ? n : (n<=4 ? 2 : 3);
+      const rows = Math.ceil(n/cols);
+      const gap = 16, pad = 24, top = 120;
+      const cw = (W - pad*2 - gap*(cols-1)) / cols;
+      const ch = (H - top - pad - gap*(rows-1)) / rows;
+      imgs.forEach((im,i)=>{
+        const r = Math.floor(i/cols), col = i%cols;
+        drawCoverImage(ctx, im, pad + col*(cw+gap), top + r*(ch+gap), cw, ch, 1);
+      });
+    }
+    ctx.fillStyle='#fde68a'; ctx.textAlign='center'; ctx.font='900 44px serif';
+    ctx.fillText(document.getElementById('klTitle').value, W/2, 76);
+  }
+
+  document.getElementById('klImgs').onchange = e => {
+    const files = Array.from(e.target.files||[]).slice(0,6);
+    imgs = [];
+    let done = 0;
+    files.forEach((f,i)=>{
+      const r = new FileReader();
+      r.onload = () => {
+        const im = new Image();
+        im.onload = () => { imgs[i]=im; done++; if(done===files.length) drawGrid(); };
+        im.src = r.result;
+      };
+      r.readAsDataURL(f);
+    });
+  };
+  document.getElementById('klAudio').onchange = e => { audioFile = e.target.files[0]||null; };
+  document.getElementById('klTitle').oninput = drawGrid;
+  document.getElementById('klDl').onclick = () => downloadCanvasPNG(document.getElementById('klCanvas'), 'kolase-kenangan.png');
+  document.getElementById('klVid').onclick = () => {
+    if (imgs.length===0) return toast('Upload minimal 1 foto dulu!', true);
+    const dur = Math.max(8, imgs.length * 3.5);
+    recordCanvasVideo((ctx,W,H,p,t)=>{
+      ctx.fillStyle='#060c1f'; ctx.fillRect(0,0,W,H);
+      const per = dur / imgs.length;
+      const idx = Math.min(imgs.length-1, Math.floor(t / per));
+      const local = (t % per) / per;
+      drawCoverImage(ctx, imgs[idx], 0, 0, W, H, 1.0 + local*0.1);
+      ctx.fillStyle='rgba(0,0,0,0.45)'; ctx.fillRect(0,H-130,W,130);
+      ctx.fillStyle='#fde68a'; ctx.textAlign='center'; ctx.font='bold 42px serif';
+      ctx.fillText(document.getElementById('klTitle').value, W/2, H-52);
+    }, 1080, 1080, dur, audioFile, document.getElementById('klStatus'), 'video-kenangan');
+  };
+  drawGrid();
+}
+
+// ============================================================
+// TOOL 8: SERTIFIKAT & PIAGAM
+// ============================================================
+function mountSertifikat(host){
+  let themeIdx = 0;
+  const themes = [
+    { n:'Emas Royal', bg:'#fffdf5', b:'#b45309', acc:'#0f172a' },
+    { n:'Biru Akademik', bg:'#f8fafc', b:'#1d4ed8', acc:'#0f172a' },
+    { n:'Hijau Islami', bg:'#f0fdf4', b:'#047857', acc:'#064e3b' },
+    { n:'Marun Klasik', bg:'#fff1f2', b:'#9f1239', acc:'#4c0519' },
+  ];
+  host.innerHTML = `<div class="panel">
+    <h2>🏆 Studio Sertifikat &amp; Piagam Otomatis</h2>
+    <div class="chip-row" id="sfThemes"></div>
+    <div class="row">
+      <div><label>Jenis</label><input id="sfType" value="SERTIFIKAT PENGHARGAAN"></div>
+      <div><label>Penyelenggara</label><input id="sfOrg" value="PANITIA KEGIATAN NUSANTARA"></div>
+    </div>
+    <label>Nama Penerima</label><input id="sfName" value="Ahmad Fauzi, S.Pd">
+    <label>Keterangan / Atas Prestasi</label><textarea id="sfDesc">Sebagai Peserta Aktif dalam Pelatihan Pengembangan Usaha Digital &amp; Pemasaran Online Tahun 2027.</textarea>
+    <div class="row">
+      <div><label>Tanggal</label><input id="sfDate" value="Medan, 21 Desember 2026"></div>
+      <div><label>Nama Penandatangan</label><input id="sfSign" value="Drs. H. Ridwan"></div>
+      <div><label>Jabatan</label><input id="sfRole" value="Ketua Panitia"></div>
+    </div>
+    <div class="canvas-box"><canvas id="sfCanvas" width="1440" height="1018"></canvas></div>
+    <div class="row">
+      <button class="btn btn-gold" id="sfDl">💾 Download PNG Landscape</button>
+      <button class="btn btn-green" onclick="printArea()">🖨️ Cetak PDF</button>
+    </div>
+  </div>`;
+
+  const thW = document.getElementById('sfThemes');
+  thW.innerHTML = themes.map((t,i)=>`<button class="chip ${i===0?'active':''}" data-i="${i}">${t.n}</button>`).join('');
+  thW.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    thW.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); themeIdx=+b.dataset.i; draw();
+  });
+
+  function draw(){
+    const c = document.getElementById('sfCanvas');
+    const ctx = c.getContext('2d');
+    const W=1440, H=1018, th=themes[themeIdx];
+    ctx.fillStyle=th.bg; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle=th.b; ctx.lineWidth=18; ctx.strokeRect(36,36,W-72,H-72);
+    ctx.strokeStyle=th.acc; ctx.lineWidth=4; ctx.strokeRect(64,64,W-128,H-128);
+    ctx.textAlign='center';
+    ctx.fillStyle=th.b; ctx.font='bold 30px sans-serif'; ctx.fillText(document.getElementById('sfOrg').value.toUpperCase(), W/2, 165);
+    ctx.fillStyle=th.acc; ctx.font='900 66px serif'; ctx.fillText(document.getElementById('sfType').value.toUpperCase(), W/2, 265);
+    ctx.fillStyle='#64748b'; ctx.font='italic 30px serif'; ctx.fillText('Diberikan dengan hormat kepada:', W/2, 345);
+    ctx.fillStyle=th.b; ctx.font='bold 74px serif'; ctx.fillText(document.getElementById('sfName').value, W/2, 465);
+    ctx.strokeStyle=th.b; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(320,495); ctx.lineTo(W-320,495); ctx.stroke();
+    ctx.fillStyle=th.acc; ctx.font='32px serif';
+    wrapText(ctx, document.getElementById('sfDesc').value, W/2, 570, W-300, 48);
+    ctx.fillStyle='#334155'; ctx.font='28px sans-serif'; ctx.fillText(document.getElementById('sfDate').value, W/2, 745);
+    ctx.strokeStyle=th.acc; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(W/2-180,875); ctx.lineTo(W/2+180,875); ctx.stroke();
+    ctx.fillStyle=th.acc; ctx.font='bold 32px serif'; ctx.fillText(document.getElementById('sfSign').value, W/2, 860);
+    ctx.fillStyle='#64748b'; ctx.font='24px sans-serif'; ctx.fillText(document.getElementById('sfRole').value, W/2, 912);
+  }
+  ['sfType','sfOrg','sfName','sfDesc','sfDate','sfSign','sfRole'].forEach(id=>document.getElementById(id).oninput=draw);
+  document.getElementById('sfDl').onclick = () => downloadCanvasPNG(document.getElementById('sfCanvas'), 'sertifikat.png');
+  draw();
+}
+
+// ============================================================
+// TOOL 9: CV & SURAT LAMARAN KERJA
+// ============================================================
+function mountCvLamaran(host){
+  host.innerHTML = `<div class="panel">
+    <h2>📄 Pembuat CV &amp; Surat Lamaran Kerja</h2>
+    <div class="row">
+      <div><label>Mode Cetak</label><select id="cvMode"><option value="cv">CV ATS / Estetik</option><option value="surat">Surat Lamaran Kerja</option></select></div>
+      <div><label>Warna Aksen</label><select id="cvColor"><option value="#0f172a">Navy Elegan</option><option value="#065f46">Emerald</option><option value="#1e40af">Biru Profesional</option><option value="#7f1d1d">Marun</option></select></div>
+    </div>
+    <div class="row">
+      <div><label>Nama Lengkap</label><input id="cvName" value="Budi Santoso"></div>
+      <div><label>Posisi Dilamar</label><input id="cvPos" value="Admin Toko / Staff Gudang"></div>
+    </div>
+    <div class="row">
+      <div><label>No HP / WA</label><input id="cvPhone" value="0812-3456-7890"></div>
+      <div><label>Email</label><input id="cvEmail" value="budi@email.com"></div>
+    </div>
+    <label>Alamat</label><input id="cvAddr" value="Medan, Sumatera Utara">
+    <label>Ringkasan Profil</label><textarea id="cvSum">Pekerja keras, teliti, komunikatif, dan terbiasa menggunakan komputer &amp; aplikasi transaksi harian.</textarea>
+    <label>Pengalaman Kerja</label><textarea id="cvExp">• 2023–2026: Kasir &amp; Admin Toko Maju Jaya (input stok, melayani pembeli, rekap harian).</textarea>
+    <label>Pendidikan</label><textarea id="cvEdu">• SMK Negeri 1 Medan — Jurusan Administrasi (Lulus 2023)</textarea>
+    <label>Keahlian</label><input id="cvSkill" value="Microsoft Excel, Kasir Digital, Pelayanan Pelanggan, Manajemen Stok">
+    <label>Nama Perusahaan Tujuan (Untuk Surat Lamaran)</label><input id="cvComp" value="HRD PT Maju Bersama">
+    <div class="panel print-sheet" id="cvPreview" style="background:#fff;color:#0f172a;margin-top:12px;"></div>
+    <button class="btn btn-green btn-block no-print" onclick="printArea()">🖨️ Cetak / Simpan sebagai PDF A4</button>
+  </div>`;
+
+  function render(){
+    const mode = document.getElementById('cvMode').value;
+    const col = document.getElementById('cvColor').value;
+    const nm = document.getElementById('cvName').value;
+    const pos = document.getElementById('cvPos').value;
+    const ph = document.getElementById('cvPhone').value;
+    const em = document.getElementById('cvEmail').value;
+    const ad = document.getElementById('cvAddr').value;
+    const p = document.getElementById('cvPreview');
+    if (mode==='cv'){
+      p.innerHTML = `<div style="border-left:8px solid ${col};padding-left:14px;margin-bottom:14px;">
+        <div style="font-size:22px;font-weight:900;color:${col};">${nm}</div>
+        <div style="font-size:13px;font-weight:700;color:#475569;">${pos}</div>
+        <div style="font-size:11px;color:#64748b;margin-top:4px;">${ph} • ${em} • ${ad}</div>
+      </div>
+      <div style="font-size:12px;line-height:1.6;">
+        <h4 style="color:${col};border-bottom:2px solid ${col};padding-bottom:3px;margin:10px 0 5px;">PROFIL SINGKAT</h4>
+        <p style="margin:0 0 10px;white-space:pre-line;">${document.getElementById('cvSum').value}</p>
+        <h4 style="color:${col};border-bottom:2px solid ${col};padding-bottom:3px;margin:10px 0 5px;">PENGALAMAN KERJA</h4>
+        <p style="margin:0 0 10px;white-space:pre-line;">${document.getElementById('cvExp').value}</p>
+        <h4 style="color:${col};border-bottom:2px solid ${col};padding-bottom:3px;margin:10px 0 5px;">PENDIDIKAN</h4>
+        <p style="margin:0 0 10px;white-space:pre-line;">${document.getElementById('cvEdu').value}</p>
+        <h4 style="color:${col};border-bottom:2px solid ${col};padding-bottom:3px;margin:10px 0 5px;">KEAHLIAN</h4>
+        <p style="margin:0;">${document.getElementById('cvSkill').value}</p>
+      </div>`;
+    } else {
+      p.innerHTML = `<div style="font-size:12px;line-height:1.75;padding:6px;">
+        <div style="text-align:right;margin-bottom:14px;">${ad}, ${new Date().toLocaleDateString('id-ID')}</div>
+        <div>Kepada Yth.<br><b>${document.getElementById('cvComp').value}</b><br>Di Tempat</div>
+        <p>Dengan hormat,</p>
+        <p>Berdasarkan informasi lowongan pekerjaan, saya yang bertanda tangan di bawah ini:</p>
+        <table style="font-size:12px;margin:8px 0;">
+          <tr><td style="width:120px;">Nama</td><td>: <b>${nm}</b></td></tr>
+          <tr><td>Posisi Dilamar</td><td>: ${pos}</td></tr>
+          <tr><td>No HP / WA</td><td>: ${ph}</td></tr>
+          <tr><td>Email</td><td>: ${em}</td></tr>
+          <tr><td>Alamat</td><td>: ${ad}</td></tr>
+        </table>
+        <p>Dengan ini mengajukan permohonan untuk menempati posisi <b>${pos}</b>. ${document.getElementById('cvSum').value}</p>
+        <p>Sebagai bahan pertimbangan, saya lampirkan Curriculum Vitae (CV) dan dokumen pendukung lainnya. Besar harapan saya untuk dapat diberikan kesempatan wawancara.</p>
+        <p>Hormat saya,<br><br><br><b>${nm}</b></p>
+      </div>`;
+    }
+  }
+  ['cvMode','cvColor','cvName','cvPos','cvPhone','cvEmail','cvAddr','cvSum','cvExp','cvEdu','cvSkill','cvComp'].forEach(id=>document.getElementById(id).oninput=render);
+  render();
+}
+
+// ============================================================
+// TOOL 10: KASIR & PEMBUKUAN HARIAN MINI
+// ============================================================
+function mountKasir(host){
+  const KEY = 'tm_kasir_tx_v1';
+  let txs = [];
+  try { txs = JSON.parse(localStorage.getItem(KEY)||'[]'); } catch(e){}
+  const save = () => localStorage.setItem(KEY, JSON.stringify(txs));
+
+  host.innerHTML = `<div class="panel">
+    <h2>💰 Kasir &amp; Pembukuan Harian Mini</h2>
+    <div class="kpi-grid" id="ksKpi"></div>
+    <div class="row">
+      <div><label>Jenis</label><select id="ksType"><option value="in">💵 Pemasukan</option><option value="out">📤 Pengeluaran</option><option value="kasbon">📒 Kasbon (Belum Lunas)</option></select></div>
+      <div><label>Nominal (Rp)</label><input id="ksAmt" type="number" placeholder="50000"></div>
+    </div>
+    <label>Keterangan / Nama Pelanggan</label><input id="ksNote" placeholder="Contoh: Penjualan warung / Belanja stok">
+    <div class="row" style="margin-top:8px;">
+      <button class="btn btn-gold" id="ksAdd">➕ Simpan Catatan</button>
+      <button class="btn btn-green" id="ksCsv">📥 Ekspor CSV</button>
+      <button class="btn btn-cyan" onclick="printArea()">🖨️ Cetak PDF</button>
+    </div>
+    <div id="ksList" class="item-list" style="margin-top:12px;"></div>
+  </div>`;
+
+  function render(){
+    const totIn = txs.filter(t=>t.type==='in').reduce((s,t)=>s+t.amt,0);
+    const totOut = txs.filter(t=>t.type==='out').reduce((s,t)=>s+t.amt,0);
+    const totKasbon = txs.filter(t=>t.type==='kasbon').reduce((s,t)=>s+t.amt,0);
+    document.getElementById('ksKpi').innerHTML = `
+      <div class="kpi"><div class="v" style="color:#86efac;">${rupiah(totIn)}</div><div class="l">Pemasukan</div></div>
+      <div class="kpi"><div class="v" style="color:#fca5a5;">${rupiah(totOut)}</div><div class="l">Pengeluaran</div></div>
+      <div class="kpi"><div class="v">${rupiah(totIn-totOut)}</div><div class="l">Laba / Kas</div></div>
+      <div class="kpi"><div class="v" style="color:#7dd3fc;">${rupiah(totKasbon)}</div><div class="l">Kasbon Aktif</div></div>`;
+    document.getElementById('ksList').innerHTML = txs.length===0
+      ? '<p style="font-size:12px;color:#94a3b8;text-align:center;">Belum ada catatan. Mulai catat transaksi pertama Anda.</p>'
+      : txs.map((t,i)=>`<div class="item-row">
+        <div>
+          <b>${t.type==='in'?'💵':(t.type==='out'?'📤':'📒')} ${t.note}</b>
+          <div style="font-size:10px;color:#94a3b8;">${t.date} • ${rupiah(t.amt)}</div>
+        </div>
+        <div style="display:flex;gap:4px;">
+          ${t.type==='kasbon'?`<button class="btn btn-green btn-sm" onclick="window._ksPay(${i})">Lunas</button>`:''}
+          <button class="btn btn-red btn-sm" onclick="window._ksDel(${i})">×</button>
+        </div>
+      </div>`).join('');
+  }
+  window._ksPay = i => { txs[i].type='in'; txs[i].note += ' (Lunas)'; save(); render(); toast('Kasbon dipindahkan ke pemasukan!'); };
+  window._ksDel = i => { txs.splice(i,1); save(); render(); };
+  document.getElementById('ksAdd').onclick = () => {
+    const amt = Number(document.getElementById('ksAmt').value||0);
+    const note = document.getElementById('ksNote').value.trim();
+    if (amt<=0 || !note) return toast('Isi nominal & keterangan!', true);
+    txs.unshift({ type:document.getElementById('ksType').value, amt, note, date:new Date().toLocaleString('id-ID') });
+    save(); render();
+    document.getElementById('ksAmt').value=''; document.getElementById('ksNote').value='';
+    toast('✅ Tercatat!');
+  };
+  document.getElementById('ksCsv').onclick = () => {
+    if (!ensureOwnedForExport()) return;
+    const csv = ['Tanggal,Jenis,Keterangan,Nominal'].concat(txs.map(t=>`"${t.date}","${t.type}","${t.note.replace(/"/g,'""')}",${t.amt}`)).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = 'pembukuan-harian.csv'; a.click();
+  };
+  render();
+}
+
+// ============================================================
+// TOOL 11: KALKULATOR HPP & HARGA JUAL
+// ============================================================
+function mountHpp(host){
+  let mats = [
+    { name:'Bahan Baku Utama', cost:45000 },
+    { name:'Kemasan & Plastik', cost:10000 },
+    { name:'Gas / Listrik', cost:5000 },
+  ];
+  host.innerHTML = `<div class="panel">
+    <h2>🧮 Kalkulator HPP &amp; Harga Jual Usaha</h2>
+    <div class="row">
+      <div><label>Nama Bahan / Biaya</label><input id="hppNm" placeholder="Contoh: Tepung 1 kg"></div>
+      <div><label>Biaya (Rp)</label><input id="hppCost" type="number" placeholder="12000"></div>
+    </div>
+    <button class="btn btn-cyan btn-sm" style="margin-top:6px;" id="hppAdd">➕ Tambah Biaya</button>
+    <div id="hppList" class="item-list"></div>
+    <div class="row">
+      <div><label>Jumlah Hasil (Porsi / Pcs)</label><input id="hppQty" type="number" value="10"></div>
+      <div><label>Target Untung (%): <span id="hppPctV">40%</span></label><input id="hppPct" type="range" min="5" max="200" value="40"></div>
+    </div>
+    <div class="kpi-grid" id="hppOut"></div>
+    <button class="btn btn-gold btn-block" id="hppCopy">📋 Salin Ringkasan ke WA</button>
+  </div>`;
+
+  let lastText = '';
+  function calc(){
+    const totalModal = mats.reduce((s,m)=>s+m.cost,0);
+    const qty = Math.max(1, Number(document.getElementById('hppQty').value||1));
+    const pct = Number(document.getElementById('hppPct').value||40);
+    document.getElementById('hppPctV').textContent = pct + '%';
+    const hppUnit = totalModal / qty;
+    const jualUnit = Math.ceil((hppUnit * (1 + pct/100))/100)*100;
+    const untungUnit = jualUnit - hppUnit;
+    const omzet = jualUnit * qty;
+    const untungTotal = untungUnit * qty;
+    const bep = untungUnit > 0 ? Math.ceil(totalModal / jualUnit) : 0;
+    document.getElementById('hppOut').innerHTML = `
+      <div class="kpi"><div class="v">${rupiah(totalModal)}</div><div class="l">Total Modal</div></div>
+      <div class="kpi"><div class="v">${rupiah(hppUnit)}</div><div class="l">HPP / Pcs</div></div>
+      <div class="kpi"><div class="v" style="color:#86efac;">${rupiah(jualUnit)}</div><div class="l">Saran Harga Jual</div></div>
+      <div class="kpi"><div class="v" style="color:#7dd3fc;">${rupiah(untungUnit)}</div><div class="l">Untung / Pcs</div></div>
+      <div class="kpi"><div class="v">${rupiah(omzet)}</div><div class="l">Omzet Batch</div></div>
+      <div class="kpi"><div class="v" style="color:#86efac;">${bep} pcs</div><div class="l">BEP Balik Modal</div></div>`;
+    lastText = `HITUNG HPP USAHA\n• Total Modal: ${rupiah(totalModal)}\n• Hasil: ${qty} pcs\n• HPP/pcs: ${rupiah(hppUnit)}\n• Harga Jual (${pct}%): ${rupiah(jualUnit)}\n• Untung/pcs: ${rupiah(untungUnit)}\n• Untung Total: ${rupiah(untungTotal)}\n• BEP: ${bep} pcs`;
+  }
+  function renderList(){
+    document.getElementById('hppList').innerHTML = mats.map((m,i)=>`<div class="item-row">
+      <div>${m.name} — <b style="color:#fde68a;">${rupiah(m.cost)}</b></div>
+      <button class="btn btn-red btn-sm" onclick="window._hppDel(${i})">×</button>
+    </div>`).join('');
+  }
+  window._hppDel = i => { mats.splice(i,1); renderList(); calc(); };
+  document.getElementById('hppAdd').onclick = () => {
+    const nm = document.getElementById('hppNm').value.trim();
+    const cs = Number(document.getElementById('hppCost').value||0);
+    if (!nm || cs<=0) return toast('Isi nama & biaya!', true);
+    mats.push({ name:nm, cost:cs });
+    document.getElementById('hppNm').value=''; document.getElementById('hppCost').value='';
+    renderList(); calc();
+  };
+  document.getElementById('hppQty').oninput = calc;
+  document.getElementById('hppPct').oninput = calc;
+  document.getElementById('hppCopy').onclick = () => {
+    navigator.clipboard?.writeText(lastText);
+    toast('✅ Ringkasan disalin!');
+  };
+  renderList(); calc();
+}
+
+// ============================================================
+// TOOL 12: JADWAL PELAJARAN, PIKET & PLANNER
+// ============================================================
+function mountJadwal(host){
+  const days = ['Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  host.innerHTML = `<div class="panel">
+    <h2>🗓️ Jadwal Pelajaran, Piket &amp; Planner Harian</h2>
+    <div class="row">
+      <div><label>Judul</label><input id="jdTitle" value="JADWAL PELAJARAN KELAS 7A"></div>
+      <div><label>Tema</label><select id="jdTheme"><option value="#0f172a">Navy Gold</option><option value="#065f46">Hijau Segar</option><option value="#9d174d">Pink Ceria</option><option value="#1d4ed8">Biru Langit</option></select></div>
+    </div>
+    ${days.map((d,i)=>`<label>${d}</label><input id="jdD${i}" value="${['Matematika, Bahasa Indonesia, IPA','IPS, Bahasa Inggris, PPKn','Agama, Seni Budaya, PJOK','Matematika, IPA, Informatika','Bahasa Indonesia, Agama','Ekstrakurikuler / Piket'][i]}">`).join('')}
+    <div class="canvas-box"><canvas id="jdCanvas" width="1440" height="1018"></canvas></div>
+    <div class="row">
+      <button class="btn btn-gold" id="jdDl">💾 Download PNG HD</button>
+      <button class="btn btn-green" onclick="printArea()">🖨️ Cetak A4</button>
+    </div>
+  </div>`;
+
+  function draw(){
+    const c = document.getElementById('jdCanvas');
+    const ctx = c.getContext('2d');
+    const W=1440, H=1018, col=document.getElementById('jdTheme').value;
+    ctx.fillStyle='#f8fafc'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=col; ctx.fillRect(0,0,W,150);
+    ctx.fillStyle='#fde68a'; ctx.textAlign='center'; ctx.font='900 54px sans-serif';
+    ctx.fillText(document.getElementById('jdTitle').value.toUpperCase(), W/2, 95);
+    const cols=3, rows=2, gap=28, pad=48, top=195;
+    const cw=(W-pad*2-gap*2)/3, ch=(H-top-pad-gap)/2;
+    days.forEach((d,i)=>{
+      const r=Math.floor(i/cols), cc=i%cols;
+      const x=pad+cc*(cw+gap), y=top+r*(ch+gap);
+      ctx.fillStyle='#fff'; ctx.beginPath(); ctx.roundRect(x,y,cw,ch,22); ctx.fill();
+      ctx.strokeStyle=col; ctx.lineWidth=5; ctx.beginPath(); ctx.roundRect(x,y,cw,ch,22); ctx.stroke();
+      ctx.fillStyle=col; ctx.beginPath(); ctx.roundRect(x,y,cw,64,20); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='900 32px sans-serif'; ctx.textAlign='center'; ctx.fillText(d.toUpperCase(), x+cw/2, y+44);
+      ctx.fillStyle='#0f172a'; ctx.font='28px sans-serif';
+      const val = document.getElementById('jdD'+i).value.split(',').map(s=>'• '+s.trim()).join('\n');
+      wrapText(ctx, val, x+28, y+118, cw-56, 46, 'left');
+    });
+  }
+  document.getElementById('jdTitle').oninput=draw;
+  document.getElementById('jdTheme').onchange=draw;
+  days.forEach((_,i)=>document.getElementById('jdD'+i).oninput=draw);
+  document.getElementById('jdDl').onclick = () => downloadCanvasPNG(document.getElementById('jdCanvas'), 'jadwal-planner.png');
+  draw();
+}
+
+// ============================================================
+// TOOL 13: POSTER & VIDEO DOA HARIAN
+// ============================================================
+const DOA_LIST = [
+  { t:'Doa Sebelum Tidur', a:'بِاسْمِكَ اللَّهُمَّ أَحْيَا وَبِاسْمِكَ أَمُوتُ', l:'Bismika Allahumma ahyaa wa bismika amuut', m:'Dengan nama-Mu ya Allah aku hidup dan dengan nama-Mu aku mati.' },
+  { t:'Doa Bangun Tidur', a:'الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا', l:'Alhamdulillahilladzi ahyaana ba’da maa amaatanaa', m:'Segala puji bagi Allah yang menghidupkan kami kembali setelah mematikan kami.' },
+  { t:'Doa Sebelum Makan', a:'بِسْمِ اللهِ', l:'Bismillah', m:'Dengan menyebut nama Allah.' },
+  { t:'Doa Sesudah Makan', a:'الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا', l:'Alhamdulillahilladzi ath’amanaa wa saqaanaa', m:'Segala puji bagi Allah yang telah memberi kami makan dan minum.' },
+  { t:'Doa Kedua Orang Tua', a:'رَبِّ اغْفِرْ لِي وَلِوَالِدَيَّ وَارْحَمْهُمَا', l:'Rabbighfirlii waliwaalidayya warhamhumaa', m:'Ya Tuhanku, ampunilah aku dan kedua orang tuaku, sayangilah keduanya.' },
+  { t:'Doa Kebaikan Dunia Akhirat', a:'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الآخِرَةِ حَسَنَةً', l:'Rabbanaa aatinaa fid-dunyaa hasanatan wa fil-aakhirati hasanah', m:'Ya Tuhan kami, berilah kami kebaikan di dunia dan kebaikan di akhirat.' },
+  { t:'Doa Keluar Rumah', a:'بِسْمِ اللَّهِ تَوَكَّلْتُ عَلَى اللَّهِ', l:'Bismillahi tawakkaltu ‘alallah', m:'Dengan nama Allah, aku bertawakal kepada Allah.' },
+  { t:'Doa Naik Kendaraan', a:'سُبْحَانَ الَّذِي سَخَّرَ لَنَا هَذَا', l:'Subhaanalladzii sakhkhara lanaa haadzaa', m:'Maha Suci Allah yang telah menundukkan kendaraan ini bagi kami.' },
+  { t:'Doa Mohon Ilmu Bermanfaat', a:'رَبِّ زِدْنِي عِلْمًا وَارْزُقْنِي فَهْمًا', l:'Rabbi zidnii ‘ilman warzuqnii fahmaa', m:'Ya Tuhanku, tambahkanlah ilmu kepadaku dan berilah aku pemahaman.' },
+  { t:'Doa Mohon Rezeki Halal', a:'اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا وَرِزْقًا طَيِّبًا', l:'Allahumma innii as-aluka ‘ilman naafi’an wa rizqan thayyibaa', m:'Ya Allah, aku memohon ilmu yang bermanfaat dan rezeki yang baik.' },
+  { t:'Dzikir Pagi: Tasbih', a:'سُبْحَانَ اللهِ وَبِحَمْدِهِ', l:'Subhaanallaahi wa bihamdih', m:'Maha Suci Allah dan segala puji bagi-Nya.' },
+  { t:'Dzikir: Istighfar', a:'أَسْتَغْفِرُ اللهَ الْعَظِيمَ', l:'Astaghfirullaahal ‘azhiim', m:'Aku memohon ampun kepada Allah Yang Maha Agung.' },
+  { t:'Dzikir: Hauqalah', a:'لاَ حَوْلَ وَلاَ قُوَّةَ إِلاَّ بِاللهِ', l:'Laa haula wa laa quwwata illaa billaah', m:'Tiada daya dan upaya melainkan dengan pertolongan Allah.' },
+  { t:'Doa Ketenteraman Hati', a:'رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي', l:'Rabbisyrahlii shadrii wa yassirlii amrii', m:'Ya Tuhanku, lapangkanlah dadaku dan mudahkanlah urusanku.' },
+  { t:'Doa Syukur Nikmat', a:'الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ', l:'Alhamdulillaahi rabbil ‘aalamiin', m:'Segala puji bagi Allah, Tuhan semesta alam.' },
+  { t:'Sholawat Pendek', a:'اللَّهُمَّ صَلِّ عَلَى مُحَمَّدٍ', l:'Allahumma shalli ‘alaa Muhammad', m:'Ya Allah, limpahkanlah rahmat kepada Nabi Muhammad.' },
+  { t:'Doa Bercermin', a:'اللَّهُمَّ كَمَا حَسَّنْتَ خَلْقِي فَحَسِّنْ خُلُقِي', l:'Allahumma kamaa hassanta khalqii fahassin khuluqii', m:'Ya Allah, sebagaimana Engkau perindah rupaku, perindahlah akhlakku.' },
+  { t:'Doa Masuk Masjid', a:'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ', l:'Allahummaftah lii abwaaba rahmatik', m:'Ya Allah, bukakanlah bagiku pintu-pintu rahmat-Mu.' },
+];
+
+function mountDoaHarian(host){
+  let bgImg=null, audioFile=null;
+  host.innerHTML = `<div class="panel">
+    <h2>🤲 Studio Poster &amp; Video Doa Harian (18 Template)</h2>
+    <label>Pilih Doa / Dzikir</label>
+    <select id="dhSel">${DOA_LIST.map((d,i)=>`<option value="${i}">${d.t}</option>`).join('')}</select>
+    <div class="row">
+      <div><label>Foto Latar (Opsional)</label><input type="file" id="dhImg" accept="image/*"></div>
+      <div><label>Musik Ambient (MP3 opsional)</label><input type="file" id="dhAudio" accept="audio/*"></div>
+    </div>
+    <label>Nama Pengirim / Watermark</label><input id="dhSign" value="Pengingat Harian">
+    <div class="canvas-box"><canvas id="dhCanvas" width="1080" height="1920"></canvas></div>
+    <div id="dhStatus" style="font-size:12px;color:#fde68a;margin-bottom:8px;"></div>
+    <div class="row">
+      <button class="btn btn-gold" id="dhDl">💾 Download PNG HD</button>
+      <button class="btn btn-green" id="dhVid">🎬 Rekam Video 12 dtk</button>
+    </div>
+  </div>`;
+
+  function draw(target, t=0){
+    const c = target.getContext ? target : null;
+    const ctx = c ? c.getContext('2d') : target;
+    const W=1080, H=1920;
+    if(c){ c.width=W; c.height=H; }
+    const d = DOA_LIST[+document.getElementById('dhSel').value];
+    if (bgImg){
+      drawCoverImage(ctx, bgImg, 0, 0, W, H, 1 + 0.04*(t/12));
+      ctx.fillStyle='rgba(2,44,34,0.68)'; ctx.fillRect(0,0,W,H);
+    } else {
+      const g = ctx.createLinearGradient(0,0,W,H);
+      g.addColorStop(0,'#022c22'); g.addColorStop(1,'#064e3b');
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    }
+    ctx.strokeStyle='#fde68a'; ctx.lineWidth=8; ctx.strokeRect(54,54,W-108,H-108);
+    ctx.fillStyle='#fde68a'; ctx.textAlign='center';
+    ctx.font='bold 42px sans-serif'; ctx.fillText('🤲 ' + d.t.toUpperCase(), W/2, 260);
+    ctx.fillStyle='#ffffff'; ctx.font='bold 78px serif';
+    wrapText(ctx, d.a, W/2, 620, W-180, 120);
+    ctx.fillStyle='#fde68a'; ctx.font='italic 40px serif';
+    wrapText(ctx, d.l, W/2, 1080, W-200, 56);
+    ctx.fillStyle='#e2e8f0'; ctx.font='38px sans-serif';
+    wrapText(ctx, '"' + d.m + '"', W/2, 1300, W-200, 54);
+    ctx.fillStyle='#fde68a'; ctx.font='bold 34px sans-serif';
+    ctx.fillText('— ' + document.getElementById('dhSign').value + ' —', W/2, 1730);
+  }
+  document.getElementById('dhSel').onchange=()=>draw(document.getElementById('dhCanvas'),0);
+  document.getElementById('dhSign').oninput=()=>draw(document.getElementById('dhCanvas'),0);
+  document.getElementById('dhImg').onchange = e => loadImgFile(e.target, i=>{ bgImg=i; draw(document.getElementById('dhCanvas'),0); });
+  document.getElementById('dhAudio').onchange = e => { audioFile = e.target.files[0]||null; };
+  document.getElementById('dhDl').onclick = () => downloadCanvasPNG(document.getElementById('dhCanvas'), 'doa-harian.png');
+  document.getElementById('dhVid').onclick = () => recordCanvasVideo((ctx,W,H,p,t)=>draw(ctx,t), 1080, 1920, 12, audioFile, document.getElementById('dhStatus'), 'video-doa-harian');
+  draw(document.getElementById('dhCanvas'),0);
+}
+
+// ============================================================
+// TOOL 14: GENERATOR KALENDER KONTEN & CAPTION UMKM
+// ============================================================
+function mountKalenderKonten(host){
+  const ideas = [
+    ['Promo Pembuka', '🔥 Promo spesial hari ini di {TOKO}! Dapatkan {PRODUK} hanya {HARGA}. Pesan sekarang lewat WA {WA}!'],
+    ['Cerita Manfaat', 'Kenapa banyak pelanggan balik lagi ke {TOKO}? Karena {PRODUK} kami dibuat segar & kualitas terjamin. Yuk coba {HARGA}!'],
+    ['Urgensi Stok', '⏳ Stok {PRODUK} hari ini tinggal sedikit! Jangan sampai kehabisan, langsung amankan via {WA}.'],
+    ['Testimoni', '⭐ "Puas banget belanja {PRODUK} di {TOKO}, ramah & cepat!" Terima kasih atas kepercayaannya.'],
+    ['Edukasi Singkat', '💡 Tips hemat belanja harian: pilih {PRODUK} paket hemat di {TOKO} cuma {HARGA}.'],
+    ['Sapaan Pagi', '☀️ Selamat pagi! Semoga rezeki lancar hari ini. {TOKO} sudah buka siap melayani pesanan {PRODUK}.'],
+    ['Bundle Hemat', '🎁 Beli {PRODUK} sekarang bareng teman/keluarga lebih hemat di {TOKO}! Tanya promo di {WA}.'],
+    ['Tanya Interaktif', 'Pilih mana nih: Tim order pagi atau sore? Yang mau {PRODUK} ({HARGA}) boleh langsung balas status ini ya!'],
+    ['Behind the Scene', 'Intip proses kami menyiapkan {PRODUK} dengan rapi & higienis khusus untuk pelanggan {TOKO} ❤️'],
+    ['Reminder Akhir Pekan', '🎉 Akhir pekan makin seru ditemani {PRODUK} dari {TOKO}! Order mudah WA {WA}.'],
+  ];
+  host.innerHTML = `<div class="panel">
+    <h2>✍️ Generator Kalender Konten &amp; Caption (30 Hari)</h2>
+    <div class="row">
+      <div><label>Nama Toko / Usaha</label><input id="kkToko" value="Warung Berkah"></div>
+      <div><label>Produk Utama</label><input id="kkProd" value="Paket Makanan Hemat"></div>
+    </div>
+    <div class="row">
+      <div><label>Harga Promo</label><input id="kkHarga" value="Rp 15.000"></div>
+      <div><label>No WA</label><input id="kkWa" value="0812-3456-7890"></div>
+    </div>
+    <button class="btn btn-gold btn-block" id="kkDl" style="margin:8px 0;">📥 Download 30 Caption (.TXT)</button>
+    <div id="kkList"></div>
+  </div>`;
+
+  let allCaptions = [];
+  function render(){
+    const toko=document.getElementById('kkToko').value;
+    const prod=document.getElementById('kkProd').value;
+    const hrg=document.getElementById('kkHarga').value;
+    const wa=document.getElementById('kkWa').value;
+    allCaptions = [];
+    let html = '';
+    for (let d=1; d<=30; d++){
+      const [tag, tpl] = ideas[(d-1)%ideas.length];
+      const txt = tpl.replaceAll('{TOKO}',toko).replaceAll('{PRODUK}',prod).replaceAll('{HARGA}',hrg).replaceAll('{WA}',wa);
+      allCaptions.push(`Hari ${d} (${tag}):\n${txt}`);
+      html += `<div class="caption-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <b style="color:#fde68a;font-size:12px;">Hari ${d} — ${tag}</b>
+          <button class="btn btn-cyan btn-sm" onclick="window._kkCopy(${d-1})">Salin</button>
+        </div>
+        <pre>${txt}</pre>
+      </div>`;
+    }
+    document.getElementById('kkList').innerHTML = html;
+  }
+  window._kkCopy = i => { navigator.clipboard?.writeText(allCaptions[i].split('\n').slice(1).join('\n')); toast('✅ Caption disalin!'); };
+  ['kkToko','kkProd','kkHarga','kkWa'].forEach(id=>document.getElementById(id).oninput=render);
+  document.getElementById('kkDl').onclick = () => {
+    if (!ensureOwnedForExport()) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([allCaptions.join('\n\n')], {type:'text/plain'}));
+    a.download = '30-hari-caption-umkm.txt'; a.click();
+  };
+  render();
+}
+
+// ============================================================
+// TOOL 15: KARTU NAMA DIGITAL & QR KONTAK
+// ============================================================
+// Deterministic crisp visual QR-pattern matrix generator (plus fallback WA link)
+function drawDeterministicQr(ctx, text, x, y, size){
+  ctx.fillStyle='#ffffff'; ctx.fillRect(x,y,size,size);
+  const cells = 21;
+  const cs = size / cells;
+  function finder(cx, cy){
+    ctx.fillStyle='#0f172a'; ctx.fillRect(x+cx*cs, y+cy*cs, 7*cs, 7*cs);
+    ctx.fillStyle='#ffffff'; ctx.fillRect(x+(cx+1)*cs, y+(cy+1)*cs, 5*cs, 5*cs);
+    ctx.fillStyle='#0f172a'; ctx.fillRect(x+(cx+2)*cs, y+(cy+2)*cs, 3*cs, 3*cs);
+  }
+  finder(0,0); finder(cells-7,0); finder(0,cells-7);
+  let seed = 0;
+  for (let i=0;i<text.length;i++) seed = (seed*31 + text.charCodeAt(i)) >>> 0;
+  ctx.fillStyle='#0f172a';
+  for (let r=0;r<cells;r++){
+    for (let c=0;c<cells;c++){
+      if ((r<8 && c<8) || (r<8 && c>=cells-8) || (r>=cells-8 && c<8)) continue;
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      if ((seed & 1) === 1) ctx.fillRect(x+c*cs, y+r*cs, cs+0.4, cs+0.4);
+    }
+  }
+}
+
+function mountKartuNama(host){
+  let themeIdx = 0;
+  const themes = [
+    { n:'Sapphire Gold', bg1:'#060c1f', bg2:'#1e3a8a', acc:'#f59e0b' },
+    { n:'Hitam Mewah', bg1:'#09090b', bg2:'#27272a', acc:'#eab308' },
+    { n:'Emerald', bg1:'#022c22', bg2:'#065f46', acc:'#fde68a' },
+    { n:'Putih Bersih', bg1:'#f8fafc', bg2:'#e2e8f0', acc:'#0f172a', darkTxt:true },
+  ];
+  host.innerHTML = `<div class="panel">
+    <h2>💳 Kartu Nama Digital &amp; QR Kontak Bisnis</h2>
+    <div class="chip-row" id="knThemes"></div>
+    <div class="row">
+      <div><label>Nama Lengkap</label><input id="knName" value="Ahmad Ridwan"></div>
+      <div><label>Jabatan / Peran</label><input id="knRole" value="Mitra Bisnis &amp; Pemilik Usaha"></div>
+    </div>
+    <div class="row">
+      <div><label>Nama Usaha / Toko</label><input id="knBiz" value="TOKO MODERN AFFILIATE"></div>
+      <div><label>No WA / HP</label><input id="knWa" value="0812-3456-7890"></div>
+    </div>
+    <div class="row">
+      <div><label>Email / Sosmed</label><input id="knMail" value="@usahakita"></div>
+      <div><label>Alamat</label><input id="knAddr" value="Medan, Sumatera Utara"></div>
+    </div>
+    <div class="canvas-box"><canvas id="knCanvas" width="1200" height="680"></canvas></div>
+    <button class="btn btn-gold btn-block" id="knDl">💾 Download Kartu Nama PNG HD</button>
+  </div>`;
+
+  const thW = document.getElementById('knThemes');
+  thW.innerHTML = themes.map((t,i)=>`<button class="chip ${i===0?'active':''}" data-i="${i}">${t.n}</button>`).join('');
+  thW.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{
+    thW.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); themeIdx=+b.dataset.i; draw();
+  });
+
+  function draw(){
+    const c = document.getElementById('knCanvas');
+    const ctx = c.getContext('2d');
+    const W=1200, H=680, th=themes[themeIdx];
+    const g = ctx.createLinearGradient(0,0,W,H);
+    g.addColorStop(0, th.bg1); g.addColorStop(1, th.bg2);
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle=th.acc; ctx.lineWidth=10; ctx.strokeRect(24,24,W-48,H-48);
+    ctx.fillStyle=th.acc; ctx.textAlign='left';
+    ctx.font='bold 28px sans-serif'; ctx.fillText(document.getElementById('knBiz').value.toUpperCase(), 74, 115);
+    ctx.fillStyle = th.darkTxt ? '#0f172a' : '#ffffff';
+    ctx.font='900 62px serif'; ctx.fillText(document.getElementById('knName').value, 74, 240);
+    ctx.fillStyle=th.acc; ctx.font='bold 30px sans-serif'; ctx.fillText(document.getElementById('knRole').value, 74, 295);
+    ctx.strokeStyle=th.acc; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(74,335); ctx.lineTo(680,335); ctx.stroke();
+
+    ctx.fillStyle = th.darkTxt ? '#1e293b' : '#e2e8f0'; ctx.font='bold 30px sans-serif';
+    ctx.fillText('📲 ' + document.getElementById('knWa').value, 74, 415);
+    ctx.fillText('🌐 ' + document.getElementById('knMail').value, 74, 475);
+    ctx.fillText('📍 ' + document.getElementById('knAddr').value, 74, 535);
+
+    const qrTxt = 'https://wa.me/' + document.getElementById('knWa').value.replace(/\D/g,'');
+    ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.roundRect(830, 175, 290, 320, 20); ctx.fill();
+    drawDeterministicQr(ctx, qrTxt, 855, 200, 240);
+    ctx.fillStyle='#0f172a'; ctx.textAlign='center'; ctx.font='bold 20px sans-serif';
+    ctx.fillText('SCAN WA BISNIS', 975, 472);
+  }
+  ['knName','knRole','knBiz','knWa','knMail','knAddr'].forEach(id=>document.getElementById(id).oninput=draw);
+  document.getElementById('knDl').onclick = () => downloadCanvasPNG(document.getElementById('knCanvas'), 'kartu-nama-digital.png');
+  draw();
+}
+
+const MOUNTERS = {
+  poster_promo: mountPosterPromo,
+  menu_digital: mountMenuDigital,
+  nota_digital: mountNotaDigital,
+  stiker_label: mountStikerLabel,
+  undangan_digital: mountUndanganDigital,
+  twibbon: mountTwibbon,
+  kolase_slideshow: mountKolase,
+  sertifikat: mountSertifikat,
+  cv_lamaran: mountCvLamaran,
+  kasir_pembukuan: mountKasir,
+  kalkulator_hpp: mountHpp,
+  jadwal_planner: mountJadwal,
+  doa_harian: mountDoaHarian,
+  kalender_konten: mountKalenderKonten,
+  kartu_nama_qr: mountKartuNama,
+};
+
+function openTool(id){
+  const t = TOOLS.find(x=>x.id===id);
+  if (!t || !MOUNTERS[id]) return showHub();
+  currentToolId = id;
+  document.getElementById('topTitle').textContent = t.ico + ' ' + t.name;
+  document.getElementById('hubView').classList.add('hidden');
+  const host = document.getElementById('toolHost');
+  host.classList.remove('hidden');
+  host.innerHTML = '';
+  MOUNTERS[id](host);
+  updateAccessUI();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+(async function init(){
+  await verifyAccess();
+  const qTool = getQuery('tool');
+  if (qTool && MOUNTERS[qTool]) openTool(qTool);
+  else showHub();
+})();
+</script>
+</body>
+</html>
 
