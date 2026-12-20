@@ -137,10 +137,15 @@
         <input type="range" id="musicVol" min="10" max="100" value="70" oninput="syncCustomAudioVol()">
       </div>
     </div>
+    <div id="quickPhotoRow" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px solid #334155;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <label for="photoInput" class="btn btn-gold" style="margin:0;flex:1;min-width:150px;padding:10px 12px;font-size:12px;">📷 Pilih Foto Keluarga / Pribadi</label>
+      <a href="#editorPanel" class="btn btn-dark" style="padding:10px 12px;font-size:12px;">🎛️ Zoom &amp; Edit Teks</a>
+    </div>
     <div id="customMusicRow" style="margin-top:8px;padding-top:8px;border-top:1px solid #334155;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <div style="flex:1;min-width:180px;">
-        <label style="margin:0 0 2px;">🎧 Upload Musik Sendiri dari HP (MP3 / M4A / WAV — misal lagu favorit/TikTok)</label>
-        <input type="file" id="customAudioInput" accept="audio/*" onchange="onCustomAudioUpload(event)">
+        <label style="margin:0 0 3px;">🎧 Upload Musik MP3 dari Penyimpanan HP</label>
+        <input type="file" id="customAudioInput" accept=".mp3,.m4a,.wav,.aac,.ogg,audio/mpeg,audio/mp4" onchange="onCustomAudioUpload(event)">
+        <div style="font-size:10px;color:#94a3b8;margin-top:2px;">💡 Jika muncul pilihan aplikasi, pilih <b>File Manager / File</b> lalu ambil lagu <b>.mp3</b> dari folder Download (jangan buka TikTok).</div>
       </div>
       <button type="button" id="resetAudioBtn" class="btn btn-dark hidden" style="font-size:11px;padding:7px 10px;" onclick="resetCustomAudio()">↩️ Musik Bawaan</button>
     </div>
@@ -539,9 +544,9 @@ function drawCard(canvas, timeMs){
     }
     ctx.textAlign='center';
     ctx.font=`${isStory?66:48}px "Apple Color Emoji","Segoe UI Emoji",sans-serif`;
-    ctx.fillText(theme.topSym, W/2, isStory?125:92);
+    ctx.fillText(theme.topSym, W/2, isStory?165:118);
     ctx.fillStyle='#fef9c3'; ctx.font=`700 ${isStory?42:30}px Georgia,serif`;
-    ctx.fillText(theme.crest, W/2, isStory?184:138);
+    ctx.fillText(theme.crest, W/2, isStory?228:168);
 
     if(theme.islamic){
       const dS=isStory?168:118;
@@ -1083,6 +1088,7 @@ async function verifyAccess(){
   badge.className = hasAccess ? 'badge' : 'badge preview';
   document.getElementById('lockBanner').classList.toggle('hidden', hasAccess);
   document.getElementById('editorPanel').classList.toggle('hidden', !hasAccess);
+  document.getElementById('quickPhotoRow')?.classList.toggle('hidden', !hasAccess);
   document.getElementById('previewExportRow').classList.toggle('hidden', !hasAccess);
   renderFrameOnce();
 }
