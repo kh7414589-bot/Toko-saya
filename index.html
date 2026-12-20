@@ -15828,11 +15828,20 @@ window.onKalenderScrollSync = onKalenderScrollSync;
       <button type="button" class="small success" style="font-weight:800;padding:8px 12px;" onclick="beliKartuUcapan()">🛒 Beli Rp 5.000</button>
     </div>
 
-    <!-- Bar Tema + Kontrol Musik (selalu bisa dicoba saat preview) -->
+    <!-- Bar Tema + Pilihan Template + Kontrol Musik (selalu bisa dicoba saat preview) -->
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;">
-      <div style="flex:1;min-width:180px;">
-        <label style="font-size:10px;font-weight:800;color:#334155;display:block;margin-bottom:2px;">🎉 Pilih Momen / Hari Raya</label>
+      <div style="flex:1;min-width:155px;">
+        <label style="font-size:10px;font-weight:800;color:#334155;display:block;margin-bottom:2px;">🎉 Momen / Hari Raya</label>
         <select id="kartuThemeSelect" style="margin:0;font-size:12px;font-weight:700;padding:7px 8px;" onchange="onKartuThemeChange()"></select>
+      </div>
+      <div style="flex:1;min-width:155px;">
+        <label style="font-size:10px;font-weight:800;color:#334155;display:block;margin-bottom:2px;">✨ Pilihan Template Desain</label>
+        <select id="kartuTemplateStyle" style="margin:0;font-size:12px;font-weight:700;padding:7px 8px;" onchange="renderKartuPreview()">
+          <option value="royal_arch">👑 Royal Arch Emas (Full Foto)</option>
+          <option value="editorial_luxury">✨ Poster Majalah Elegan</option>
+          <option value="imperial_gold">🌟 Bingkai Emas Bercahaya</option>
+          <option value="classic_free">🎨 Kartu Foto Bebas (Geser)</option>
+        </select>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
         <button type="button" id="kartuMusicBtn" class="small" style="background:#7c3aed;color:#fff;font-weight:800;padding:8px 12px;border-radius:8px;" onclick="toggleKartuMusic()">🎵 Putar Musik</button>
@@ -16409,6 +16418,82 @@ function getKartuFrameRect(W, H, mode){
   return { x, y, w, h, rot: rotDeg, shape, isFullBg: false, isTopFull: false };
 }
 
+const KARTU_DISPLAY_META = {
+  natal:       { script: 'Selamat Hari Natal',       big1: 'MERRY',         big2: 'CHRISTMAS',    crest: '✦ Natal Penuh Kasih ✦', tint: '#5c1414', topSym: '⭐' },
+  tahun_baru:  { script: 'Selamat Tahun Baru',       big1: 'HAPPY NEW',     big2: 'YEAR 2027',    crest: '✦ 2027 ✦',              tint: '#1e1b4b', topSym: '🎆' },
+  imlek:       { script: 'Selamat Tahun Baru Imlek', big1: 'GONG XI',       big2: 'FA CAI',       crest: '恭喜发财',                tint: '#6b1010', topSym: '🏮' },
+  idul_fitri:  { script: 'Selamat Idul Fitri',       big1: 'MINAL AIDIN',   big2: 'WAL FAIZIN',   crest: 'عيد مبارك',              tint: '#4a2e1f', topSym: '🌙' },
+  idul_adha:   { script: 'Selamat Idul Adha',        big1: 'EID AL-ADHA',   big2: 'MUBARAK',      crest: 'عيد الأضحى',             tint: '#0f3d39', topSym: '🌙' },
+  isra_maulid: { script: 'Salam Isra Mikraj & Maulid', big1: 'BERKAH',      big2: 'PENUH CAHAYA', crest: 'ﷺ',                     tint: '#16274d', topSym: '🌙' },
+  muharam:     { script: 'Selamat Tahun Baru Islam', big1: '1 MUHARAM',     big2: 'HIJRIYAH',     crest: 'سنة هجرية جديدة',       tint: '#0f2f2b', topSym: '🌙' },
+  nyepi:       { script: 'Rahajeng Rahina Nyepi',    big1: 'DAMAI DALAM',   big2: 'HENING',       crest: 'Om Swastiastu',         tint: '#3b1548', topSym: '🕉️' },
+  galungan:    { script: 'Rahajeng Galungan &',      big1: 'KUNINGAN',      big2: 'DHARMA',       crest: 'Om Swastiastu',         tint: '#5c240a', topSym: '🌺' },
+  waisak:      { script: 'Selamat Hari Raya Waisak', big1: 'SEMOGA SEMUA',  big2: 'BERBAHAGIA',   crest: 'Namo Buddhaya',         tint: '#450a49', topSym: '🪷' },
+  paskah:      { script: 'Selamat Hari Paskah',      big1: 'KASIH &',       big2: 'HARAPAN BARU', crest: '✦ Alleluya ✦',          tint: '#38166e', topSym: '🕊️' },
+  ulang_tahun: { script: 'Selamat Ulang Tahun',      big1: 'HAPPY',         big2: 'BIRTHDAY',     crest: '✦ Spesial Untukmu ✦',   tint: '#661538', topSym: '👑' }
+};
+
+function drawKartuLantern(ctx, x, y, s, color){
+  ctx.save();
+  ctx.strokeStyle = '#f5d061';
+  ctx.lineWidth = Math.max(2, s * 0.05);
+  ctx.beginPath();
+  ctx.moveTo(x, 0);
+  ctx.lineTo(x, y - s * 0.55);
+  ctx.stroke();
+
+  const glow = ctx.createRadialGradient(x, y, s * 0.08, x, y, s * 1.15);
+  glow.addColorStop(0, 'rgba(254,240,138,0.55)');
+  glow.addColorStop(1, 'rgba(254,240,138,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(x, y, s * 1.15, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = color || '#d97706';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = Math.max(2, s * 0.04);
+  ctx.beginPath();
+  ctx.ellipse(x, y, s * 0.32, s * 0.48, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(x - s * 0.18, y - s * 0.54, s * 0.36, s * 0.1);
+  ctx.fillRect(x - s * 0.15, y + s * 0.44, s * 0.30, s * 0.09);
+  ctx.restore();
+}
+
+function drawKartuGoldDome(ctx, cx, bottomY, scale, flip){
+  ctx.save();
+  ctx.translate(cx, bottomY);
+  if(flip) ctx.scale(-1, 1);
+  const g = ctx.createLinearGradient(-scale*0.7, -scale*1.2, scale*0.7, 0);
+  g.addColorStop(0, '#fef08a');
+  g.addColorStop(0.5, '#d4af37');
+  g.addColorStop(1, '#78350f');
+  ctx.fillStyle = g;
+  ctx.strokeStyle = '#fef9c3';
+  ctx.lineWidth = Math.max(1.5, scale * 0.025);
+
+  // Main dome
+  ctx.beginPath();
+  ctx.moveTo(-scale*0.46, -scale*0.32);
+  ctx.quadraticCurveTo(-scale*0.48, -scale*0.82, 0, -scale*1.08);
+  ctx.quadraticCurveTo(scale*0.48, -scale*0.82, scale*0.46, -scale*0.32);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // Base wall
+  ctx.fillRect(-scale*0.56, -scale*0.34, scale*1.12, scale*0.36);
+  // Spire
+  ctx.beginPath();
+  ctx.moveTo(0, -scale*1.08); ctx.lineTo(0, -scale*1.28);
+  ctx.stroke();
+  // Small minaret side
+  ctx.fillRect(scale*0.48, -scale*0.78, scale*0.18, scale*0.8);
+  ctx.beginPath();
+  ctx.arc(scale*0.57, -scale*0.82, scale*0.11, Math.PI, 0);
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawKartuToCanvas(canvas, mode){
   const isStory = mode === 'story';
   const isCard = mode === 'card';
@@ -16417,8 +16502,183 @@ function drawKartuToCanvas(canvas, mode){
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const theme = getSelectedKartuTheme();
+  const tpl = document.getElementById('kartuTemplateStyle')?.value || 'royal_arch';
+  const meta = KARTU_DISPLAY_META[theme.id] || { script: theme.title, big1: theme.title.toUpperCase(), big2: '2027', crest: theme.sub, tint: theme.bg[0], topSym: '✨' };
 
-  // 1. Background gradient tema
+  // ==== MODE FULL-BLEED LUXURY TEMPLATES (PERSIS CONTOH: royal_arch, editorial_luxury, imperial_gold) ====
+  if(tpl !== 'classic_free'){
+    // 1. Background fallback gradient + FULL-BLEED FAMILY PHOTO
+    const bgFallback = ctx.createLinearGradient(0, 0, W, H);
+    bgFallback.addColorStop(0, theme.bg[0]);
+    bgFallback.addColorStop(0.55, theme.bg[1]);
+    bgFallback.addColorStop(1, theme.bg[2]);
+    ctx.fillStyle = bgFallback;
+    ctx.fillRect(0, 0, W, H);
+
+    if(kartuPhotoImg){
+      const iw = kartuPhotoImg.naturalWidth || kartuPhotoImg.width;
+      const ih = kartuPhotoImg.naturalHeight || kartuPhotoImg.height;
+      const zoom = Number(document.getElementById('kartuZoom')?.value ?? 100) / 100;
+      const cropY = Number(document.getElementById('kartuCropY')?.value ?? 25) / 100;
+      const cropX = Number(document.getElementById('kartuFrameX')?.value ?? 50) / 100;
+      const scale = Math.max(W / iw, H / ih) * zoom;
+      const dw = iw * scale, dh = ih * scale;
+      ctx.drawImage(kartuPhotoImg, (W - dw) * cropX, (H - dh) * cropY, dw, dh);
+    }
+
+    // 2. Subtle warm tint gradient at bottom (faces stay clear & bright!)
+    const fadeStart = isStory ? 0.50 : 0.44;
+    const scrim = ctx.createLinearGradient(0, H * fadeStart, 0, H);
+    scrim.addColorStop(0, 'rgba(0,0,0,0)');
+    scrim.addColorStop(0.42, meta.tint + '88');
+    scrim.addColorStop(0.76, meta.tint + 'd9');
+    scrim.addColorStop(1, meta.tint + 'f5');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, H * fadeStart, W, H * (1 - fadeStart));
+
+    // Subtle top glow behind crest/lanterns
+    const topGlow = ctx.createLinearGradient(0, 0, 0, H * 0.24);
+    topGlow.addColorStop(0, 'rgba(15,23,42,0.42)');
+    topGlow.addColorStop(1, 'rgba(15,23,42,0)');
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, W, H * 0.24);
+
+    // 3. ORNATE GOLD FRAME
+    const pad = Math.round(Math.min(W, H) * 0.032);
+    const goldGrad = ctx.createLinearGradient(0, 0, W, H);
+    goldGrad.addColorStop(0, '#fef08a');
+    goldGrad.addColorStop(0.35, '#d4af37');
+    goldGrad.addColorStop(0.65, '#facc15');
+    goldGrad.addColorStop(1, '#a16207');
+
+    ctx.save();
+    ctx.strokeStyle = goldGrad;
+    ctx.lineWidth = isStory ? 10 : 8;
+    if(tpl === 'royal_arch'){
+      // Curved arch outer border like the sample photo
+      ctx.beginPath();
+      const archTop = pad + (isStory ? 110 : 70);
+      ctx.moveTo(pad, H - pad);
+      ctx.lineTo(pad, archTop);
+      ctx.quadraticCurveTo(W * 0.5, pad - 18, W - pad, archTop);
+      ctx.lineTo(W - pad, H - pad);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(254,240,138,0.68)';
+      ctx.beginPath();
+      ctx.moveTo(pad + 18, H - pad - 14);
+      ctx.lineTo(pad + 18, archTop + 12);
+      ctx.quadraticCurveTo(W * 0.5, pad + 12, W - pad - 18, archTop + 12);
+      ctx.lineTo(W - pad - 18, H - pad - 14);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Hanging glowing lanterns on left & right
+      const lScale = isStory ? 72 : 52;
+      drawKartuLantern(ctx, pad + (isStory ? 95 : 80), isStory ? 290 : 190, lScale, theme.id === 'imlek' ? '#dc2626' : '#d97706');
+      drawKartuLantern(ctx, W - pad - (isStory ? 95 : 80), isStory ? 290 : 190, lScale, theme.id === 'imlek' ? '#dc2626' : '#d97706');
+    } else if(tpl === 'editorial_luxury'){
+      ctx.lineWidth = 5;
+      ctx.strokeRect(pad, pad, W - pad*2, H - pad*2);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad + 16, pad + 16, W - (pad+16)*2, H - (pad+16)*2);
+    } else {
+      // imperial_gold
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(pad, pad, W - pad*2, H - pad*2, 34) : ctx.rect(pad, pad, W - pad*2, H - pad*2);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(254,249,195,0.75)';
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(pad + 18, pad + 18, W - (pad+18)*2, H - (pad+18)*2, 24) : ctx.rect(pad + 18, pad + 18, W - (pad+18)*2, H - (pad+18)*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 4. TOP CREST / EMBLEM + CALLIGRAPHY
+    ctx.textAlign = 'center';
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 14;
+    ctx.font = `${isStory ? 72 : 54}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    ctx.fillText(meta.topSym, W / 2, isStory ? 132 : 98);
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = `700 ${isStory ? 44 : 32}px Georgia, "Times New Roman", serif`;
+    ctx.fillText(meta.crest, W / 2, isStory ? 196 : 148);
+    ctx.restore();
+
+    // 5. BOTTOM CORNER SILHOUETTES (mosque domes for Islamic themes, unique character stickers for others)
+    const isIslamic = ['idul_fitri', 'idul_adha', 'isra_maulid', 'muharam'].includes(theme.id);
+    if(isIslamic){
+      const dScale = isStory ? 175 : 128;
+      drawKartuGoldDome(ctx, pad + dScale * 0.62, H - pad - 4, dScale, false);
+      drawKartuGoldDome(ctx, W - pad - dScale * 0.62, H - pad - 4, dScale, true);
+    } else {
+      const packId = document.getElementById('kartuStickerPack')?.value;
+      const pack = theme.stickers.find(s => s.id === packId) || theme.stickers[0];
+      if(pack && pack.items && pack.items.length){
+        const eSz = isStory ? 92 : 66;
+        ctx.font = `${eSz}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+        ctx.fillText(pack.items[0] || '', pad + eSz * 0.78, H - pad - 24);
+        ctx.fillText(pack.items[1] || pack.items[0] || '', W - pad - eSz * 0.78, H - pad - 24);
+      }
+    }
+
+    // 6. STACKED LUXURY TYPOGRAPHY (White Script Top + Giant Gold Serif Display)
+    const blockBottom = H - pad - (isStory ? 235 : 165);
+    const bigFont = isStory ? 104 : (isCard ? 88 : 74);
+    const scriptFont = isStory ? 54 : (isCard ? 46 : 40);
+
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.72)';
+    ctx.shadowBlur = 18;
+    ctx.shadowOffsetY = 4;
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `italic 700 ${scriptFont}px Georgia, "Times New Roman", serif`;
+    ctx.fillText(meta.script, W / 2, blockBottom - bigFont * 2.02);
+
+    const tGrad = ctx.createLinearGradient(0, blockBottom - bigFont * 1.9, 0, blockBottom);
+    tGrad.addColorStop(0, '#fef9c3');
+    tGrad.addColorStop(0.5, '#facc15');
+    tGrad.addColorStop(1, '#d4af37');
+    ctx.fillStyle = tGrad;
+    ctx.font = `700 ${bigFont}px Georgia, "Times New Roman", serif`;
+    ctx.fillText(meta.big1, W / 2, blockBottom - bigFont * 1.0);
+    ctx.fillText(meta.big2, W / 2, blockBottom);
+    ctx.restore();
+
+    // 7. Touching message + To/From neatly underneath
+    const msg = (document.getElementById('kartuMessageInput')?.value || theme.quotes[0] || '').trim();
+    const toName = (document.getElementById('kartuToInput')?.value || '').trim();
+    const fromName = (document.getElementById('kartuFromInput')?.value || '').trim();
+    let ty = blockBottom + (isStory ? 44 : 30);
+    if(toName){
+      ctx.fillStyle = '#fde68a';
+      ctx.font = `700 ${isStory ? 26 : 20}px Georgia, serif`;
+      ctx.fillText(`Untuk: ${toName}`, W / 2, ty);
+      ty += isStory ? 38 : 28;
+    }
+    const mFont = isStory ? 25 : 19;
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `italic 500 ${mFont}px Georgia, serif`;
+    const mLines = wrapKartuText(ctx, msg, W - pad * 2 - (isStory ? 190 : 250));
+    mLines.slice(0, isStory ? 3 : 2).forEach(ln => {
+      ctx.fillText(ln, W / 2, ty);
+      ty += Math.round(mFont * 1.38);
+    });
+    if(fromName){
+      ctx.fillStyle = '#fef08a';
+      ctx.font = `700 ${isStory ? 24 : 18}px sans-serif`;
+      ctx.fillText(`— ${fromName} —`, W / 2, H - pad - (isStory ? 32 : 22));
+    }
+    return;
+  }
+
+  // ==== MODE CLASSIC FREE (FOTO BEBAS DRAG & POSISI DIMANA SAJA) ====
   const bg = ctx.createLinearGradient(0, 0, W, H);
   bg.addColorStop(0, theme.bg[0]);
   bg.addColorStop(0.55, theme.bg[1]);
@@ -16426,7 +16686,6 @@ function drawKartuToCanvas(canvas, mode){
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Cahaya radial lembut di tengah
   const rad = ctx.createRadialGradient(W * 0.5, H * 0.35, 40, W * 0.5, H * 0.45, Math.max(W, H) * 0.72);
   rad.addColorStop(0, 'rgba(255,255,255,0.14)');
   rad.addColorStop(1, 'rgba(0,0,0,0.22)');
@@ -16447,12 +16706,9 @@ function drawKartuToCanvas(canvas, mode){
     ctx.drawImage(kartuPhotoImg, localDx, localDy, dw, dh);
   };
 
-  // Jika full_bg atau top_full, gambar foto dulu sebelum bingkai teks
   if(fr.isFullBg || fr.isTopFull){
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(fr.x, fr.y, fr.w, fr.h);
-    ctx.clip();
+    ctx.beginPath(); ctx.rect(fr.x, fr.y, fr.w, fr.h); ctx.clip();
     if(kartuPhotoImg){
       const iw = kartuPhotoImg.naturalWidth || kartuPhotoImg.width;
       const ih = kartuPhotoImg.naturalHeight || kartuPhotoImg.height;
@@ -16468,15 +16724,12 @@ function drawKartuToCanvas(canvas, mode){
       scrim.addColorStop(0, 'rgba(15,23,42,0.28)');
       scrim.addColorStop(0.5, 'rgba(15,23,42,0.45)');
       scrim.addColorStop(1, 'rgba(15,23,42,0.88)');
-      ctx.fillStyle = scrim;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = scrim; ctx.fillRect(0, 0, W, H);
     } else {
-      ctx.fillStyle = theme.accent;
-      ctx.fillRect(0, fr.h - 6, W, 6);
+      ctx.fillStyle = theme.accent; ctx.fillRect(0, fr.h - 6, W, 6);
     }
   }
 
-  // Ornamen bingkai emas luar
   const pad = Math.round(Math.min(W, H) * 0.035);
   ctx.save();
   ctx.strokeStyle = theme.accent;
@@ -16485,82 +16738,46 @@ function drawKartuToCanvas(canvas, mode){
   ctx.beginPath();
   ctx.roundRect ? ctx.roundRect(pad, pad, W - pad * 2, H - pad * 2, 26) : ctx.rect(pad, pad, W - pad * 2, H - pad * 2);
   ctx.stroke();
-  ctx.globalAlpha = 0.35;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(pad + 12, pad + 12, W - (pad + 12) * 2, H - (pad + 12) * 2, 20) : ctx.rect(pad + 12, pad + 12, W - (pad + 12) * 2, H - (pad + 12) * 2);
-  ctx.stroke();
   ctx.restore();
 
-  // Gambar karakter unik / stiker tema di sekeliling kartu
   const packId = document.getElementById('kartuStickerPack')?.value;
   const pack = theme.stickers.find(s => s.id === packId) || theme.stickers[0];
   if(pack && pack.items && pack.items.length){
-    const spots = [
-      [0.10, 0.09, 1.0], [0.90, 0.09, 1.0],
-      [0.09, 0.48, 0.78], [0.91, 0.48, 0.78],
-      [0.11, 0.90, 0.95], [0.89, 0.90, 0.95],
-      [0.24, 0.06, 0.65], [0.76, 0.06, 0.65]
-    ];
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
+    const spots = [[0.10,0.09,1.0],[0.90,0.09,1.0],[0.09,0.48,0.78],[0.91,0.48,0.78],[0.11,0.90,0.95],[0.89,0.90,0.95],[0.24,0.06,0.65],[0.76,0.06,0.65]];
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const baseEmoji = Math.round(Math.min(W, H) * 0.068);
     spots.forEach((sp, i) => {
-      const em = pack.items[i % pack.items.length];
       ctx.font = `${Math.round(baseEmoji * sp[2])}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-      ctx.fillText(em, W * sp[0], H * sp[1]);
+      ctx.fillText(pack.items[i % pack.items.length], W * sp[0], H * sp[1]);
     });
     ctx.textBaseline = 'alphabetic';
   }
 
-  // Jika bukan full_bg/top_full, gambar frame foto di posisi bebas (sesuai rotasi & bentuk!)
   if(!fr.isFullBg && !fr.isTopFull){
     ctx.save();
     ctx.translate(fr.x + fr.w / 2, fr.y + fr.h / 2);
     ctx.rotate((fr.rot * Math.PI) / 180);
-
-    // Shadow
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.48)';
-    ctx.shadowBlur = 26;
-    ctx.shadowOffsetY = 10;
+    ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
     const isPol = fr.shape === 'polaroid';
     ctx.fillStyle = isPol ? '#ffffff' : theme.accent;
     ctx.beginPath();
-    if(fr.shape === 'circle'){
-      ctx.arc(0, 0, fr.w / 2 + 10, 0, Math.PI * 2);
-    } else if(fr.shape === 'oval'){
-      ctx.ellipse(0, 0, fr.w / 2 + 10, fr.h / 2 + 10, 0, 0, Math.PI * 2);
-    } else if(isPol){
-      ctx.rect(-fr.w / 2 - 14, -fr.h / 2 - 14, fr.w + 28, fr.h + 70);
-    } else {
-      const r = fr.shape === 'rect' ? 4 : 22;
-      ctx.roundRect ? ctx.roundRect(-fr.w / 2 - 8, -fr.h / 2 - 8, fr.w + 16, fr.h + 16, r) : ctx.rect(-fr.w / 2 - 8, -fr.h / 2 - 8, fr.w + 16, fr.h + 16);
-    }
-    ctx.fill();
-    ctx.restore();
-
-    // Clip foto
+    if(fr.shape === 'circle') ctx.arc(0, 0, fr.w / 2 + 10, 0, Math.PI * 2);
+    else if(fr.shape === 'oval') ctx.ellipse(0, 0, fr.w / 2 + 10, fr.h / 2 + 10, 0, 0, Math.PI * 2);
+    else if(isPol) ctx.rect(-fr.w / 2 - 14, -fr.h / 2 - 14, fr.w + 28, fr.h + 70);
+    else ctx.roundRect ? ctx.roundRect(-fr.w / 2 - 8, -fr.h / 2 - 8, fr.w + 16, fr.h + 16, fr.shape === 'rect' ? 4 : 22) : ctx.rect(-fr.w / 2 - 8, -fr.h / 2 - 8, fr.w + 16, fr.h + 16);
+    ctx.fill(); ctx.restore();
     ctx.save();
     ctx.beginPath();
-    if(fr.shape === 'circle'){
-      ctx.arc(0, 0, fr.w / 2, 0, Math.PI * 2);
-    } else if(fr.shape === 'oval'){
-      ctx.ellipse(0, 0, fr.w / 2, fr.h / 2, 0, 0, Math.PI * 2);
-    } else if(fr.shape === 'rounded' || fr.shape === 'gold'){
-      ctx.roundRect ? ctx.roundRect(-fr.w / 2, -fr.h / 2, fr.w, fr.h, 18) : ctx.rect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
-    } else {
-      ctx.rect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
-    }
+    if(fr.shape === 'circle') ctx.arc(0, 0, fr.w / 2, 0, Math.PI * 2);
+    else if(fr.shape === 'oval') ctx.ellipse(0, 0, fr.w / 2, fr.h / 2, 0, 0, Math.PI * 2);
+    else if(fr.shape === 'rounded' || fr.shape === 'gold') ctx.roundRect ? ctx.roundRect(-fr.w / 2, -fr.h / 2, fr.w, fr.h, 18) : ctx.rect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
+    else ctx.rect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
     ctx.clip();
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
-    drawUserPhoto();
-    ctx.restore();
-    ctx.restore();
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(-fr.w / 2, -fr.h / 2, fr.w, fr.h);
+    drawUserPhoto(); ctx.restore(); ctx.restore();
   }
 
-  // Panel teks ucapan (judul emas serif + kata menyentuh + pengirim/penerima)
   const textAreaTop = fr.isTopFull ? (fr.h + (isStory ? 44 : 28)) : (isStory ? Math.round(H * 0.56) : Math.round(H * 0.58));
   const boxW = W - pad * 2 - 56;
   const boxX = (W - boxW) / 2;
@@ -16574,19 +16791,15 @@ function drawKartuToCanvas(canvas, mode){
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(boxX, boxY, boxW, boxH, 22) : ctx.rect(boxX, boxY, boxW, boxH);
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
+    ctx.fill(); ctx.stroke(); ctx.restore();
   }
 
   ctx.textAlign = 'center';
   const titleFont = isStory ? 62 : (isCard ? 54 : 46);
   ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
-  ctx.shadowBlur = 12;
+  ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = 12;
   const gText = ctx.createLinearGradient(boxX, boxY, boxX + boxW, boxY + 90);
-  gText.addColorStop(0, '#fef9c3');
-  gText.addColorStop(0.5, theme.accent);
-  gText.addColorStop(1, '#fef08a');
+  gText.addColorStop(0, '#fef9c3'); gText.addColorStop(0.5, theme.accent); gText.addColorStop(1, '#fef08a');
   ctx.fillStyle = gText;
   ctx.font = `700 ${titleFont}px Georgia, "Times New Roman", serif`;
   ctx.fillText(theme.title, W / 2, boxY + (isStory ? 84 : 64));
@@ -16605,7 +16818,6 @@ function drawKartuToCanvas(canvas, mode){
     ctx.fillText(`Untuk: ${toName}`, W / 2, curY);
     curY += isStory ? 54 : 38;
   }
-
   const msg = (document.getElementById('kartuMessageInput')?.value || theme.quotes[0] || '').trim();
   const msgFont = isStory ? 31 : (isCard ? 26 : 22);
   ctx.fillStyle = theme.text;
@@ -16613,11 +16825,7 @@ function drawKartuToCanvas(canvas, mode){
   const lines = wrapKartuText(ctx, msg, boxW - 56);
   const lineH = Math.round(msgFont * 1.48);
   const maxLines = Math.max(2, Math.floor((boxY + boxH - curY - (isStory ? 115 : 80)) / lineH));
-  lines.slice(0, maxLines).forEach(ln => {
-    ctx.fillText(ln, W / 2, curY);
-    curY += lineH;
-  });
-
+  lines.slice(0, maxLines).forEach(ln => { ctx.fillText(ln, W / 2, curY); curY += lineH; });
   if(fromName){
     ctx.fillStyle = theme.accent;
     ctx.font = `700 ${isStory ? 26 : 21}px sans-serif`;
@@ -16709,6 +16917,19 @@ function startKartuMusic(){
         osc.connect(gain); gain.connect(kartuAudioCtx.destination);
         osc.start();
         osc.stop(kartuAudioCtx.currentTime + (mel.tempo / 1000) * 1.4);
+        // Harmoni lembut (pad/bass satu oktaf di bawah tiap ketukan kuat)
+        if((kartuMusicStep - 1) % 4 === 0){
+          const padOsc = kartuAudioCtx.createOscillator();
+          const padGain = kartuAudioCtx.createGain();
+          padOsc.type = 'sine';
+          padOsc.frequency.setValueAtTime(freq * 0.5, kartuAudioCtx.currentTime);
+          padGain.gain.setValueAtTime(0.001, kartuAudioCtx.currentTime);
+          padGain.gain.exponentialRampToValueAtTime(Math.max(0.003, vol * 0.42), kartuAudioCtx.currentTime + 0.08);
+          padGain.gain.exponentialRampToValueAtTime(0.0005, kartuAudioCtx.currentTime + (mel.tempo / 1000) * 3.8);
+          padOsc.connect(padGain); padGain.connect(kartuAudioCtx.destination);
+          padOsc.start();
+          padOsc.stop(kartuAudioCtx.currentTime + (mel.tempo / 1000) * 3.9);
+        }
       }
       kartuMusicTimer = setTimeout(playStep, mel.tempo);
     };
