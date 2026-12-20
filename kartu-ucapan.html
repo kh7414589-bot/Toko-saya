@@ -99,7 +99,7 @@
     <h1>💌 Studio Kartu Ucapan Spesial <span id="accessBadge" class="badge preview">Mode Preview</span></h1>
     <div class="sub">12 Hari Raya &amp; Momen × 16 Gaya Layout = 192 Desain + Musik &amp; Video</div>
   </div>
-  <a class="btn btn-back" href="./index.html">← Toko Modern</a>
+  <div style="display:flex;gap:5px;"><a class="btn btn-gold" style="font-size:11px;padding:7px 9px;" href="./kartu-motivasi.html">🔥 Motivasi</a><a class="btn btn-back" href="./index.html">← Toko</a></div>
 </div>
 
 <div class="wrap">
@@ -138,7 +138,7 @@
       </div>
     </div>
     <div id="quickPhotoRow" class="hidden" style="margin-top:8px;padding-top:8px;border-top:1px solid #334155;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-      <label for="photoInput" class="btn btn-gold" style="margin:0;flex:1;min-width:150px;padding:10px 12px;font-size:12px;">📷 Pilih Foto Keluarga / Pribadi</label>
+      <label for="photoInput" class="btn btn-gold" style="margin:0;flex:1;min-width:150px;padding:10px 12px;font-size:12px;">📷 Pilih Foto / 🎬 Video (maks 30 dtk)</label>
       <a href="#editorPanel" class="btn btn-dark" style="padding:10px 12px;font-size:12px;">🎛️ Zoom &amp; Edit Teks</a>
     </div>
     <div id="customMusicRow" style="margin-top:8px;padding-top:8px;border-top:1px solid #334155;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -156,6 +156,7 @@
   <div class="preview-box">
     <div style="font-size:11px;color:#cbd5e1;margin-bottom:6px;">✨ Pratinjau Hidup (Animasi + Musik) — hasil PNG &amp; Video 100% persis seperti tampilan ini</div>
     <canvas id="previewCanvas"></canvas>
+    <div id="mediaVideoStatus" class="hidden" style="font-size:10.5px;color:#86efac;margin-top:6px;text-align:left;padding:5px 8px;background:#052e16;border:1px solid #166534;border-radius:8px;"></div>
     <div id="quickZoomBar" class="hidden" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;text-align:left;background:#0f172a;padding:8px 10px;border-radius:10px;border:1px solid #334155;">
       <div>
         <label style="margin:0;font-size:10px;">🔍 Zoom Foto: <span id="qZoomVal">100%</span> (bisa &lt;100%)</label>
@@ -192,8 +193,8 @@
     <div class="section-title">🎨 Edit Foto, Posisi, Karakter &amp; Ucapan</div>
     <div class="grid-2" style="margin-bottom:10px;">
       <div>
-        <label>📷 Upload Foto Keluarga / Pribadi</label>
-        <input type="file" id="photoInput" accept="image/*" onchange="onPhotoUpload(event)">
+        <label>📷 Upload Foto atau 🎬 Video (otomatis dipotong maks 30 dtk)</label>
+        <input type="file" id="photoInput" accept="image/*,video/*" onchange="onPhotoUpload(event)">
       </div>
       <div>
         <label>🧸 Paket Karakter &amp; Ornamen Unik</label>
@@ -347,6 +348,9 @@ const MELODIES = {
 let currentLayout = 'royal_arch';
 let hasAccess = false;
 let photoImg = null;
+let photoIsVideo = false;
+let photoVideoEl = null;
+let photoVideoUrl = '';
 let animOn = true;
 let animRaf = null;
 let particles = [];
@@ -376,8 +380,9 @@ function getTheme(){
 
 function drawSmartPhoto(ctx, img, x, y, w, h, posX, posY, zoom, darkBlur){
   if(!img){ ctx.fillStyle='#1e293b'; ctx.fillRect(x,y,w,h); return; }
-  const iw = img.naturalWidth || img.width;
-  const ih = img.naturalHeight || img.height;
+  const iw = img.videoWidth || img.naturalWidth || img.width;
+  const ih = img.videoHeight || img.naturalHeight || img.height;
+  if(!iw || !ih){ ctx.fillStyle='#1e293b'; ctx.fillRect(x,y,w,h); return; }
   const cover = Math.max(w / iw, h / ih);
   const contain = Math.min(w / iw, h / ih);
   const scale = zoom < 1 ? (contain + (cover - contain) * zoom) : (cover * zoom);
@@ -870,14 +875,18 @@ function drawCard(canvas, timeMs){
   const isStory = mode === 'story', isCard = mode === 'card';
   const W = isCard ? 1600 : 1080;
   const H = isStory ? 1920 : (isCard ? 1200 : 1080);
-  if(!_staticLayerCanvas) _staticLayerCanvas = document.createElement('canvas');
-  if(_staticLayerDirty || _staticLayerCanvas.width !== W || _staticLayerCanvas.height !== H){
-    drawStaticLayer(_staticLayerCanvas);
-    _staticLayerDirty = false;
-  }
   if(canvas.width !== W || canvas.height !== H){ canvas.width = W; canvas.height = H; }
   const ctx = canvas.getContext('2d');
-  ctx.drawImage(_staticLayerCanvas, 0, 0);
+  if(photoIsVideo && photoVideoEl && photoVideoEl.readyState >= 2){
+    drawStaticLayer(canvas);
+  } else {
+    if(!_staticLayerCanvas) _staticLayerCanvas = document.createElement('canvas');
+    if(_staticLayerDirty || _staticLayerCanvas.width !== W || _staticLayerCanvas.height !== H){
+      drawStaticLayer(_staticLayerCanvas);
+      _staticLayerDirty = false;
+    }
+    ctx.drawImage(_staticLayerCanvas, 0, 0);
+  }
   const theme = getTheme();
   drawParticles(ctx, W, H, theme.particle || 'stars', timeMs);
 }
@@ -969,16 +978,63 @@ function onPhotoUpload(ev){
   if(!hasAccess) return;
   const f = ev.target?.files?.[0];
   if(!f) return;
-  const r = new FileReader();
-  r.onload = e => {
-    const img = new Image();
-    img.onload = () => { photoImg = img; renderFrameOnce(); };
-    img.src = e.target.result;
-  };
-  r.readAsDataURL(f);
+  const lname = (f.name || '').toLowerCase();
+  const isVid = (f.type && f.type.startsWith('video/')) || /\.(mp4|mov|webm|m4v)$/.test(lname);
+  const st = document.getElementById('mediaVideoStatus');
+
+  if(isVid){
+    if(photoVideoUrl) URL.revokeObjectURL(photoVideoUrl);
+    photoVideoUrl = URL.createObjectURL(f);
+    if(!photoVideoEl){
+      photoVideoEl = document.createElement('video');
+      photoVideoEl.playsInline = true;
+      photoVideoEl.muted = true; // default mute agar tidak bentrok dengan musik kartu
+      photoVideoEl.loop = true;
+      photoVideoEl.preload = 'auto';
+      photoVideoEl.style.display = 'none';
+      // Otomatis potong & putar ulang tepat di detik ke-30!
+      photoVideoEl.addEventListener('timeupdate', ()=>{
+        if(photoVideoEl.currentTime >= 30){
+          photoVideoEl.currentTime = 0;
+        }
+      });
+      document.body.appendChild(photoVideoEl);
+    }
+    photoVideoEl.src = photoVideoUrl;
+    photoVideoEl.onloadedmetadata = () => {
+      photoIsVideo = true;
+      photoImg = photoVideoEl;
+      photoVideoEl.currentTime = 0;
+      photoVideoEl.play().catch(()=>{});
+      animOn = true;
+      const ab = document.getElementById('animBtn'); if(ab) ab.textContent = '✨ Animasi: ON';
+      const origDur = isFinite(photoVideoEl.duration) ? Math.round(photoVideoEl.duration) : 0;
+      const trimNote = origDur > 30 ? ` (asli ${origDur} dtk → otomatis dipotong 30 dtk)` : ` (${origDur || '?'} dtk)`;
+      if(st){ st.textContent = `🎬 Video dipasang ke kartu: ${f.name}${trimNote}`; st.classList.remove('hidden'); }
+      const vs = document.getElementById('videoDurSelect');
+      if(vs && origDur > 30) vs.value = '30';
+      startAnimLoop();
+      renderFrameOnce();
+    };
+    photoVideoEl.load();
+  } else {
+    photoIsVideo = false;
+    if(photoVideoEl){ try{ photoVideoEl.pause(); }catch(_){} }
+    if(st) st.classList.add('hidden');
+    const r = new FileReader();
+    r.onload = e => {
+      const img = new Image();
+      img.onload = () => { photoImg = img; renderFrameOnce(); };
+      img.src = e.target.result;
+    };
+    r.readAsDataURL(f);
+  }
 }
 
 function resetSamplePhoto(){
+  photoIsVideo = false;
+  if(photoVideoEl){ try{ photoVideoEl.pause(); }catch(_){} }
+  const st = document.getElementById('mediaVideoStatus'); if(st) st.classList.add('hidden');
   document.getElementById('photoInput').value = '';
   const img = new Image();
   img.onload = () => { photoImg = img; renderFrameOnce(); };
@@ -1148,6 +1204,9 @@ async function recordVideoWithMusic(){
   const st = document.getElementById('recStatus');
   if(window.__recording) return;
   window.__recording = true; animOn = true; startAnimLoop();
+  if(photoIsVideo && photoVideoEl){
+    try{ photoVideoEl.currentTime = 0; photoVideoEl.play().catch(()=>{}); }catch(_){}
+  }
   if(!musicPlaying) startMusic(); else ensureAudio();
 
   const canvas = document.getElementById('previewCanvas');
@@ -1191,6 +1250,7 @@ async function recordVideoWithMusic(){
   };
 
   btn.disabled = true; st.classList.remove('hidden');
+  if(photoIsVideo && targetSec > 30) targetSec = 30;
   let left = targetSec;
   st.textContent = `🔴 Merekam kartu + animasi + musik... (${left} detik)`;
   rec.start(250);
