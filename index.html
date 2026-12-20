@@ -1441,6 +1441,7 @@
           <button class="small" style="background:#0ea5e9;color:#fff;" onclick="testAdminTxSound()">🔊 Tes Suara & Notifikasi</button>
           <button class="small" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;" onclick="toggleAllAdminCards(false)">📂 Buka Semua</button>
           <button class="small" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;" onclick="toggleAllAdminCards(true)">🔽 Lipat Semua</button>
+          <button class="small" style="background:#f59e0b;color:#0f172a;font-weight:800;" onclick="openKalender2027Modal()">📅 Edit Kalender 2027</button>
           <span id="adminAudioUnlockStatus" style="font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;padding:4px 8px;border-radius:6px;cursor:pointer;" onclick="testAdminTxSound()">🔇 Ketuk layar / tombol Tes untuk aktifkan suara</span>
         </div>
       </div>
@@ -11151,7 +11152,7 @@ async function checkWarungDeepLinkOnLoad(){
     }
 
     // Active ad!
-    if(currentUser && currentUser.role !== 'admin'){
+    if(currentUser && currentUser.role !== 'admin' && !isAdminPageVisible()){
       if(!agenProfilesList.some(x => x.id === p.id)) agenProfilesList.push(p);
       closeWarungDeepLinkOverlay(true);
       const wTab = document.querySelector('#pageUser .tabs button[data-tab="tabWarung"]');
@@ -15063,13 +15064,38 @@ async function syncTokenPlnAdmin2500() {
           <input type="text" id="kal2027TitleInput" placeholder="Contoh: Keluarga Besar..." oninput="updateKalender2027Preview()" style="margin:0;font-size:12px;">
         </div>
       </div>
-      <div style="margin-bottom:8px;">
-        <label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Kecerahan Latar Putih (agar angka jelas): <span id="kal2027OverlayVal">72%</span></label>
-        <input type="range" id="kal2027OverlaySlider" min="20" max="92" value="72" oninput="updateKalender2027Preview()" style="width:100%;margin:0;">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Lapisan Putih (makin kecil = foto makin jelas): <span id="kal2027OverlayVal">38%</span></label>
+          <input type="range" id="kal2027OverlaySlider" min="0" max="85" value="38" oninput="updateKalender2027Preview()" style="width:100%;margin:0;">
+        </div>
+        <div>
+          <label style="font-size:11px;font-weight:700;display:block;margin-bottom:3px;">Ukuran Cetak / Galeri</label>
+          <select id="kal2027SizeSelect" style="margin:0;font-size:11px;padding:6px 8px;">
+            <option value="a4p">📄 A4 Portrait (1654×2339 • Cetak)</option>
+            <option value="a4l">🖼️ A4 Landscape (2339×1654 • Cetak)</option>
+            <option value="story">📱 HP / Galeri 9:16 (1080×1920)</option>
+          </select>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="success small" onclick="downloadKalender2027Png()" style="flex:1;padding:9px 12px;font-weight:800;">💾 Simpan PNG HD</button>
-        <button type="button" class="small" style="background:#334155;color:#fff;padding:9px 12px;font-weight:700;" onclick="clearKalender2027Photo()">↩️ Contoh Foto</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+        <div>
+          <label style="font-size:10px;font-weight:700;display:block;margin-bottom:2px;">↔️ Kiri–Kanan: <span id="kal2027PosXVal">50%</span></label>
+          <input type="range" id="kal2027PosX" min="0" max="100" value="50" oninput="updateKalender2027Preview()" style="width:100%;margin:0;">
+        </div>
+        <div>
+          <label style="font-size:10px;font-weight:700;display:block;margin-bottom:2px;">↕️ Atas–Bawah: <span id="kal2027PosYVal">25%</span></label>
+          <input type="range" id="kal2027PosY" min="0" max="100" value="25" oninput="updateKalender2027Preview()" style="width:100%;margin:0;">
+        </div>
+        <div>
+          <label style="font-size:10px;font-weight:700;display:block;margin-bottom:2px;">🔍 Zoom: <span id="kal2027ZoomVal">100%</span></label>
+          <input type="range" id="kal2027Zoom" min="100" max="220" value="100" oninput="updateKalender2027Preview()" style="width:100%;margin:0;">
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="success small" onclick="downloadKalender2027Png()" style="flex:1;padding:9px 10px;font-weight:800;">💾 Simpan PNG HD</button>
+        <button type="button" class="small" style="background:#0284c7;color:#fff;flex:1;padding:9px 10px;font-weight:800;" onclick="printKalender2027()">🖨️ Cetak / PDF</button>
+        <button type="button" class="small" style="background:#334155;color:#fff;padding:9px 10px;font-weight:700;" onclick="clearKalender2027Photo()">↩️ Contoh Foto</button>
       </div>
     </div>
 
@@ -15081,11 +15107,11 @@ async function syncTokenPlnAdmin2500() {
     <!-- Pratinjau Kalender 2027 -->
     <div id="kal2027PreviewWrap" style="position:relative;border:2px solid #cbd5e1;border-radius:14px;overflow:hidden;background:#ffffff;padding:14px 10px;">
       <div id="kal2027BgLayer" style="position:absolute;inset:0;background-size:cover;background-position:center;pointer-events:none;z-index:0;"></div>
-      <div id="kal2027OverlayLayer" style="position:absolute;inset:0;background:rgba(255,255,255,0.72);pointer-events:none;z-index:1;"></div>
+      <div id="kal2027OverlayLayer" style="position:absolute;inset:0;background:rgba(255,255,255,0.38);pointer-events:none;z-index:1;"></div>
       <div style="position:relative;z-index:2;">
         <div style="text-align:center;margin-bottom:10px;">
-          <div id="kal2027DisplayTitle" style="font-size:14px;font-weight:800;color:#b45309;letter-spacing:0.5px;"></div>
-          <div style="font-size:28px;font-weight:900;color:#0f172a;line-height:1.1;">2027</div>
+          <div id="kal2027DisplayTitle" style="font-size:14px;font-weight:800;color:#92400e;letter-spacing:0.5px;text-shadow:0 0 6px rgba(255,255,255,0.95);"></div>
+          <div style="font-size:30px;font-weight:900;color:#0f172a;line-height:1.1;text-shadow:0 0 8px rgba(255,255,255,0.95);">2027</div>
           <div style="font-size:10px;color:#475569;">Kalender Resmi Indonesia • SKB 3 Menteri</div>
         </div>
         <div id="kal2027MonthsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;"></div>
@@ -15146,9 +15172,10 @@ let kal2027Busy = false;
   _img.src = KALENDER_2027_SAMPLE_PHOTO;
 })();
 
+function isAdminPageVisible(){ const pa = document.getElementById('pageAdmin'); return !!(pa && !pa.classList.contains('hidden')); }
 function isKalender2027Owned(){
   if(!currentUser) return false;
-  if(currentUser.role === 'admin') return true;
+  if(currentUser.role === 'admin' || isAdminPageVisible()) return true;
   return !!currentUser.ownedKalender2027;
 }
 
@@ -15215,7 +15242,7 @@ function renderKalender2027Months(){
       }
       cells += `<div style="${style}" title="${h ? h.name : (isSun ? 'Minggu' : ds)}" onclick="showKalender2027Holiday('${ds}')">${day}</div>`;
     }
-    return `<div style="background:rgba(255,255,255,0.55);border:1px solid rgba(15,23,42,0.12);border-radius:10px;padding:7px;">
+    return `<div style="background:rgba(255,255,255,0.50);border:1px solid rgba(255,255,255,0.65);backdrop-filter:blur(2px);border-radius:10px;padding:7px;">
       <div style="font-size:12px;font-weight:800;color:#0f172a;text-align:center;margin-bottom:4px;">${mName}</div>
       <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:2px;">${cells}</div>
     </div>`;
@@ -15227,12 +15254,31 @@ function updateKalender2027Preview(){
   const ov = document.getElementById('kal2027OverlayLayer');
   const sl = document.getElementById('kal2027OverlaySlider');
   const slVal = document.getElementById('kal2027OverlayVal');
+  const pxEl = document.getElementById('kal2027PosX');
+  const pyEl = document.getElementById('kal2027PosY');
+  const zmEl = document.getElementById('kal2027Zoom');
   const titIn = document.getElementById('kal2027TitleInput');
   const titOut = document.getElementById('kal2027DisplayTitle');
-  const op = Number(sl?.value || 72) / 100;
+
+  const op = Number(sl ? sl.value : 38) / 100;
+  const posX = Number(pxEl ? pxEl.value : 50);
+  const posY = Number(pyEl ? pyEl.value : 25);
+  const zoom = Number(zmEl ? zmEl.value : 100);
+
   if(slVal) slVal.textContent = Math.round(op * 100) + '%';
+  const pxV = document.getElementById('kal2027PosXVal'); if(pxV) pxV.textContent = posX + '%';
+  const pyV = document.getElementById('kal2027PosYVal'); if(pyV) pyV.textContent = posY + '%';
+  const zmV = document.getElementById('kal2027ZoomVal'); if(zmV) zmV.textContent = zoom + '%';
+
   if(ov) ov.style.background = `rgba(255,255,255,${op.toFixed(2)})`;
-  if(bg) bg.style.backgroundImage = kal2027PhotoDataUrl ? `url("${kal2027PhotoDataUrl}")` : 'none';
+  if(bg){
+    bg.style.backgroundImage = kal2027PhotoDataUrl ? `url("${kal2027PhotoDataUrl}")` : 'none';
+    bg.style.backgroundPosition = `${posX}% ${posY}%`;
+    bg.style.backgroundSize = zoom <= 100 ? 'cover' : `${zoom}% auto`;
+    bg.style.transform = zoom <= 100 ? 'none' : `scale(${(zoom / 100).toFixed(2)})`;
+    bg.style.transformOrigin = `${posX}% ${posY}%`;
+    if(zoom > 100) bg.style.backgroundSize = 'cover';
+  }
   if(titOut) titOut.textContent = (titIn?.value || '').trim();
 }
 
@@ -15261,6 +15307,9 @@ function clearKalender2027Photo(){
   const _si = new Image(); _si.onload = () => { kal2027PhotoImg = _si; }; _si.src = KALENDER_2027_SAMPLE_PHOTO;
   const inp = document.getElementById('kal2027PhotoInput');
   if(inp) inp.value = '';
+  const px = document.getElementById('kal2027PosX'); if(px) px.value = 50;
+  const py = document.getElementById('kal2027PosY'); if(py) py.value = 25;
+  const zm = document.getElementById('kal2027Zoom'); if(zm) zm.value = 100;
   updateKalender2027Preview();
 }
 
@@ -15409,11 +15458,13 @@ async function beliKalender2027(){
   }
 }
 
-function downloadKalender2027Png(){
-  if(!isKalender2027Owned()){
-    return alert('🔒 Beli Kalender 2027 (Rp 5.000) terlebih dahulu untuk menyimpan PNG HD.');
-  }
-  const W = 1240, H = 1754; // A4 portrait HD
+function buildKalender2027Canvas(){
+  const mode = document.getElementById('kal2027SizeSelect')?.value || 'a4p';
+  const dims = mode === 'a4l' ? { W: 2339, H: 1654, cols: 4, rows: 3 }
+             : mode === 'story' ? { W: 1080, H: 1920, cols: 3, rows: 4 }
+             : { W: 1654, H: 2339, cols: 3, rows: 4 };
+  const { W, H, cols, rows } = dims;
+
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
@@ -15422,74 +15473,93 @@ function downloadKalender2027Png(){
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
 
-  // Foto keluarga background (cover fit)
+  // Foto keluarga background (cover fit, jelas & penuh)
   if(kal2027PhotoImg){
     const iw = kal2027PhotoImg.naturalWidth || kal2027PhotoImg.width;
     const ih = kal2027PhotoImg.naturalHeight || kal2027PhotoImg.height;
-    const scale = Math.max(W / iw, H / ih);
+    const posX = Number(document.getElementById('kal2027PosX')?.value ?? 50) / 100;
+    const posY = Number(document.getElementById('kal2027PosY')?.value ?? 25) / 100;
+    const zoom = Number(document.getElementById('kal2027Zoom')?.value ?? 100) / 100;
+    const scale = Math.max(W / iw, H / ih) * zoom;
     const dw = iw * scale, dh = ih * scale;
-    ctx.drawImage(kal2027PhotoImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const dx = (W - dw) * posX;
+    const dy = (H - dh) * posY;
+    ctx.drawImage(kal2027PhotoImg, dx, dy, dw, dh);
   }
 
-  // Overlay putih agar angka selalu tajam terbaca
-  const op = Number(document.getElementById('kal2027OverlaySlider')?.value || 72) / 100;
-  ctx.fillStyle = `rgba(255,255,255,${op.toFixed(2)})`;
-  ctx.fillRect(0, 0, W, H);
+  // Lapisan putih transparan sesuai slider (default 38% agar foto tetap jelas!)
+  const op = Number(document.getElementById('kal2027OverlaySlider')?.value ?? 38) / 100;
+  if(op > 0){
+    ctx.fillStyle = `rgba(255,255,255,${op.toFixed(2)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
 
-  // Header
+  const isWide = cols === 4;
+  const isStory = mode === 'story';
   const famTitle = (document.getElementById('kal2027TitleInput')?.value || '').trim();
+
+  // Header dengan halo putih lembut agar tetap terbaca tajam di atas foto
   ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(255,255,255,0.95)';
+  ctx.shadowBlur = 12;
   if(famTitle){
-    ctx.fillStyle = '#b45309';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(famTitle, W / 2, 74);
+    ctx.fillStyle = '#92400e';
+    ctx.font = `800 ${isStory ? 32 : 42}px sans-serif`;
+    ctx.fillText(famTitle, W / 2, isStory ? 66 : (isWide ? 62 : 90));
   }
   ctx.fillStyle = '#0f172a';
-  ctx.font = '900 84px sans-serif';
-  ctx.fillText('2027', W / 2, famTitle ? 156 : 122);
-  ctx.fillStyle = '#475569';
-  ctx.font = '600 22px sans-serif';
-  ctx.fillText('Kalender Resmi Indonesia • SKB 3 Menteri', W / 2, famTitle ? 190 : 158);
+  ctx.font = `900 ${isStory ? 76 : (isWide ? 82 : 108)}px sans-serif`;
+  ctx.fillText('2027', W / 2, famTitle ? (isStory ? 136 : (isWide ? 132 : 184)) : (isStory ? 106 : (isWide ? 102 : 140)));
+  ctx.fillStyle = '#334155';
+  ctx.font = `700 ${isStory ? 20 : 26}px sans-serif`;
+  ctx.fillText('Kalender Resmi Indonesia • SKB 3 Menteri', W / 2, famTitle ? (isStory ? 166 : (isWide ? 164 : 222)) : (isStory ? 138 : (isWide ? 134 : 178)));
+  ctx.shadowBlur = 0;
 
-  // 12 Bulan (3 kolom x 4 baris)
-  const startY = famTitle ? 225 : 196;
-  const padX = 48, gapX = 28, gapY = 26;
-  const cardW = (W - padX * 2 - gapX * 2) / 3;
-  const cardH = 290;
+  // 12 Bulan Grid
+  const padX = isStory ? 36 : 58;
+  const startY = famTitle ? (isStory ? 196 : (isWide ? 192 : 258)) : (isStory ? 168 : (isWide ? 162 : 216));
+  const footH = isWide ? 220 : (isStory ? 290 : 320);
+  const availH = H - startY - footH - 28;
+  const gapX = isStory ? 18 : 28;
+  const gapY = isStory ? 18 : 26;
+  const cardW = (W - padX * 2 - gapX * (cols - 1)) / cols;
+  const cardH = (availH - gapY * (rows - 1)) / rows;
 
   KAL2027_MONTHS.forEach((mName, mIdx) => {
-    const col = mIdx % 3;
-    const row = Math.floor(mIdx / 3);
+    const col = mIdx % cols;
+    const row = Math.floor(mIdx / cols);
     const x = padX + col * (cardW + gapX);
     const y = startY + row * (cardH + gapY);
 
-    ctx.fillStyle = 'rgba(255,255,255,0.68)';
-    ctx.strokeStyle = 'rgba(15,23,42,0.18)';
+    ctx.fillStyle = 'rgba(255,255,255,0.58)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect ? ctx.roundRect(x, y, cardW, cardH, 16) : ctx.rect(x, y, cardW, cardH);
     ctx.fill(); ctx.stroke();
 
+    const mFont = isStory ? 20 : (isWide ? 26 : 30);
     ctx.fillStyle = '#0f172a';
-    ctx.font = '800 24px sans-serif';
+    ctx.font = `800 ${mFont}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(mName, x + cardW / 2, y + 34);
+    ctx.fillText(mName, x + cardW / 2, y + (isStory ? 28 : 40));
 
-    const cellW = (cardW - 24) / 7;
-    const cellH = 34;
-    const gridX = x + 12;
-    const gridY = y + 66;
+    const padIn = isStory ? 8 : 16;
+    const cellW = (cardW - padIn * 2) / 7;
+    const gridX = x + padIn;
+    const gridY = y + (isStory ? 56 : 78);
+    const cellH = (cardH - (isStory ? 74 : 104)) / 6;
 
-    // Day headers
-    ctx.font = '800 17px sans-serif';
+    ctx.font = `800 ${isStory ? 14 : 21}px sans-serif`;
     KAL2027_DAYS.forEach((dh, di) => {
-      ctx.fillStyle = di === 0 ? '#dc2626' : '#475569';
+      ctx.fillStyle = di === 0 ? '#dc2626' : '#334155';
       ctx.fillText(dh, gridX + di * cellW + cellW / 2, gridY);
     });
 
     const firstDow = new Date(2027, mIdx, 1).getDay();
     const daysInMonth = new Date(2027, mIdx + 1, 0).getDate();
-    ctx.font = '700 18px sans-serif';
+    const dFont = isStory ? 15 : (isWide ? 21 : 23);
+    ctx.font = `700 ${dFont}px sans-serif`;
     let r = 0, c = firstDow;
     for(let day = 1; day <= daysInMonth; day++){
       const mm = String(mIdx + 1).padStart(2, '0');
@@ -15497,11 +15567,11 @@ function downloadKalender2027Png(){
       const ds = `2027-${mm}-${dd}`;
       const h = KALENDER_2027_HOLIDAYS[ds];
       const cx = gridX + c * cellW + cellW / 2;
-      const cy = gridY + 34 + r * cellH;
+      const cy = gridY + (isStory ? 26 : 36) + r * cellH;
       if(h){
         ctx.fillStyle = h.type === 'cuti' ? '#f97316' : '#dc2626';
         ctx.beginPath();
-        ctx.arc(cx, cy - 6, 15, 0, Math.PI * 2);
+        ctx.arc(cx, cy - (dFont * 0.3), dFont * 0.78, 0, Math.PI * 2);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
       } else {
@@ -15513,40 +15583,67 @@ function downloadKalender2027Png(){
     }
   });
 
-  // Ringkasan Libur Nasional di bagian bawah
-  const footY = startY + 4 * (cardH + gapY) + 12;
-  ctx.fillStyle = 'rgba(255,255,255,0.82)';
-  ctx.strokeStyle = 'rgba(220,38,38,0.35)';
+  // Ringkasan Libur Nasional 2027 di bagian bawah
+  const footY = H - footH - 18;
+  ctx.fillStyle = 'rgba(255,255,255,0.78)';
+  ctx.strokeStyle = 'rgba(220,38,38,0.4)';
   ctx.lineWidth = 2;
-  ctx.fillRect(padX, footY, W - padX * 2, H - footY - 26);
-  ctx.strokeRect(padX, footY, W - padX * 2, H - footY - 26);
+  ctx.beginPath();
+  ctx.roundRect ? ctx.roundRect(padX, footY, W - padX * 2, footH, 14) : ctx.rect(padX, footY, W - padX * 2, footH);
+  ctx.fill(); ctx.stroke();
 
   ctx.textAlign = 'left';
   ctx.fillStyle = '#991b1b';
-  ctx.font = '800 19px sans-serif';
-  ctx.fillText('HARI LIBUR NASIONAL 2027 (SKB 3 MENTERI)', padX + 18, footY + 28);
+  ctx.font = `800 ${isStory ? 16 : 23}px sans-serif`;
+  ctx.fillText('HARI LIBUR NASIONAL 2027 (SKB 3 MENTERI)', padX + 20, footY + (isStory ? 28 : 34));
 
   const nasList = Object.entries(KALENDER_2027_HOLIDAYS).filter(([,v]) => v.type === 'nasional');
-  ctx.font = '600 15px sans-serif';
-  ctx.fillStyle = '#0f172a';
-  const colCount = 2;
+  const colCount = isWide ? 3 : 2;
   const perCol = Math.ceil(nasList.length / colCount);
+  const fSize = isStory ? 12 : (isWide ? 17 : 18);
+  const lineH = isStory ? 24 : 26;
+  ctx.font = `700 ${fSize}px sans-serif`;
   nasList.forEach(([ds, info], idx) => {
     const cl = Math.floor(idx / perCol);
     const rw = idx % perCol;
     const [, m, d] = ds.split('-').map(Number);
-    const lx = padX + 18 + cl * ((W - padX * 2) / 2);
-    const ly = footY + 54 + rw * 21;
+    const lx = padX + 20 + cl * ((W - padX * 2 - 20) / colCount);
+    const ly = footY + (isStory ? 54 : 66) + rw * lineH;
     ctx.fillStyle = '#dc2626';
     ctx.fillText(`${d} ${KAL2027_MONTHS[m - 1].slice(0,3)}`, lx, ly);
-    ctx.fillStyle = '#1e293b';
-    ctx.fillText(`— ${info.name}`, lx + 64, ly);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillText(`— ${info.name}`, lx + (isStory ? 50 : 72), ly);
   });
 
+  return { canvas, mode };
+}
+
+function downloadKalender2027Png(){
+  if(!isKalender2027Owned()){
+    return alert('🔒 Beli Kalender 2027 (Rp 5.000) terlebih dahulu untuk menyimpan PNG HD.');
+  }
+  const { canvas, mode } = buildKalender2027Canvas();
   const a = document.createElement('a');
-  a.download = 'Kalender-2027-Foto-Keluarga.png';
+  a.download = `Kalender-2027-${mode.toUpperCase()}.png`;
   a.href = canvas.toDataURL('image/png');
   a.click();
+}
+
+function printKalender2027(){
+  if(!isKalender2027Owned()){
+    return alert('🔒 Beli Kalender 2027 (Rp 5.000) terlebih dahulu untuk mencetak / simpan PDF.');
+  }
+  const { canvas, mode } = buildKalender2027Canvas();
+  const imgUrl = canvas.toDataURL('image/png');
+  const pageOrient = mode === 'a4l' ? 'landscape' : 'portrait';
+  const win = window.open('', '_blank');
+  if(!win) return alert('Popup diblokir browser. Izinkan popup untuk mencetak, atau gunakan tombol Simpan PNG HD lalu cetak dari galeri.');
+  win.document.write(`<!DOCTYPE html><html><head><title>Cetak Kalender 2027</title><style>
+    @page { size: A4 ${pageOrient}; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #fff; text-align: center; }
+    img { max-width: 100vw; max-height: 100vh; width: auto; height: auto; display: block; margin: 0 auto; }
+  </style></head><body><img src="${imgUrl}" onload="setTimeout(()=>window.print(), 250)"></body></html>`);
+  win.document.close();
 }
 
 window.openKalender2027Modal = openKalender2027Modal;
@@ -15557,6 +15654,7 @@ window.onKalender2027PhotoChange = onKalender2027PhotoChange;
 window.updateKalender2027Preview = updateKalender2027Preview;
 window.clearKalender2027Photo = clearKalender2027Photo;
 window.downloadKalender2027Png = downloadKalender2027Png;
+window.printKalender2027 = printKalender2027;
 </script>
 
 </body>
