@@ -143,9 +143,9 @@
     </div>
     <div id="customMusicRow" style="margin-top:8px;padding-top:8px;border-top:1px solid #334155;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
       <div style="flex:1;min-width:180px;">
-        <label style="margin:0 0 3px;">🎧 Upload Musik MP3 dari Penyimpanan HP</label>
-        <input type="file" id="customAudioInput" accept=".mp3,.m4a,.wav,.aac,.ogg,audio/mpeg,audio/mp4" onchange="onCustomAudioUpload(event)">
-        <div style="font-size:10px;color:#94a3b8;margin-top:2px;">💡 Jika muncul pilihan aplikasi, pilih <b>File Manager / File</b> lalu ambil lagu <b>.mp3</b> dari folder Download (jangan buka TikTok).</div>
+        <label style="margin:0 0 3px;">🎧 Upload Musik (.mp3) atau Ambil Suara dari Video Galeri (.mp4)</label>
+        <input type="file" id="customAudioInput" accept=".mp3,.m4a,.wav,.aac,.ogg,.mp4,.mov,.webm,audio/mpeg,audio/mp4,video/mp4,video/webm" onchange="onCustomAudioUpload(event)">
+        <div style="font-size:10px;color:#94a3b8;margin-top:2px;">💡 Bisa pilih file <b>lagu (.mp3/.m4a)</b> atau langsung <b>video (.mp4/.mov)</b> dari galeri — otomatis hanya <b>suaranya saja</b> yang diambil &amp; direkam ke kartu!</div>
       </div>
       <button type="button" id="resetAudioBtn" class="btn btn-dark hidden" style="font-size:11px;padding:7px 10px;" onclick="resetCustomAudio()">↩️ Musik Bawaan</button>
     </div>
@@ -352,6 +352,8 @@ let animRaf = null;
 let particles = [];
 let audioCtx = null, audioDest = null, musicTimer = null, musicPlaying = false, musicStep = 0;
 let customAudioEl = null, customAudioSrcNode = null, customAudioUrl = '', customAudioLabel = '';
+let customVideoEl = null, customVideoSrcNode = null, customIsVideo = false;
+function getCustomMediaEl(){ return customIsVideo ? customVideoEl : customAudioEl; }
 let dragActive = false;
 
 function initParticles(){
@@ -905,7 +907,8 @@ function ensureAudio(){
 }
 
 function syncCustomAudioVol(){
-  if(customAudioEl) customAudioEl.volume = Math.max(0.05, Math.min(1, Number(document.getElementById('musicVol').value)/100));
+  const el = getCustomMediaEl();
+  if(el) el.volume = Math.max(0.05, Math.min(1, Number(document.getElementById('musicVol').value)/100));
 }
 
 function onCustomAudioUpload(ev){
@@ -915,17 +918,35 @@ function onCustomAudioUpload(ev){
   if(customAudioUrl) URL.revokeObjectURL(customAudioUrl);
   customAudioUrl = URL.createObjectURL(f);
   customAudioLabel = f.name;
-  if(!customAudioEl){
-    customAudioEl = new Audio();
-    customAudioEl.loop = true;
-    customAudioEl.crossOrigin = 'anonymous';
+  const lname = (f.name || '').toLowerCase();
+  customIsVideo = (f.type && f.type.startsWith('video/')) || /\.(mp4|mov|webm|m4v)$/.test(lname);
+
+  if(customIsVideo){
+    if(!customVideoEl){
+      customVideoEl = document.createElement('video');
+      customVideoEl.playsInline = true;
+      customVideoEl.loop = true;
+      customVideoEl.preload = 'auto';
+      customVideoEl.style.display = 'none';
+      document.body.appendChild(customVideoEl);
+    }
+    customVideoEl.src = customAudioUrl;
+    customVideoEl.load();
+  } else {
+    if(!customAudioEl){
+      customAudioEl = new Audio();
+      customAudioEl.loop = true;
+      customAudioEl.crossOrigin = 'anonymous';
+    }
+    customAudioEl.src = customAudioUrl;
+    customAudioEl.load();
   }
-  customAudioEl.src = customAudioUrl;
   syncCustomAudioVol();
-  document.getElementById('customAudioName').textContent = `🎵 Musik dipilih: ${f.name} (ikut terekam di Video!)`;
+  const tag = customIsVideo ? '🎬 Suara diambil dari video' : '🎵 Musik dipilih';
+  document.getElementById('customAudioName').textContent = `${tag}: ${f.name} (ikut terekam ke Video kartu!)`;
   document.getElementById('customAudioName').classList.remove('hidden');
   document.getElementById('resetAudioBtn').classList.remove('hidden');
-  document.getElementById('musicBtn').textContent = '🎵 Putar Musik Sendiri';
+  document.getElementById('musicBtn').textContent = customIsVideo ? '🎵 Putar Suara Video' : '🎵 Putar Musik Sendiri';
 }
 
 function resetCustomAudio(){
@@ -941,15 +962,24 @@ function resetCustomAudio(){
 function startMusic(){
   try{
     ensureAudio();
-    if(customAudioUrl && customAudioEl){
-      if(!customAudioSrcNode){
-        customAudioSrcNode = audioCtx.createMediaElementSource(customAudioEl);
-        customAudioSrcNode.connect(audioCtx.destination);
-        if(audioDest) customAudioSrcNode.connect(audioDest);
+    const melEl = getCustomMediaEl();
+    if(customAudioUrl && melEl){
+      if(customIsVideo){
+        if(!customVideoSrcNode){
+          customVideoSrcNode = audioCtx.createMediaElementSource(customVideoEl);
+          customVideoSrcNode.connect(audioCtx.destination);
+          if(audioDest) customVideoSrcNode.connect(audioDest);
+        }
+      } else {
+        if(!customAudioSrcNode){
+          customAudioSrcNode = audioCtx.createMediaElementSource(customAudioEl);
+          customAudioSrcNode.connect(audioCtx.destination);
+          if(audioDest) customAudioSrcNode.connect(audioDest);
+        }
       }
       syncCustomAudioVol();
-      customAudioEl.currentTime = 0;
-      customAudioEl.play();
+      melEl.currentTime = 0;
+      melEl.play().catch(()=>{});
       musicPlaying = true;
       const b = document.getElementById('musicBtn');
       b.textContent = '⏹️ Stop Musik'; b.className = 'btn btn-red';
@@ -993,6 +1023,7 @@ function stopMusic(){
   musicPlaying = false;
   if(musicTimer){ clearTimeout(musicTimer); musicTimer = null; }
   if(customAudioEl){ try{ customAudioEl.pause(); }catch(_){} }
+  if(customVideoEl){ try{ customVideoEl.pause(); }catch(_){} }
   const b = document.getElementById('musicBtn');
   b.textContent = customAudioUrl ? '🎵 Putar Musik Sendiri' : `🎵 Putar (${getTheme().musicLabel})`;
   b.className = 'btn btn-purple';
@@ -1049,8 +1080,9 @@ async function recordVideoWithMusic(){
   const selDur = document.getElementById('videoDurSelect')?.value || '30';
   let targetSec = 30;
   if(selDur === 'full'){
-    if(customAudioUrl && customAudioEl && isFinite(customAudioEl.duration) && customAudioEl.duration > 1){
-      targetSec = Math.min(180, Math.ceil(customAudioEl.duration));
+    const _durEl = getCustomMediaEl();
+    if(customAudioUrl && _durEl && isFinite(_durEl.duration) && _durEl.duration > 1){
+      targetSec = Math.min(180, Math.ceil(_durEl.duration));
     } else {
       targetSec = 30;
     }
