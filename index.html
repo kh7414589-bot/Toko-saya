@@ -17201,6 +17201,17 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   };
 })();
 </script>
+<script>
+(function(){
+  if(document.getElementById('btnFloatWarungOnline')) return;
+  const a = document.createElement('a');
+  a.id = 'btnFloatWarungOnline';
+  a.href = './warung-online.html';
+  a.textContent = '🛒 Warung Online';
+  a.style.cssText = 'position:fixed;right:14px;bottom:78px;z-index:999;background:linear-gradient(135deg,#f59e0b,#d97706);color:#061224;font-weight:900;font-size:13px;padding:10px 14px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);border:1px solid #fde68a;';
+  document.body.appendChild(a);
+})();
+</script>
 
 </body>
 </html>
