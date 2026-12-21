@@ -17079,6 +17079,128 @@ window.renderUserTxHistoryFiltered = renderUserTxHistoryFiltered;
 window.openAdminUserHistoryModal = openAdminUserHistoryModal;
 window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
 </script>
+<script>
+(function(){
+  // Tambahkan warna badge merah untuk status batal otomatis
+  if(!document.getElementById('autoCancelTopupStyle')){
+    const st = document.createElement('style');
+    st.id = 'autoCancelTopupStyle';
+    st.textContent = '.badge.cancelled{background:#fee2e2;color:#b91c1c;}';
+    document.head.appendChild(st);
+  }
+
+  function getNextMidnightWibMs(baseMs){
+    const wibOffset = 7 * 60 * 60 * 1000;
+    const d = new Date((baseMs || Date.now()) + wibOffset);
+    const nextUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0, 0);
+    return nextUtc - wibOffset;
+  }
+
+  function isTopupPastMidnightWib(t, now){
+    now = now || Date.now();
+    if(!t || t.status !== 'pending') return false;
+    if(t.expiresAt && now >= Number(t.expiresAt)) return true;
+    if(t.createdAt && now >= getNextMidnightWibMs(Number(t.createdAt))) return true;
+    return false;
+  }
+
+  let _lastCheck = 0;
+  let _busy = false;
+  async function autoCancelExpiredPendingTopups(force){
+    if(typeof db === 'undefined' || !db || _busy) return 0;
+    const now = Date.now();
+    if(!force && (now - _lastCheck) < 60000) return 0;
+    _lastCheck = now;
+    _busy = true;
+    try{
+      const snap = await db.collection('topups').where('status','==','pending').get();
+      const expired = snap.docs.filter(d => isTopupPastMidnightWib(d.data(), now));
+      if(expired.length > 0){
+        const batch = db.batch();
+        expired.forEach(d => batch.update(d.ref, {
+          status: 'cancelled',
+          cancelledAt: now,
+          cancelReason: 'Otomatis dibatalkan lewat jam 00:00 WIB (belum ditransfer)'
+        }));
+        await batch.commit();
+      }
+      return expired.length;
+    }catch(e){
+      console.warn('autoCancelTopup:', e && e.message ? e.message : e);
+      return 0;
+    }finally{
+      _busy = false;
+    }
+  }
+
+  window.getNextMidnightWibMs = getNextMidnightWibMs;
+  window.isTopupPastMidnightWib = isTopupPastMidnightWib;
+  window.autoCancelExpiredPendingTopups = autoCancelExpiredPendingTopups;
+
+  // Jalankan otomatis saat dibuka & setiap 60 detik (melewati 00:00 WIB)
+  setTimeout(() => autoCancelExpiredPendingTopups(false), 3000);
+  setInterval(() => autoCancelExpiredPendingTopups(false), 60000);
+
+  // Override tombol QRIS Otomatis agar batas waktu tepat 00:00 WIB & kode unik baru
+  window.buatTagihanTopupOtomatis = async function(){
+    if(typeof isTopupBusy !== 'undefined' && isTopupBusy) return;
+    if(!currentUser) return;
+    const baseAmount = parseInt(document.getElementById('topupAmount')?.value || '0');
+    if(!baseAmount || baseAmount < 10000) return log('Nominal Top Up Otomatis minimal Rp 10.000.', 'topupMsg');
+    const btn = document.getElementById('btnBuatTopupAuto');
+    if(typeof isTopupBusy !== 'undefined') isTopupBusy = true;
+    if(btn){ btn.disabled = true; btn.textContent = '⏳ Membuat kode unik...'; }
+    try{
+      await autoCancelExpiredPendingTopups(true);
+      const now = Date.now();
+      const pendingSnap = await db.collection('topups').where('status','==','pending').get();
+      const usedAmounts = new Set(
+        pendingSnap.docs
+          .map(d => d.data())
+          .filter(x => !isTopupPastMidnightWib(x, now))
+          .map(x => Number(x.exactAmount || x.amount || 0))
+      );
+      let uniqueCode = 0, exactAmount = 0;
+      for(let i = 0; i < 200; i++){
+        const code = Math.floor(101 + Math.random() * 898);
+        const cand = baseAmount + code;
+        if(!usedAmounts.has(cand)){ uniqueCode = code; exactAmount = cand; break; }
+      }
+      if(!exactAmount) return log('Antrean kode unik penuh, coba ubah nominal sedikit (misal tambah Rp 1.000).', 'topupMsg');
+      const expiresAt = getNextMidnightWibMs(now);
+      await db.collection('topups').add({
+        userId: currentUser.id,
+        userName: currentUser.name,
+        userPhone: currentUser.phone,
+        userRole: currentUser.role,
+        baseAmount, uniqueCode, exactAmount, amount: exactAmount,
+        mode: 'auto_qris',
+        note: 'QRIS Otomatis (Kode Unik ' + uniqueCode + ')',
+        status: 'pending',
+        createdAt: now,
+        expiresAt
+      });
+      if(typeof notifyAdminBg === 'function'){
+        notifyAdminBg('TOP UP SALDO BARU', `User: ${currentUser?.name || 'Member'} (${currentUser?.phone || '-'})\nCek menu Top Up di Admin atau tunggu auto-QRIS.`, 'TOKO MODERN AFFILIATE');
+      }
+      if(typeof lastAutoTopupExact !== 'undefined') lastAutoTopupExact = exactAmount;
+      const box = document.getElementById('autoTopupBillBox');
+      const exactEl = document.getElementById('autoTopupExactText');
+      const expEl = document.getElementById('autoTopupExpiryText');
+      if(box) box.classList.remove('hidden');
+      if(exactEl) exactEl.textContent = rupiah(exactAmount);
+      if(expEl) expEl.textContent = 'Berlaku sampai jam 00:00 WIB (' + new Date(expiresAt).toLocaleDateString('id-ID') + '). Jika belum transfer, otomatis dibatalkan & silakan buat permintaan baru dengan kode unik baru.';
+      document.getElementById('topupAmount').value = '';
+      log('✅ Tagihan QRIS Otomatis dibuat: Transfer PERSIS ' + rupiah(exactAmount) + ' sebelum jam 00:00 WIB.', 'topupMsg', 'ok');
+    }catch(e){
+      log('❌ Gagal membuat tagihan: ' + e.message, 'topupMsg');
+    }finally{
+      if(typeof isTopupBusy !== 'undefined') isTopupBusy = false;
+      if(btn){ btn.disabled = false; btn.textContent = '⚡ Buat Tagihan QRIS Otomatis (Kode Unik)'; }
+    }
+  };
+})();
+</script>
 
 </body>
 </html>
