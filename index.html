@@ -9611,14 +9611,14 @@ async function saveQnaAutoRulesAdmin(){
 function getLiveProgramSnapshot(){
   const maxB = (typeof MAX_BREADTH === 'number' && MAX_BREADTH > 0) ? MAX_BREADTH : 5;
   const hiddenMap = (typeof _hiddenStudioMap === 'object' && _hiddenStudioMap) ? _hiddenStudioMap : {};
-  const suiteTools = (typeof DIGITAL_STUDIO_TOOLS !== 'undefined' && Array.isArray(DIGITAL_STUDIO_TOOLS)) ? DIGITAL_STUDIO_TOOLS : [];
+  const suiteTools = (typeof DIGITAL_STUDIO_SUITE !== 'undefined' && Array.isArray(DIGITAL_STUDIO_SUITE)) ? DIGITAL_STUDIO_SUITE : [];
   const activeSuite = suiteTools.filter(t => !hiddenMap[t.id]);
   const fixedStudios = ['kalender_2027', 'kartu_ucapan'].filter(id => !hiddenMap[id]);
   const activeStudioCount = activeSuite.length + fixedStudios.length + (!hiddenMap['kartu_ucapan'] ? 1 : 0); // + Kartu Motivasi 1 paket dgn Kartu Ucapan
   const suitePrices = activeSuite.map(t => Number(t.price || 0)).filter(p => p > 0);
   const minStudioPrice = suitePrices.length ? Math.min(...suitePrices) : 5000;
   const maxStudioPrice = suitePrices.length ? Math.max(...suitePrices) : 10000;
-  const activeCatalogCount = Array.isArray(productList) ? productList.filter(p => p.status !== 'hidden').length : 0;
+  const activeCatalogCount = (typeof produkList !== 'undefined' && Array.isArray(produkList)) ? produkList.filter(p => p.status !== 'hidden').length : 0;
   const userRefLink = (currentUser && currentUser.id && currentUser.role !== 'admin')
     ? `https://tokomodern.vercel.app/?ref=${currentUser.id}`
     : 'https://tokomodern.vercel.app/?ref=ID_ANDA';
