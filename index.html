@@ -933,6 +933,7 @@
             <span id="studioSuiteArrow" style="font-size:11px;color:#7dd3fc;">▼ Buka Semua</span>
           </button>
           <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Bisa dibeli pakai <b>Komisi Saldo Digital (KSD)</b> atau Saldo Utama (10% + 7 chain).</div>
+          <div style="margin-top:8px;"><input id="userStudioSearch" placeholder="🔍 Cari produk Studio Digital (mis: resep, weton, loker, terapis, arisan, kasir...)" oninput="const g=document.getElementById('studioSuiteGrid');if(g&&this.value.trim()){g.classList.remove('hidden');const a=document.getElementById('studioSuiteArrow');if(a)a.textContent='▲ Tutup';}renderStudioSuiteGrid();" style="margin:0;background:rgba(15,23,42,0.9);color:#f8fafc;border:1px solid rgba(245,158,11,0.5);border-radius:10px;padding:9px 11px;font-size:12.5px;"></div>
           <div id="studioSuiteGrid" class="hidden" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px;"></div>
         </div>
         <div id="userCatFilter" class="cat-filter"></div>
@@ -1578,10 +1579,11 @@
     <div id="tabAdminProduk">
       <div class="card" style="background:#0f172a;border:1.5px solid #f59e0b;color:#f8fafc;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <h2 style="margin:0;border:none;padding:0;color:#fde68a;font-size:14px;">👁️ Kelola Tampil / Sembunyikan Studio Digital (17 Produk)</h2>
+          <h2 style="margin:0;border:none;padding:0;color:#fde68a;font-size:14px;">👁️ Kelola Tampil / Sembunyikan / Hapus Studio Digital</h2>
           <button type="button" class="small" style="background:#334155;color:#fff;" onclick="const b=document.getElementById('admStudioVisGrid');b.classList.toggle('hidden');if(!b.classList.contains('hidden'))renderAdminStudioVisibility();">▼ Buka / Tutup</button>
         </div>
         <p style="font-size:11px;color:#cbd5e1;margin:6px 0 0;">Produk yang disembunyikan tetap terlihat oleh Admin, namun tidak tampil di halaman User.</p>
+        <div style="margin-top:8px;"><input id="admStudioSearch" placeholder="🔍 Cari produk di Admin (nama, harga, deskripsi...)" oninput="const b=document.getElementById('admStudioVisGrid');if(b&&this.value.trim())b.classList.remove('hidden');renderAdminStudioVisibility();" style="margin:0;background:rgba(15,23,42,0.9);color:#f8fafc;border:1px solid rgba(245,158,11,0.5);border-radius:10px;padding:9px 11px;font-size:12.5px;"></div>
         <div id="admStudioVisGrid" class="hidden" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:10px;"></div>
       </div>
       <div class="card">
@@ -15938,10 +15940,17 @@ function renderStudioSuiteGrid(){
     g.innerHTML = '<p style="font-size:12px;color:#94a3b8;">Semua studio sedang disembunyikan oleh Admin.</p>';
     return;
   }
+  const _uKw = (document.getElementById('userStudioSearch')?.value || '').trim().toLowerCase();
   const combinedItems = [
-    ...visTools.map(t => ({ kind: 'tool', price: Number(t.price || 0), title: String(t.title || ''), data: t })),
-    ...visLinked.map(p => ({ kind: 'linked', price: Number(p.price || 0), title: String(p.name || ''), data: p }))
-  ].sort((a, b) => (a.price - b.price) || a.title.localeCompare(b.title));
+    ...visTools.map(t => ({ kind: 'tool', price: Number(t.price || 0), title: String(t.title || ''), desc: String(t.desc || ''), data: t })),
+    ...visLinked.map(p => ({ kind: 'linked', price: Number(p.price || 0), title: String(p.name || ''), desc: String(p.desc || p.description || ''), data: p }))
+  ]
+    .filter(entry => !_uKw || (entry.title + ' ' + entry.desc + ' ' + entry.price).toLowerCase().includes(_uKw))
+    .sort((a, b) => (a.price - b.price) || a.title.localeCompare(b.title));
+  if(combinedItems.length === 0){
+    g.innerHTML = '<p style="font-size:12px;color:#fde68a;grid-column:1/-1;margin:4px 0;">Tidak ada produk Studio Digital yang cocok dengan pencarian "<b>' + _uKw.replace(/</g,'&lt;') + '</b>".</p>';
+    return;
+  }
 
   g.innerHTML = combinedItems.map(entry => {
     if(entry.kind === 'linked'){
@@ -16191,13 +16200,16 @@ window.deleteLinkedProdukFromStudio = deleteLinkedProdukFromStudio;
 function renderAdminStudioVisibility(){
   const box = document.getElementById('admStudioVisGrid');
   if(!box) return;
+  const _aKw = (document.getElementById('admStudioSearch')?.value || '').trim().toLowerCase();
   const all = ['kalender_2027', 'kartu_ucapan', ...DIGITAL_STUDIO_SUITE.map(x => x.id)]
     .filter(id => !_deletedStudioMap[id])
     .map(id => getStudioEffectiveItem(id))
-    .filter(Boolean);
+    .filter(Boolean)
+    .filter(t => !_aKw || (String(t.title||'') + ' ' + String(t.desc||'') + ' ' + String(t.price||'')).toLowerCase().includes(_aKw));
   const deletedCount = Object.keys(_deletedStudioMap || {}).filter(k => _deletedStudioMap[k]).length;
   const linkedProds = (typeof produkList !== 'undefined' && Array.isArray(produkList))
     ? produkList.filter(p => typeof isLinkedDigitalStudioProduct === 'function' && isLinkedDigitalStudioProduct(p))
+      .filter(p => !_aKw || (String(p.name||'') + ' ' + String(p.desc||p.description||'') + ' ' + String(p.price||'')).toLowerCase().includes(_aKw))
     : [];
 
   const restoreBar = deletedCount > 0 ? `<div style="grid-column:1/-1;background:rgba(120,53,15,0.35);border:1px dashed #f59e0b;border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
@@ -16235,7 +16247,7 @@ function renderAdminStudioVisibility(){
     </div>`;
   }).join('');
 
-  box.innerHTML = restoreBar + builtInHTML + linkedHTML;
+  box.innerHTML = restoreBar + ((builtInHTML || linkedHTML) ? (builtInHTML + linkedHTML) : '<p style="font-size:12px;color:#fde68a;grid-column:1/-1;margin:4px 0;">Tidak ada produk yang cocok dengan pencarian.</p>');
 }
 
 async function toggleHideProduk(id){
