@@ -685,6 +685,25 @@
   <div id="pageLogin" class="hidden">
     <div class="card" style="max-width:420px;margin:40px auto;">
       <h1 id="loginTitle" style="text-align:center;">💎 TOKO MODERN AFFILIATE</h1>
+      <div id="refSelfRegBox" class="hidden" style="margin:8px 0 12px;padding:13px;background:linear-gradient(145deg,#0b132b,#172554);border:2px solid #f59e0b;border-radius:14px;color:#f8fafc;">
+        <div style="font-size:14px;font-weight:900;color:#fde68a;margin-bottom:4px;text-align:center;">🎉 Daftar Gratis &amp; Langsung Masuk!</div>
+        <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;text-align:center;">Cukup isi <b>Nama &amp; No WhatsApp</b> — posisi Anda otomatis tersusun di bawah chain pengajak.</div>
+        <div id="refTutorialVideoWrap" style="margin-bottom:9px;text-align:center;">
+          <div style="font-size:10px;color:#fde68a;font-weight:700;margin-bottom:4px;">🎬 Video Panduan Singkat (10 Detik):</div>
+          <video src="./gemini_generated_video_8242d39b.mp4" controls playsinline preload="metadata" onerror="this.parentElement.style.display='none'" style="width:100%;max-height:220px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:#000;"></video>
+        </div>
+        <label style="color:#fde68a;font-size:11px;">Nama Lengkap</label>
+        <input id="refRegName" placeholder="Nama lengkap Anda" style="margin-bottom:6px;">
+        <label style="color:#fde68a;font-size:11px;">No WhatsApp</label>
+        <input id="refRegPhone" type="tel" placeholder="08xxxxxxxxxx" style="margin-bottom:8px;">
+        <button type="button" id="btnRefSelfReg" onclick="daftarMandiriViaLink()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;padding:12px;border:none;border-radius:10px;cursor:pointer;font-size:13px;">🚀 Daftar Gratis &amp; Langsung Masuk</button>
+        <div id="refRegMsg" style="margin-top:8px;font-size:12px;"></div>
+        <div style="text-align:center;margin-top:10px;">
+          <button type="button" onclick="toggleNormalLoginInRefMode()" style="background:none;border:none;color:#7dd3fc;font-size:11px;text-decoration:underline;cursor:pointer;">Sudah punya akun? Masuk di sini</button>
+        </div>
+      </div>
+
+      <div id="normalLoginFieldsWrap">
       <p style="text-align:center;color:#64748b;font-size:13px;margin-bottom:10px;">Masuk Langsung — Cukup Isi Nama &amp; No HP</p>
 
       <label>Masuk Sebagai</label>
@@ -722,19 +741,6 @@
         ℹ️ <b>Khusus AGEN WARUNG MODERN AFILIATTE:</b> Agen berada langsung di bawah Affiliate System (Admin). Kode akses hanya diberikan oleh admin. Klik <b>Hubungi Admin (WA)</b> untuk menghubungi admin via WhatsApp.
       </div>
 
-      <div id="refSelfRegBox" class="hidden" style="margin-top:14px;padding:12px;background:linear-gradient(145deg,#0b132b,#172554);border:1.5px solid #f59e0b;border-radius:12px;color:#f8fafc;">
-        <div style="font-size:13px;font-weight:900;color:#fde68a;margin-bottom:4px;">🎉 Daftar Gratis &amp; Langsung Masuk!</div>
-        <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;">Cukup masukkan Nama &amp; No WhatsApp — posisi Anda otomatis tersusun di bawah chain link yang membagikan.</div>
-        <div id="refTutorialVideoWrap" style="margin-bottom:9px;text-align:center;">
-          <div style="font-size:10px;color:#fde68a;font-weight:700;margin-bottom:4px;">🎬 Tonton Video Panduan Singkat Alur Daftar:</div>
-          <video src="./gemini_generated_video_8242d39b.mp4" controls playsinline preload="metadata" onerror="this.parentElement.style.display='none'" style="width:100%;max-height:240px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:#000;"></video>
-        </div>
-        <label style="color:#fde68a;font-size:11px;">Nama Lengkap</label>
-        <input id="refRegName" placeholder="Nama lengkap Anda" style="margin-bottom:6px;">
-        <label style="color:#fde68a;font-size:11px;">No WhatsApp</label>
-        <input id="refRegPhone" type="tel" placeholder="08xxxxxxxxxx" style="margin-bottom:8px;">
-        <button type="button" id="btnRefSelfReg" onclick="daftarMandiriViaLink()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;padding:11px;border:none;border-radius:10px;cursor:pointer;">🚀 Daftar Gratis &amp; Langsung Masuk</button>
-        <div id="refRegMsg" style="margin-top:8px;font-size:12px;"></div>
       </div>
 
       <div id="loginMasterPulsaWrap" style="margin-top:14px;padding-top:12px;border-top:1px dashed #cbd5e1;text-align:center;">
@@ -4153,7 +4159,13 @@ async function prosesLogin(){
     try{
       const uSnap = await db.collection('users').get();
       const allUsers = uSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-      const defaultParent = findSpilloverParentFromStockists(allUsers);
+      const qRef = (new URLSearchParams(window.location.search).get('ref') || localStorage.getItem('tm_ref_id') || '').trim();
+      const sponsorExists = qRef && ((qRef === ADMIN_ID) || allUsers.some(u => u.id === qRef));
+      const finalSponsor = sponsorExists ? qRef : '';
+      const defaultParent = finalSponsor
+        ? (typeof _findFirstOpenParentUnder === 'function' ? _findFirstOpenParentUnder(finalSponsor, allUsers) : finalSponsor)
+        : findSpilloverParentFromStockists(allUsers);
+      const isMemberRef = !!finalSponsor && finalSponsor !== ADMIN_ID;
       const normPhone = normalizePhone(phone) || phone;
       const newUser = {
         name: nameInput,
@@ -4161,22 +4173,26 @@ async function prosesLogin(){
         address: '',
         role: 'user',
         parentId: defaultParent,
-        registeredBy: 'mandiri',
+        registeredBy: finalSponsor || 'mandiri',
         blocked: false,
         deviceId: myDevice,
         securityAnswer: autoSecAnswer,
         accessCode: '',
         saldoUtama: 0,
+        saldoVoucherDigital: 0,
         komisiAfiliasi: 0,
         komisiReferral: 0,
         komisiOmzet: 0,
         omzetDitarik: 0,
+        regDigitalRewardPaid: isMemberRef ? false : true,
+        regDigitalRewardAmount: isMemberRef ? 10000 : 0,
         totalItemsBought: 0,
         lastShoppedAt: Date.now(),
         createdAt: Date.now()
       };
       const ref = await db.collection('users').add(newUser);
       currentUser = { id: ref.id, ...newUser };
+      try { localStorage.removeItem('tm_ref_id'); } catch(e){}
       saveSession(currentUser);
       return routeUser();
     }catch(e){
@@ -15833,9 +15849,11 @@ function _initRefLinkDetection(){
     }
     const box = document.getElementById('refSelfRegBox');
     const mpWrap = document.getElementById('loginMasterPulsaWrap');
+    const normalWrap = document.getElementById('normalLoginFieldsWrap');
     if(box && _activeRefId){
       box.classList.remove('hidden');
       if(mpWrap) mpWrap.classList.add('hidden');
+      if(normalWrap) normalWrap.classList.add('hidden');
     }
   } catch(e){}
 }
@@ -15994,7 +16012,12 @@ async function simpanPinOnboarding(){
 window.showNewUserPinAndInstallModal = showNewUserPinAndInstallModal;
 window.simpanPinOnboarding = simpanPinOnboarding;
 window.daftarMandiriViaLink = daftarMandiriViaLink;
-setTimeout(_initRefLinkDetection, 350);
+function toggleNormalLoginInRefMode(){
+  const nw = document.getElementById('normalLoginFieldsWrap');
+  if(nw) nw.classList.toggle('hidden');
+}
+window.toggleNormalLoginInRefMode = toggleNormalLoginInRefMode;
+_initRefLinkDetection();
 </script>
 </body>
 </html>
