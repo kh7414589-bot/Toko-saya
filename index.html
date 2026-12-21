@@ -817,7 +817,8 @@
         </button>
         <div style="font-size:12px;line-height:1.5;color:#e2e8f0;margin-top:8px;">
           • Wajib belanja <b style="color:#7dd3fc;">Produk PPOB minimal 1× /bulan</b> nominal berapa saja (<b style="color:#fde68a;">belanja apa saja dari Saldo Utama</b>) sebagai syarat untuk mendapatkan <b style="color:#86efac;">KOMISI 10%</b> dan <b style="color:#86efac;">KOMISI CHAIN</b> sesuai chain yang terjadi di group Anda.<br>
-          • Semakin banyak terjadi pertumbuhan <b>system business</b> Anda, maka semakin besar <b style="color:#fde68a;">KOMISI BULANAN</b> Anda.
+          • Semakin banyak terjadi pertumbuhan <b>system business</b> Anda, maka semakin besar <b style="color:#fde68a;">KOMISI BULANAN</b> Anda.<br>
+          • <b style="color:#86efac;">Tidak ada istilah komisi hangus:</b> Jika belum belanja PPOB bulan ini, kewajibannya <b>terakumulasi di bulan berikutnya</b> dan komisi belum dapat dipindahkan ke Saldo Utama sebelum syarat terpenuhi.
         </div>
       </div>
     </div>
@@ -1527,6 +1528,14 @@
     </div>
 
     <div id="tabAdminProduk">
+      <div class="card" style="background:#0f172a;border:1.5px solid #f59e0b;color:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;border:none;padding:0;color:#fde68a;font-size:14px;">👁️ Kelola Tampil / Sembunyikan Studio Digital (17 Produk)</h2>
+          <button type="button" class="small" style="background:#334155;color:#fff;" onclick="const b=document.getElementById('admStudioVisGrid');b.classList.toggle('hidden');if(!b.classList.contains('hidden'))renderAdminStudioVisibility();">▼ Buka / Tutup</button>
+        </div>
+        <p style="font-size:11px;color:#cbd5e1;margin:6px 0 0;">Produk yang disembunyikan tetap terlihat oleh Admin, namun tidak tampil di halaman User.</p>
+        <div id="admStudioVisGrid" class="hidden" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:10px;"></div>
+      </div>
       <div class="card">
         <h2>Tambah Produk (Admin Penyedia Barang)</h2>
         <label>Nama Produk</label><input id="pName">
@@ -2058,6 +2067,10 @@
     </div>
 
     <div id="tabAdminRekap" class="hidden">
+      <div class="card" style="background:linear-gradient(145deg,#0f172a,#1e293b);border:1.5px solid #38bdf8;color:#f8fafc;">
+        <h2 style="color:#fde68a;border-bottom-color:rgba(245,158,11,0.35);">📊 Papan Monitoring: Produk Terlaris &amp; User Rajin Belanja</h2>
+        <div id="adminMonitoringBoard" style="font-size:12px;color:#e2e8f0;">Memuat papan monitoring...</div>
+      </div>
       <div class="card">
         <h2>Rekap Komisi Affiliate System (Admin)</h2>
         <div id="rekapAdminKomisi"></div>
@@ -4774,10 +4787,11 @@ function renderAdminProductGrid(){
         ${renderStockBadge(p)}
         ${renderRefBadge(p)}
         ${Array.isArray(p.accessCodes) ? `<span class="stock-badge" style="background:#fef3c7;color:#92400e;">🔑 Sisa Kode Akses: ${p.accessCodes.length}</span>` : ''}
-        <div class="p-meta">Penyedia: Admin<br><span class="badge active">${p.status||'active'}</span></div>
+        <div class="p-meta">Penyedia: Admin<br><span class="badge ${p.status==='hidden'?'blocked':'active'}">${p.status==='hidden'?'🙈 Disembunyikan':'✅ Tampil (active)'}</span></div>
         ${renderLinkBtn(p)}
         <div style="margin-top:6px;display:flex;gap:4px;flex-wrap:wrap;">
           <button class="warn small" onclick="openEditProduk('${p.id}')">${(p.videoLink||p.hasVideoChunks) ? '✏️ Edit / Ganti Video' : '✏️ Edit'}</button>
+          <button type="button" class="small" style="background:${p.status==='hidden'?'#059669':'#475569'};color:#fff;" onclick="toggleHideProduk('${p.id}')">${p.status==='hidden'?'👁️ Tampilkan':'🙈 Sembunyikan'}</button>
           ${(p.videoLink||p.hasVideoChunks) ? `<button class="danger small" onclick="hapusVideoProdukCepat('${p.id}')">🗑️ Hapus Video</button>` : ''}
           <button class="small" style="background:#0ea5e9;" onclick="openStokModal('${p.id}')">📦 Stok</button>
           ${!isPulsaOrTokenProduct(p) ? `<button type="button" class="small" style="background:#d97706;color:#fff;" onclick="tmOpenAppBannerModal('${p.id}')">🖼️ Banner 9:16</button>` : ''}
@@ -7123,6 +7137,7 @@ async function loadRekapFull(){
   });
   komisiHtml += '</table>';
   document.getElementById('rekapKomisi').innerHTML = komisiHtml;
+  try { await renderAdminMonitoringBoard(orders); } catch(e){ console.warn('monitoring err:', e); }
 
   const kodeBox = document.getElementById('rekapKodeAksesBox');
   if(kodeBox){
@@ -15419,7 +15434,8 @@ function toggleStudioSuiteGrid(){
 function renderStudioSuiteGrid(){
   const g = document.getElementById('studioSuiteGrid');
   if(!g) return;
-  g.innerHTML = DIGITAL_STUDIO_SUITE.map(t => {
+  const visList = DIGITAL_STUDIO_SUITE.filter(t => isStudioItemVisibleToCurrentUser(t.id));
+  g.innerHTML = visList.length===0 ? '<p style="font-size:12px;color:#94a3b8;">Semua studio sedang disembunyikan oleh Admin.</p>' : visList.map(t => {
     const owned = isDigitalToolOwned(t.id);
     return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.35)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
       <div>
@@ -15453,7 +15469,150 @@ window.toggleStudioSuiteGrid = toggleStudioSuiteGrid;
 window.renderStudioSuiteGrid = renderStudioSuiteGrid;
 window.openDigitalTool = openDigitalTool;
 window.beliDigitalTool = beliDigitalTool;
-setTimeout(() => { try{ renderStudioSuiteGrid(); }catch(e){} }, 1200);
+let _hiddenStudioMap = {};
+
+async function loadStudioVisibility(){
+  try {
+    const doc = await db.collection('settings').doc('studioVisibility').get();
+    _hiddenStudioMap = (doc.exists && doc.data() && doc.data().hiddenIds) ? doc.data().hiddenIds : {};
+    renderStudioSuiteGrid();
+    applyFixedStudioCardVisibility();
+    if(currentUser?.role === 'admin') renderAdminStudioVisibility();
+  } catch(e){}
+}
+
+function isStudioItemVisibleToCurrentUser(id){
+  if(currentUser?.role === 'admin') return true;
+  return !_hiddenStudioMap[id];
+}
+
+function applyFixedStudioCardVisibility(){
+  const kalBadge = document.getElementById('kal2027OwnedBadge');
+  const kalCard = kalBadge ? kalBadge.closest('div[style*="border"]') : null;
+  if(kalCard) kalCard.classList.toggle('hidden', !isStudioItemVisibleToCurrentUser('kalender_2027'));
+  const kuBadge = document.getElementById('kartuOwnedBadge');
+  const kuCard = kuBadge ? kuBadge.closest('div[style*="border"]') : null;
+  if(kuCard) kuCard.classList.toggle('hidden', !isStudioItemVisibleToCurrentUser('kartu_ucapan'));
+}
+
+async function toggleHideStudioItem(id){
+  const next = !_hiddenStudioMap[id];
+  if(next) _hiddenStudioMap[id] = true;
+  else delete _hiddenStudioMap[id];
+  try {
+    await db.collection('settings').doc('studioVisibility').set({ hiddenIds: _hiddenStudioMap, updatedAt: Date.now() }, { merge: true });
+    renderAdminStudioVisibility();
+    renderStudioSuiteGrid();
+    applyFixedStudioCardVisibility();
+  } catch(e){
+    alert('Gagal menyimpan status tampilan: ' + (e.message||e));
+  }
+}
+
+function renderAdminStudioVisibility(){
+  const box = document.getElementById('admStudioVisGrid');
+  if(!box) return;
+  const all = [
+    { id:'kalender_2027', ico:'📅', title:'Kalender 2027' },
+    { id:'kartu_ucapan', ico:'💌', title:'Kartu Ucapan & Motivasi' },
+    ...DIGITAL_STUDIO_SUITE
+  ];
+  box.innerHTML = all.map(t => {
+    const isHid = !!_hiddenStudioMap[t.id];
+    return `<div style="background:${isHid?'rgba(127,29,29,0.45)':'rgba(15,23,42,0.85)'};border:1px solid ${isHid?'#ef4444':'#334155'};border-radius:10px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+      <span style="font-size:11px;font-weight:700;color:#f8fafc;">${t.ico} ${t.title}</span>
+      <button type="button" class="small" style="white-space:nowrap;font-size:10px;padding:5px 8px;border-radius:6px;background:${isHid?'#059669':'#475569'};color:#fff;" onclick="toggleHideStudioItem('${t.id}')">${isHid?'👁️ Tampilkan':'🙈 Sembunyikan'}</button>
+    </div>`;
+  }).join('');
+}
+
+async function toggleHideProduk(id){
+  const p = produkList.find(x => x.id === id);
+  if(!p) return;
+  const nextStatus = p.status === 'hidden' ? 'active' : 'hidden';
+  try {
+    await db.collection('products').doc(id).update({ status: nextStatus });
+    p.status = nextStatus;
+    renderProductGrid();
+    renderAdminProductGrid();
+  } catch(e){
+    alert('Gagal mengubah status tampil produk: ' + (e.message||e));
+  }
+}
+
+async function renderAdminMonitoringBoard(orders){
+  const box = document.getElementById('adminMonitoringBoard');
+  if(!box) return;
+  let ppobList = [];
+  try {
+    const ps = await db.collection('ppobOrders').get();
+    ppobList = ps.docs.map(d => d.data()).filter(x => x.status === 'success' || x.status === 'berhasil' || x.status === 'ok' || x.status === 'done');
+  } catch(e){}
+
+  // Top Non-PPOB products
+  const nonPpobProd = {};
+  const nonPpobUser = {};
+  (orders||[]).forEach(o => {
+    const uid = o.userId || o.userPhone || 'Anon';
+    const uname = o.userName || uid;
+    if(!nonPpobUser[uid]) nonPpobUser[uid] = { name: uname, count: 0, total: 0 };
+    nonPpobUser[uid].count += 1;
+    nonPpobUser[uid].total += Number(o.total || 0);
+    (o.items||[]).forEach(it => {
+      const k = it.name || it.id || 'Produk';
+      if(!nonPpobProd[k]) nonPpobProd[k] = { name: k, qty: 0, total: 0 };
+      const q = Number(it.qty || 1);
+      nonPpobProd[k].qty += q;
+      nonPpobProd[k].total += Number(it.price || 0) * q;
+    });
+  });
+
+  // Top PPOB products & users
+  const ppobProd = {};
+  const ppobUser = {};
+  ppobList.forEach(x => {
+    const pk = x.productName || x.label || x.code || x.type || 'PPOB';
+    if(!ppobProd[pk]) ppobProd[pk] = { name: pk, qty: 0, total: 0 };
+    ppobProd[pk].qty += 1;
+    ppobProd[pk].total += Number(x.sellPrice || x.price || 0);
+
+    const uid = x.userId || x.userPhone || 'Anon';
+    const uname = x.userName || uid;
+    if(!ppobUser[uid]) ppobUser[uid] = { name: uname, count: 0, total: 0 };
+    ppobUser[uid].count += 1;
+    ppobUser[uid].total += Number(x.sellPrice || x.price || 0);
+  });
+
+  const topArr = (map, key) => Object.values(map).sort((a,b) => b[key]-a[key]).slice(0, 8);
+  const tbl = (rows, cols) => rows.length === 0
+    ? '<div style="color:#94a3b8;font-size:11px;padding:6px 0;">Belum ada data transaksi.</div>'
+    : '<table style="width:100%;font-size:11px;border-collapse:collapse;"><tr>' + cols.map(c=>`<th style="text-align:left;padding:5px;border-bottom:1px solid #334155;color:#fde68a;">${c[0]}</th>`).join('') + '</tr>'
+      + rows.map((r,i)=>'<tr>' + cols.map(c=>`<td style="padding:5px;border-bottom:1px solid rgba(51,65,85,0.5);color:#f8fafc;">${c[1](r,i)}</td>`).join('') + '</tr>').join('') + '</table>';
+
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+    <div style="background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:10px;padding:10px;">
+      <div style="font-weight:800;color:#fde68a;margin-bottom:6px;">🏆 Produk Non-PPOB Terlaris</div>
+      ${tbl(topArr(nonPpobProd,'qty'), [['#',(r,i)=>i+1],['Produk',r=>r.name],['Terjual',r=>r.qty+'×'],['Omzet',r=>rupiah(r.total)]])}
+    </div>
+    <div style="background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:10px;padding:10px;">
+      <div style="font-weight:800;color:#7dd3fc;margin-bottom:6px;">📱 Produk PPOB Terlaris</div>
+      ${tbl(topArr(ppobProd,'qty'), [['#',(r,i)=>i+1],['Produk',r=>r.name],['Tx',r=>r.qty+'×'],['Omzet',r=>rupiah(r.total)]])}
+    </div>
+    <div style="background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:10px;padding:10px;">
+      <div style="font-weight:800;color:#86efac;margin-bottom:6px;">🔥 User Rajin Belanja PPOB</div>
+      ${tbl(topArr(ppobUser,'count'), [['#',(r,i)=>i+1],['Nama',r=>r.name],['Tx',r=>r.count+'×'],['Total',r=>rupiah(r.total)]])}
+    </div>
+    <div style="background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:10px;padding:10px;">
+      <div style="font-weight:800;color:#fbcfe8;margin-bottom:6px;">🛍️ User Rajin Belanja Non-PPOB</div>
+      ${tbl(topArr(nonPpobUser,'count'), [['#',(r,i)=>i+1],['Nama',r=>r.name],['Order',r=>r.count+'×'],['Total',r=>rupiah(r.total)]])}
+    </div>
+  </div>`;
+}
+
+window.toggleHideProduk = toggleHideProduk;
+window.toggleHideStudioItem = toggleHideStudioItem;
+window.renderAdminStudioVisibility = renderAdminStudioVisibility;
+setTimeout(() => { try{ loadStudioVisibility(); renderStudioSuiteGrid(); }catch(e){} }, 1200);
 </script>
 
 </body>
