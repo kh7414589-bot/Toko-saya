@@ -136,6 +136,22 @@
     width:100%;max-width:600px;max-height:92vh;overflow-y:auto;
     background:var(--panel);border:1px solid var(--gold);border-radius:18px;padding:14px;
   }
+  .lightbox-bg{
+    position:fixed;inset:0;z-index:90;background:rgba(2,6,23,0.92);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:16px;gap:12px;backdrop-filter:blur(6px);
+  }
+  .lightbox-bg img{
+    max-width:96vw;max-height:78vh;object-fit:contain;
+    border-radius:14px;border:1px solid rgba(245,158,11,0.5);
+    box-shadow:0 12px 36px rgba(0,0,0,0.65);background:#081629;
+  }
+  .lightbox-cap{color:#fde68a;font-weight:800;font-size:14px;text-align:center;max-width:92vw;}
+  .lightbox-close{
+    background:#102749;color:#fde68a;border:1px solid rgba(245,158,11,0.6);
+    border-radius:999px;padding:8px 18px;font-weight:800;font-size:13px;cursor:pointer;
+  }
+  .pcard img{cursor:zoom-in;}
   .toast{
     position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:80;
     background:#0f172a;color:#fde68a;border:1px solid var(--gold);
@@ -313,6 +329,13 @@
     <div class="note-warn" style="font-size:11.5px;">Pembayaran langsung memotong <b>Saldo Utama</b> &amp; ditahan sementara (escrow) sampai barang diterima. <b>Tanpa COD.</b></div>
     <button class="btn btn-green" id="btnPlaceOrder" onclick="placeWarungOrder()">✅ Pesan Sekarang (Saldo Utama)</button>
   </div>
+</div>
+
+<!-- FULL IMAGE LIGHTBOX -->
+<div id="imgLightbox" class="lightbox-bg hidden" onclick="if(event.target===this) closeImgLightbox()">
+  <img id="imgLightboxSrc" src="" alt="Foto Produk">
+  <div id="imgLightboxCap" class="lightbox-cap"></div>
+  <button type="button" class="lightbox-close" onclick="closeImgLightbox()">✕ Tutup</button>
 </div>
 
 <div id="toast" class="toast hidden"></div>
@@ -544,7 +567,7 @@ function renderShop(){
     const stock = Number(p.stock || 0);
     const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="24" font-family="sans-serif">☕</text></svg>`);
     return `<div class="pcard">
-      <img src="${esc(img)}" alt="${esc(p.name)}">
+      <img src="${esc(img)}" alt="${esc(p.name)}" title="Ketuk untuk memperbesar" onclick="openImgLightboxById('${p.id}')">
       <div class="pcard-body">
         <div class="pcard-name">${esc(p.name)}</div>
         <div class="pcard-shop">🏪 ${esc(p.produsenTokoName || 'Mitra Warung')} • ${esc(p.originCity || 'Medan')}</div>
@@ -1194,6 +1217,20 @@ function renderAdminOrders(){
       </div>` : ''}
   </div>`).join('');
 }
+
+function openImgLightboxById(pid){
+  const p = products.find(x => x.id === pid);
+  if (!p) return;
+  const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="64" font-family="sans-serif">☕</text></svg>`);
+  document.getElementById('imgLightboxSrc').src = img;
+  document.getElementById('imgLightboxCap').textContent = `${p.name || 'Produk'} — ${rp(p.sellPrice || 0)}`;
+  document.getElementById('imgLightbox').classList.remove('hidden');
+}
+function closeImgLightbox(){
+  document.getElementById('imgLightbox').classList.add('hidden');
+  document.getElementById('imgLightboxSrc').src = '';
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeImgLightbox(); });
 
 initSession();
 </script>
