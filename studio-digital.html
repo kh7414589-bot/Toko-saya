@@ -201,6 +201,14 @@ const TOOLS = [
   { id:'doa_harian', ico:'🤲', name:'Studio Poster & Video Doa Harian', price:7000, flag:'ownedTool_doa_harian', desc:'18+ doa & dzikir Arab-Latin-Arti + PNG & Video.' },
   { id:'kalender_konten', ico:'✍️', name:'Generator Kalender Konten & Caption', price:7000, flag:'ownedTool_kalender_konten', desc:'30 ide konten & caption jualan UMKM siap salin.' },
   { id:'kartu_nama_qr', ico:'💳', name:'Kartu Nama Digital & QR Kontak', price:6000, flag:'ownedTool_kartu_nama_qr', desc:'Kartu nama elegan + QR kontak WA siap scan.' },
+  { id:'resep_minuman', ico:'🧋', name:'Aneka Resep Minuman Untuk Dijual', price:5000, flag:'ownedTool_resep_minuman', desc:'12+ resep minuman segar laris jualan lengkap estimasi modal & harga jual.' },
+  { id:'weton_online', ico:'🌙', name:'Weton Online & Kecocokan Jawa', price:10000, flag:'ownedTool_weton_online', desc:'Hitung hari, pasaran, neptu, watak & kecocokan pasangan/mitra usaha.' },
+  { id:'resep_kue_jajanan', ico:'🧁', name:'Resep Membuat Kue & Jajanan', price:10000, flag:'ownedTool_resep_kue_jajanan', desc:'12+ resep kue basah & jajanan pasar laris lengkap tips anti-gagal.' },
+  { id:'info_loker_medan', ico:'💼', name:'Info Loker Medan & Sekitarnya', price:10000, flag:'ownedTool_info_loker_medan', desc:'Akses cepat lowongan Medan & Deli Serdang, filter area, & template lamaran WA.' },
+  { id:'magnet_uang', ico:'🧲', name:'Rahasia Magnet Uang', price:15000, flag:'ownedTool_magnet_uang', desc:'Panduan mindset rezeki, checklist kebiasaan 21 hari & kalkulator target tabungan.' },
+  { id:'pabrik_aplikasi', ico:'🏭', name:'Pabrik Aplikasi (App Builder)', price:25000, flag:'ownedTool_pabrik_aplikasi', desc:'Buat aplikasi web mini HTML siap pakai & upload ke Vercel/GitHub tanpa coding.' },
+  { id:'obat_tradisional', ico:'🌿', name:'Panduan Meramu Obat Tradisional', price:55000, flag:'ownedTool_obat_tradisional', desc:'12+ ramuan herbal Nusantara lengkap takaran, cara meramu & daftar pustaka.' },
+  { id:'audio_penarik_rezeki', ico:'🎧', name:'Audio Penarik Rezeki (Terapi Fokus)', price:99000, flag:'ownedTool_audio_penarik_rezeki', desc:'Generator frekuensi tenang 432–741 Hz, suara hujan, timer & panduan rilis beban.' },
 ];
 
 const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
@@ -1737,6 +1745,486 @@ function mountKartuNama(host){
   draw();
 }
 
+
+// ==================== 8 STUDIO BARU (NATIVE, TANPA IFRAME / TANPA LINK LUAR) ====================
+
+function mountPabrikAplikasi(host){
+  host.innerHTML = `
+    <div class="card">
+      <h3>🏭 Pabrik Aplikasi (App Builder HTML)</h3>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 10px;">Buat aplikasi web mini 1 file HTML siap pakai untuk jualan, kasir sederhana, menu warung, atau bio link usaha — langsung unduh &amp; upload ke Vercel/GitHub.</p>
+      <label>Pilih Template Aplikasi</label>
+      <select id="paTpl">
+        <option value="toko">🛍️ Katalog Toko Mini + Order WA</option>
+        <option value="menu">🍽️ Daftar Menu Warung / Cafe</option>
+        <option value="bio">🔗 Kartu Profil &amp; Bio Link Usaha</option>
+      </select>
+      <label style="margin-top:8px;">Nama Usaha / Aplikasi</label>
+      <input id="paName" value="Warung Berkah Mandiri">
+      <label style="margin-top:8px;">Tagline Singkat</label>
+      <input id="paTag" value="Pesan cepat lewat WhatsApp, harga ramah &amp; amanah">
+      <label style="margin-top:8px;">Nomor WhatsApp (awalan 62)</label>
+      <input id="paWa" value="6281234567890" type="tel">
+      <label style="margin-top:8px;">Warna Tema Utama</label>
+      <select id="paColor">
+        <option value="#0f172a">Hitam Biru Elegan</option>
+        <option value="#065f46">Hijau Zamrud</option>
+        <option value="#1e3a8a">Biru Sapphire</option>
+        <option value="#7c2d12">Cokelat Kopi</option>
+        <option value="#6d28d9">Ungu Kreatif</option>
+      </select>
+      <label style="margin-top:8px;">Daftar Item / Layanan (format: Nama | Harga | Keterangan, 1 baris per item)</label>
+      <textarea id="paItems" rows="4">Paket Hemat A | 15000 | Best seller favorit pelanggan
+Paket Keluarga | 45000 | Cocok untuk 3–4 orang
+Layanan Antar Cepat | 5000 | Area kota &amp; sekitarnya</textarea>
+      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap;">
+        <button class="btn" id="paPreviewBtn" style="flex:1;">👁️ Lihat Preview</button>
+        <button class="btn" id="paDownloadBtn" style="flex:1;background:#059669;color:#fff;">⬇️ Download .HTML</button>
+        <button class="btn" id="paCopyBtn" style="background:#334155;color:#fff;">📋 Salin Kode</button>
+      </div>
+      <div id="paPreviewWrap" class="hidden" style="margin-top:12px;">
+        <div style="font-size:11px;color:#fde68a;font-weight:700;margin-bottom:4px;">Pratinjau Langsung:</div>
+        <div id="paPreviewBox" style="border-radius:12px;overflow:hidden;border:1px solid #334155;background:#f8fafc;color:#0f172a;padding:12px;"></div>
+      </div>
+    </div>`;
+
+  const buildHtml = () => {
+    const nm = (document.getElementById('paName').value||'Usaha Saya').trim();
+    const tag = (document.getElementById('paTag').value||'').trim();
+    const wa = (document.getElementById('paWa').value||'').replace(/\D/g,'');
+    const col = document.getElementById('paColor').value||'#0f172a';
+    const tpl = document.getElementById('paTpl').value;
+    const rows = (document.getElementById('paItems').value||'').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+      const p = l.split('|').map(x=>x.trim());
+      return { n: p[0]||'Item', h: p[1]||'0', d: p[2]||'' };
+    });
+    const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    const cards = rows.map(r=>`<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;"><div><div style="font-weight:800;font-size:15px;">${esc(r.n)}</div><div style="font-size:12px;color:#64748b;">${esc(r.d)}</div><div style="font-weight:800;color:${col};margin-top:4px;">${tpl==='bio'?'':('Rp '+Number(r.h.replace(/\D/g,'')||0).toLocaleString('id-ID'))}</div></div><a href="https://wa.me/${wa}?text=${encodeURIComponent('Halo '+nm+', saya mau pesan/tanya: '+r.n)}" style="background:#16a34a;color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:700;font-size:12px;white-space:nowrap;">Order WA</a></div>`).join('');
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(nm)}</title></head><body style="margin:0;font-family:system-ui,sans-serif;background:#f1f5f9;color:#0f172a;"><div style="max-width:560px;margin:0 auto;padding:16px;"><div style="background:${col};color:#fff;padding:20px;border-radius:16px;text-align:center;margin-bottom:14px;"><h1 style="margin:0;font-size:22px;">${esc(nm)}</h1><p style="margin:6px 0 0;font-size:13px;opacity:.9;">${esc(tag)}</p></div>${cards}<div style="text-align:center;font-size:11px;color:#94a3b8;margin-top:16px;">Dibuat dengan Pabrik Aplikasi • Toko Modern Studio</div></div></body></html>`;
+  };
+
+  document.getElementById('paPreviewBtn').onclick = () => {
+    const box = document.getElementById('paPreviewBox');
+    const wrap = document.getElementById('paPreviewWrap');
+    const html = buildHtml();
+    const m = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    box.innerHTML = m ? m[1] : html;
+    wrap.classList.remove('hidden');
+  };
+  document.getElementById('paDownloadBtn').onclick = () => {
+    const blob = new Blob([buildHtml()], { type: 'text/html;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const slug = (document.getElementById('paName').value||'aplikasi').toLowerCase().replace(/[^a-z0-9]+/g,'-');
+    a.download = slug + '.html';
+    a.click();
+    toast('File HTML berhasil diunduh!');
+  };
+  document.getElementById('paCopyBtn').onclick = () => {
+    navigator.clipboard?.writeText(buildHtml()).then(()=>toast('Kode HTML berhasil disalin!'));
+  };
+}
+
+function mountAudioRezeki(host){
+  let ctx = null, osc = null, gain = null, noiseNode = null, noiseGain = null, timerInt = null, remaining = 0, running = false;
+  host.innerHTML = `
+    <div class="card" style="text-align:center;">
+      <h3>🎧 Audio Penarik Rezeki (Relaksasi &amp; Fokus)</h3>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 12px;">Audio frekuensi lembut berbasis Web Audio murni (tanpa kuota download &amp; offline) untuk menenangkan pikiran, merilis stres, dan melatih fokus syukur.</p>
+      <div id="arOrb" style="width:140px;height:140px;margin:10px auto 14px;border-radius:50%;background:radial-gradient(circle,#38bdf8,#1e3a8a 65%,#0f172a);border:2px solid #f59e0b;display:flex;align-items:center;justify-content:center;flex-direction:column;transition:transform 2.5s ease-in-out;">
+        <div id="arFreqLbl" style="font-size:20px;font-weight:900;color:#fde68a;">432 Hz</div>
+        <div id="arTimerLbl" style="font-size:12px;color:#e2e8f0;margin-top:2px;">Siap Diputar</div>
+      </div>
+      <div style="text-align:left;">
+        <label>Pilih Frekuensi Resonansi</label>
+        <select id="arFreq">
+          <option value="432">432 Hz — Rilis Beban &amp; Ketenangan Batin</option>
+          <option value="528">528 Hz — Fokus Positif &amp; Rasa Syukur</option>
+          <option value="639">639 Hz — Harmoni Diri &amp; Hubungan Baik</option>
+          <option value="741">741 Hz — Kejernihan Pikiran &amp; Ide Baru</option>
+        </select>
+        <label style="margin-top:8px;">Durasi Timer</label>
+        <select id="arDur">
+          <option value="300">5 Menit</option>
+          <option value="600" selected>10 Menit</option>
+          <option value="900">15 Menit</option>
+          <option value="1800">30 Menit</option>
+        </select>
+        <label style="margin-top:8px;">Volume Nada: <span id="arVolLbl">35%</span></label>
+        <input id="arVol" type="range" min="0" max="100" value="35">
+        <label style="margin-top:8px;">Suara Hujan Halus (Ambient): <span id="arRainLbl">20%</span></label>
+        <input id="arRain" type="range" min="0" max="100" value="20">
+      </div>
+      <div class="row" style="margin-top:12px;gap:8px;">
+        <button class="btn" id="arPlayBtn" style="flex:1;background:#059669;color:#fff;font-weight:800;">▶️ Mulai Dengarkan</button>
+        <button class="btn" id="arStopBtn" style="background:#334155;color:#fff;">⏹ Stop</button>
+      </div>
+      <div style="text-align:left;background:rgba(15,23,42,0.7);border:1px solid #334155;border-radius:10px;padding:10px;margin-top:12px;font-size:12px;line-height:1.5;color:#e2e8f0;">
+        <b style="color:#fde68a;">Panduan Afirmasi 3 Menit:</b><br>
+        1. Tarik napas 4 detik lewat hidung, tahan 2 detik, hembuskan pelan 6 detik.<br>
+        2. Lepaskan cemas soal masa lalu: <i>"Saya menerima hari ini dengan tenang dan ikhlas."</i><br>
+        3. Fokus pada 3 hal yang Anda syukuri hari ini dan 1 langkah kecil produktif yang akan Anda kerjakan.
+      </div>
+    </div>`;
+
+  const stopAll = () => {
+    running = false;
+    clearInterval(timerInt);
+    try { if(osc){ osc.stop(); osc.disconnect(); } } catch(e){}
+    try { if(noiseNode){ noiseNode.stop(); noiseNode.disconnect(); } } catch(e){}
+    try { if(ctx){ ctx.close(); } } catch(e){}
+    ctx = osc = gain = noiseNode = noiseGain = null;
+    document.getElementById('arTimerLbl').textContent = 'Siap Diputar';
+    document.getElementById('arOrb').style.transform = 'scale(1)';
+  };
+
+  document.getElementById('arFreq').onchange = () => {
+    const f = Number(document.getElementById('arFreq').value);
+    document.getElementById('arFreqLbl').textContent = f + ' Hz';
+    if(osc && ctx) osc.frequency.setTargetAtTime(f, ctx.currentTime, 0.2);
+  };
+  document.getElementById('arVol').oninput = e => {
+    const v = Number(e.target.value);
+    document.getElementById('arVolLbl').textContent = v + '%';
+    if(gain && ctx) gain.gain.setTargetAtTime((v/100)*0.18, ctx.currentTime, 0.1);
+  };
+  document.getElementById('arRain').oninput = e => {
+    const v = Number(e.target.value);
+    document.getElementById('arRainLbl').textContent = v + '%';
+    if(noiseGain && ctx) noiseGain.gain.setTargetAtTime((v/100)*0.08, ctx.currentTime, 0.1);
+  };
+  document.getElementById('arPlayBtn').onclick = () => {
+    stopAll();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    ctx = new AudioCtx();
+    const f = Number(document.getElementById('arFreq').value);
+    osc = ctx.createOscillator();
+    gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = f;
+    gain.gain.value = (Number(document.getElementById('arVol').value)/100)*0.18;
+    osc.connect(gain); gain.connect(ctx.destination); osc.start();
+
+    const bufSize = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for(let i=0;i<bufSize;i++){
+      const white = Math.random()*2-1;
+      data[i] = (last + 0.02*white)/1.02;
+      last = data[i];
+      data[i] *= 2.5;
+    }
+    noiseNode = ctx.createBufferSource();
+    noiseNode.buffer = buf; noiseNode.loop = true;
+    noiseGain = ctx.createGain();
+    noiseGain.gain.value = (Number(document.getElementById('arRain').value)/100)*0.08;
+    noiseNode.connect(noiseGain); noiseGain.connect(ctx.destination); noiseNode.start();
+
+    running = true;
+    remaining = Number(document.getElementById('arDur').value || 600);
+    let breath = true;
+    const tick = () => {
+      if(!running) return;
+      const m = Math.floor(remaining/60), s = remaining%60;
+      document.getElementById('arTimerLbl').textContent = `${m}:${String(s).padStart(2,'0')}`;
+      if(remaining % 4 === 0){
+        document.getElementById('arOrb').style.transform = breath ? 'scale(1.1)' : 'scale(0.95)';
+        breath = !breath;
+      }
+      remaining--;
+      if(remaining < 0){ stopAll(); toast('Sesi relaksasi selesai!'); }
+    };
+    tick();
+    timerInt = setInterval(tick, 1000);
+  };
+  document.getElementById('arStopBtn').onclick = stopAll;
+}
+
+function mountWetonOnline(host){
+  const HARI = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const NHARI = [5,4,3,7,8,6,9];
+  const PASARAN = ['Legi','Pahing','Pon','Wage','Kliwon'];
+  const NPAS = [5,9,7,4,8];
+  const ARTI_JODOH = [
+    ['Pegat','Tantangan cukup sering; kunci utamanya saling komunikasi terbuka & kepala dingin.'],
+    ['Ratu','Serasi, saling menghormati, dan mudah mendapat dukungan lingkungan.'],
+    ['Jodoh','Cocok dan kompak, rukun dalam membangun rumah tangga atau usaha bersama.'],
+    ['Topo','Awalnya penuh penyesuaian, namun makin matang dan sejahtera di kemudian hari.'],
+    ['Tinari','Murah rezeki, mudah menemukan peluang baru dan kebahagiaan.'],
+    ['Padu','Ada perbedaan pendapat yang perlu dikelola dengan musyawarah & kompromi.'],
+    ['Sujanan','Butuh saling percaya & transparansi agar terhindar dari salah paham.'],
+    ['Pesthi','Rukun, tenteram, dan stabil dalam jangka panjang.']
+  ];
+  const getWeton = (dateStr) => {
+    if(!dateStr) return null;
+    const d = new Date(dateStr + 'T12:00:00');
+    if(isNaN(d)) return null;
+    const base = new Date('1970-01-01T12:00:00'); // Kamis Wage
+    const diffDays = Math.round((d - base) / 86400000);
+    const hi = d.getDay();
+    const pi = ((diffDays + 3) % 5 + 5) % 5; // 1970-01-01 = Wage (index 3)
+    const neptu = NHARI[hi] + NPAS[pi];
+    return { hari: HARI[hi], pasaran: PASARAN[pi], nh: NHARI[hi], np: NPAS[pi], neptu };
+  };
+  const watakByNeptu = (n) => {
+    if(n <= 9) return 'Pendiam, teliti, suka ketenangan, cocok bekerja rapi & terstruktur.';
+    if(n <= 12) return 'Adaptif, mudah bergaul, pandai membaca situasi dan mencari peluang.';
+    if(n <= 15) return 'Pekerja keras, punya wibawa, tahan uji, cocok menjadi penggerak tim/usaha.';
+    return 'Berjiwa pemimpin, teguh pendirian, berani mengambil keputusan besar.';
+  };
+
+  host.innerHTML = `
+    <div class="card">
+      <h3>🌙 Weton Online &amp; Kecocokan Jawa</h3>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 10px;">Hitung weton lahir, neptu, gambaran watak tradisional Jawa, sekaligus cek kecocokan pasangan atau mitra usaha.</p>
+      <label>Tanggal Lahir Anda</label>
+      <input id="wtDate1" type="date" value="1995-08-17">
+      <label style="margin-top:8px;">Tanggal Lahir Pasangan / Mitra Usaha (opsional)</label>
+      <input id="wtDate2" type="date">
+      <button class="btn" id="wtCalcBtn" style="width:100%;margin-top:10px;background:#f59e0b;color:#0f172a;font-weight:900;">🔮 Hitung Weton &amp; Neptu</button>
+      <div id="wtResult" style="margin-top:12px;"></div>
+    </div>`;
+
+  const run = () => {
+    const w1 = getWeton(document.getElementById('wtDate1').value);
+    const w2 = getWeton(document.getElementById('wtDate2').value);
+    const box = document.getElementById('wtResult');
+    if(!w1){ box.innerHTML = '<div style="color:#fca5a5;font-size:12px;">Pilih tanggal lahir terlebih dahulu.</div>'; return; }
+    let html = `<div style="background:rgba(15,23,42,0.8);border:1px solid #f59e0b;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.55;">
+      <div style="font-size:15px;font-weight:900;color:#fde68a;">${w1.hari} ${w1.pasaran} (Neptu ${w1.neptu})</div>
+      <div style="color:#94a3b8;font-size:11px;">Rincian: ${w1.hari} (${w1.nh}) + ${w1.pasaran} (${w1.np})</div>
+      <div style="margin-top:6px;"><b>Gambaran Watak:</b> ${watakByNeptu(w1.neptu)}</div>
+    </div>`;
+    if(w2){
+      const total = w1.neptu + w2.neptu;
+      const idx = total % 8 === 0 ? 7 : (total % 8) - 1;
+      const [label, desc] = ARTI_JODOH[idx];
+      html += `<div style="background:rgba(5,150,105,0.2);border:1px solid #10b981;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.55;margin-top:10px;">
+        <div style="color:#6ee7b7;font-weight:800;">Pasangan / Mitra: ${w2.hari} ${w2.pasaran} (Neptu ${w2.neptu})</div>
+        <div style="font-size:16px;font-weight:900;color:#fde68a;margin-top:4px;">Total ${total} → ${label}</div>
+        <div style="margin-top:4px;">${desc}</div>
+      </div>`;
+    }
+    html += `<div style="font-size:10.5px;color:#94a3b8;margin-top:8px;">*Weton disajikan sebagai wawasan budaya tradisional Jawa &amp; hiburan, bukan penentu mutlak masa depan.</div>`;
+    box.innerHTML = html;
+  };
+  document.getElementById('wtCalcBtn').onclick = run;
+  run();
+}
+
+function mountObatTradisional(host){
+  const RAMUAN = [
+    { name:'Jamu Kunyit Asam', kat:'Imunitas & Pencernaan', bahan:'50g kunyit segar, 30g asam jawa, 60g gula aren, 700ml air, sejumput garam', cara:'Parut kunyit lalu peras sarinya. Rebus air bersama asam jawa & gula aren hingga larut, masukkan sari kunyit, didihkan 5 menit, saring & sajikan.', ref:'Formularium Ramuan Obat Tradisional Indonesia (Kemenkes RI)' },
+    { name:'Wedang Jahe Merah', kat:'Masuk Angin & Hangatkan Badan', bahan:'40g jahe merah geprek, 1 batang serai memarkan, 2 lembar daun pandan, 500ml air, madu secukupnya', cara:'Rebus jahe, serai, dan pandan dengan api kecil 15 menit. Saring, tunggu hangat, lalu tambahkan madu.', ref:'Vademekum Tanaman Obat Nasional' },
+    { name:'Beras Kencur', kat:'Stamina & Nafsu Makan', bahan:'100g beras (rendam 3 jam), 50g kencur, 20g jahe, 50g gula merah, 600ml air', cara:'Haluskan beras, kencur, dan jahe. Campur dengan air rebusan gula merah, saring menggunakan kain bersih.', ref:'Balai Besar Litbang Tanaman Obat & Obat Tradisional (B2P2TO2T)' },
+    { name:'Temulawak Madu', kat:'Kesehatan Hati & Energi', bahan:'50g temulawak iris tipis, 1 sdm madu murni, 500ml air', cara:'Rebus temulawak hingga air tersisa sekitar 250ml. Dinginkan hangat kuku, campur madu sebelum diminum.', ref:'Farmakope Herbal Indonesia' },
+    { name:'Rebusan Serai & Lemon', kat:'Relaksasi & Segar', bahan:'2 batang serai geprek, 1/2 buah lemon, 500ml air', cara:'Rebus serai 10 menit, matikan api. Setelah hangat, peras lemon lalu sajikan.', ref:'Pustaka Tanaman Obat Keluarga (TOGA)' },
+    { name:'Daun Salam Kayu Manis', kat:'Keseimbangan Metabolisme', bahan:'5 lembar daun salam segar, 1 batang kecil kayu manis, 500ml air', cara:'Cuci bersih, rebus hingga tersisa 1 gelas besar. Saring dan minum hangat 1× sehari.', ref:'Formularium Ramuan Obat Tradisional Indonesia' },
+    { name:'Daun Jambu Biji Muda', kat:'Pencernaan', bahan:'5 lembar daun jambu biji muda, 400ml air, sejumput garam', cara:'Cuci bersih, rebus 10 menit hingga berubah warna kecokelatan. Saring & minum saat hangat.', ref:'Vademekum Tanaman Obat Nasional' },
+    { name:'Bawang Putih & Madu', kat:'Daya Tahan Tubuh', bahan:'2 siung bawang putih geprek halus, 1 sdm madu murni', cara:'Diamkan bawang putih 10 menit setelah digeprek, campur madu lalu konsumsi secukupnya setelah makan.', ref:'Literatur Fitoterapi Modern' },
+    { name:'Infused Daun Mint & Jahe', kat:'Pernapasan Segar', bahan:'6 lembar daun mint, 2 iris jahe, 400ml air panas', cara:'Seduh semua bahan dalam gelas tertutup 8 menit, minum selagi hangat.', ref:'Pustaka TOGA Nusantara' },
+    { name:'Teh Bunga Telang & Madu', kat:'Antioksidan & Rileks', bahan:'6 kuntum bunga telang kering/segar, 300ml air panas, madu secukupnya', cara:'Seduh bunga telang hingga air berwarna biru cerah, tambahkan madu.', ref:'Atlas Tumbuhan Obat Indonesia' },
+    { name:'Air Kunyit & Lada Hitam', kat:'Sendi & Hangat', bahan:'1/2 sdt bubuk kunyit, sejumput lada hitam, 250ml air hangat/susu', cara:'Aduk rata kunyit dan lada hitam ke dalam air hangat, minum setelah makan.', ref:'Literatur Fitoterapi' },
+    { name:'Daun Sirih Rebus (Luar)', kat:'Kebersihan Mulut / Kumur', bahan:'5 lembar daun sirih segar, 500ml air', cara:'Rebus hingga mendidih 10 menit, biarkan hangat lalu gunakan untuk berkumur (tidak ditelan berlebihan).', ref:'Formularium Ramuan Obat Tradisional Indonesia' }
+  ];
+  host.innerHTML = `
+    <div class="card">
+      <h3>🌿 Panduan Meramu Obat Tradisional</h3>
+      <input id="otSearch" placeholder="🔍 Cari ramuan atau manfaat (misal: jahe, stamina, pencernaan)..." style="margin-bottom:8px;">
+      <div style="font-size:10.5px;color:#fde68a;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:8px;padding:7px;margin-bottom:10px;">
+        ⚠️ Informasi ramuan tradisional ini bersifat edukatif &amp; tidak menggantikan diagnosis atau resep tenaga medis profesional.
+      </div>
+      <div id="otList"></div>
+    </div>`;
+  const render = () => {
+    const q = (document.getElementById('otSearch').value||'').toLowerCase().trim();
+    const list = RAMUAN.filter(r => !q || (r.name+' '+r.kat+' '+r.bahan+' '+r.cara).toLowerCase().includes(q));
+    document.getElementById('otList').innerHTML = list.map(r=>`
+      <div style="background:rgba(15,23,42,0.8);border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.45;">
+        <div style="font-weight:900;color:#fde68a;font-size:13.5px;">🌿 ${r.name}</div>
+        <div style="font-size:10.5px;color:#7dd3fc;margin-bottom:4px;">Fokus tradisional: ${r.kat}</div>
+        <div><b>Bahan:</b> ${r.bahan}</div>
+        <div style="margin-top:3px;"><b>Cara meramu:</b> ${r.cara}</div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:4px;"><i>Ref: ${r.ref}</i></div>
+      </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Ramuan tidak ditemukan.</p>';
+  };
+  document.getElementById('otSearch').oninput = render;
+  render();
+}
+
+function mountMagnetUang(host){
+  const KEY = 'tm_magnet_uang_checks';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)||'{}'); } catch(e){}
+  const TASKS = [
+    'Catat semua pemasukan & pengeluaran hari ini',
+    'Sisihkan minimal 10% pemasukan ke tabungan khusus',
+    'Tunda pembelian impulsif (aturan tunggu 24 jam)',
+    'Kirim minimal 1 penawaran / konten promosi usaha',
+    'Ucapkan syukur atas rezeki hari ini sekecil apa pun',
+    'Pelajari 1 hal baru tentang penjualan atau pengelolaan uang'
+  ];
+  host.innerHTML = `
+    <div class="card">
+      <h3>🧲 Rahasia Magnet Uang</h3>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 10px;">Gabungan prinsip disiplin keuangan, checklist kebiasaan produktif harian, dan kalkulator target tabungan nyata.</p>
+      <div style="background:rgba(15,23,42,0.8);border:1px solid #f59e0b;border-radius:10px;padding:10px;margin-bottom:10px;">
+        <div style="font-weight:800;color:#fde68a;font-size:13px;margin-bottom:6px;">🧮 Kalkulator Target Tabungan</div>
+        <label>Target Nominal (Rp)</label>
+        <input id="muTarget" type="number" value="10000000">
+        <label style="margin-top:6px;">Target Waktu (bulan)</label>
+        <input id="muMonths" type="number" value="10" min="1">
+        <div id="muCalcOut" style="margin-top:8px;font-size:12.5px;color:#6ee7b7;font-weight:800;"></div>
+      </div>
+      <div style="font-weight:800;color:#fde68a;font-size:13px;margin-bottom:6px;">✅ Checklist Kebiasaan Harian</div>
+      <div id="muChecks"></div>
+    </div>`;
+  const calc = () => {
+    const t = Math.max(0, Number(document.getElementById('muTarget').value||0));
+    const m = Math.max(1, Number(document.getElementById('muMonths').value||1));
+    const bln = Math.ceil(t/m);
+    const hr = Math.ceil(bln/30);
+    document.getElementById('muCalcOut').textContent = `Sisihkan ${rupiah(bln)}/bulan (± ${rupiah(hr)}/hari)`;
+  };
+  document.getElementById('muTarget').oninput = calc;
+  document.getElementById('muMonths').oninput = calc;
+  calc();
+  const cBox = document.getElementById('muChecks');
+  const renderChk = () => {
+    cBox.innerHTML = TASKS.map((t, i)=>`
+      <label style="display:flex;align-items:center;gap:8px;background:rgba(15,23,42,0.65);border:1px solid #334155;border-radius:8px;padding:8px;margin-bottom:6px;font-size:12px;cursor:pointer;">
+        <input type="checkbox" data-i="${i}" ${saved[i]?'checked':''} style="width:auto;margin:0;">
+        <span style="${saved[i]?'text-decoration:line-through;color:#94a3b8;':''}">${t}</span>
+      </label>`).join('');
+    cBox.querySelectorAll('input').forEach(inp => {
+      inp.onchange = () => {
+        saved[inp.dataset.i] = inp.checked;
+        try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch(e){}
+        renderChk();
+      };
+    });
+  };
+  renderChk();
+}
+
+function mountResepMinuman(host){
+  const RESEP = [
+    { name:'Es Kopi Susu Gula Aren', modal:5500, jual:15000, bahan:'1 shot kopi robusta/arabika, 30ml gula aren cair, 120ml susu UHT full cream, es batu', cara:'Tuang gula aren cair di dasar cup, masukkan es batu penuh, tuang susu UHT, terakhir siram kopi perlahan agar membentuk layer.' },
+    { name:'Es Teh Tarik Segar', modal:3500, jual:10000, bahan:'2 kantong teh hitam, 150ml air panas, 40g kental manis, 30ml susu evaporasi, es batu', cara:'Seduh teh kental lalu saring. Campur kental manis & evaporasi, kocok/tarik hingga berbusa, tuang di atas es batu.' },
+    { name:'Thai Tea Original', modal:5000, jual:13000, bahan:'2 sdm bubuk thai tea, 180ml air panas, 45g kental manis, 30ml evaporasi, es batu', cara:'Seduh thai tea 5 menit, saring, campur kental manis & evaporasi, aduk rata lalu sajikan dingin.' },
+    { name:'Es Cokelat Lumut', modal:4500, jual:12000, bahan:'1 bungkus jeli cokelat, es batu besar, 150ml susu cair, 2 sdm kental manis', cara:'Masak jeli lalu siram di atas es batu sambil dikocok cepat hingga berbentuk lumut. Campur susu & kental manis.' },
+    { name:'Mango Milk Cheese', modal:6500, jual:15000, bahan:'100g mangga potong, 150ml susu UHT, jeli mangga, 2 sdm cream cheese/keju oles', cara:'Blender sebagian mangga dengan susu. Tata potongan mangga & jeli di cup, tuang jus susu, beri topping cream cheese.' },
+    { name:'Cappuccino Cincau', modal:4000, jual:10000, bahan:'1 sachet cappuccino, 50g cincau serut, 30g kental manis, es batu', cara:'Seduh cappuccino dengan sedikit air panas, blender/kocok dengan es, tuang di atas cincau serut.' },
+    { name:'Es Matcha Latte', modal:6000, jual:15000, bahan:'15g bubuk matcha, 40ml air hangat, 130ml susu UHT, 20ml gula cair, es batu', cara:'Larutkan matcha dengan air hangat. Tuang gula & es batu, masukkan susu, siram larutan matcha di atasnya.' },
+    { name:'Red Velvet Milk', modal:5500, jual:14000, bahan:'25g bubuk red velvet, 50ml air panas, 130ml susu UHT, es batu', cara:'Larutkan red velvet, tambahkan es batu lalu tuang susu UHT dingin. Aduk rata sebelum disajikan.' },
+    { name:'Es Jeruk Nipis Madu', modal:3000, jual:8000, bahan:'2 buah jeruk nipis, 2 sdm madu, 200ml air dingin, es batu, biji selasih', cara:'Peras jeruk nipis, campur madu & air dingin, tambahkan selasih dan es batu.' },
+    { name:'Lemon Tea Mint', modal:3000, jual:10000, bahan:'1 kantong teh celup, 3 iris lemon, 4 lembar daun mint, 25ml gula cair, es batu', cara:'Seduh teh & gula cair, tekan lembut daun mint & lemon, tuang di atas es batu.' },
+    { name:'Es Buah Segar Premium', modal:5000, jual:12000, bahan:'Melon, semangka, alpukat, nata de coco, sirup cocopandan, susu kental manis, es serut', cara:'Tata buah & nata de coco di cup, siram air es, kental manis, dan sirup sesuai selera.' },
+    { name:'Es Cendol Dawet Gula Merah', modal:4000, jual:10000, bahan:'60g cendol hijau, 40ml santan matang gurih, 35ml sirup gula merah pandan, es batu', cara:'Tuang sirup gula merah, es batu, cendol hijau, terakhir siram santan matang.' }
+  ];
+  host.innerHTML = `
+    <div class="card">
+      <h3>🧋 Aneka Resep Minuman Untuk Dijual</h3>
+      <input id="rmSearch" placeholder="🔍 Cari resep minuman..." style="margin-bottom:10px;">
+      <div id="rmList"></div>
+    </div>`;
+  const render = () => {
+    const q = (document.getElementById('rmSearch').value||'').toLowerCase().trim();
+    const list = RESEP.filter(r => !q || (r.name+' '+r.bahan).toLowerCase().includes(q));
+    document.getElementById('rmList').innerHTML = list.map(r=>`
+      <div style="background:rgba(15,23,42,0.8);border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <b style="color:#fde68a;font-size:13.5px;">🧋 ${r.name}</b>
+          <span style="font-size:10.5px;color:#6ee7b7;font-weight:700;">Modal ~${rupiah(r.modal)} • Jual ${rupiah(r.jual)}</span>
+        </div>
+        <div style="margin-top:4px;"><b>Bahan:</b> ${r.bahan}</div>
+        <div style="margin-top:3px;"><b>Cara buat:</b> ${r.cara}</div>
+      </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Resep tidak ditemukan.</p>';
+  };
+  document.getElementById('rmSearch').oninput = render;
+  render();
+}
+
+function mountResepKue(host){
+  const KUE = [
+    { name:'Risoles Mayo Lumer', modal:2200, jual:4000, bahan:'Kulit risoles, smoked beef/sosis, telur rebus, mayones, keju parut, tepung panir', cara:'Isi kulit dengan daging, telur, keju & mayo. Lipat rapat, celup adonan tepung, balur panir, goreng keemasan.' },
+    { name:'Donat Kentang Empuk', modal:1800, jual:3500, bahan:'250g terigu pro tinggi, 100g kentang kukus halus, 1 kuning telur, 4g ragi, 30g margarin, 40g gula', cara:'Uleni hingga kalis elastis, diamkan 45 menit, bentuk & proofing 30 menit, goreng api kecil sekali balik.' },
+    { name:'Pisang Crispy Cokelat', modal:2000, jual:5000, bahan:'Pisang kepok/uli, adonan tepung terigu, tepung panir, glaze cokelat/keju parut', cara:'Pipihkan pisang, celup terigu encer, gulingkan di panir, goreng renyah lalu beri topping.' },
+    { name:'Bolu Kukus Mekar', modal:1500, jual:3000, bahan:'200g terigu, 180g gula, 2 telur, 1 sdt SP, 120ml minuman soda bening', cara:'Kocok semua bahan dengan mixer kecepatan tinggi 10 menit hingga kental berjejak, kukus api besar 12 menit.' },
+    { name:'Klepon Gula Merah', modal:1200, jual:2500, bahan:'250g tepung ketan, air pandan, gula merah sisir, kelapa parut kukus + garam', cara:'Bentuk bola isi gula merah, rebus hingga mengapung, gulingkan di kelapa parut hangat.' },
+    { name:'Pastel Renyah Sayur Ayam', modal:2000, jual:4000, bahan:'Terigu, margarin cair, air es; isian wortel, kentang, bihun & suwiran ayam tumis', cara:'Giling kulit tipis, beri isian, pilin pinggiran, goreng minyak hangat sedang sampai garing.' },
+    { name:'Pukis Pandan Empuk', modal:1800, jual:3500, bahan:'250g terigu, 150g gula, 2 telur, 1 sdt ragi, 300ml santan hangat, pasta pandan', cara:'Kocok telur & gula, masukkan terigu, santan & ragi bergantian, istirahatkan 1 jam, panggang di cetakan.' },
+    { name:'Brownies Kukus Mini', modal:3000, jual:6000, bahan:'2 telur, 100g gula, 80g terigu, 30g cokelat bubuk, 80ml minyak, 1 sdt SP', cara:'Kocok telur-gula-SP, masukkan ayakan terigu & cokelat, aduk lipat dengan minyak, kukus 25 menit.' },
+    { name:'Martabak Mini Manis', modal:2500, jual:5000, bahan:'250g terigu, 50g gula, 1 telur, 300ml air, 1/2 sdt ragi, soda kue, topping meses/keju', cara:'Diamkan adonan 45 menit, masukkan soda kue, panggang hingga bersarang, oles margarin & topping.' },
+    { name:'Tahu Walik Krispi', modal:1500, jual:3500, bahan:'Tahu pong goreng, 150g tapioka, 100g ayam giling, bawang putih, daun bawang', cara:'Belah tahu lalu balik bagian dalamnya, isi adonan ayam tapioka, goreng garing keemasan.' },
+    { name:'Lemper Ayam Gurih', modal:2000, jual:4000, bahan:'250g ketan kukus, 150ml santan panas, garam; isian ayam suwir santan bumbu', cara:'Kukus ketan aron santan hingga pulen, kepal memanjang isi ayam suwir, bungkus daun pisang.' },
+    { name:'Kue Lapis Beras', modal:1500, jual:3000, bahan:'250g tepung beras, 100g tapioka, 800ml santan matang, 200g gula, garam, pewarna', cara:'Bagi adonan menjadi 2 warna, kukus selang-seling tiap lapis 5 menit, terakhir kukus 15 menit.' }
+  ];
+  host.innerHTML = `
+    <div class="card">
+      <h3>🧁 Resep Membuat Kue &amp; Jajanan Pasar</h3>
+      <input id="rkSearch" placeholder="🔍 Cari resep kue atau jajanan..." style="margin-bottom:10px;">
+      <div id="rkList"></div>
+    </div>`;
+  const render = () => {
+    const q = (document.getElementById('rkSearch').value||'').toLowerCase().trim();
+    const list = KUE.filter(r => !q || (r.name+' '+r.bahan).toLowerCase().includes(q));
+    document.getElementById('rkList').innerHTML = list.map(r=>`
+      <div style="background:rgba(15,23,42,0.8);border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <b style="color:#fde68a;font-size:13.5px;">🧁 ${r.name}</b>
+          <span style="font-size:10.5px;color:#6ee7b7;font-weight:700;">Modal ~${rupiah(r.modal)}/pcs • Jual ${rupiah(r.jual)}</span>
+        </div>
+        <div style="margin-top:4px;"><b>Bahan:</b> ${r.bahan}</div>
+        <div style="margin-top:3px;"><b>Cara buat:</b> ${r.cara}</div>
+      </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Resep tidak ditemukan.</p>';
+  };
+  document.getElementById('rkSearch').oninput = render;
+  render();
+}
+
+function mountInfoLokerMedan(host){
+  const AREAS = ['Medan Kota','Tembung / Percut Sei Tuan','Deli Serdang','Sunggal','Tanjung Morawa','Binjai','Medan Amplas'];
+  host.innerHTML = `
+    <div class="card">
+      <h3>💼 Info Loker Medan &amp; Sekitarnya</h3>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 10px;">Pusat akses cepat lowongan kerja area Medan, Tembung, Deli Serdang &amp; Binjai dari portal resmi, plus template lamaran WA siap salin.</p>
+      <label>Pilih Wilayah</label>
+      <select id="lkArea">${AREAS.map(a=>`<option value="${a}">${a}</option>`).join('')}</select>
+      <label style="margin-top:8px;">Kata Kunci Posisi (opsional)</label>
+      <input id="lkRole" placeholder="Contoh: Admin, Kasir, Kurir, Barista, Staff Gudang">
+      <div class="row" style="margin-top:10px;gap:6px;flex-wrap:wrap;">
+        <button class="btn" id="lkBtnJs" style="flex:1;background:#2563eb;color:#fff;font-size:11.5px;">🔍 Cari di JobStreet</button>
+        <button class="btn" id="lkBtnGl" style="flex:1;background:#0ea5e9;color:#fff;font-size:11.5px;">🔍 Cari di Glints</button>
+        <button class="btn" id="lkBtnKn" style="flex:1;background:#059669;color:#fff;font-size:11.5px;">🏛️ SIAPkerja Kemnaker</button>
+      </div>
+      <div style="margin-top:12px;background:rgba(15,23,42,0.8);border:1px solid #f59e0b;border-radius:10px;padding:10px;">
+        <div style="font-weight:800;color:#fde68a;font-size:12.5px;margin-bottom:6px;">📝 Template Chat WA Lamar Kerja</div>
+        <textarea id="lkTpl" rows="5">Selamat pagi/siang Bapak/Ibu HRD,
+Saya melihat informasi lowongan kerja untuk posisi [POSISI] di area Medan.
+Nama: [Nama Anda]
+Domisili: [Kecamatan / Kota]
+Pendidikan terakhir: [SMA/SMK/D3/S1]
+Bersedia hadir interview sesuai jadwal. Terima kasih.</textarea>
+        <button class="btn" id="lkCopyTpl" style="width:100%;margin-top:6px;background:#334155;color:#fff;">📋 Salin Template Lamaran WA</button>
+      </div>
+      <div style="font-size:11px;color:#fca5a5;margin-top:10px;background:rgba(127,29,29,0.25);border:1px solid #ef4444;border-radius:8px;padding:8px;">
+        ⚠️ <b>Tips Anti-Penipuan Loker:</b> Hindari lowongan yang meminta transfer biaya admin/seragam/tiket sebelum diterima kerja resmi.
+      </div>
+    </div>`;
+  const openPortal = (base) => {
+    const q = encodeURIComponent(((document.getElementById('lkRole').value||'') + ' ' + (document.getElementById('lkArea').value||'Medan')).trim());
+    window.open(base + q, '_blank', 'noopener');
+  };
+  document.getElementById('lkBtnJs').onclick = () => openPortal('https://id.jobstreet.com/id/jobs?keywords=');
+  document.getElementById('lkBtnGl').onclick = () => openPortal('https://glints.com/id/opportunities/jobs/explore?keyword=');
+  document.getElementById('lkBtnKn').onclick = () => window.open('https://karirhub.kemnaker.go.id/', '_blank', 'noopener');
+  document.getElementById('lkCopyTpl').onclick = () => {
+    navigator.clipboard?.writeText(document.getElementById('lkTpl').value).then(()=>toast('Template lamaran WA berhasil disalin!'));
+  };
+}
+
 const MOUNTERS = {
   poster_promo: mountPosterPromo,
   menu_digital: mountMenuDigital,
@@ -1753,6 +2241,14 @@ const MOUNTERS = {
   doa_harian: mountDoaHarian,
   kalender_konten: mountKalenderKonten,
   kartu_nama_qr: mountKartuNama,
+  pabrik_aplikasi: mountPabrikAplikasi,
+  audio_penarik_rezeki: mountAudioRezeki,
+  weton_online: mountWetonOnline,
+  obat_tradisional: mountObatTradisional,
+  magnet_uang: mountMagnetUang,
+  resep_minuman: mountResepMinuman,
+  resep_kue_jajanan: mountResepKue,
+  info_loker_medan: mountInfoLokerMedan,
 };
 
 function openTool(id){
