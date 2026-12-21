@@ -928,7 +928,7 @@
         </div>
         <div style="margin:12px 0;background:linear-gradient(135deg,#0f172a,#1e293b);border:1.5px solid #f59e0b;border-radius:14px;padding:12px;color:#f8fafc;">
           <button type="button" onclick="toggleStudioSuiteGrid()" style="width:100%;background:none;border:none;color:#fde68a;font-weight:900;font-size:13px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:2px 0;">
-            <span>🧰 15 STUDIO PRODUK DIGITAL NON-PPOB (Rp 5.000 – Rp 10.000)</span>
+            <span id="studioSuiteHeaderTitle">🧰 15 STUDIO PRODUK DIGITAL NON-PPOB (Rp 5.000 – Rp 10.000)</span>
             <span id="studioSuiteArrow" style="font-size:11px;color:#7dd3fc;">▼ Buka Semua</span>
           </button>
           <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">Bisa dibeli pakai <b>Komisi Saldo Digital (KSD)</b> atau Saldo Utama (10% + 7 chain).</div>
@@ -4798,13 +4798,18 @@ function toggleProductCard(id){
   }
 }
 
+function isLinkedDigitalStudioProduct(p){
+  return !!p && (typeof isPulsaOrTokenProduct !== 'function' || !isPulsaOrTokenProduct(p)) && !!(String(p.link || '').trim());
+}
+
 function renderProductGrid(){
-  const visible = produkList.filter(p => !p.status || p.status === 'active');
+  const visible = produkList.filter(p => (!p.status || p.status === 'active') && !isLinkedDigitalStudioProduct(p));
+  if(typeof renderStudioSuiteGrid === 'function') renderStudioSuiteGrid();
   renderCategoryFilter(visible);
   const filtered = activeCategoryFilter ? visible.filter(p=>p.category===activeCategoryFilter) : visible;
   const grid = document.getElementById('productGrid');
   if(!grid) return;
-  if(filtered.length===0){ grid.innerHTML = '<p style="color:#94a3b8;">Belum ada produk.</p>'; return; }
+  if(filtered.length===0){ grid.innerHTML = ''; return; }
   grid.innerHTML = filtered.map((p, idx)=>{
     const isPO = p.availability === 'po';
     const outOfStock = (!isPO && p.stock !== undefined && p.stock !== null && p.stock <= 0);
@@ -9614,11 +9619,13 @@ function getLiveProgramSnapshot(){
   const suiteTools = (typeof DIGITAL_STUDIO_SUITE !== 'undefined' && Array.isArray(DIGITAL_STUDIO_SUITE)) ? DIGITAL_STUDIO_SUITE : [];
   const activeSuite = suiteTools.filter(t => !hiddenMap[t.id]);
   const fixedStudios = ['kalender_2027', 'kartu_ucapan'].filter(id => !hiddenMap[id]);
-  const activeStudioCount = activeSuite.length + fixedStudios.length + (!hiddenMap['kartu_ucapan'] ? 1 : 0); // + Kartu Motivasi 1 paket dgn Kartu Ucapan
-  const suitePrices = activeSuite.map(t => Number(t.price || 0)).filter(p => p > 0);
+  const activeStudioCount = activeSuite.length + fixedStudios.length + (!hiddenMap['kartu_ucapan'] ? 1 : 0) + ((typeof produkList !== 'undefined' && Array.isArray(produkList)) ? produkList.filter(p => (!p.status || p.status === 'active') && typeof isLinkedDigitalStudioProduct === 'function' && isLinkedDigitalStudioProduct(p)).length : 0);
+  const allProds = (typeof produkList !== 'undefined' && Array.isArray(produkList)) ? produkList.filter(p => !p.status || p.status === 'active') : [];
+  const linkedProds = allProds.filter(p => typeof isLinkedDigitalStudioProduct === 'function' && isLinkedDigitalStudioProduct(p));
+  const suitePrices = [...activeSuite.map(t => Number(t.price || 0)), ...linkedProds.map(p => Number(p.price || 0))].filter(p => p > 0);
   const minStudioPrice = suitePrices.length ? Math.min(...suitePrices) : 5000;
   const maxStudioPrice = suitePrices.length ? Math.max(...suitePrices) : 10000;
-  const activeCatalogCount = (typeof produkList !== 'undefined' && Array.isArray(produkList)) ? produkList.filter(p => p.status !== 'hidden').length : 0;
+  const activeCatalogCount = allProds.filter(p => !(typeof isLinkedDigitalStudioProduct === 'function' && isLinkedDigitalStudioProduct(p))).length;
   const userRefLink = (currentUser && currentUser.id && currentUser.role !== 'admin')
     ? `https://tokomodern.vercel.app/?ref=${currentUser.id}`
     : 'https://tokomodern.vercel.app/?ref=ID_ANDA';
@@ -15764,11 +15771,77 @@ function toggleStudioSuiteGrid(){
   if(!hidden) renderStudioSuiteGrid();
 }
 
+function isLinkedProdOwned(id){
+  if(!currentUser) return false;
+  return currentUser.role === 'admin' || !!currentUser['ownedProd_' + id];
+}
+
+function openLinkedStudioProduct(id){
+  const p = (typeof produkList !== 'undefined' && Array.isArray(produkList)) ? produkList.find(x => x.id === id) : null;
+  if(!p || !p.link) return alert('Link produk belum tersedia.');
+  let url = String(p.link).trim();
+  if(!/^https?:\/\//i.test(url) && !url.startsWith('./') && !url.startsWith('/')) url = 'https://' + url;
+  window.open(url, '_blank', 'noopener');
+}
+
+function beliLinkedStudioProduct(id){
+  const p = (typeof produkList !== 'undefined' && Array.isArray(produkList)) ? produkList.find(x => x.id === id) : null;
+  if(!p) return;
+  return _beliProdukStudio({
+    id: p.id,
+    title: p.name || 'Produk Digital',
+    price: Number(p.price || 0),
+    flag: 'ownedProd_' + p.id,
+    isOwned: () => isLinkedProdOwned(p.id),
+    refresh: renderStudioSuiteGrid,
+    open: () => openLinkedStudioProduct(p.id)
+  });
+}
+
 function renderStudioSuiteGrid(){
   const g = document.getElementById('studioSuiteGrid');
   if(!g) return;
-  const visList = DIGITAL_STUDIO_SUITE.filter(t => isStudioItemVisibleToCurrentUser(t.id));
-  g.innerHTML = visList.length===0 ? '<p style="font-size:12px;color:#94a3b8;">Semua studio sedang disembunyikan oleh Admin.</p>' : visList.map(t => {
+  const visTools = DIGITAL_STUDIO_SUITE.filter(t => isStudioItemVisibleToCurrentUser(t.id));
+  const visLinked = (typeof produkList !== 'undefined' && Array.isArray(produkList))
+    ? produkList.filter(p => (!p.status || p.status === 'active') && isLinkedDigitalStudioProduct(p))
+    : [];
+  const totalCount = visTools.length + visLinked.length;
+  const allPrices = [
+    ...visTools.map(t => Number(t.price || 0)),
+    ...visLinked.map(p => Number(p.price || 0))
+  ].filter(v => v > 0);
+  const hdr = document.getElementById('studioSuiteHeaderTitle');
+  if(hdr){
+    const rangeTxt = allPrices.length
+      ? ` (${rupiah(Math.min(...allPrices))} – ${rupiah(Math.max(...allPrices))})`
+      : '';
+    hdr.textContent = `🧰 ${totalCount} STUDIO PRODUK DIGITAL NON-PPOB${rangeTxt}`;
+  }
+  if(totalCount === 0){
+    g.innerHTML = '<p style="font-size:12px;color:#94a3b8;">Semua studio sedang disembunyikan oleh Admin.</p>';
+    return;
+  }
+  const linkedHTML = visLinked.map(p => {
+    const owned = isLinkedProdOwned(p.id);
+    const rawDesc = String(p.desc || p.description || '').replace(/<[^>]+>/g, '').trim();
+    const shortDesc = rawDesc.length > 90 ? rawDesc.slice(0, 88) + '…' : (rawDesc || 'Aplikasi produk digital siap pakai.');
+    const safeTitle = String(p.name || 'Produk Digital').replace(/</g, '&lt;');
+    const safeDesc = shortDesc.replace(/</g, '&lt;');
+    return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.55)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#f8fafc;">🚀 ${safeTitle}</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.35;">${safeDesc}</div>
+        <div style="font-size:12px;font-weight:800;color:#fde68a;margin-top:4px;">${rupiah(Number(p.price || 0))} ${owned?'<span class="badge approved" style="font-size:9px;margin-left:4px;">✅ Aktif</span>':''}</div>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button type="button" class="small" style="flex:1;background:#334155;color:#fff;font-size:11px;padding:6px 6px;border-radius:7px;" onclick="openLinkedStudioProduct('${p.id}')">👁️ Buka</button>
+        <button type="button" class="small ${owned?'':'success'}" style="flex:1;font-size:11px;padding:6px 6px;border-radius:7px;font-weight:700;${owned?'background:#059669;color:#fff;':''}" onclick="beliLinkedStudioProduct('${p.id}')">${owned?'🚀 Pakai':'🛒 Beli'}</button>
+        <button type="button" class="small" style="background:#0ea5e9;color:#fff;font-size:11px;padding:6px 7px;border-radius:7px;" onclick="openShareModal('${p.id}')">📤</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const toolsHTML = visTools.map(t => {
     const owned = isDigitalToolOwned(t.id);
     return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.35)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
       <div>
@@ -15782,6 +15855,8 @@ function renderStudioSuiteGrid(){
       </div>
     </div>`;
   }).join('');
+
+  g.innerHTML = linkedHTML + toolsHTML;
 }
 
 function beliDigitalTool(id){
@@ -15802,6 +15877,9 @@ window.toggleStudioSuiteGrid = toggleStudioSuiteGrid;
 window.renderStudioSuiteGrid = renderStudioSuiteGrid;
 window.openDigitalTool = openDigitalTool;
 window.beliDigitalTool = beliDigitalTool;
+window.openLinkedStudioProduct = openLinkedStudioProduct;
+window.beliLinkedStudioProduct = beliLinkedStudioProduct;
+window.isLinkedDigitalStudioProduct = isLinkedDigitalStudioProduct;
 let _hiddenStudioMap = {};
 
 async function loadStudioVisibility(){
