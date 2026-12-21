@@ -1842,6 +1842,42 @@
     </div>
 
     <div id="tabAdminQna" class="hidden">
+      <div class="card" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fff;border:1px solid #38bdf8;">
+        <h2 style="color:#fde68a;border-bottom-color:rgba(253,230,138,0.35);">🤖 Jawaban Otomatis Program Terbaru (Sinkron Otomatis)</h2>
+        <p style="font-size:12px;color:#cbd5e1;margin-top:0;">Setiap perubahan angka/catatan di bawah ini <b>langsung memperbarui seluruh jawaban otomatis sistem</b> (termasuk pertanyaan lama bertanda <i>Otomatis Sistem</i>) secara real-time. Daftar produk aktif &amp; Studio Digital juga dibaca otomatis.</p>
+        <div class="grid-2" style="gap:8px;">
+          <div>
+            <label style="color:#e2e8f0;font-size:11.5px;">KSD per User Baru (Rp)</label>
+            <input id="qnaCfgKsd" type="number" placeholder="10000">
+          </div>
+          <div>
+            <label style="color:#e2e8f0;font-size:11.5px;">Komisi Langsung (%)</label>
+            <input id="qnaCfgDirectPct" type="number" placeholder="10">
+          </div>
+          <div>
+            <label style="color:#e2e8f0;font-size:11.5px;">Minimal Penarikan (Rp)</label>
+            <input id="qnaCfgMinWd" type="number" placeholder="50000">
+          </div>
+          <div>
+            <label style="color:#e2e8f0;font-size:11.5px;">Biaya Transfer Tarik (Rp)</label>
+            <input id="qnaCfgWdFee" type="number" placeholder="5000">
+          </div>
+          <div>
+            <label style="color:#e2e8f0;font-size:11.5px;">Wajib PPOB / Bulan (x)</label>
+            <input id="qnaCfgPpobQty" type="number" placeholder="1">
+          </div>
+          <div>
+            <label style="color:#e2e8f0;font-size:11.5px;">Kedalaman Chain</label>
+            <input id="qnaCfgMaxChain" type="number" placeholder="7">
+          </div>
+        </div>
+        <label style="color:#e2e8f0;font-size:11.5px;margin-top:8px;">Link Video Panduan Daftar</label>
+        <input id="qnaCfgVideoUrl" placeholder="https://tokomodern.vercel.app/gemini_generated_video_8242d39b.mp4">
+        <label style="color:#e2e8f0;font-size:11.5px;margin-top:8px;">Catatan Perubahan Program Terbaru (opsional)</label>
+        <textarea id="qnaCfgExtraNote" rows="2" placeholder="Contoh: Promo terbaru minggu ini, penambahan produk baru, atau kebijakan khusus..."></textarea>
+        <button class="success" style="margin-top:8px;width:100%;font-weight:800;" onclick="saveQnaAutoRulesAdmin()">💾 Simpan &amp; Sesuaikan Semua Jawaban Otomatis</button>
+        <div id="qnaCfgMsg" style="margin-top:6px;"></div>
+      </div>
       <div class="card">
         <h2>❓ Tanya Jawab Umum — Jawab Pertanyaan User</h2>
         <p style="font-size:12px;color:#64748b;">Setiap pertanyaan yang sudah Anda jawab akan menjadi <b>baku (permanen tidak terhapus)</b> dan terlihat oleh seluruh user.</p>
@@ -9515,7 +9551,107 @@ function findSimilarQna(questionText){
   return null;
 }
 
+let qnaAutoRules = {
+  ksdAmount: 10000,
+  directPct: 10,
+  minWithdraw: 50000,
+  withdrawFee: 5000,
+  ppobMonthlyQty: 1,
+  maxChain: 7,
+  videoUrl: 'https://tokomodern.vercel.app/gemini_generated_video_8242d39b.mp4',
+  extraNote: ''
+};
+let qnaAutoRulesUnsub = null;
+
+function _fmtRpQna(n){
+  const v = Number(n || 0);
+  try { return typeof rupiah === 'function' ? rupiah(v) : ('Rp ' + v.toLocaleString('id-ID')); }
+  catch(e){ return 'Rp ' + v.toLocaleString('id-ID'); }
+}
+
+function populateQnaAutoRulesForm(){
+  const s = (id, val) => { const el = document.getElementById(id); if(el) el.value = val; };
+  s('qnaCfgKsd', qnaAutoRules.ksdAmount ?? 10000);
+  s('qnaCfgDirectPct', qnaAutoRules.directPct ?? 10);
+  s('qnaCfgMinWd', qnaAutoRules.minWithdraw ?? 50000);
+  s('qnaCfgWdFee', qnaAutoRules.withdrawFee ?? 5000);
+  s('qnaCfgPpobQty', qnaAutoRules.ppobMonthlyQty ?? 1);
+  s('qnaCfgMaxChain', qnaAutoRules.maxChain ?? 7);
+  s('qnaCfgVideoUrl', qnaAutoRules.videoUrl || 'https://tokomodern.vercel.app/gemini_generated_video_8242d39b.mp4');
+  s('qnaCfgExtraNote', qnaAutoRules.extraNote || '');
+}
+
+async function saveQnaAutoRulesAdmin(){
+  const num = (id, fb) => {
+    const v = Number(document.getElementById(id)?.value);
+    return Number.isFinite(v) && v >= 0 ? v : fb;
+  };
+  const payload = {
+    ksdAmount: num('qnaCfgKsd', 10000),
+    directPct: num('qnaCfgDirectPct', 10),
+    minWithdraw: num('qnaCfgMinWd', 50000),
+    withdrawFee: num('qnaCfgWdFee', 5000),
+    ppobMonthlyQty: Math.max(0, num('qnaCfgPpobQty', 1)),
+    maxChain: Math.max(1, num('qnaCfgMaxChain', 7)),
+    videoUrl: (document.getElementById('qnaCfgVideoUrl')?.value || '').trim() || 'https://tokomodern.vercel.app/gemini_generated_video_8242d39b.mp4',
+    extraNote: (document.getElementById('qnaCfgExtraNote')?.value || '').trim(),
+    updatedAt: Date.now()
+  };
+  try {
+    await db.collection('settings').doc('qnaAutoRules').set(payload, { merge: true });
+    qnaAutoRules = Object.assign({}, qnaAutoRules, payload);
+    renderUserQnaList();
+    renderAdminQnaLists();
+    log('✅ Pengaturan disimpan! Seluruh jawaban otomatis sistem langsung menyesuaikan program terbaru.', 'qnaCfgMsg', 'ok');
+  } catch(e){
+    log('Gagal menyimpan pengaturan: ' + (e.message || e), 'qnaCfgMsg');
+  }
+}
+
+function getLiveProgramSnapshot(){
+  const maxB = (typeof MAX_BREADTH === 'number' && MAX_BREADTH > 0) ? MAX_BREADTH : 5;
+  const hiddenMap = (typeof _hiddenStudioMap === 'object' && _hiddenStudioMap) ? _hiddenStudioMap : {};
+  const suiteTools = (typeof DIGITAL_STUDIO_TOOLS !== 'undefined' && Array.isArray(DIGITAL_STUDIO_TOOLS)) ? DIGITAL_STUDIO_TOOLS : [];
+  const activeSuite = suiteTools.filter(t => !hiddenMap[t.id]);
+  const fixedStudios = ['kalender_2027', 'kartu_ucapan'].filter(id => !hiddenMap[id]);
+  const activeStudioCount = activeSuite.length + fixedStudios.length + (!hiddenMap['kartu_ucapan'] ? 1 : 0); // + Kartu Motivasi 1 paket dgn Kartu Ucapan
+  const suitePrices = activeSuite.map(t => Number(t.price || 0)).filter(p => p > 0);
+  const minStudioPrice = suitePrices.length ? Math.min(...suitePrices) : 5000;
+  const maxStudioPrice = suitePrices.length ? Math.max(...suitePrices) : 10000;
+  const activeCatalogCount = Array.isArray(productList) ? productList.filter(p => p.status !== 'hidden').length : 0;
+  const userRefLink = (currentUser && currentUser.id && currentUser.role !== 'admin')
+    ? `https://tokomodern.vercel.app/?ref=${currentUser.id}`
+    : 'https://tokomodern.vercel.app/?ref=ID_ANDA';
+  return {
+    ksdRp: _fmtRpQna(qnaAutoRules.ksdAmount ?? 10000),
+    directPct: qnaAutoRules.directPct ?? 10,
+    minWdRp: _fmtRpQna(qnaAutoRules.minWithdraw ?? 50000),
+    wdFeeRp: _fmtRpQna(qnaAutoRules.withdrawFee ?? 5000),
+    ppobQty: qnaAutoRules.ppobMonthlyQty ?? 1,
+    maxChain: qnaAutoRules.maxChain ?? 7,
+    maxBreadth: maxB,
+    videoUrl: qnaAutoRules.videoUrl || 'https://tokomodern.vercel.app/gemini_generated_video_8242d39b.mp4',
+    extraNote: (qnaAutoRules.extraNote || '').trim(),
+    activeStudioCount: activeStudioCount || 18,
+    minStudioPriceRp: _fmtRpQna(minStudioPrice),
+    maxStudioPriceRp: _fmtRpQna(maxStudioPrice),
+    activeCatalogCount,
+    userRefLink
+  };
+}
+
 function startQnaListener(){
+  if(qnaAutoRulesUnsub) qnaAutoRulesUnsub();
+  try {
+    qnaAutoRulesUnsub = db.collection('settings').doc('qnaAutoRules').onSnapshot(doc => {
+      if(doc.exists && doc.data()){
+        qnaAutoRules = Object.assign({}, qnaAutoRules, doc.data());
+      }
+      populateQnaAutoRulesForm();
+      renderUserQnaList();
+      renderAdminQnaLists();
+    }, () => {});
+  } catch(e){}
   if(qnaUnsub) qnaUnsub();
   let qnaInitDone = false;
   const seenQnaIds = new Set();
@@ -9543,32 +9679,38 @@ function startQnaListener(){
 function matchSystemQnaAnswer(questionText){
   const q = normalizeQnaText(questionText);
   if(!q) return null;
-  if(/\b(daftar|pendaftaran|gratis|biaya|modal|gabung|bergabung|kode akses login|cara masuk|registrasi)\b/.test(q) && !/kode akses produk/.test(q)){
-    return 'Pendaftaran di TOKO MODERN AFFILIATE 100% GRATIS tanpa modal dan tanpa stok barang. Untuk masuk, hubungi pembimbing/pengirim Anda atau Admin melalui WhatsApp untuk mendapatkan Kode Akses yang terikat pada perangkat.';
+  const s = getLiveProgramSnapshot();
+  const noteSuffix = s.extraNote ? `\n\n📢 Info Program Terbaru: ${s.extraNote}` : '';
+
+  if(/\b(ksd|saldo digital|10000|10 rb|10rb|pendaftar|pemilik link|tidak naik|belum naik|belum masuk|salah masuk)\b/.test(q)){
+    return `Setiap ada user baru yang mendaftar melalui link pribadi Anda (?ref=) lalu berhasil masuk aplikasi pertama kali, Komisi Saldo Digital (KSD) ${s.ksdRp} otomatis masuk ke Pendaftar (pemilik link ?ref=) — bukan ke Pembimbing (Parent) walaupun posisi chain turun ke kapasitas kosong di bawahnya.\n\nJika sempat tertunda karena sinyal, buka menu Chain Afiliasi untuk memicu sinkronisasi otomatis. Di tabel Chain Afiliasi juga tercantum jelas nama Pembimbing dan Pendaftar.` + noteSuffix;
+  }
+  if(/\b(daftar|pendaftaran|link|ref|gratis|biaya|modal|gabung|bergabung|registrasi|pin|video panduan|cara masuk)\b/.test(q) && !/kode akses produk/.test(q)){
+    return `Pendaftaran di TOKO MODERN AFFILIATE 100% GRATIS tanpa modal!\nCara daftar terbaru (otomatis):\n1. Buka link pendaftaran pengajak (${s.userRefLink}).\n2. Isi Nama Lengkap & No WhatsApp saja (tanpa perlu minta kode akses).\n3. Sistem otomatis mendaftarkan & langsung masuk aplikasi, lalu arahkan membuat PIN 4–6 angka & install aplikasi.\nVideo panduan daftar: ${s.videoUrl}` + noteSuffix;
   }
   if(/\b(10%|10 persen|komisi pendaftar|referral|daftarkan)\b/.test(q)){
-    return 'Anda mendapatkan Komisi Referral Afiliasi sebesar 10% dari setiap transaksi digital (selain Pulsa & Token PLN) milik afiliator yang Anda daftarkan langsung secara GRATIS, tanpa batasan jumlah orang.';
+    return `Anda mendapatkan Komisi Referral Afiliasi sebesar ${s.directPct}% dari setiap transaksi produk digital Non-PPOB milik mitra yang Anda daftarkan langsung secara GRATIS (tanpa batasan jumlah mitra), ditambah KSD ${s.ksdRp} per mitra baru setelah masuk aplikasi.` + noteSuffix;
   }
   if(/\b(7 chain|tujuh chain|chain|kedalaman|kapasitas|melebar|pembimbing|upline|downline)\b/.test(q)){
-    return 'Komisi Afiliasi dibagikan sesuai nominal yang ditetapkan Admin pada tiap produk hingga kedalaman 7 chain ke atas (maksimal 5 afiliator melebar per titik, kedalaman tidak terbatas).';
+    return `Komisi Afiliasi dibagikan sesuai nominal tiap produk hingga kedalaman ${s.maxChain} chain ke atas (kapasitas maksimal ${s.maxBreadth} mitra melebar per titik, kedalaman tidak terbatas). Jika kapasitas langsung sudah penuh, mitra baru otomatis ditempatkan di kapasitas kosong di bawahnya, namun KSD ${s.ksdRp} tetap masuk ke Pendaftar (pemilik link).` + noteSuffix;
   }
-  if(/\b(tarik|penarikan|withdraw|cair|pencairan|minimal|wajib belanja|bulanan|1 item|sebulan|akhir bulan)\b/.test(q)){
-    return 'Penarikan komisi maupun saldo minimal Rp 50.000 (biaya transfer Rp 5.000). Khusus penarikan komisi, berlaku syarat wajib belanja minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) per bulan (akumulasi) — tidak berlaku untuk produk non-PPOB. Sistem juga mengirim pengingat pada H-3, H-2, dan H-1 sebelum akhir bulan jika kewajiban bulanan belum terpenuhi.';
+  if(/\b(tarik|penarikan|withdraw|cair|pencairan|minimal|wajib belanja|bulanan|1 item|sebulan|akhir bulan|hangus|akumulasi|misi)\b/.test(q)){
+    return `Misi System Business:\n• Misi Ke-1: Bangun system business GRATIS lewat link pribadi (KSD ${s.ksdRp} per user baru).\n• Misi Ke-2: Belanja produk PPOB (Pulsa / Paket Data / Token PLN) minimal ${s.ppobQty}× per bulan.\n\nPenarikan saldo maupun komisi minimal ${s.minWdRp} (biaya transfer ${s.wdFeeRp}). TIDAK ADA komisi hangus — jika kewajiban PPOB bulan ini belum terpenuhi, komisi otomatis terakumulasi ke bulan berikutnya.` + noteSuffix;
   }
-  if(/\b(pulsa|token|pln|listrik|ppob)\b/.test(q)){
-    return 'Untuk transaksi Pulsa All Operator dan Token PLN, Saldo Utama hanya terpotong otomatis apabila transaksi berhasil diproses Admin, dan tidak terpotong jika transaksi gagal. Transaksi Pulsa & Token PLN yang berhasil sudah terhitung sebagai kewajiban belanja bulanan 1 item.';
+  if(/\b(pulsa|token|pln|listrik|ppob|e wallet|ewallet|ovo|dana|gopay|shopeepay)\b/.test(q)){
+    return `Untuk transaksi PPOB (Pulsa All Operator, Paket Data, Token PLN) dan Top Up E-Wallet (OVO, DANA, ShopeePay, GoPay), Saldo Utama hanya terpotong apabila transaksi berhasil diproses, dan tidak terpotong jika gagal. Transaksi PPOB yang berhasil otomatis terhitung memenuhi Misi Ke-2 (min ${s.ppobQty}×/bulan).` + noteSuffix;
   }
   if(/\b(top up|topup|qris|isi saldo|transfer saldo|kirim saldo)\b/.test(q)){
-    return 'Pengisian Saldo Utama dapat dilakukan melalui menu Top Up QRIS dengan memindai QRIS Admin lalu mengunggah bukti transfer. Saldo Utama juga bisa ditransfer ke sesama afiliator di menu Transfer Saldo (tidak melebihi saldo yang dimiliki).';
+    return `Pengisian Saldo Utama dapat dilakukan melalui menu Top Up QRIS (pindai QRIS dan ikuti instruksi verifikasi). Saldo Utama juga bisa ditransfer ke sesama mitra di menu Transfer Saldo sesuai batas saldo yang dimiliki.` + noteSuffix;
   }
-  if(/\b(kode akses|akses produk|produk digital|pelatihan|video|beli produk)\b/.test(q)){
-    return 'Untuk produk digital selain Pulsa & Token, setelah pembelian berhasil dengan saldo yang cukup, sistem langsung mengirimkan Kode Akses produk yang tersedia ke akun pembeli (dan tetap terekap permanen di riwayat pembeli maupun rekap Admin).';
+  if(/\b(studio|produk digital|non ppob|kalender|kartu ucapan|motivasi|poster|menu digital|nota|stiker|undangan|twibbon|kolase|sertifikat|cv|kasir|hpp|jadwal|doa|kode akses|akses produk|beli produk)\b/.test(q)){
+    return `Saat ini tersedia ${s.activeStudioCount} Studio Produk Digital Non-PPOB siap pakai (kisaran harga ${s.minStudioPriceRp} – ${s.maxStudioPriceRp}) dan ${s.activeCatalogCount} produk katalog aktif yang dapat dibeli langsung memakai Saldo Utama maupun KSD (Saldo Digital). Akses terbuka langsung di akun setelah pembelian berhasil.` + noteSuffix;
   }
-  if(/\b(stockist|omzet|1%)\b/.test(q)){
-    return 'Agen Toko Modern Afiliatte ditempatkan langsung di bawah Affiliate System (Admin) dan berhak mendapatkan Komisi Omzet sebesar 1% dari laba perusahaan apabila 1 diagram 7 chain ke bawahnya sudah sempurna 97.655 afiliator (masing-masing melebar 5 sempurna, tidak dihitung bulanan).';
+  if(/\b(stockist|agen warung|omzet|1%)\b/.test(q)){
+    return `Agen Warung Modern Afiliatte ditempatkan langsung di bawah Affiliate System (Admin) dan berhak mendapatkan Komisi Omzet 1% dari laba perusahaan apabila 1 diagram ${s.maxChain} chain ke bawahnya sudah sempurna (masing-masing melebar ${s.maxBreadth} mitra sempurna, tidak dihitung bulanan).` + noteSuffix;
   }
-  if(/\b(toko modern|sistem|system|aturan|keuntungan|cara kerja|mlm|jualan)\b/.test(q)){
-    return 'TOKO MODERN AFFILIATE adalah aplikasi produk digital & layanan harian (Pulsa, Token PLN, Aplikasi, Template, & Pelatihan) dengan pendaftaran GRATIS. Anda tidak wajib jualan—cukup pindah belanja kebutuhan digital minimal 1 item/bulan, bangun sistem afiliasi Anda, dan dapatkan komisi 10% dari transaksi afiliator langsung serta komisi hingga 7 chain.';
+  if(/\b(toko modern|sistem|system|aturan|keuntungan|cara kerja|mlm|jualan|terbaru|update|perubahan|info terbaru|program)\b/.test(q)){
+    return `Program terbaru TOKO MODERN AFFILIATE:\n• Daftar 100% GRATIS lewat link otomatis ?ref= (Nama + No WA, buat PIN setelah masuk).\n• KSD ${s.ksdRp} per mitra baru yang login pertama kali (terkunci ke pemilik link).\n• ${s.activeStudioCount} Studio Produk Digital Non-PPOB (${s.minStudioPriceRp}–${s.maxStudioPriceRp}) + PPOB & E-Wallet.\n• Komisi ${s.directPct}% transaksi digital langsung + komisi hingga ${s.maxChain} chain.\n• Wajib belanja PPOB min ${s.ppobQty}×/bulan (akumulasi, tanpa komisi hangus).\n• Penarikan min ${s.minWdRp} (biaya ${s.wdFeeRp}).` + noteSuffix;
   }
   return null;
 }
@@ -9654,7 +9796,7 @@ function renderUserQnaList(){
       </div>
       <div style="font-weight:800;font-size:13.5px;color:#0f172a;margin-bottom:6px;">❓ ${String(item.question||'').replace(/</g,'&lt;')}</div>
       ${item.status === 'answered'
-        ? `<div style="background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #bbf7d0;font-size:13px;color:#065f46;"><b>${item.answeredBy==='system' ? '🤖 Jawaban Otomatis Sistem (Aturan Toko Modern)' : '🛡️ Jawaban Admin'}:</b><br>${String(item.answer||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`
+        ? `<div style="background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #bbf7d0;font-size:13px;color:#065f46;"><b>${item.answeredBy==='system' && !item.adminEdited ? '🤖 Jawaban Otomatis Sistem (Program Terbaru)' : '🛡️ Jawaban Admin'}:</b><br>${String((item.answeredBy==='system' && !item.adminEdited ? (matchSystemQnaAnswer(item.question) || item.answer) : item.answer)||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`
         : `<div style="font-size:12px;color:#b45309;">Sedang menunggu jawaban dari Admin...</div>`
       }
     </div>
@@ -9693,7 +9835,7 @@ function renderAdminQnaLists(){
           <small style="color:#64748b;">${new Date(x.answeredAt||x.createdAt||Date.now()).toLocaleString('id-ID')}</small>
         </div>
         <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">❓ ${String(x.question||'').replace(/</g,'&lt;')}</div>
-        <div style="font-size:13px;color:#065f46;background:#fff;padding:8px;border-radius:6px;border:1px solid #bbf7d0;"><b>Jawaban Admin:</b> ${String(x.answer||'').replace(/</g,'&lt;')}</div>
+        <div style="font-size:13px;color:#065f46;background:#fff;padding:8px;border-radius:6px;border:1px solid #bbf7d0;"><b>${x.answeredBy==='system' && !x.adminEdited ? '🤖 Jawaban Otomatis (Sinkron Live):' : 'Jawaban Admin:'}</b> ${String((x.answeredBy==='system' && !x.adminEdited ? (matchSystemQnaAnswer(x.question) || x.answer) : x.answer)||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>
       </div>
     `).join('');
 }
@@ -9710,6 +9852,7 @@ async function editQnaAdmin(id){
     question: newQ.trim(),
     normalizedQuestion: normalizeQnaText(newQ.trim()),
     answer: newA.trim(),
+    adminEdited: true,
     updatedAt: Date.now()
   });
 }
