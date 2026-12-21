@@ -9776,14 +9776,49 @@ async function ajukanPertanyaanQna(){
   log('✅ Pertanyaan di luar sistem berhasil dikirim ke Admin untuk dijawab manual.', 'qnaMsg', 'ok');
 }
 
+const DEFAULT_SYSTEM_QNA_TOPICS = [
+  { id: 'sys_program', question: 'Apa ringkasan program terbaru Toko Modern Affiliate?' },
+  { id: 'sys_daftar', question: 'Bagaimana cara daftar gratis lewat link dan masuk aplikasi?' },
+  { id: 'sys_ksd', question: 'Berapa KSD saldo digital dan masuk ke siapa jika posisi chain di bawah?' },
+  { id: 'sys_chain', question: 'Berapa komisi referral langsung dan komisi 7 chain?' },
+  { id: 'sys_tarik', question: 'Apa syarat penarikan komisi bulanan dan apakah ada komisi hangus?' },
+  { id: 'sys_studio', question: 'Apa saja Studio Produk Digital Non-PPOB dan kisaran harganya?' },
+  { id: 'sys_ppob', question: 'Bagaimana cara transaksi PPOB, E-Wallet, dan Top Up QRIS?' }
+];
+
 function renderUserQnaList(){
   const el = document.getElementById('userQnaList');
   if(!el) return;
   const search = (document.getElementById('qnaSearchInput')?.value || '').trim().toLowerCase();
-  const visible = qnaList.filter(x => x.status === 'answered' || (currentUser && x.userId === currentUser.id));
+  const visible = qnaList.filter(x => x.status === 'answered' || (currentUser && x.userId === currentUser.id)).map(item => {
+    const isLiveSys = item.status === 'answered' && item.answeredBy === 'system' && !item.adminEdited;
+    return Object.assign({}, item, {
+      displayAnswer: isLiveSys ? (matchSystemQnaAnswer(item.question) || item.answer || '') : (item.answer || ''),
+      isLiveSys
+    });
+  });
+
+  // Always show built-in live FAQ cards so user Q&A page is never empty and auto-updates with program changes
+  const existingNorms = new Set(visible.map(v => normalizeQnaText(v.question)));
+  const builtInCards = DEFAULT_SYSTEM_QNA_TOPICS
+    .filter(t => !existingNorms.has(normalizeQnaText(t.question)))
+    .map(t => ({
+      id: t.id,
+      question: t.question,
+      displayAnswer: matchSystemQnaAnswer(t.question) || '',
+      answeredBy: 'system',
+      isLiveSys: true,
+      isBuiltIn: true,
+      status: 'answered',
+      userName: 'Panduan Resmi',
+      createdAt: Date.now()
+    }))
+    .filter(c => c.displayAnswer);
+
+  const combined = visible.concat(builtInCards);
   const filtered = search
-    ? visible.filter(x => (x.question||'').toLowerCase().includes(search) || (x.answer||'').toLowerCase().includes(search))
-    : visible;
+    ? combined.filter(x => (x.question||'').toLowerCase().includes(search) || (x.displayAnswer||'').toLowerCase().includes(search))
+    : combined;
   if(filtered.length === 0){
     el.innerHTML = '<p style="color:#94a3b8;">Belum ada pertanyaan yang sesuai.</p>';
     return;
@@ -9791,12 +9826,12 @@ function renderUserQnaList(){
   el.innerHTML = filtered.map(item => `
     <div id="qnaItem_${item.id}" class="qna-card ${item.status==='answered'?'baku':''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
-        <span class="badge ${item.status==='answered'?'approved':'pending'}">${item.status==='answered'?'✅ Baku (Terjawab)':'⏳ Menunggu Jawaban Admin'}</span>
-        <small style="color:#64748b;">Oleh: ${item.userName || 'Afiliator'} • ${new Date(item.createdAt||Date.now()).toLocaleDateString('id-ID')}</small>
+        <span class="badge ${item.status==='answered'?'approved':'pending'}">${item.status==='answered' ? (item.isBuiltIn ? '🤖 Panduan Otomatis (Live)' : '✅ Baku (Terjawab)') : '⏳ Menunggu Jawaban Admin'}</span>
+        <small style="color:#64748b;">${item.isBuiltIn ? 'Sinkron Program Terbaru' : `Oleh: ${item.userName || 'Afiliator'} • ${new Date(item.createdAt||Date.now()).toLocaleDateString('id-ID')}`}</small>
       </div>
       <div style="font-weight:800;font-size:13.5px;color:#0f172a;margin-bottom:6px;">❓ ${String(item.question||'').replace(/</g,'&lt;')}</div>
       ${item.status === 'answered'
-        ? `<div style="background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #bbf7d0;font-size:13px;color:#065f46;"><b>${item.answeredBy==='system' && !item.adminEdited ? '🤖 Jawaban Otomatis Sistem (Program Terbaru)' : '🛡️ Jawaban Admin'}:</b><br>${String((item.answeredBy==='system' && !item.adminEdited ? (matchSystemQnaAnswer(item.question) || item.answer) : item.answer)||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`
+        ? `<div style="background:#fff;border-radius:8px;padding:8px 10px;border:1px solid #bbf7d0;font-size:13px;color:#065f46;"><b>${item.isLiveSys ? '🤖 Jawaban Otomatis Sistem (Program Terbaru)' : '🛡️ Jawaban Admin'}:</b><br>${String(item.displayAnswer||'').replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`
         : `<div style="font-size:12px;color:#b45309;">Sedang menunggu jawaban dari Admin...</div>`
       }
     </div>
