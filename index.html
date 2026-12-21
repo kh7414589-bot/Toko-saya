@@ -199,6 +199,25 @@
   }
   #loginTitle { cursor: pointer; user-select: none; transition: transform .1s; }
   #loginTitle:active { transform: scale(.97); }
+  #pageAdmin .tabbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  @media (min-width: 640px) {
+    #pageAdmin .tabbar {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  #pageAdmin .tabbar button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    padding: 8px 6px;
+    font-size: 11.5px;
+    line-height: 1.2;
+    word-break: break-word;
+  }
   .role-btn { background: #e2e8f0; color: #334155; }
   .role-btn:hover { background: #cbd5e1; }
   .role-btn.active { background: #0ea5e9; color: #fff; }
@@ -5280,9 +5299,9 @@ async function checkout(){
   flatItems.forEach(item => {
     const itemIsPpob = isPulsaOrTokenProduct(item);
     const itemPrice = Number(item.price || 0);
-    const defaultChainForItem = itemIsPpob ? DEFAULT_REFERRAL : Math.floor(itemPrice * 0.01);
+    const defaultChainForItem = itemIsPpob ? (typeof PPOB_COMMISSION === 'number' ? PPOB_COMMISSION : 100) : Math.floor(itemPrice * 0.01);
     const refVal = itemIsPpob
-      ? (item.referralPerProduct != null ? item.referralPerProduct : DEFAULT_REFERRAL)
+      ? defaultChainForItem
       : (item.referralPerProduct != null && Number(item.referralPerProduct) !== DEFAULT_REFERRAL ? Number(item.referralPerProduct) : defaultChainForItem);
     const itemCashRatio = itemIsPpob ? 1 : nonPpobCashRatio;
     const scaledRefVal = Math.floor(refVal * itemCashRatio);
@@ -16348,12 +16367,14 @@ async function renderAdminMonitoringBoard(orders){
     if(!nonPpobUser[uid]) nonPpobUser[uid] = { name: uname, count: 0, total: 0 };
     nonPpobUser[uid].count += 1;
     nonPpobUser[uid].total += Number(o.total || 0);
+    const payLbl = Number(o.voucherUsed || 0) > 0 && Number(o.cashRequired || 0) === 0 ? 'KSD' : (o.payMethod === 'Komisi Saldo Digital (KSD)' ? 'KSD' : 'Saldo Utama');
     (o.items||[]).forEach(it => {
       const k = it.name || it.id || 'Produk';
-      if(!nonPpobProd[k]) nonPpobProd[k] = { name: k, qty: 0, total: 0 };
+      if(!nonPpobProd[k]) nonPpobProd[k] = { name: k, qty: 0, total: 0, buyers: [] };
       const q = Number(it.qty || 1);
       nonPpobProd[k].qty += q;
       nonPpobProd[k].total += Number(it.price || 0) * q;
+      nonPpobProd[k].buyers.push(`${uname} (${q}× · ${payLbl})`);
     });
   });
 
@@ -16379,10 +16400,54 @@ async function renderAdminMonitoringBoard(orders){
     : '<table style="width:100%;font-size:11px;border-collapse:collapse;"><tr>' + cols.map(c=>`<th style="text-align:left;padding:5px;border-bottom:1px solid #334155;color:#fde68a;">${c[0]}</th>`).join('') + '</tr>'
       + rows.map((r,i)=>'<tr>' + cols.map(c=>`<td style="padding:5px;border-bottom:1px solid rgba(51,65,85,0.5);color:#f8fafc;">${c[1](r,i)}</td>`).join('') + '</tr>').join('') + '</table>';
 
-  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
+  const _ordArr = orders || [];
+  const _sumTotal = _ordArr.reduce((s,o)=>s+Number(o.total||0),0);
+  const _sumAfi10 = _ordArr.reduce((s,o)=>s+Number(o.komisiAfiliasiTotal||0),0);
+  const _sumChain = _ordArr.reduce((s,o)=>s+Number(o.totalReferralDistributed||0),0);
+  const _sumNet = _ordArr.reduce((s,o)=>s+Number(o.adminNetPenjualan||0),0);
+  const _histRows = _ordArr.map(o => {
+    const prodNames = (o.items||[]).map(i=>`${String(i.name||'Produk').replace(/</g,'&lt;')} (${i.qty||1}×)`).join(', ') || '-';
+    const isKsd = Number(o.voucherUsed||0) > 0 && Number(o.cashRequired||0) === 0;
+    const payBadge = isKsd
+      ? '<span style="background:#b45309;color:#fef3c7;padding:2px 6px;border-radius:999px;font-size:9.5px;font-weight:800;">KSD (0 komisi)</span>'
+      : '<span style="background:#059669;color:#fff;padding:2px 6px;border-radius:999px;font-size:9.5px;font-weight:800;">Saldo Utama</span>';
+    const regName = o.registrarId === ADMIN_ID ? 'Admin' : (((typeof userList!=='undefined'?userList:[]).find(u=>u.id===o.registrarId)||{}).name || '-');
+    return `<tr class="mon-hist-row" data-pay="${isKsd?'ksd':'utama'}" data-kw="${String((o.userName||'')+' '+prodNames+' '+regName).toLowerCase().replace(/"/g,'')}">
+      <td style="padding:5px;border-bottom:1px solid rgba(51,65,85,0.5);font-size:10px;color:#cbd5e1;">${new Date(o.createdAt||Date.now()).toLocaleString('id-ID')}</td>
+      <td style="padding:5px;border-bottom:1px solid rgba(51,65,85,0.5);font-size:11px;color:#f8fafc;"><b>${String(o.userName||'-').replace(/</g,'&lt;')}</b><br><span style="color:#93c5fd;font-size:10px;">${prodNames}</span></td>
+      <td style="padding:5px;border-bottom:1px solid rgba(51,65,85,0.5);font-size:11px;"><b>${rupiah(o.total||0)}</b><br>${payBadge}</td>
+      <td style="padding:5px;border-bottom:1px solid rgba(51,65,85,0.5);font-size:10.5px;color:#fde68a;">10%: ${rupiah(o.komisiAfiliasiTotal||0)} <small>(${String(regName).replace(/</g,'&lt;')})</small><br><span style="color:#c4b5fd;">Chain: ${rupiah(o.totalReferralDistributed||0)}</span></td>
+      <td style="padding:5px;border-bottom:1px solid rgba(51,65,85,0.5);font-size:11px;color:#34d399;font-weight:800;">${rupiah(o.adminNetPenjualan||0)}</td>
+    </tr>`;
+  }).join('');
+
+  box.innerHTML = `
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin-bottom:10px;">
+    <div style="background:rgba(15,23,42,0.9);border:1px solid #334155;border-radius:10px;padding:9px;text-align:center;">
+      <div style="font-size:10px;color:#94a3b8;font-weight:700;">TOTAL TX</div>
+      <div style="font-size:15px;color:#fde68a;font-weight:900;">${_ordArr.length}</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.9);border:1px solid #0284c7;border-radius:10px;padding:9px;text-align:center;">
+      <div style="font-size:10px;color:#7dd3fc;font-weight:700;">OMZET NON-PPOB</div>
+      <div style="font-size:13px;color:#f8fafc;font-weight:900;">${rupiah(_sumTotal)}</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.9);border:1px solid #f59e0b;border-radius:10px;padding:9px;text-align:center;">
+      <div style="font-size:10px;color:#fde68a;font-weight:700;">KOMISI 10%</div>
+      <div style="font-size:13px;color:#fde68a;font-weight:900;">${rupiah(_sumAfi10)}</div>
+    </div>
+    <div style="background:rgba(15,23,42,0.9);border:1px solid #8b5cf6;border-radius:10px;padding:9px;text-align:center;">
+      <div style="font-size:10px;color:#c4b5fd;font-weight:700;">KOMISI CHAIN</div>
+      <div style="font-size:13px;color:#ddd6fe;font-weight:900;">${rupiah(_sumChain)}</div>
+    </div>
+    <div style="background:rgba(6,78,59,0.75);border:1px solid #10b981;border-radius:10px;padding:9px;text-align:center;">
+      <div style="font-size:10px;color:#a7f3d0;font-weight:700;">BERSIH ADMIN</div>
+      <div style="font-size:13px;color:#ecfdf5;font-weight:900;">${rupiah(_sumNet)}</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;">
     <div style="background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:10px;padding:10px;">
       <div style="font-weight:800;color:#fde68a;margin-bottom:6px;">🏆 Produk Non-PPOB Terlaris</div>
-      ${tbl(topArr(nonPpobProd,'qty'), [['#',(r,i)=>i+1],['Produk',r=>r.name],['Terjual',r=>r.qty+'×'],['Omzet',r=>rupiah(r.total)]])}
+      ${tbl(topArr(nonPpobProd,'qty'), [['#',(r,i)=>i+1],['Produk &amp; Pembeli',r=>`<div><b>${String(r.name||'').replace(/</g,'&lt;')}</b></div><div style="font-size:10px;color:#93c5fd;margin-top:2px;">👤 ${(r.buyers||[]).map(x=>String(x).replace(/</g,'&lt;')).join(', ')}</div>`],['Terjual',r=>r.qty+'×'],['Omzet',r=>rupiah(r.total)]])}
     </div>
     <div style="background:rgba(15,23,42,0.75);border:1px solid #334155;border-radius:10px;padding:10px;">
       <div style="font-weight:800;color:#7dd3fc;margin-bottom:6px;">📱 Produk PPOB Terlaris</div>
@@ -16396,6 +16461,29 @@ async function renderAdminMonitoringBoard(orders){
       <div style="font-weight:800;color:#fbcfe8;margin-bottom:6px;">🛍️ User Rajin Belanja Non-PPOB</div>
       ${tbl(topArr(nonPpobUser,'count'), [['#',(r,i)=>i+1],['Nama',r=>r.name],['Order',r=>r.count+'×'],['Total',r=>rupiah(r.total)]])}
     </div>
+  <div style="background:rgba(15,23,42,0.82);border:1px solid #334155;border-radius:10px;padding:10px;margin-top:10px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+      <div style="font-weight:800;color:#fde68a;">📜 Riwayat Transaksi &amp; Komisi (Terpadu 1 Tempat)</div>
+      <div style="display:flex;gap:4px;">
+        <button type="button" class="small" style="padding:4px 8px;font-size:10px;background:#0284c7;color:#fff;" onclick="document.querySelectorAll('.mon-hist-row').forEach(r=>r.style.display='')">Semua</button>
+        <button type="button" class="small" style="padding:4px 8px;font-size:10px;background:#059669;color:#fff;" onclick="document.querySelectorAll('.mon-hist-row').forEach(r=>r.style.display=r.dataset.pay==='utama'?'':'none')">Saldo Utama</button>
+        <button type="button" class="small" style="padding:4px 8px;font-size:10px;background:#b45309;color:#fff;" onclick="document.querySelectorAll('.mon-hist-row').forEach(r=>r.style.display=r.dataset.pay==='ksd'?'':'none')">KSD</button>
+      </div>
+    </div>
+    <input placeholder="🔍 Cari nama pembeli, produk, atau pendaftar..." oninput="const q=this.value.trim().toLowerCase();document.querySelectorAll('.mon-hist-row').forEach(r=>r.style.display=(!q||r.dataset.kw.includes(q))?'':'none');" style="margin-bottom:8px;padding:7px 10px;font-size:11.5px;background:#020617;color:#f8fafc;border:1px solid #334155;">
+    <div style="overflow-x:auto;">
+      <table style="width:100%;font-size:11px;border-collapse:collapse;">
+        <tr>
+          <th style="text-align:left;padding:5px;border-bottom:1px solid #334155;color:#fde68a;">Tanggal</th>
+          <th style="text-align:left;padding:5px;border-bottom:1px solid #334155;color:#fde68a;">Pembeli &amp; Produk</th>
+          <th style="text-align:left;padding:5px;border-bottom:1px solid #334155;color:#fde68a;">Total / Bayar</th>
+          <th style="text-align:left;padding:5px;border-bottom:1px solid #334155;color:#fde68a;">Komisi 10% &amp; Chain</th>
+          <th style="text-align:left;padding:5px;border-bottom:1px solid #334155;color:#fde68a;">Bersih Admin</th>
+        </tr>
+        ${_histRows || '<tr><td colspan="5" style="padding:10px;color:#94a3b8;text-align:center;">Belum ada transaksi.</td></tr>'}
+      </table>
+    </div>
+  </div>
   </div>`;
 }
 
