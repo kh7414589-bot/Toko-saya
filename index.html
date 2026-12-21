@@ -14574,7 +14574,10 @@ function copyAdmin2faSecret() {
     <label>Nama / Judul Studio</label>
     <input id="editStudioTitle" placeholder="Nama produk studio">
     <label>Harga (Rp)</label>
-    <input id="editStudioPrice" type="number" min="0" placeholder="7000">
+    <input id="editStudioPrice" type="number" min="0" placeholder="7000" oninput="const p=Number(this.value||0);const el=document.getElementById('editStudioAfiliasiPreview');if(el)el.textContent='Rp '+Math.floor(p*0.10).toLocaleString('id-ID');">
+    <label>Komisi Chain (Rp / chain, maks 7 chain)</label>
+    <input id="editStudioChainKomisi" type="number" min="0" placeholder="1000">
+    <div style="font-size:11px;color:#059669;font-weight:700;margin:3px 0 6px;">💸 Komisi 10% Pendaftar (otomatis jika bayar Saldo Utama): <span id="editStudioAfiliasiPreview">Rp 0</span></div>
     <label>Deskripsi / Isi Singkat</label>
     <textarea id="editStudioDesc" rows="3" placeholder="Penjelasan singkat isi/manfaat studio..."></textarea>
     <p style="font-size:11px;color:#0369a1;margin:6px 0 8px;">ℹ️ Tanpa kode akses — user yang membeli dan saldonya cukup langsung otomatis terbuka &amp; siap pakai.</p>
@@ -15722,28 +15725,42 @@ async function _beliProdukStudio(cfg){
       return alert(`❌ Saldo tidak mencukupi.\nTidak bisa bayar sebagian — salah satu saldo harus cukup penuh ${rupiah(price)}.\nSaldo Utama: ${rupiah(saldoUtamaAvail)}\nKomisi Saldo Digital (KSD): ${rupiah(saldoVoucherAvail)}`);
     }
     const isPaidFromSaldoUtama = voucherUsed === 0;
+    const effItem = (typeof getStudioEffectiveItem === 'function')
+      ? (getStudioEffectiveItem(cfg.id) || (cfg.id === 'kartu_ucapan_spesial' ? getStudioEffectiveItem('kartu_ucapan') : null))
+      : null;
+    const chainRate = (cfg.komisiChain !== undefined && Number.isFinite(Number(cfg.komisiChain)) && Number(cfg.komisiChain) >= 0)
+      ? Math.floor(Number(cfg.komisiChain))
+      : ((effItem && effItem.komisiChain !== undefined && Number.isFinite(Number(effItem.komisiChain)) && Number(effItem.komisiChain) >= 0)
+          ? Math.floor(Number(effItem.komisiChain))
+          : (typeof DEFAULT_REFERRAL === 'number' ? DEFAULT_REFERRAL : 1000));
     const buyerParentId = buyer.parentId || ADMIN_ID;
     const registrarId = buyer.registeredBy || buyerParentId || ADMIN_ID;
     const komisiAfiliasiTotal = isPaidFromSaldoUtama ? Math.floor(price * 0.10) : 0;
     const refPerChain = {};
     let totalRef = 0;
-    if(isPaidFromSaldoUtama){
+    if(isPaidFromSaldoUtama && chainRate > 0){
       let curr = buyerParentId, step = 1;
       while(curr && step <= 7){
-        if(curr === ADMIN_ID){ refPerChain[ADMIN_ID] = (refPerChain[ADMIN_ID]||0)+DEFAULT_REFERRAL; totalRef += DEFAULT_REFERRAL; break; }
+        if(curr === ADMIN_ID){ refPerChain[ADMIN_ID] = (refPerChain[ADMIN_ID]||0)+chainRate; totalRef += chainRate; break; }
         const d = await db.collection('users').doc(curr).get();
         if(!d.exists) break;
-        refPerChain[curr] = (refPerChain[curr]||0)+DEFAULT_REFERRAL; totalRef += DEFAULT_REFERRAL;
+        refPerChain[curr] = (refPerChain[curr]||0)+chainRate; totalRef += chainRate;
         curr = d.data().parentId || ADMIN_ID; step++;
       }
     }
+    const adminKomisiAfiliasi = (isPaidFromSaldoUtama && registrarId === ADMIN_ID) ? komisiAfiliasiTotal : 0;
+    const adminKomisiReferral = (isPaidFromSaldoUtama && refPerChain[ADMIN_ID]) ? refPerChain[ADMIN_ID] : 0;
     const adminNet = Math.max(0, cashRequired - komisiAfiliasiTotal - totalRef);
     const batch = db.batch();
     batch.set(db.collection('orders').doc(), {
       userId: currentUser.id, userName: currentUser.name||'Mitra', userPhone: currentUser.phone||'',
-      items: [{ id: cfg.id, name: cfg.title, price, qty: 1 }],
+      items: [{ id: cfg.id, name: cfg.title, price, qty: 1, referralPerProduct: chainRate }],
       total: price, totalQty: 1, voucherUsed, cashRequired,
-      komisiAfiliasiTotal, totalReferralDistributed: totalRef,
+      payMethod: isPaidFromSaldoUtama ? 'Saldo Utama' : 'Komisi Saldo Digital (KSD)',
+      registrarId, komisiAfiliasiTarget: registrarId, komisiAfiliasiTotal,
+      referralBonusPerChain: refPerChain, komisiChainPerItem: chainRate,
+      totalReferralDistributed: totalRef,
+      adminKomisiAfiliasi, adminKomisiReferral,
       adminNetPenjualan: adminNet, status: 'paid', createdAt: Date.now()
     });
     const upd = {
@@ -15761,7 +15778,10 @@ async function _beliProdukStudio(cfg){
         batch.update(db.collection('users').doc(uid), { komisiReferral: firebase.firestore.FieldValue.increment(refPerChain[uid]) });
       }
     });
-    batch.set(db.collection('settings').doc('adminSaldo'), { saldo: firebase.firestore.FieldValue.increment(adminNet) }, { merge: true });
+    const adminUpdate = { saldo: firebase.firestore.FieldValue.increment(adminNet) };
+    if(adminKomisiAfiliasi > 0) adminUpdate.komisiAfiliasi = firebase.firestore.FieldValue.increment(adminKomisiAfiliasi);
+    if(adminKomisiReferral > 0) adminUpdate.komisiReferral = firebase.firestore.FieldValue.increment(adminKomisiReferral);
+    batch.set(db.collection('settings').doc('adminSaldo'), adminUpdate, { merge: true });
     await batch.commit();
 
     currentUser.saldoUtama = Math.max(0, (buyer.saldoUtama||0) - cashRequired);
@@ -16038,6 +16058,7 @@ function getStudioEffectiveItem(id){
     ico: ov.ico !== undefined && ov.ico !== '' ? ov.ico : base.ico,
     title: ov.title !== undefined && ov.title !== '' ? ov.title : base.title,
     price: (ov.price !== undefined && Number.isFinite(Number(ov.price)) && Number(ov.price) >= 0) ? Number(ov.price) : Number(base.price || 0),
+    komisiChain: (ov.komisiChain !== undefined && Number.isFinite(Number(ov.komisiChain)) && Number(ov.komisiChain) >= 0) ? Math.floor(Number(ov.komisiChain)) : (base.komisiChain !== undefined ? Math.floor(Number(base.komisiChain)) : (typeof DEFAULT_REFERRAL === 'number' ? DEFAULT_REFERRAL : 1000)),
     desc: ov.desc !== undefined && ov.desc !== '' ? ov.desc : (base.desc || '')
   };
 }
@@ -16049,6 +16070,10 @@ function openEditStudioItemModal(id){
   document.getElementById('editStudioIco').value = item.ico || '🧰';
   document.getElementById('editStudioTitle').value = item.title || '';
   document.getElementById('editStudioPrice').value = item.price ?? 0;
+  const kcEl = document.getElementById('editStudioChainKomisi');
+  if(kcEl) kcEl.value = item.komisiChain ?? (typeof DEFAULT_REFERRAL === 'number' ? DEFAULT_REFERRAL : 1000);
+  const apEl = document.getElementById('editStudioAfiliasiPreview');
+  if(apEl) apEl.textContent = 'Rp ' + Math.floor(Number(item.price || 0) * 0.10).toLocaleString('id-ID');
   document.getElementById('editStudioDesc').value = item.desc || '';
   const msg = document.getElementById('editStudioMsg'); if(msg) msg.innerHTML = '';
   document.getElementById('editStudioItemModal')?.classList.remove('hidden');
@@ -16063,10 +16088,13 @@ async function saveEditStudioItemAdmin(){
   const ico = (document.getElementById('editStudioIco')?.value || '').trim() || '🧰';
   const title = (document.getElementById('editStudioTitle')?.value || '').trim();
   const price = Number(document.getElementById('editStudioPrice')?.value);
+  const kcRaw = document.getElementById('editStudioChainKomisi')?.value;
+  const komisiChain = (kcRaw !== undefined && kcRaw !== '') ? Math.floor(Number(kcRaw)) : (typeof DEFAULT_REFERRAL === 'number' ? DEFAULT_REFERRAL : 1000);
   const desc = (document.getElementById('editStudioDesc')?.value || '').trim();
   if(!id || !title) return log('Nama/Judul studio tidak boleh kosong.', 'editStudioMsg');
   if(!Number.isFinite(price) || price < 0) return log('Harga tidak valid.', 'editStudioMsg');
-  const nextEntry = { ico, title, price, desc, updatedAt: Date.now() };
+  if(!Number.isFinite(komisiChain) || komisiChain < 0) return log('Komisi chain tidak valid.', 'editStudioMsg');
+  const nextEntry = { ico, title, price, komisiChain, desc, updatedAt: Date.now() };
   try {
     await db.collection('settings').doc('studioOverrides').set({ [id]: nextEntry }, { merge: true });
     _studioOverridesMap[id] = nextEntry;
@@ -16222,7 +16250,7 @@ function renderAdminStudioVisibility(){
     return `<div style="background:${isHid?'rgba(127,29,29,0.45)':'rgba(15,23,42,0.85)'};border:1px solid ${isHid?'#ef4444':'#334155'};border-radius:10px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
       <div style="min-width:130px;flex:1;">
         <div style="font-size:11.5px;font-weight:700;color:#f8fafc;">${t.ico} ${t.title}</div>
-        <div style="font-size:10px;color:#fde68a;font-weight:700;">${rupiah(t.price)}</div>
+        <div style="font-size:10px;color:#fde68a;font-weight:700;">${rupiah(t.price)} <span style="color:#6ee7b7;">• Chain: ${rupiah(t.komisiChain ?? 1000)}</span></div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button type="button" class="small" style="white-space:nowrap;font-size:10px;padding:5px 8px;border-radius:6px;background:#f59e0b;color:#0f172a;font-weight:800;" onclick="openEditStudioItemModal('${t.id}')">✏️ Edit</button>
