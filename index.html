@@ -4266,6 +4266,20 @@ function startUserSelfListener(){
       location.reload();
       return;
     }
+    // Sync live KSD (saldoVoucherDigital) & Saldo Utama so rewards appear immediately without refresh
+    const newKsd = Number(data.saldoVoucherDigital || 0);
+    const newSaldo = Number(data.saldoUtama || 0);
+    currentUser.saldoVoucherDigital = newKsd;
+    currentUser.saldoUtama = newSaldo;
+    currentUser.komisiAfiliasi = Number(data.komisiAfiliasi || 0);
+    currentUser.komisiReferral = Number(data.komisiReferral || 0);
+    const svdEl = document.getElementById('statSaldoVoucherDigital');
+    if(svdEl) svdEl.textContent = rupiah(newKsd);
+    const sEl = document.getElementById('statSaldo');
+    if(sEl) sEl.textContent = rupiah(newSaldo);
+    const kb = document.getElementById('misiKsdLiveBadge');
+    if(kb) kb.textContent = 'KSD: ' + rupiah(newKsd);
+    try { saveSession(currentUser); } catch(e){}
     show('userSecurityBanner', !data.securityAnswer);
   });
 }
@@ -5575,6 +5589,42 @@ async function loadJaringan(){
   userList = snap.docs.map(d=>({id:d.id, ...d.data()}));
   renderTree();
   populateUserParentSelect();
+  try { renderUserMisiBisnisCard(); } catch(e){}
+  try { reconcileMyDirectKsdRewards(); } catch(e){}
+}
+
+async function reconcileMyDirectKsdRewards(){
+  if(!currentUser || currentUser.role === 'admin' || !currentUser.id) return;
+  const pending = userList.filter(u =>
+    u.registeredBy === currentUser.id &&
+    u.role !== 'stockist' &&
+    u.regDigitalRewardPaid === false &&
+    ((u.loginCount || 0) > 0 || (u.lastLoginAt || 0) > 0 || (u.lastActiveAt || 0) > 0)
+  );
+  for(const u of pending){
+    const uRef = db.collection('users').doc(u.id);
+    const sRef = db.collection('users').doc(currentUser.id);
+    let paid = 0;
+    try {
+      await db.runTransaction(async (tx) => {
+        const us = await tx.get(uRef);
+        if(!us.exists) return;
+        const ud = us.data() || {};
+        if(ud.regDigitalRewardPaid !== false) return;
+        if(ud.registeredBy !== currentUser.id) return;
+        paid = Number(ud.regDigitalRewardAmount || 10000);
+        if(paid <= 0) return;
+        tx.update(uRef, { regDigitalRewardPaid: true, regDigitalRewardPaidAt: Date.now() });
+        tx.update(sRef, { saldoVoucherDigital: firebase.firestore.FieldValue.increment(paid) });
+      });
+      if(paid > 0){
+        u.regDigitalRewardPaid = true;
+        currentUser.saldoVoucherDigital = Number(currentUser.saldoVoucherDigital || 0) + paid;
+        try { saveSession(currentUser); } catch(e){}
+        try { renderUserMisiBisnisCard(); } catch(e){}
+      }
+    } catch(e){}
+  }
 }
 
 function buildChainTableRows(rootParentId){
@@ -15823,6 +15873,9 @@ async function daftarMandiriViaLink(){
   if(btn) btn.disabled = true;
   setMsg('⏳ Mendaftarkan &amp; langsung masuk ke aplikasi...');
   try {
+    if(typeof authReadyPromise !== 'undefined' && authReadyPromise){
+      try { await authReadyPromise; } catch(e){}
+    }
     if(await isPhoneAlreadyRegistered(phoneRaw)){
       if(btn) btn.disabled = false;
       return setMsg('❌ Nomor WhatsApp ini sudah terdaftar. Silakan langsung login di atas.', true);
@@ -15845,7 +15898,7 @@ async function daftarMandiriViaLink(){
       registeredBy: finalSponsor,
       securityAnswer: '',
       blocked: false,
-      deviceId: (typeof getDeviceId === 'function' ? getDeviceId() : ''),
+      deviceId: (typeof deviceId === 'function' ? deviceId() : ''),
       accessCode: code,
       saldoUtama: 0,
       saldoVoucherDigital: 0,
@@ -15881,7 +15934,10 @@ async function daftarMandiriViaLink(){
 
     if(typeof loadUser === 'function') await loadUser();
     if(typeof trackUserLoginActivity === 'function') trackUserLoginActivity();
-    if(typeof claimFirstLoginDigitalRewardIfEligible === 'function') claimFirstLoginDigitalRewardIfEligible();
+    // Explicitly await claim reward after signup auto-login so sponsor receives KSD Rp 10.000 immediately
+    if(typeof claimFirstLoginDigitalRewardIfEligible === 'function'){
+      try { await claimFirstLoginDigitalRewardIfEligible(); } catch(e){}
+    }
 
     // Prompt PIN & Install right after entering the app
     showNewUserPinAndInstallModal(code);
