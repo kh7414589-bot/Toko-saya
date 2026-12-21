@@ -991,10 +991,19 @@ function mountNotaDigital(host){
 // TOOL 4: STIKER PRODUK & LABEL PENGIRIMAN
 // ============================================================
 function mountStikerLabel(host){
+  let stikerImg = null;
+  const SIZE_PRESETS = {
+    '1/4': { label: 'Kotak 1/4 kg (6 × 6 cm)', px: 720, netto: 'NETTO: 250g (1/4 kg)', cm: '6×6 cm' },
+    '0.5': { label: 'Kotak 0,5 kg (8 × 8 cm)', px: 900, netto: 'NETTO: 500g (0,5 kg)', cm: '8×8 cm' },
+    '1':   { label: 'Kotak 1 kg (10 × 10 cm)', px: 1080, netto: 'NETTO: 1 kg', cm: '10×10 cm' },
+    '2':   { label: 'Kotak 2 kg (12 × 12 cm)', px: 1200, netto: 'NETTO: 2 kg', cm: '12×12 cm' },
+    '5':   { label: 'Kotak 5 kg (15 × 15 cm)', px: 1440, netto: 'NETTO: 5 kg', cm: '15×15 cm' }
+  };
+
   host.innerHTML = `<div class="panel">
     <h2>📦 Studio Stiker &amp; Label Pengiriman</h2>
     <div class="row">
-      <div><label>Mode</label><select id="slMode"><option value="label">📦 Label Pengiriman Paket</option><option value="stiker">🏷️ Stiker Kemasan Bulat</option></select></div>
+      <div><label>Mode</label><select id="slMode"><option value="label">📦 Label Pengiriman Paket</option><option value="stiker">🏷️ Stiker Kemasan (Multi Bentuk &amp; Ukuran)</option></select></div>
       <div><label>Ekspedisi / Tagline</label><input id="slTag" value="REGULER / INSTANT"></div>
     </div>
     <div id="slLabelFields">
@@ -1010,10 +1019,44 @@ function mountStikerLabel(host){
     </div>
     <div id="slStikerFields" class="hidden">
       <div class="row">
+        <div>
+          <label>Bentuk Template Stiker</label>
+          <select id="slShape">
+            <option value="bulat">⭕ Bulat</option>
+            <option value="segi4">⬜ Segi Empat</option>
+            <option value="segi5">⬟ Segi Lima</option>
+            <option value="segi3">🔺 Segi Tiga</option>
+          </select>
+        </div>
+        <div>
+          <label>Ukuran Kotak Kemasan</label>
+          <select id="slSize">
+            <option value="1/4">Kotak 1/4 kg (6 × 6 cm)</option>
+            <option value="0.5" selected>Kotak 0,5 kg (8 × 8 cm)</option>
+            <option value="1">Kotak 1 kg (10 × 10 cm)</option>
+            <option value="2">Kotak 2 kg (12 × 12 cm)</option>
+            <option value="5">Kotak 5 kg (15 × 15 cm)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
         <div><label>Nama Brand / Usaha</label><input id="slBrand" value="DAPUR BUNDA"></div>
         <div><label>Varian Produk</label><input id="slProd" value="Homemade Brownies"></div>
       </div>
-      <label>WA / Sosmed</label><input id="slWa" value="WA: 0812-3456-7890">
+      <div class="row">
+        <div><label>WA / Sosmed</label><input id="slWa" value="WA: 0812-3456-7890"></div>
+        <div style="display:flex;align-items:flex-end;padding-bottom:6px;">
+          <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="slShowNetto" checked style="width:auto;"> Tampilkan ukuran / netto</label>
+        </div>
+      </div>
+      <div style="margin-top:6px;">
+        <label>Upload Foto / Logo dari Galeri (Opsional)</label>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="file" id="slPhoto" accept="image/*" style="flex:1;min-width:180px;">
+          <button type="button" class="btn btn-outline hidden" id="slPhotoClear" style="width:auto;padding:8px 12px;">🗑️ Hapus Foto</button>
+        </div>
+      </div>
+      <div id="slMetaInfo" style="margin-top:6px;font-size:12px;color:#fde68a;font-weight:600;"></div>
     </div>
     <div class="canvas-box"><canvas id="slCanvas" width="1080" height="720"></canvas></div>
     <div class="row">
@@ -1022,64 +1065,223 @@ function mountStikerLabel(host){
     </div>
   </div>`;
 
+  function traceStickerShape(ctx, shape, inset){
+    ctx.beginPath();
+    if (shape === 'segi4'){
+      const x = 60 + inset, y = 60 + inset, w = 780 - inset * 2, h = 780 - inset * 2;
+      const r = Math.max(16, 68 - inset * 0.5);
+      ctx.roundRect(x, y, w, h, r);
+    } else if (shape === 'segi5'){
+      const cx = 450, cy = 468, r = 415 - inset * 1.05;
+      for (let i = 0; i < 5; i++){
+        const a = -Math.PI / 2 + i * (Math.PI * 2 / 5);
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    } else if (shape === 'segi3'){
+      const cx = 450, cy = 545, r = 445 - inset * 1.35;
+      for (let i = 0; i < 3; i++){
+        const a = -Math.PI / 2 + i * (Math.PI * 2 / 3);
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    } else {
+      ctx.arc(450, 450, 400 - inset, 0, Math.PI * 2);
+    }
+  }
+
+  function fitText(ctx, text, maxW, startSize, weight){
+    let sz = startSize;
+    while (sz > 18){
+      ctx.font = `${weight} ${sz}px sans-serif`;
+      if (ctx.measureText(text).width <= maxW) break;
+      sz -= 2;
+    }
+    return sz;
+  }
+
   function draw(){
     const mode = document.getElementById('slMode').value;
-    document.getElementById('slLabelFields').classList.toggle('hidden', mode!=='label');
-    document.getElementById('slStikerFields').classList.toggle('hidden', mode!=='stiker');
+    document.getElementById('slLabelFields').classList.toggle('hidden', mode !== 'label');
+    document.getElementById('slStikerFields').classList.toggle('hidden', mode !== 'stiker');
     const c = document.getElementById('slCanvas');
     const ctx = c.getContext('2d');
-    if (mode==='label'){
-      c.width=1080; c.height=680;
-      ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,1080,680);
-      ctx.strokeStyle='#0f172a'; ctx.lineWidth=10; ctx.strokeRect(20,20,1040,640);
-      ctx.fillStyle='#0f172a'; ctx.fillRect(20,20,1040,95);
-      ctx.fillStyle='#fde68a'; ctx.font='900 40px sans-serif'; ctx.textAlign='left';
+
+    if (mode === 'label'){
+      c.width = 1080; c.height = 680;
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 1080, 680);
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 10; ctx.strokeRect(20, 20, 1040, 640);
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(20, 20, 1040, 95);
+      ctx.fillStyle = '#fde68a'; ctx.font = '900 40px sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('📦 LABEL PENGIRIMAN', 50, 82);
-      ctx.textAlign='right'; ctx.fillStyle='#fff'; ctx.font='bold 30px sans-serif';
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.font = 'bold 30px sans-serif';
       ctx.fillText(document.getElementById('slTag').value.toUpperCase(), 1030, 80);
 
-      ctx.fillStyle='#0f172a'; ctx.textAlign='left';
-      ctx.font='bold 24px sans-serif'; ctx.fillText('PENGIRIM:', 50, 175);
-      ctx.font='30px sans-serif'; ctx.fillText(document.getElementById('slFrom').value, 50, 218);
-      ctx.strokeStyle='#94a3b8'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(45,255); ctx.lineTo(1035,255); ctx.stroke();
+      ctx.fillStyle = '#0f172a'; ctx.textAlign = 'left';
+      ctx.font = 'bold 24px sans-serif'; ctx.fillText('PENGIRIM:', 50, 175);
+      ctx.font = '30px sans-serif'; ctx.fillText(document.getElementById('slFrom').value, 50, 218);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(45, 255); ctx.lineTo(1035, 255); ctx.stroke();
 
-      ctx.font='bold 26px sans-serif'; ctx.fillText('PENERIMA:', 50, 310);
-      ctx.font='900 42px sans-serif'; ctx.fillText(document.getElementById('slTo').value, 50, 365);
-      ctx.font='32px sans-serif';
+      ctx.font = 'bold 26px sans-serif'; ctx.fillText('PENERIMA:', 50, 310);
+      ctx.font = '900 42px sans-serif'; ctx.fillText(document.getElementById('slTo').value, 50, 365);
+      ctx.font = '32px sans-serif';
       wrapText(ctx, document.getElementById('slAddr').value, 50, 420, 960, 44, 'left');
 
       let bx = 50;
       if (document.getElementById('slFragile').checked){
-        ctx.fillStyle='#dc2626'; ctx.beginPath(); ctx.roundRect(bx,545,460,78,12); ctx.fill();
-        ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='900 28px sans-serif';
-        ctx.fillText('⚠️ FRAGILE / PECAH BELAH', bx+230, 594); bx += 490;
+        ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.roundRect(bx, 545, 460, 78, 12); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 28px sans-serif';
+        ctx.fillText('⚠️ FRAGILE / PECAH BELAH', bx + 230, 594); bx += 490;
       }
       if (document.getElementById('slCod').checked){
-        ctx.fillStyle='#059669'; ctx.beginPath(); ctx.roundRect(bx,545,300,78,12); ctx.fill();
-        ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='900 32px sans-serif';
-        ctx.fillText('💵 COD', bx+150, 594);
+        ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.roundRect(bx, 545, 300, 78, 12); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 32px sans-serif';
+        ctx.fillText('💵 COD', bx + 150, 594);
       }
-    } else {
-      c.width=900; c.height=900;
-      ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,900,900);
-      ctx.fillStyle='#0f172a'; ctx.beginPath(); ctx.arc(450,450,400,0,Math.PI*2); ctx.fill();
-      ctx.strokeStyle='#f59e0b'; ctx.lineWidth=16; ctx.beginPath(); ctx.arc(450,450,368,0,Math.PI*2); ctx.stroke();
-      ctx.strokeStyle='#fde68a'; ctx.lineWidth=4; ctx.setLineDash([12,10]);
-      ctx.beginPath(); ctx.arc(450,450,338,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle='#fde68a'; ctx.textAlign='center';
-      ctx.font='bold 34px sans-serif'; ctx.fillText('★ PREMIUM QUALITY ★', 450, 290);
-      ctx.fillStyle='#ffffff'; ctx.font='900 72px sans-serif';
-      ctx.fillText(document.getElementById('slBrand').value.toUpperCase(), 450, 420);
-      ctx.fillStyle='#f59e0b'; ctx.font='bold 42px sans-serif';
-      ctx.fillText(document.getElementById('slProd').value, 450, 495);
-      ctx.fillStyle='#e2e8f0'; ctx.font='bold 32px sans-serif';
-      ctx.fillText(document.getElementById('slWa').value, 450, 610);
+      return;
     }
+
+    const shape = document.getElementById('slShape').value;
+    const sizeKey = document.getElementById('slSize').value;
+    const preset = SIZE_PRESETS[sizeKey] || SIZE_PRESETS['0.5'];
+    const showNetto = document.getElementById('slShowNetto').checked;
+    const brand = (document.getElementById('slBrand').value || 'BRAND ANDA').toUpperCase();
+    const prod = document.getElementById('slProd').value || '';
+    const wa = document.getElementById('slWa').value || '';
+
+    const shapeNames = { bulat:'Bulat', segi4:'Segi Empat', segi5:'Segi Lima', segi3:'Segi Tiga' };
+    document.getElementById('slMetaInfo').textContent = `📐 Template: ${shapeNames[shape]} • ${preset.label} • Resolusi cetak ${preset.px}×${preset.px} px`;
+
+    const W = preset.px;
+    c.width = W; c.height = W;
+    const scale = W / 900;
+
+    ctx.save();
+    ctx.scale(scale, scale);
+
+    // White print background
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 900, 900);
+
+    // Base fill inside selected shape
+    traceStickerShape(ctx, shape, 0);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+
+    // Optional uploaded gallery photo clipped inside shape
+    if (stikerImg){
+      ctx.save();
+      traceStickerShape(ctx, shape, 0);
+      ctx.clip();
+      const iw = stikerImg.width || 1, ih = stikerImg.height || 1;
+      const ratio = Math.max(900 / iw, 900 / ih);
+      const dw = iw * ratio, dh = ih * ratio;
+      ctx.drawImage(stikerImg, (900 - dw) / 2, (900 - dh) / 2, dw, dh);
+      // Translucent scrim so text remains crisp over photos
+      ctx.fillStyle = 'rgba(15,23,42,0.48)';
+      ctx.fillRect(0, 0, 900, 900);
+      ctx.restore();
+    }
+
+    // Gold outer frame & inner dashed frame matching shape
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 16;
+    traceStickerShape(ctx, shape, 32);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fde68a';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 10]);
+    traceStickerShape(ctx, shape, 62);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Text anchor coordinates per shape
+    const isTri = (shape === 'segi3');
+    const isPent = (shape === 'segi5');
+    const topY = isTri ? 415 : (isPent ? 305 : 285);
+    const brandY = isTri ? 525 : (isPent ? 430 : 420);
+    const prodY = isTri ? 595 : (isPent ? 505 : 495);
+    const waY = isTri ? 660 : (isPent ? 595 : 595);
+    const nettoY = isTri ? 715 : (isPent ? 665 : 670);
+    const maxBrandW = isTri ? 430 : (isPent ? 520 : 590);
+    const maxSubW = isTri ? 500 : (isPent ? 560 : 600);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fde68a';
+    ctx.font = isTri ? 'bold 26px sans-serif' : 'bold 34px sans-serif';
+    ctx.fillText('★ PREMIUM QUALITY ★', 450, topY);
+
+    ctx.fillStyle = '#ffffff';
+    fitText(ctx, brand, maxBrandW, isTri ? 54 : 72, '900');
+    ctx.fillText(brand, 450, brandY);
+
+    ctx.fillStyle = '#f59e0b';
+    fitText(ctx, prod, maxSubW, isTri ? 34 : 42, 'bold');
+    ctx.fillText(prod, 450, prodY);
+
+    ctx.fillStyle = '#e2e8f0';
+    fitText(ctx, wa, maxSubW, isTri ? 26 : 32, 'bold');
+    ctx.fillText(wa, 450, waY);
+
+    if (showNetto){
+      const pillW = isTri ? 250 : 290, pillH = isTri ? 38 : 44;
+      ctx.fillStyle = 'rgba(245,158,11,0.92)';
+      ctx.beginPath();
+      ctx.roundRect(450 - pillW / 2, nettoY - pillH + 10, pillW, pillH, 22);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = isTri ? '900 20px sans-serif' : '900 22px sans-serif';
+      ctx.fillText(preset.netto, 450, nettoY);
+    }
+
+    ctx.restore();
   }
-  ['slMode','slTag','slFrom','slTo','slAddr','slFragile','slCod','slBrand','slProd','slWa'].forEach(id=>{
-    const el=document.getElementById(id); el.oninput=draw; el.onchange=draw;
+
+  ['slMode','slTag','slFrom','slTo','slAddr','slFragile','slCod','slShape','slSize','slBrand','slProd','slWa','slShowNetto'].forEach(id=>{
+    const el = document.getElementById(id);
+    if (el){ el.oninput = draw; el.onchange = draw; }
   });
-  document.getElementById('slDl').onclick = () => downloadCanvasPNG(document.getElementById('slCanvas'), 'stiker-label.png');
+
+  const photoInput = document.getElementById('slPhoto');
+  const clearBtn = document.getElementById('slPhotoClear');
+  photoInput.onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        stikerImg = img;
+        clearBtn.classList.remove('hidden');
+        draw();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  };
+  clearBtn.onclick = () => {
+    stikerImg = null;
+    photoInput.value = '';
+    clearBtn.classList.add('hidden');
+    draw();
+  };
+
+  document.getElementById('slDl').onclick = () => {
+    const mode = document.getElementById('slMode').value;
+    if (mode === 'label'){
+      downloadCanvasPNG(document.getElementById('slCanvas'), 'label-pengiriman.png');
+    } else {
+      const shape = document.getElementById('slShape').value;
+      const sizeKey = document.getElementById('slSize').value.replace('/', '-');
+      downloadCanvasPNG(document.getElementById('slCanvas'), `stiker-${shape}-${sizeKey}kg.png`);
+    }
+  };
   draw();
 }
 
