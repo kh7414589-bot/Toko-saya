@@ -16086,6 +16086,9 @@ async function toggleHideStudioItem(id){
     renderAdminStudioVisibility();
     renderStudioSuiteGrid();
     applyFixedStudioCardVisibility();
+    if (typeof showToast === 'function') {
+      showToast(next ? '🙈 Menu Studio disembunyikan dari halaman user.' : '👁️ Menu Studio ditampilkan kembali ke halaman user.');
+    }
   } catch(e){
     alert('Gagal menyimpan status tampilan: ' + (e.message||e));
   }
@@ -16138,8 +16141,13 @@ async function toggleHideProduk(id){
   try {
     await db.collection('products').doc(id).update({ status: nextStatus });
     p.status = nextStatus;
-    renderProductGrid();
-    renderAdminProductGrid();
+    if (typeof renderProductGrid === 'function') renderProductGrid();
+    if (typeof renderAdminProductGrid === 'function') renderAdminProductGrid();
+    if (typeof renderAdminStudioVisibility === 'function') renderAdminStudioVisibility();
+    if (typeof renderStudioSuiteGrid === 'function') renderStudioSuiteGrid();
+    if (typeof showToast === 'function') {
+      showToast(nextStatus === 'hidden' ? '🙈 Produk disembunyikan dari halaman user.' : '👁️ Produk ditampilkan kembali ke halaman user.');
+    }
   } catch(e){
     alert('Gagal mengubah status tampil produk: ' + (e.message||e));
   }
