@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Warung Online — Toko Modern</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root{
+    --bg:#061224; --panel:#0d1f3a; --card:#102749; --border:#1f3f6b;
+    --gold:#f59e0b; --gold2:#fde68a; --txt:#f1f5f9; --muted:#94a3b8;
+    --green:#10b981; --red:#ef4444; --blue:#38bdf8;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:linear-gradient(160deg,#040d1a 0%,#081931 55%,#0b2140 100%);
+    color:var(--txt); min-height:100vh; padding-bottom:96px;
+  }
+  .topbar{
+    position:sticky; top:0; z-index:40;
+    background:rgba(6,18,36,0.92); backdrop-filter:blur(10px);
+    border-bottom:1px solid rgba(245,158,11,0.35);
+    padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+  .topbar-left{display:flex;align-items:center;gap:8px;min-width:0;}
+  .btn-back{
+    background:#102749; color:var(--gold2); border:1px solid var(--border);
+    border-radius:10px; padding:7px 10px; font-weight:700; font-size:13px; cursor:pointer;
+  }
+  .brand-title{font-weight:900;font-size:15px;color:var(--gold2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .saldo-pill{
+    background:linear-gradient(135deg,#0f2d52,#163e70);
+    border:1px solid rgba(245,158,11,0.5); border-radius:999px;
+    padding:5px 10px; font-size:12px; font-weight:800; color:var(--gold2); white-space:nowrap;
+  }
+  .wrap{max-width:760px;margin:0 auto;padding:12px;}
+  .navtabs{
+    display:grid; grid-template-columns:repeat(auto-fit,minmax(84px,1fr)); gap:6px;
+    margin-bottom:12px;
+  }
+  .tabbtn{
+    background:#0d1f3a; color:#cbd5e1; border:1px solid var(--border);
+    border-radius:12px; padding:10px 6px; font-weight:800; font-size:12px; cursor:pointer;
+    text-align:center; transition:.15s;
+  }
+  .tabbtn.active{
+    background:linear-gradient(135deg,#f59e0b,#d97706); color:#061224;
+    border-color:#fde68a; box-shadow:0 4px 14px rgba(245,158,11,0.25);
+  }
+  .panel{
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:16px; padding:14px; margin-bottom:12px;
+  }
+  .panel h2{margin:0 0 10px;font-size:16px;color:var(--gold2);}
+  .panel h3{margin:12px 0 8px;font-size:14px;color:var(--blue);}
+  label{display:block;font-size:12px;color:#cbd5e1;margin:8px 0 4px;font-weight:600;}
+  input,select,textarea{
+    width:100%; background:#071529; color:#fff; border:1px solid var(--border);
+    border-radius:10px; padding:10px 11px; font-size:14px; font-family:inherit;
+  }
+  textarea{min-height:66px;resize:vertical;}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  @media(max-width:520px){.row{grid-template-columns:1fr;}}
+  .btn{
+    width:100%; border:none; border-radius:12px; padding:11px 14px;
+    font-size:14px; font-weight:800; cursor:pointer; transition:.15s;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-gold{background:linear-gradient(135deg,#f59e0b,#d97706);color:#061224;}
+  .btn-green{background:linear-gradient(135deg,#10b981,#059669);color:#fff;}
+  .btn-blue{background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;}
+  .btn-red{background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;}
+  .btn-outline{background:transparent;color:var(--gold2);border:1px solid rgba(245,158,11,0.5);}
+  .btn-sm{padding:7px 10px;font-size:12px;border-radius:9px;width:auto;}
+  .hidden{display:none!important;}
+  .grid-prod{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
+  @media(max-width:380px){.grid-prod{grid-template-columns:1fr;}}
+  .pcard{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    overflow:hidden; display:flex; flex-direction:column;
+  }
+  .pcard img{width:100%;height:140px;object-fit:cover;background:#081629;}
+  .pcard-body{padding:10px;display:flex;flex-direction:column;flex:1;gap:4px;}
+  .pcard-name{font-weight:800;font-size:13.5px;line-height:1.3;color:#fff;}
+  .pcard-shop{font-size:11px;color:#93c5fd;}
+  .pcard-price{font-weight:900;font-size:15px;color:var(--gold2);margin-top:2px;}
+  .pcard-meta{font-size:11px;color:var(--muted);}
+  .qtybar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:8px;}
+  .qtybtn{
+    width:32px;height:32px;border-radius:9px;border:1px solid var(--border);
+    background:#071529;color:var(--gold2);font-weight:900;font-size:17px;cursor:pointer;
+  }
+  .qtynum{font-weight:900;font-size:14px;min-width:24px;text-align:center;}
+  .cartbar{
+    position:fixed; left:12px; right:12px; bottom:12px; z-index:45;
+    max-width:736px; margin:0 auto;
+    background:linear-gradient(135deg,#f59e0b,#d97706); color:#061224;
+    border-radius:16px; padding:12px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    box-shadow:0 10px 28px rgba(0,0,0,0.45); font-weight:900;
+  }
+  .cartbar button{
+    background:#061224; color:var(--gold2); border:none; border-radius:11px;
+    padding:9px 14px; font-weight:900; font-size:13px; cursor:pointer; white-space:nowrap;
+  }
+  .ocard{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:12px; margin-bottom:10px;
+  }
+  .ocard.highlight{
+    border:2px solid var(--gold); box-shadow:0 0 0 3px rgba(245,158,11,0.22);
+  }
+  .badge{
+    display:inline-block; padding:3px 8px; border-radius:999px;
+    font-size:10.5px; font-weight:800; letter-spacing:0.2px;
+  }
+  .b-wait{background:#fef3c7;color:#92400e;}
+  .b-proc{background:#dbeafe;color:#1e40af;}
+  .b-ship{background:#e0e7ff;color:#3730a3;}
+  .b-done{background:#dcfce7;color:#166534;}
+  .b-cancel{background:#fee2e2;color:#991b1b;}
+  .sumbox{
+    background:#071529; border:1px dashed rgba(245,158,11,0.45);
+    border-radius:12px; padding:10px; margin:10px 0; font-size:13px;
+  }
+  .sumrow{display:flex;justify-content:space-between;margin:4px 0;gap:8px;}
+  .sumrow.total{border-top:1px solid var(--border);padding-top:6px;margin-top:6px;font-weight:900;color:var(--gold2);font-size:15px;}
+  .modal-bg{
+    position:fixed;inset:0;z-index:60;background:rgba(2,6,23,0.78);
+    display:flex;align-items:flex-end;justify-content:center;padding:10px;
+  }
+  .modal-box{
+    width:100%;max-width:600px;max-height:92vh;overflow-y:auto;
+    background:var(--panel);border:1px solid var(--gold);border-radius:18px;padding:14px;
+  }
+  .toast{
+    position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:80;
+    background:#0f172a;color:#fde68a;border:1px solid var(--gold);
+    padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;
+    max-width:92vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.4);
+  }
+  .note-info{
+    background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.35);
+    color:#bae6fd;border-radius:10px;padding:8px 10px;font-size:12px;margin-bottom:10px;
+  }
+  .note-warn{
+    background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);
+    color:#fde68a;border-radius:10px;padding:8px 10px;font-size:12px;margin-bottom:10px;
+  }
+  .small-list-item{
+    background:#071529;border:1px solid var(--border);border-radius:11px;
+    padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <button class="btn-back" onclick="window.location.href='./index.html'">← Beranda</button>
+    <div class="brand-title">🛒 Warung Online</div>
+  </div>
+  <div class="saldo-pill" id="saldoPill">Saldo: Rp 0</div>
+</div>
+
+<div class="wrap">
+  <!-- LOGIN GATE (jika sesi habis saat buka link dari WA) -->
+  <div id="loginBox" class="panel hidden">
+    <h2>🔐 Masuk Akun Toko Modern</h2>
+    <p style="font-size:12.5px;color:#cbd5e1;margin:0 0 8px;">Masukkan Nomor HP atau ID akun Anda untuk melanjutkan ke halaman pesanan.</p>
+    <label>No. HP atau ID Akun</label>
+    <input id="loginIdInput" placeholder="Contoh: 081234567890 atau ADMIN">
+    <div style="margin-top:10px;"><button class="btn btn-gold" onclick="doQuickLogin()">Masuk Sekarang</button></div>
+    <div id="loginMsg" style="font-size:12px;color:#f87171;margin-top:6px;"></div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="appBox" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:#cbd5e1;">
+      <span id="userGreeting">Halo!</span>
+      <span id="roleBadge"></span>
+    </div>
+
+    <div class="navtabs">
+      <button class="tabbtn active" id="tabBtnShop" onclick="switchTab('shop')">🛒 Belanja</button>
+      <button class="tabbtn" id="tabBtnOrders" onclick="switchTab('pesanan')">📦 Pesanan Saya</button>
+      <button class="tabbtn hidden" id="tabBtnProducer" onclick="switchTab('produsen')">🏪 Warung Saya</button>
+      <button class="tabbtn hidden" id="tabBtnAdmin" onclick="switchTab('admin')">👑 Admin</button>
+    </div>
+
+    <!-- TAB: BELANJA -->
+    <div id="viewShop">
+      <div class="panel">
+        <div class="note-info">💳 Pembayaran khusus <b>Saldo Utama</b> (tanpa COD). Ongkir otomatis dihitung dari berat total &amp; zona alamat Anda.</div>
+        <input id="shopSearch" placeholder="🔍 Cari kopi atau produk titipan..." oninput="renderShop()">
+      </div>
+      <div id="shopGrid" class="grid-prod"></div>
+      <p id="shopEmpty" class="hidden" style="text-align:center;color:var(--muted);padding:20px;">Belum ada produk tersedia.</p>
+    </div>
+
+    <!-- TAB: PESANAN SAYA (PEMBELI) -->
+    <div id="viewOrders" class="hidden">
+      <div class="panel">
+        <h2>📦 Riwayat &amp; Status Pesanan Saya</h2>
+        <div id="buyerOrdersList"></div>
+      </div>
+    </div>
+
+    <!-- TAB: WARUNG SAYA (PRODUSEN) -->
+    <div id="viewProducer" class="hidden">
+      <div class="panel">
+        <h2>🏪 Card Warung Online — Pesanan Masuk</h2>
+        <div class="note-warn">Saat ada pesanan masuk, klik <b>Proses Pesanan</b>, siapkan paket, lalu isi nama kurir/resi saat klik <b>Tandai Dikirim</b>. Dana (Modal + Ongkir) cair ke Saldo Utama setelah pesanan dikonfirmasi selesai.</div>
+        <div id="producerOrdersList"></div>
+      </div>
+    </div>
+
+    <!-- TAB: ADMIN -->
+    <div id="viewAdmin" class="hidden">
+      <div class="panel">
+        <h2>⚙️ Tarif Ongkir Zona &amp; WA Admin</h2>
+        <div class="row">
+          <div><label>Dalam Kota (Rp / kg)</label><input id="cfgZone1" type="number" value="10000"></div>
+          <div><label>Luar Kota 1 Provinsi (Rp / kg)</label><input id="cfgZone2" type="number" value="18000"></div>
+        </div>
+        <div class="row">
+          <div><label>Luar Provinsi (Rp / kg)</label><input id="cfgZone3" type="number" value="30000"></div>
+          <div><label>No. WA Admin (Notifikasi Fonnte)</label><input id="cfgAdminWa" placeholder="0812xxxxxxxx"></div>
+        </div>
+        <div style="margin-top:10px;"><button class="btn btn-gold" onclick="saveWarungConfig()">💾 Simpan Tarif &amp; WA Admin</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>🧑‍🍳 Tetapkan Produsen Titip Jual (dari User Biasa)</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 8px;">Nomor WA produsen disimpan terpisah &amp; <b>rahasia</b> (tidak pernah tampil di halaman pembeli).</p>
+        <label>Pilih Akun User</label>
+        <select id="admProdUserSel"></select>
+        <div class="row">
+          <div><label>Nama Toko / Brand</label><input id="admProdToko" placeholder="Contoh: Kopi Kampung Medan"></div>
+          <div><label>Kota Asal Pengiriman</label><input id="admProdCity" placeholder="Contoh: Medan"></div>
+        </div>
+        <label>No. WA Produsen (Rahasia, utk Auto-WA Fonnte)</label>
+        <input id="admProdWa" type="tel" placeholder="0812xxxxxxxx">
+        <div style="margin-top:10px;"><button class="btn btn-green" onclick="saveProducerRole()">✅ Aktifkan sebagai Produsen</button></div>
+        <h3>Daftar Produsen Aktif</h3>
+        <div id="admProducersList"></div>
+      </div>
+
+      <div class="panel">
+        <h2>➕ Tambah / Edit Produk Titipan</h2>
+        <input type="hidden" id="admProdEditId">
+        <div class="row">
+          <div><label>Nama Produk</label><input id="admItemName" placeholder="Kopi Bubuk Robusta 250g"></div>
+          <div><label>Produsen Pemilik</label><select id="admItemProducer"></select></div>
+        </div>
+        <div class="row">
+          <div><label>Harga Modal (Hak Produsen)</label><input id="admItemModal" type="number" placeholder="20000" oninput="previewMargin()"></div>
+          <div><label>Harga Jual (Ke Pembeli)</label><input id="admItemSell" type="number" placeholder="30000" oninput="previewMargin()"></div>
+        </div>
+        <div class="row">
+          <div><label>Berat per pcs (gram)</label><input id="admItemWeight" type="number" value="250"></div>
+          <div><label>Stok (pcs)</label><input id="admItemStock" type="number" value="20"></div>
+        </div>
+        <div id="admMarginPreview" class="note-info" style="margin-top:8px;">Laba Toko Modern: Rp 0 • Komisi Pendaftar (10%): Rp 0 • Komisi Chain (1%/chain, maks 7): Rp 0</div>
+        <label>Foto Produk (Upload dari Galeri)</label>
+        <input type="file" id="admItemPhotoFile" accept="image/*">
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Atau tempel URL gambar:</div>
+        <input id="admItemPhotoUrl" placeholder="https://...">
+        <div class="row" style="margin-top:10px;">
+          <button class="btn btn-gold" onclick="saveWarungProduct()">💾 Simpan Produk</button>
+          <button class="btn btn-outline" onclick="resetProductForm()">↩️ Reset Form</button>
+        </div>
+        <h3>Daftar Produk Warung Online</h3>
+        <div id="admProductsList"></div>
+      </div>
+
+      <div class="panel">
+        <h2>📊 Monitoring Escrow &amp; Semua Pesanan</h2>
+        <div id="adminOrdersList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FLOATING CART BAR -->
+<div id="cartBar" class="cartbar hidden">
+  <div id="cartBarText">0 pcs • Rp 0</div>
+  <button onclick="openCheckout()">Checkout →</button>
+</div>
+
+<!-- CHECKOUT MODAL -->
+<div id="checkoutModal" class="modal-bg hidden">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <h2 style="margin:0;font-size:16px;color:var(--gold2);">🧾 Checkout Warung Online</h2>
+      <button class="btn-back" onclick="closeCheckout()">✕</button>
+    </div>
+    <div id="coItemsList" style="font-size:13px;margin-bottom:8px;"></div>
+    <label>Nama Penerima</label>
+    <input id="coName">
+    <label>No. HP Penerima</label>
+    <input id="coPhone" type="tel">
+    <label>Zona Pengiriman (dari Alamat Produsen)</label>
+    <select id="coZone" onchange="updateCheckoutSummary()"></select>
+    <label>Alamat Lengkap Penerima</label>
+    <textarea id="coAddress" placeholder="Jalan, nomor rumah, kelurahan, kecamatan, kota"></textarea>
+    <label>Catatan untuk Produsen (Opsional)</label>
+    <input id="coNote" placeholder="Contoh: giling halus / tanpa gula">
+    <div id="coSummary" class="sumbox"></div>
+    <div class="note-warn" style="font-size:11.5px;">Pembayaran langsung memotong <b>Saldo Utama</b> &amp; ditahan sementara (escrow) sampai barang diterima. <b>Tanpa COD.</b></div>
+    <button class="btn btn-green" id="btnPlaceOrder" onclick="placeWarungOrder()">✅ Pesan Sekarang (Saldo Utama)</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const ADMIN_ID = 'ADMIN';
+const firebaseConfig = {
+  apiKey: "AIzaSyCAfA9OfKh4ekfLYcSvB1jisX4HQI4QUWI",
+  authDomain: "qmc-baru.firebaseapp.com",
+  databaseURL: "https://qmc-baru-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "qmc-baru",
+  storageBucket: "qmc-baru.firebasestorage.app",
+  messagingSenderId: "1016810989394",
+  appId: "1:1016810989394:web:7ed897d2cb390bb6c4bc8b",
+  measurementId: "G-NXJSCLQT0H"
+};
+if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+const auth = firebase.auth();
+
+let currentUser = null;
+let isAdmin = false;
+let products = [];
+let orders = [];
+let allUsers = [];
+let producers = [];
+let cart = {}; // productId -> qty
+let warungConfig = {
+  zone1: 10000, zone2: 18000, zone3: 30000,
+  adminWa: '081346657177'
+};
+let pendingPhotoData = '';
+let highlightOrderCode = '';
+
+function rp(n){ return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
+function q(name){ return new URLSearchParams(window.location.search).get(name) || ''; }
+function toast(msg, ms = 3200){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._tTimer);
+  window._tTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+function statusBadge(st){
+  const map = {
+    MENUNGGU_DIPROSES: ['b-wait', 'Menunggu Diproses'],
+    SEDANG_DIPROSES: ['b-proc', 'Sedang Diproses'],
+    DIKIRIM: ['b-ship', 'Sedang Dikirim'],
+    SELESAI_CAIR: ['b-done', 'Selesai • Dana Cair'],
+    DIBATALKAN_REFUND: ['b-cancel', 'Dibatalkan • Refund']
+  };
+  const [cls, txt] = map[st] || ['b-wait', st || '-'];
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+function esc(s){
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function ensureAuth(){
+  try {
+    if (!auth.currentUser) await auth.signInAnonymously();
+  } catch(e){ console.warn('anon auth:', e); }
+}
+
+async function initSession(){
+  await ensureAuth();
+  highlightOrderCode = q('order');
+  const qUid = q('uid');
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem('session') || 'null'); } catch(e){}
+
+  if (qUid === ADMIN_ID || q('admin') === '1' || (saved && (saved.role === 'admin' || saved.id === ADMIN_ID))) {
+    currentUser = Object.assign({ id: ADMIN_ID, name: 'Admin Pusat', role: 'admin', saldoUtama: 0 }, saved || {});
+    isAdmin = true;
+    await bootApp();
+    return;
+  }
+
+  const candidateId = qUid || (saved && saved.id) || '';
+  if (candidateId) {
+    try {
+      const snap = await db.collection('users').doc(candidateId).get();
+      if (snap.exists) {
+        currentUser = { id: snap.id, ...snap.data() };
+        isAdmin = (currentUser.role === 'admin' || currentUser.id === ADMIN_ID);
+        localStorage.setItem('session', JSON.stringify(currentUser));
+        await bootApp();
+        return;
+      }
+    } catch(e){}
+  }
+
+  document.getElementById('loginBox').classList.remove('hidden');
+}
+
+async function doQuickLogin(){
+  const raw = (document.getElementById('loginIdInput').value || '').trim();
+  const msg = document.getElementById('loginMsg');
+  msg.textContent = '';
+  if (!raw) { msg.textContent = 'Masukkan No. HP atau ID akun.'; return; }
+  await ensureAuth();
+  if (raw.toUpperCase() === ADMIN_ID) {
+    currentUser = { id: ADMIN_ID, name: 'Admin Pusat', role: 'admin', saldoUtama: 0 };
+    isAdmin = true;
+    localStorage.setItem('session', JSON.stringify(currentUser));
+    document.getElementById('loginBox').classList.add('hidden');
+    await bootApp();
+    return;
+  }
+  const cleanPhone = raw.replace(/[^\d]/g, '');
+  let found = null;
+  const byId = await db.collection('users').doc(raw).get().catch(() => null);
+  if (byId && byId.exists) found = { id: byId.id, ...byId.data() };
+  if (!found && cleanPhone) {
+    const snap = await db.collection('users').get();
+    const match = snap.docs.find(d => String(d.data().phone || '').replace(/[^\d]/g, '') === cleanPhone);
+    if (match) found = { id: match.id, ...match.data() };
+  }
+  if (!found) {
+    msg.textContent = 'Akun tidak ditemukan. Pastikan No. HP sama dengan akun Toko Modern Anda.';
+    return;
+  }
+  currentUser = found;
+  isAdmin = (found.role === 'admin' || found.id === ADMIN_ID);
+  localStorage.setItem('session', JSON.stringify(currentUser));
+  document.getElementById('loginBox').classList.add('hidden');
+  await bootApp();
+}
+
+async function bootApp(){
+  document.getElementById('appBox').classList.remove('hidden');
+  updateUserHeader();
+
+  // Live user balance listener
+  if (!isAdmin && currentUser && currentUser.id) {
+    db.collection('users').doc(currentUser.id).onSnapshot(doc => {
+      if (doc.exists) {
+        currentUser = { id: doc.id, ...doc.data() };
+        isAdmin = (currentUser.role === 'admin' || currentUser.id === ADMIN_ID);
+        localStorage.setItem('session', JSON.stringify(currentUser));
+        updateUserHeader();
+      }
+    });
+  }
+
+  // Load config
+  db.collection('settings').doc('warungConfig').onSnapshot(doc => {
+    if (doc.exists) warungConfig = Object.assign(warungConfig, doc.data() || {});
+    document.getElementById('cfgZone1').value = warungConfig.zone1 || 10000;
+    document.getElementById('cfgZone2').value = warungConfig.zone2 || 18000;
+    document.getElementById('cfgZone3').value = warungConfig.zone3 || 30000;
+    document.getElementById('cfgAdminWa').value = warungConfig.adminWa || '';
+    updateZoneSelect();
+  });
+
+  // Live products (public catalog - NO producer WA inside!)
+  db.collection('warungProducts').onSnapshot(snap => {
+    products = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+    renderShop();
+    if (isAdmin) renderAdminProducts();
+  });
+
+  // Live orders
+  db.collection('warungOrders').onSnapshot(snap => {
+    orders = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+    renderBuyerOrders();
+    renderProducerOrders();
+    if (isAdmin) renderAdminOrders();
+    if (highlightOrderCode) {
+      setTimeout(() => {
+        const el = document.querySelector(`[data-order-code="${highlightOrderCode}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 250);
+    }
+  });
+
+  // Admin extra listeners
+  if (isAdmin) {
+    db.collection('users').onSnapshot(snap => {
+      allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => String(a.name||'').localeCompare(String(b.name||'')));
+      renderAdminUserSelect();
+    });
+    db.collection('warungProducers').onSnapshot(snap => {
+      producers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderAdminProducers();
+    });
+  }
+
+  // Deep link tab routing from Fonnte WhatsApp link
+  const wantTab = q('tab');
+  if (wantTab === 'produsen' && (isAdmin || currentUser.isProdusen)) switchTab('produsen');
+  else if (wantTab === 'pesanan') switchTab('pesanan');
+  else if (wantTab === 'admin' && isAdmin) switchTab('admin');
+  else switchTab('shop');
+}
+
+function updateUserHeader(){
+  const isProd = !!(currentUser && currentUser.isProdusen);
+  document.getElementById('userGreeting').textContent = `Halo, ${currentUser ? (currentUser.name || currentUser.id) : '-'}`;
+  document.getElementById('saldoPill').textContent = isAdmin ? '👑 Admin' : `Saldo: ${rp(currentUser?.saldoUtama || 0)}`;
+  document.getElementById('roleBadge').innerHTML = isAdmin
+    ? '<span class="badge b-proc">Admin</span>'
+    : (isProd ? '<span class="badge b-done">Produsen Warung</span>' : '<span class="badge b-wait">Pembeli</span>');
+  document.getElementById('tabBtnProducer').classList.toggle('hidden', !(isProd || isAdmin));
+  document.getElementById('tabBtnAdmin').classList.toggle('hidden', !isAdmin);
+}
+
+function switchTab(tab){
+  ['shop','pesanan','produsen','admin'].forEach(t => {
+    const mapBtn = { shop:'tabBtnShop', pesanan:'tabBtnOrders', produsen:'tabBtnProducer', admin:'tabBtnAdmin' };
+    const mapView = { shop:'viewShop', pesanan:'viewOrders', produsen:'viewProducer', admin:'viewAdmin' };
+    document.getElementById(mapBtn[t])?.classList.toggle('active', t === tab);
+    document.getElementById(mapView[t])?.classList.toggle('hidden', t !== tab);
+  });
+  updateCartBar();
+}
+
+// ============================================================
+// BUYER: CATALOG, CART & CHECKOUT
+// ============================================================
+function renderShop(){
+  const kw = (document.getElementById('shopSearch')?.value || '').trim().toLowerCase();
+  const list = products.filter(p => p.active !== false && (!kw || String(p.name||'').toLowerCase().includes(kw) || String(p.produsenTokoName||'').toLowerCase().includes(kw)));
+  const grid = document.getElementById('shopGrid');
+  document.getElementById('shopEmpty').classList.toggle('hidden', list.length > 0);
+  grid.innerHTML = list.map(p => {
+    const qty = cart[p.id] || 0;
+    const stock = Number(p.stock || 0);
+    const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="24" font-family="sans-serif">☕</text></svg>`);
+    return `<div class="pcard">
+      <img src="${esc(img)}" alt="${esc(p.name)}">
+      <div class="pcard-body">
+        <div class="pcard-name">${esc(p.name)}</div>
+        <div class="pcard-shop">🏪 ${esc(p.produsenTokoName || 'Mitra Warung')} • ${esc(p.originCity || 'Medan')}</div>
+        <div class="pcard-price">${rp(p.sellPrice)}</div>
+        <div class="pcard-meta">${Number(p.weightGram||250)}g / pcs • Stok: ${stock}</div>
+        <div class="qtybar">
+          <button class="qtybtn" onclick="changeCart('${p.id}', -1)">−</button>
+          <span class="qtynum">${qty}</span>
+          <button class="qtybtn" onclick="changeCart('${p.id}', 1)">+</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  updateCartBar();
+}
+
+function changeCart(pid, delta){
+  const p = products.find(x => x.id === pid);
+  if (!p) return;
+  const cur = cart[pid] || 0;
+  const next = cur + delta;
+  if (next < 0) return;
+  if (next > Number(p.stock || 0)) { toast('Stok tersisa ' + Number(p.stock || 0) + ' pcs.'); return; }
+
+  // Prevent mixing multiple producers in a single checkout
+  if (next > 0) {
+    const existingIds = Object.keys(cart).filter(k => cart[k] > 0 && k !== pid);
+    if (existingIds.length > 0) {
+      const firstProd = products.find(x => x.id === existingIds[0]);
+      if (firstProd && firstProd.produsenUserId !== p.produsenUserId) {
+        toast('1 checkout khusus untuk 1 produsen. Selesaikan atau kosongkan keranjang dulu.');
+        return;
+      }
+    }
+  }
+  if (next === 0) delete cart[pid]; else cart[pid] = next;
+  renderShop();
+}
+
+function getCartDetails(){
+  const items = [];
+  let totalQty = 0, sellTotal = 0, modalTotal = 0, totalWeightGram = 0;
+  let produsenUserId = '', produsenTokoName = '';
+  Object.keys(cart).forEach(pid => {
+    const qty = cart[pid];
+    const p = products.find(x => x.id === pid);
+    if (!p || qty <= 0) return;
+    produsenUserId = p.produsenUserId;
+    produsenTokoName = p.produsenTokoName || 'Mitra Warung';
+    const mp = Number(p.modalPrice || 0);
+    const sp = Number(p.sellPrice || 0);
+    const wg = Number(p.weightGram || 250);
+    items.push({ productId: p.id, name: p.name, qty, modalPrice: mp, sellPrice: sp, weightGram: wg });
+    totalQty += qty;
+    sellTotal += sp * qty;
+    modalTotal += mp * qty;
+    totalWeightGram += wg * qty;
+  });
+  const totalWeightKg = Math.max(1, Math.ceil(totalWeightGram / 1000));
+  return { items, totalQty, sellTotal, modalTotal, totalWeightGram, totalWeightKg, produsenUserId, produsenTokoName };
+}
+
+function updateCartBar(){
+  const d = getCartDetails();
+  const bar = document.getElementById('cartBar');
+  const onShop = !document.getElementById('viewShop').classList.contains('hidden');
+  bar.classList.toggle('hidden', !(onShop && d.totalQty > 0));
+  document.getElementById('cartBarText').textContent = `${d.totalQty} pcs • ${rp(d.sellTotal)}`;
+}
+
+function updateZoneSelect(){
+  const sel = document.getElementById('coZone');
+  if (!sel) return;
+  sel.innerHTML = `
+    <option value="zone1">Dalam Kota — ${rp(warungConfig.zone1)}/kg</option>
+    <option value="zone2">Luar Kota (1 Provinsi) — ${rp(warungConfig.zone2)}/kg</option>
+    <option value="zone3">Luar Provinsi — ${rp(warungConfig.zone3)}/kg</option>
+  `;
+}
+
+function openCheckout(){
+  const d = getCartDetails();
+  if (d.totalQty === 0) return toast('Pilih produk dulu.');
+  updateZoneSelect();
+  document.getElementById('coName').value = currentUser?.name || '';
+  document.getElementById('coPhone').value = currentUser?.phone || '';
+  document.getElementById('coItemsList').innerHTML = d.items.map(it =>
+    `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #1f3f6b;">
+      <span>${esc(it.name)} × ${it.qty}</span><b>${rp(it.sellPrice * it.qty)}</b>
+    </div>`
+  ).join('');
+  updateCheckoutSummary();
+  document.getElementById('checkoutModal').classList.remove('hidden');
+}
+function closeCheckout(){ document.getElementById('checkoutModal').classList.add('hidden'); }
+
+function updateCheckoutSummary(){
+  const d = getCartDetails();
+  const zKey = document.getElementById('coZone').value || 'zone1';
+  const rate = Number(warungConfig[zKey] || 10000);
+  const shippingFee = rate * d.totalWeightKg;
+  const totalBayar = d.sellTotal + shippingFee;
+  const saldo = Number(currentUser?.saldoUtama || 0);
+  document.getElementById('coSummary').innerHTML = `
+    <div class="sumrow"><span>Subtotal Produk (${d.totalQty} pcs)</span><span>${rp(d.sellTotal)}</span></div>
+    <div class="sumrow"><span>Perkiraan Berat</span><span>${d.totalWeightGram}g (hitung ${d.totalWeightKg} kg)</span></div>
+    <div class="sumrow"><span>Ongkir Kurir</span><span>${rp(shippingFee)}</span></div>
+    <div class="sumrow total"><span>Total Bayar (Saldo Utama)</span><span>${rp(totalBayar)}</span></div>
+    <div class="sumrow" style="font-size:11.5px;color:${saldo>=totalBayar?'#86efac':'#fca5a5'};"><span>Saldo Utama Anda</span><span>${rp(saldo)}</span></div>
+  `;
+}
+
+async function callWarungNotify(eventType, orderObj){
+  try {
+    // Load Fonnte config from settings/waGateway & producer secret WA from warungProducers
+    let fonnteToken = '';
+    try {
+      const gw = await db.collection('settings').doc('waGateway').get();
+      if (gw.exists) fonnteToken = (gw.data().fonnteToken || '').trim();
+    } catch(e){}
+
+    let producerWa = '';
+    if (orderObj.produsenUserId) {
+      try {
+        const pd = await db.collection('warungProducers').doc(orderObj.produsenUserId).get();
+        if (pd.exists) producerWa = (pd.data().produsenWa || '').trim();
+      } catch(e){}
+    }
+
+    await fetch('/api/warung-notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: eventType,
+        baseUrl: window.location.origin,
+        fonnteToken,
+        producerWa,
+        buyerWa: orderObj.buyerPhone || '',
+        adminWa: warungConfig.adminWa || '',
+        order: orderObj
+      })
+    });
+  } catch(e){
+    console.warn('warung-notify skipped:', e);
+  }
+}
+
+async function placeWarungOrder(){
+  const d = getCartDetails();
+  if (d.totalQty === 0) return toast('Keranjang kosong.');
+  const buyerName = (document.getElementById('coName').value || '').trim();
+  const buyerPhone = (document.getElementById('coPhone').value || '').trim();
+  const buyerAddress = (document.getElementById('coAddress').value || '').trim();
+  const note = (document.getElementById('coNote').value || '').trim();
+  const zSel = document.getElementById('coZone');
+  const zKey = zSel.value || 'zone1';
+  const zLabel = zSel.options[zSel.selectedIndex]?.text || zKey;
+  if (!buyerName || !buyerPhone || !buyerAddress) return toast('Lengkapi nama, no. HP, dan alamat penerima.');
+
+  const rate = Number(warungConfig[zKey] || 10000);
+  const shippingFee = rate * d.totalWeightKg;
+  const totalBayar = d.sellTotal + shippingFee;
+  const labaTokoModern = Math.max(0, d.sellTotal - d.modalTotal);
+
+  const btn = document.getElementById('btnPlaceOrder');
+  btn.disabled = true; btn.textContent = '⏳ Memproses pesanan...';
+
+  try {
+    const dt = new Date();
+    const ymd = dt.getFullYear() + String(dt.getMonth()+1).padStart(2,'0') + String(dt.getDate()).padStart(2,'0');
+    const rand = Math.floor(1000 + Math.random() * 8999);
+    const orderCode = `WO-${ymd}-${rand}`;
+
+    const orderPayload = {
+      orderCode,
+      buyerId: currentUser.id,
+      buyerName, buyerPhone, buyerAddress, note,
+      produsenUserId: d.produsenUserId,
+      produsenTokoName: d.produsenTokoName,
+      items: d.items,
+      totalQty: d.totalQty,
+      totalWeightGram: d.totalWeightGram,
+      totalWeightKg: d.totalWeightKg,
+      shippingZoneKey: zKey,
+      shippingZoneLabel: zLabel,
+      shippingFee,
+      modalTotal: d.modalTotal,
+      sellTotal: d.sellTotal,
+      totalBayar,
+      labaTokoModern,
+      status: 'MENUNGGU_DIPROSES',
+      courierInfo: '',
+      createdAt: Date.now()
+    };
+
+    await db.runTransaction(async (tx) => {
+      if (!isAdmin) {
+        const uRef = db.collection('users').doc(currentUser.id);
+        const uDoc = await tx.get(uRef);
+        if (!uDoc.exists) throw new Error('Akun pembeli tidak ditemukan.');
+        const curSaldo = Number(uDoc.data().saldoUtama || 0);
+        if (curSaldo < totalBayar) throw new Error(`Saldo Utama kurang (${rp(curSaldo)}). Silakan top up terlebih dahulu.`);
+        tx.update(uRef, { saldoUtama: firebase.firestore.FieldValue.increment(-totalBayar) });
+      }
+      // Verify & decrement stock
+      for (const it of d.items) {
+        const pRef = db.collection('warungProducts').doc(it.productId);
+        const pDoc = await tx.get(pRef);
+        if (!pDoc.exists) throw new Error(`Produk ${it.name} tidak ditemukan.`);
+        const curStock = Number(pDoc.data().stock || 0);
+        if (curStock < it.qty) throw new Error(`Stok ${it.name} tinggal ${curStock} pcs.`);
+        tx.update(pRef, { stock: firebase.firestore.FieldValue.increment(-it.qty) });
+      }
+      tx.set(db.collection('warungOrders').doc(orderCode), orderPayload);
+      tx.set(db.collection('transfers').doc(), {
+        type: 'Belanja Warung Online (Escrow)',
+        fromUserId: currentUser.id,
+        fromUserName: buyerName,
+        amount: totalBayar,
+        ket: `Order ${orderCode} (${d.totalQty} pcs + ongkir ${rp(shippingFee)})`,
+        createdAt: Date.now()
+      });
+    });
+
+    cart = {};
+    closeCheckout();
+    renderShop();
+    highlightOrderCode = orderCode;
+    switchTab('pesanan');
+    toast('✅ Pesanan sedang diproses! Notifikasi WA otomatis dikirim oleh Centre.', 4200);
+    // Fire Fonnte auto-WA (producer, buyer auto-reply, admin)
+    callWarungNotify('new_order', orderPayload);
+  } catch (err) {
+    alert('❌ ' + (err.message || err));
+  } finally {
+    btn.disabled = false; btn.textContent = '✅ Pesan Sekarang (Saldo Utama)';
+  }
+}
+
+// ============================================================
+// BUYER ORDERS VIEW
+// ============================================================
+function renderBuyerOrders(){
+  const el = document.getElementById('buyerOrdersList');
+  if (!el || !currentUser) return;
+  const mine = orders.filter(o => o.buyerId === currentUser.id);
+  if (mine.length === 0) { el.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Belum ada pesanan.</p>'; return; }
+  el.innerHTML = mine.map(o => {
+    const hl = o.orderCode === highlightOrderCode ? 'highlight' : '';
+    return `<div class="ocard ${hl}" data-order-code="${esc(o.orderCode)}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <b style="color:var(--gold2);">${esc(o.orderCode)}</b>
+        ${statusBadge(o.status)}
+      </div>
+      <div style="font-size:12px;color:#93c5fd;margin:4px 0;">🏪 ${esc(o.produsenTokoName || 'Mitra Warung')} • ${new Date(o.createdAt||0).toLocaleString('id-ID')}</div>
+      <div style="font-size:12.5px;margin:6px 0;">${(o.items||[]).map(i => `• ${esc(i.name)} (${i.qty} pcs)`).join('<br>')}</div>
+      <div style="font-size:12px;color:#cbd5e1;">Ongkir: ${rp(o.shippingFee)} • <b>Total: ${rp(o.totalBayar)}</b></div>
+      ${o.courierInfo ? `<div style="font-size:12px;color:#86efac;margin-top:4px;">🚚 Kurir / Resi: <b>${esc(o.courierInfo)}</b></div>` : ''}
+      ${o.status === 'DIKIRIM' ? `<div style="margin-top:8px;"><button class="btn btn-green btn-sm" onclick="completeAndSettleOrder('${o.orderCode}')">✅ Pesanan Diterima</button></div>` : ''}
+      ${o.status === 'MENUNGGU_DIPROSES' ? `<div style="font-size:11.5px;color:#fde68a;margin-top:6px;">Auto-reply: Pesanan Anda sedang diproses.</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// PRODUCER VIEW (CARD WARUNG ONLINE)
+// ============================================================
+function renderProducerOrders(){
+  const el = document.getElementById('producerOrdersList');
+  if (!el || !currentUser) return;
+  const mine = isAdmin ? orders : orders.filter(o => o.produsenUserId === currentUser.id);
+  if (mine.length === 0) { el.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Belum ada pesanan masuk.</p>'; return; }
+  el.innerHTML = mine.map(o => {
+    const hl = o.orderCode === highlightOrderCode ? 'highlight' : '';
+    const payout = Number(o.modalTotal || 0) + Number(o.shippingFee || 0);
+    return `<div class="ocard ${hl}" data-order-code="${esc(o.orderCode)}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <b style="color:var(--gold2);">${esc(o.orderCode)}</b>
+        ${statusBadge(o.status)}
+      </div>
+      <div style="font-size:12px;color:#cbd5e1;margin:4px 0;">👤 ${esc(o.buyerName)} (${esc(o.buyerPhone)})</div>
+      <div style="font-size:12px;color:#93c5fd;">📍 ${esc(o.buyerAddress)}<br>Zona: ${esc(o.shippingZoneLabel || '-')}</div>
+      ${o.note ? `<div style="font-size:12px;color:#fde68a;margin-top:4px;">📝 Catatan: ${esc(o.note)}</div>` : ''}
+      <div style="font-size:12.5px;margin:6px 0;">${(o.items||[]).map(i => `• ${esc(i.name)} (<b>${i.qty} pcs</b>)`).join('<br>')}</div>
+      <div style="font-size:12px;color:#86efac;">Hak Cair Produsen: <b>${rp(payout)}</b> (Modal ${rp(o.modalTotal)} + Ongkir ${rp(o.shippingFee)})</div>
+      ${o.status === 'MENUNGGU_DIPROSES' ? `
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <button class="btn btn-blue btn-sm" onclick="producerSetProcessing('${o.orderCode}')">⚙️ Proses Pesanan</button>
+          <button class="btn btn-red btn-sm" onclick="cancelAndRefundOrder('${o.orderCode}')">❌ Stok Habis / Refund</button>
+        </div>` : ''}
+      ${o.status === 'SEDANG_DIPROSES' ? `
+        <div style="margin-top:8px;">
+          <input id="resi_${o.orderCode}" placeholder="Masukkan nama kurir / no. resi">
+          <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+            <button class="btn btn-green btn-sm" onclick="producerMarkShipped('${o.orderCode}')">🚚 Tandai Dikirim</button>
+            <button class="btn btn-red btn-sm" onclick="cancelAndRefundOrder('${o.orderCode}')">❌ Batalkan</button>
+          </div>
+        </div>` : ''}
+      ${o.courierInfo ? `<div style="font-size:12px;color:#cbd5e1;margin-top:4px;">Resi: <b>${esc(o.courierInfo)}</b></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+async function producerSetProcessing(code){
+  await db.collection('warungOrders').doc(code).update({ status: 'SEDANG_DIPROSES', processedAt: Date.now() });
+  toast(`Pesanan ${code} diubah menjadi Sedang Diproses.`);
+}
+
+async function producerMarkShipped(code){
+  const resi = (document.getElementById('resi_' + code)?.value || '').trim() || 'Kurir Lokal';
+  const oRef = db.collection('warungOrders').doc(code);
+  await oRef.update({ status: 'DIKIRIM', courierInfo: resi, shippedAt: Date.now() });
+  const o = orders.find(x => x.orderCode === code);
+  if (o) callWarungNotify('shipped', Object.assign({}, o, { courierInfo: resi }));
+  toast(`Pesanan ${code} ditandai Dikirim.`);
+}
+
+// ============================================================
+// ESCROW SETTLEMENT & REFUND (EXACT LABA TOKO MODERN MATH)
+// ============================================================
+async function completeAndSettleOrder(code){
+  if (!confirm(`Konfirmasi pesanan ${code} sudah diterima & cairkan dana ke produsen?`)) return;
+  try {
+    let settledOrder = null;
+    await db.runTransaction(async (tx) => {
+      const oRef = db.collection('warungOrders').doc(code);
+      const oDoc = await tx.get(oRef);
+      if (!oDoc.exists) throw new Error('Pesanan tidak ditemukan.');
+      const o = oDoc.data();
+      if (o.status === 'SELESAI_CAIR') throw new Error('Dana pesanan ini sudah dicairkan.');
+      if (o.status === 'DIBATALKAN_REFUND') throw new Error('Pesanan sudah dibatalkan.');
+
+      const modalTotal = Number(o.modalTotal || 0);
+      const sellTotal = Number(o.sellTotal || 0);
+      const shippingFee = Number(o.shippingFee || 0);
+      const producerPayout = modalTotal + shippingFee;
+      const laba = Math.max(0, sellTotal - modalTotal);
+
+      // Commissions strictly calculated from Laba Toko Modern (NOT sell price, NOT shipping)
+      const regComm = Math.floor(laba * 0.10);
+      const chainPerLevel = Math.floor(laba * 0.01);
+
+      // 1. Credit Producer (Modal + Ongkir)
+      if (o.produsenUserId && o.produsenUserId !== ADMIN_ID) {
+        tx.update(db.collection('users').doc(o.produsenUserId), {
+          saldoUtama: firebase.firestore.FieldValue.increment(producerPayout)
+        });
+        tx.set(db.collection('transfers').doc(), {
+          type: 'Pencairan Warung Online',
+          toUserId: o.produsenUserId,
+          toUserName: o.produsenTokoName || 'Produsen',
+          amount: producerPayout,
+          ket: `Order ${code} (Modal ${rp(modalTotal)} + Ongkir ${rp(shippingFee)})`,
+          createdAt: Date.now()
+        });
+      }
+
+      // 2. Read buyer chain & registrar
+      let buyerData = null;
+      if (o.buyerId && o.buyerId !== ADMIN_ID) {
+        const bDoc = await tx.get(db.collection('users').doc(o.buyerId));
+        if (bDoc.exists) buyerData = bDoc.data();
+      }
+      const registrarId = (buyerData && buyerData.registeredBy && buyerData.registeredBy !== 'mandiri')
+        ? buyerData.registeredBy : ADMIN_ID;
+
+      const adminSaldoRef = db.collection('settings').doc('adminSaldo');
+      let totalPaidComm = 0;
+
+      // 10% Pendaftar (dari Laba Toko Modern)
+      if (regComm > 0) {
+        if (registrarId === ADMIN_ID) {
+          tx.set(adminSaldoRef, { komisiAfiliasi: firebase.firestore.FieldValue.increment(regComm) }, { merge: true });
+        } else {
+          tx.update(db.collection('users').doc(registrarId), {
+            komisiAfiliasi: firebase.firestore.FieldValue.increment(regComm)
+          });
+        }
+        totalPaidComm += regComm;
+      }
+
+      // 1% Chain maks 7 chain ke atas (dari Laba Toko Modern)
+      let curParentId = buyerData ? buyerData.parentId : null;
+      let chainLevelsPaid = 0;
+      for (let lvl = 1; lvl <= 7; lvl++) {
+        if (!curParentId) break;
+        if (curParentId === ADMIN_ID) {
+          if (chainPerLevel > 0) {
+            tx.set(adminSaldoRef, { komisiReferral: firebase.firestore.FieldValue.increment(chainPerLevel) }, { merge: true });
+            totalPaidComm += chainPerLevel;
+            chainLevelsPaid++;
+          }
+          break;
+        }
+        const pDoc = await tx.get(db.collection('users').doc(curParentId));
+        if (!pDoc.exists) break;
+        if (chainPerLevel > 0) {
+          tx.update(pDoc.ref, { komisiChain: firebase.firestore.FieldValue.increment(chainPerLevel) });
+          totalPaidComm += chainPerLevel;
+          chainLevelsPaid++;
+        }
+        curParentId = pDoc.data().parentId;
+      }
+
+      const netAdminProfit = Math.max(0, laba - totalPaidComm);
+      tx.update(oRef, {
+        status: 'SELESAI_CAIR',
+        completedAt: Date.now(),
+        producerPayout,
+        regCommPaid: regComm,
+        chainPerLevelPaid: chainPerLevel,
+        chainLevelsPaid,
+        totalPaidComm,
+        netAdminProfit
+      });
+      settledOrder = Object.assign({}, o, { modalTotal, shippingFee });
+    });
+
+    toast(`✅ Pesanan ${code} selesai! Dana produsen & komisi berbasis laba sudah cair.`, 4000);
+    if (settledOrder) callWarungNotify('completed', settledOrder);
+  } catch (err) {
+    alert('❌ ' + (err.message || err));
+  }
+}
+
+async function cancelAndRefundOrder(code){
+  const reason = prompt('Alasan pembatalan (misal: Stok habis):', 'Stok habis');
+  if (reason === null) return;
+  try {
+    let refundedOrder = null;
+    await db.runTransaction(async (tx) => {
+      const oRef = db.collection('warungOrders').doc(code);
+      const oDoc = await tx.get(oRef);
+      if (!oDoc.exists) throw new Error('Pesanan tidak ditemukan.');
+      const o = oDoc.data();
+      if (o.status === 'SELESAI_CAIR' || o.status === 'DIBATALKAN_REFUND') {
+        throw new Error('Pesanan sudah tidak bisa dibatalkan.');
+      }
+      // Refund 100% to buyer Saldo Utama
+      if (o.buyerId && o.buyerId !== ADMIN_ID) {
+        tx.update(db.collection('users').doc(o.buyerId), {
+          saldoUtama: firebase.firestore.FieldValue.increment(Number(o.totalBayar || 0))
+        });
+        tx.set(db.collection('transfers').doc(), {
+          type: 'Refund Warung Online',
+          toUserId: o.buyerId,
+          toUserName: o.buyerName || 'Pembeli',
+          amount: Number(o.totalBayar || 0),
+          ket: `Refund Order ${code}: ${reason}`,
+          createdAt: Date.now()
+        });
+      }
+      // Restore stock
+      for (const it of (o.items || [])) {
+        tx.update(db.collection('warungProducts').doc(it.productId), {
+          stock: firebase.firestore.FieldValue.increment(Number(it.qty || 0))
+        });
+      }
+      tx.update(oRef, { status: 'DIBATALKAN_REFUND', cancelReason: reason, cancelledAt: Date.now() });
+      refundedOrder = Object.assign({}, o, { cancelReason: reason });
+    });
+    toast(`✅ Pesanan ${code} dibatalkan & dana 100% dikembalikan ke Saldo Utama pembeli.`);
+    if (refundedOrder) callWarungNotify('cancelled', refundedOrder);
+  } catch (err) {
+    alert('❌ ' + (err.message || err));
+  }
+}
+
+// ============================================================
+// ADMIN MANAGEMENT
+// ============================================================
+async function saveWarungConfig(){
+  await db.collection('settings').doc('warungConfig').set({
+    zone1: Number(document.getElementById('cfgZone1').value || 10000),
+    zone2: Number(document.getElementById('cfgZone2').value || 18000),
+    zone3: Number(document.getElementById('cfgZone3').value || 30000),
+    adminWa: (document.getElementById('cfgAdminWa').value || '').trim(),
+    updatedAt: Date.now()
+  }, { merge: true });
+  toast('✅ Tarif ongkir & WA Admin tersimpan.');
+}
+
+function renderAdminUserSelect(){
+  const sel = document.getElementById('admProdUserSel');
+  if (!sel) return;
+  sel.innerHTML = allUsers.map(u => `<option value="${u.id}">${esc(u.name || u.id)} (${esc(u.phone || '-')})</option>`).join('');
+}
+
+async function saveProducerRole(){
+  const uid = document.getElementById('admProdUserSel').value;
+  const tokoName = (document.getElementById('admProdToko').value || '').trim();
+  const originCity = (document.getElementById('admProdCity').value || '').trim() || 'Medan';
+  const produsenWa = (document.getElementById('admProdWa').value || '').trim();
+  if (!uid || !tokoName || !produsenWa) return toast('Pilih user, isi nama toko, dan no. WA produsen.');
+
+  await db.collection('users').doc(uid).update({ isProdusen: true, produsenTokoName: tokoName });
+  await db.collection('warungProducers').doc(uid).set({
+    userId: uid, tokoName, originCity, produsenWa, active: true, updatedAt: Date.now()
+  }, { merge: true });
+  toast('✅ User berhasil diaktifkan sebagai Produsen Warung Online.');
+}
+
+async function removeProducerRole(uid){
+  if (!confirm('Nonaktifkan status produsen user ini?')) return;
+  await db.collection('users').doc(uid).update({ isProdusen: false });
+  await db.collection('warungProducers').doc(uid).delete();
+  toast('Status produsen dinonaktifkan.');
+}
+
+function renderAdminProducers(){
+  const el = document.getElementById('admProducersList');
+  const sel = document.getElementById('admItemProducer');
+  if (sel) {
+    sel.innerHTML = producers.map(p => `<option value="${p.userId}">${esc(p.tokoName)} (${esc(p.originCity || '-')})</option>`).join('');
+  }
+  if (!el) return;
+  if (producers.length === 0) { el.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada produsen.</p>'; return; }
+  el.innerHTML = producers.map(p => `<div class="small-list-item">
+    <div style="font-size:12.5px;"><b>${esc(p.tokoName)}</b> • ${esc(p.originCity || '-')}<br><small style="color:#93c5fd;">WA Rahasia: ${esc(p.produsenWa)}</small></div>
+    <button class="btn btn-red btn-sm" onclick="removeProducerRole('${p.userId}')">Nonaktifkan</button>
+  </div>`).join('');
+}
+
+function previewMargin(){
+  const m = Number(document.getElementById('admItemModal').value || 0);
+  const s = Number(document.getElementById('admItemSell').value || 0);
+  const laba = Math.max(0, s - m);
+  document.getElementById('admMarginPreview').textContent =
+    `Laba Toko Modern: ${rp(laba)} • Komisi Pendaftar (10%): ${rp(Math.floor(laba*0.10))} • Komisi Chain (1%/chain, maks 7): ${rp(Math.floor(laba*0.01))}`;
+}
+
+document.getElementById('admItemPhotoFile').addEventListener('change', (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      const maxW = 540;
+      const scale = Math.min(1, maxW / img.width);
+      c.width = img.width * scale; c.height = img.height * scale;
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      pendingPhotoData = c.toDataURL('image/jpeg', 0.78);
+      toast('📷 Foto produk siap disimpan.');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+async function saveWarungProduct(){
+  const editId = document.getElementById('admProdEditId').value;
+  const name = (document.getElementById('admItemName').value || '').trim();
+  const prodUid = document.getElementById('admItemProducer').value;
+  const prodObj = producers.find(p => p.userId === prodUid);
+  const modalPrice = Number(document.getElementById('admItemModal').value || 0);
+  const sellPrice = Number(document.getElementById('admItemSell').value || 0);
+  const weightGram = Number(document.getElementById('admItemWeight').value || 250);
+  const stock = Number(document.getElementById('admItemStock').value || 0);
+  const photoUrl = pendingPhotoData || (document.getElementById('admItemPhotoUrl').value || '').trim();
+
+  if (!name || !prodUid || modalPrice <= 0 || sellPrice < modalPrice) {
+    return toast('Isi nama, produsen, modal, dan harga jual (>= modal).');
+  }
+  const payload = {
+    name,
+    produsenUserId: prodUid,
+    produsenTokoName: prodObj ? prodObj.tokoName : 'Mitra Warung',
+    originCity: prodObj ? (prodObj.originCity || 'Medan') : 'Medan',
+    modalPrice, sellPrice, weightGram, stock,
+    photoUrl, active: true, updatedAt: Date.now()
+  };
+  if (editId) {
+    await db.collection('warungProducts').doc(editId).update(payload);
+    toast('✅ Produk diperbarui.');
+  } else {
+    payload.createdAt = Date.now();
+    await db.collection('warungProducts').add(payload);
+    toast('✅ Produk baru ditambahkan.');
+  }
+  resetProductForm();
+}
+
+function editWarungProduct(id){
+  const p = products.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('admProdEditId').value = p.id;
+  document.getElementById('admItemName').value = p.name || '';
+  document.getElementById('admItemProducer').value = p.produsenUserId || '';
+  document.getElementById('admItemModal').value = p.modalPrice || 0;
+  document.getElementById('admItemSell').value = p.sellPrice || 0;
+  document.getElementById('admItemWeight').value = p.weightGram || 250;
+  document.getElementById('admItemStock').value = p.stock || 0;
+  document.getElementById('admItemPhotoUrl').value = p.photoUrl || '';
+  pendingPhotoData = '';
+  previewMargin();
+}
+
+async function deleteWarungProduct(id){
+  if (!confirm('Hapus produk ini?')) return;
+  await db.collection('warungProducts').doc(id).delete();
+  toast('Produk dihapus.');
+}
+
+function resetProductForm(){
+  ['admProdEditId','admItemName','admItemModal','admItemSell','admItemPhotoUrl'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('admItemWeight').value = 250;
+  document.getElementById('admItemStock').value = 20;
+  document.getElementById('admItemPhotoFile').value = '';
+  pendingPhotoData = '';
+  previewMargin();
+}
+
+function renderAdminProducts(){
+  const el = document.getElementById('admProductsList');
+  if (!el) return;
+  if (products.length === 0) { el.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada produk.</p>'; return; }
+  el.innerHTML = products.map(p => `<div class="small-list-item">
+    <div style="font-size:12px;">
+      <b>${esc(p.name)}</b> (${esc(p.produsenTokoName)})<br>
+      Modal ${rp(p.modalPrice)} • Jual ${rp(p.sellPrice)} • Laba <b>${rp(Math.max(0,(p.sellPrice||0)-(p.modalPrice||0)))}</b> • Stok ${p.stock}
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button class="btn btn-blue btn-sm" onclick="editWarungProduct('${p.id}')">Edit</button>
+      <button class="btn btn-red btn-sm" onclick="deleteWarungProduct('${p.id}')">Hapus</button>
+    </div>
+  </div>`).join('');
+}
+
+function renderAdminOrders(){
+  const el = document.getElementById('adminOrdersList');
+  if (!el) return;
+  if (orders.length === 0) { el.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada pesanan.</p>'; return; }
+  el.innerHTML = orders.map(o => `<div class="ocard">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+      <b style="color:var(--gold2);">${esc(o.orderCode)}</b>
+      ${statusBadge(o.status)}
+    </div>
+    <div style="font-size:12px;color:#cbd5e1;margin:4px 0;">Pembeli: <b>${esc(o.buyerName)}</b> → Produsen: <b>${esc(o.produsenTokoName)}</b></div>
+    <div style="font-size:12px;">Total: ${rp(o.totalBayar)} | Modal+Ongkir: ${rp((o.modalTotal||0)+(o.shippingFee||0))} | Laba: <b>${rp(o.labaTokoModern||0)}</b></div>
+    ${o.status === 'SELESAI_CAIR' ? `<div style="font-size:11.5px;color:#86efac;margin-top:2px;">Komisi Dibayar: ${rp(o.totalPaidComm||0)} (Pendaftar ${rp(o.regCommPaid||0)} + ${o.chainLevelsPaid||0} Chain) • Bersih Admin: <b>${rp(o.netAdminProfit||0)}</b></div>` : ''}
+    ${(o.status !== 'SELESAI_CAIR' && o.status !== 'DIBATALKAN_REFUND') ? `
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
+        <button class="btn btn-green btn-sm" onclick="completeAndSettleOrder('${o.orderCode}')">✅ Selesai &amp; Cairkan</button>
+        <button class="btn btn-red btn-sm" onclick="cancelAndRefundOrder('${o.orderCode}')">❌ Batal &amp; Refund</button>
+      </div>` : ''}
+  </div>`).join('');
+}
+
+initSession();
+</script>
+</body>
+</html>
