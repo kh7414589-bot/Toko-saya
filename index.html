@@ -868,6 +868,7 @@
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
         <button data-tab="tabFasilitasGratis" onclick="switchTab('tabFasilitasGratis')">🎁 Fasilitas Gratis</button>
         <button data-tab="tabGrupChat" onclick="switchTab('tabGrupChat')">💬 Grup Chat <span id="chatUnreadUserBadge" class="hidden" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;margin-left:3px;">0</span></button>
+        <button data-tab="tabHistoryTransaksi" onclick="switchTab('tabHistoryTransaksi')">📜 History Transaksi</button>
     </div>
     </div>
 
@@ -1499,6 +1500,29 @@
       <div id="userMotivasiGrid" class="motivasi-strip"></div>
     </div>
 
+
+    <div id="tabHistoryTransaksi" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <h2 style="margin:0;">📜 History Transaksi Lengkap</h2>
+          <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="loadUserTxHistoryTab(true)">🔄 Segarkan</button>
+        </div>
+        <p style="font-size:12px;color:#64748b;margin:4px 0 10px;">Semua riwayat transaksi akun Anda (belanja produk, Studio Digital, PPOB, E-Wallet, top up, transfer, penarikan &amp; pindah komisi) tercatat rapi di sini.</p>
+        <div id="userTxSummaryBox" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" id="userTxFilterRow">
+          <button type="button" class="small" style="background:#0f172a;color:#fde68a;" onclick="setUserTxFilter('all')">Semua</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setUserTxFilter('produk')">🛒 Produk</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setUserTxFilter('ppob')">📱 PPOB</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setUserTxFilter('ewallet')">💳 E-Wallet</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setUserTxFilter('topup')">➕ Top Up</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setUserTxFilter('transfer')">🔁 Transfer</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setUserTxFilter('tarik')">🏦 Tarik</button>
+          <button type="button" class="small" style="background:#e2e8f0;color:#0f172a;" onclick="setUserTxFilter('komisi')">💸 Komisi</button>
+        </div>
+        <input id="userTxSearchInput" placeholder="🔍 Cari nama produk, nomor HP/tujuan, atau status..." oninput="renderUserTxHistoryFiltered()" style="margin-bottom:10px;">
+        <div id="userTxHistoryList"><p style="color:#94a3b8;font-size:12px;">Memuat history transaksi...</p></div>
+      </div>
+    </div>
 
     <div id="userWarungAdsSection" class="card hidden">
       <h2>🎬 Video &amp; Iklan Warung Modern Afiliatte</h2>
@@ -2857,7 +2881,7 @@ function switchTab(id){
   document.querySelectorAll('#'+page+' .tabbar button').forEach(b=>b.classList.toggle('active', b.dataset.tab===id));
 
   const tabsMap = {
-    pageUser: ['tabBelanja','tabWarungDesa','tabAgenWarung','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabQrisSesama','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis','tabGrupChat'],
+    pageUser: ['tabBelanja','tabWarungDesa','tabAgenWarung','tabKeranjang','tabPpob','tabTopup','tabTransfer','tabQrisSesama','tabKomisi','tabJaringan','tabQna','tabFasilitasGratis','tabGrupChat','tabHistoryTransaksi'],
     pageAdmin: ['tabAdminProduk','tabAdminPpob','tabAdminFlyer','tabAdminWarung','tabAdminMotivasi','tabAdminPengumuman','tabAdminQna','tabAdminFreeLinks','tabAdminGrupChat','tabAdminUser','tabAdminSaldo','tabAdminTarik','tabAdminRekap','tabAdminMasterPulsa','tabAdminMaintenance']
   };
   tabsMap[page].forEach(t=>show(t, t===id));
@@ -2875,6 +2899,7 @@ function switchTab(id){
   if(id==='tabAdminQna'){ renderAdminQnaLists(); }
   if(id==='tabQna'){ renderUserQnaList(); }
   if(id==='tabFasilitasGratis'){ renderUserFreeLinks(); }
+  if(id==='tabHistoryTransaksi'){ loadUserTxHistoryTab(); }
   if(id==='tabAdminFreeLinks'){ renderAdminFreeLinks(); }
   if(id==='tabGrupChat' || id==='tabAdminGrupChat'){
     chatUnreadCount = 0;
@@ -6799,7 +6824,7 @@ function renderAdminTable(){
       <td>${u.blocked?'<span class="badge blocked">BLOCKED</span>':'<span class="badge active">AKTIF</span>'}</td>
       <td>
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
-          <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="openAdminEditUserModal('${u.id}')">${u.role==='stockist' ? '✏️ Edit' : '🏪 Edit / Upgrade Agen'}</button>
+          <button type="button" class="small" style="background:#0284c7;color:#fff;" onclick="openAdminEditUserModal('${u.id}')">${u.role==='stockist' ? '✏️ Edit' : '🏪 Edit / Upgrade Agen'}</button> <button type="button" class="small" style="background:#334155;color:#fde68a;" onclick="openAdminUserHistoryModal('${u.id}')">📜 History</button>
           <button class="small ${u.blocked?'success':'danger'}" onclick="toggleBlock('${u.id}')">${u.blocked?'Buka':'Blokir'}</button>
           <button class="small danger" onclick="hapusUser('${u.id}')">Hapus</button>
         </div>
@@ -16562,5 +16587,258 @@ function toggleNormalLoginInRefMode(){
 window.toggleNormalLoginInRefMode = toggleNormalLoginInRefMode;
 _initRefLinkDetection();
 </script>
+
+<!-- Modal History Transaksi User (Admin) -->
+<div id="adminUserHistoryModal" class="hidden" style="position:fixed;inset:0;background:rgba(2,6,23,0.78);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;" onclick="if(event.target===this) closeAdminUserHistoryModal()">
+  <div style="background:#0f172a;color:#f8fafc;border:1px solid #f59e0b;border-radius:16px;max-width:680px;width:100%;max-height:88vh;overflow:auto;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+      <h3 id="admTxModalTitle" style="margin:0;color:#fde68a;font-size:15px;">📜 History Transaksi User</h3>
+      <button type="button" class="small" style="background:#dc2626;color:#fff;" onclick="closeAdminUserHistoryModal()">✕ Tutup</button>
+    </div>
+    <div id="admTxSummaryBox" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;"></div>
+    <div id="admTxHistoryList"><p style="color:#94a3b8;font-size:12px;">Memuat history transaksi...</p></div>
+  </div>
+</div>
+
+<script>
+let _userTxCache = [];
+let _userTxFilter = 'all';
+
+function _txEsc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function _txStatusBadge(st){
+  const s = String(st || 'success').toLowerCase();
+  if (['success','berhasil','approved','ok','done','completed','selesai','paid'].includes(s)) {
+    return '<span style="background:#059669;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">✅ Berhasil</span>';
+  }
+  if (['pending','menunggu','proses','processing'].includes(s)) {
+    return '<span style="background:#d97706;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">⏳ Menunggu</span>';
+  }
+  if (['failed','gagal','rejected','ditolak','cancel','cancelled','batal'].includes(s)) {
+    return '<span style="background:#dc2626;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">❌ Gagal/Batal</span>';
+  }
+  return '<span style="background:#475569;color:#fff;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;">' + _txEsc(st) + '</span>';
+}
+
+async function fetchUnifiedTxHistory(uid){
+  if (!uid || typeof db === 'undefined' || !db) return [];
+  const items = [];
+  const safeGet = async (q) => { try { return await q.get(); } catch(e){ return { docs: [] }; } };
+
+  const [ordersS, ppobS, ewS, topupS, tarikS, komisiS, trOutS, trInS] = await Promise.all([
+    safeGet(db.collection('orders').where('userId', '==', uid)),
+    safeGet(db.collection('ppobOrders').where('userId', '==', uid)),
+    safeGet(db.collection('ewalletOrders').where('userId', '==', uid)),
+    safeGet(db.collection('topups').where('userId', '==', uid)),
+    safeGet(db.collection('withdrawals').where('userId', '==', uid)),
+    safeGet(db.collection('commissionTransfers').where('userId', '==', uid)),
+    safeGet(db.collection('transfers').where('fromUserId', '==', uid)),
+    safeGet(db.collection('transfers').where('toUserId', '==', uid)),
+  ]);
+
+  ordersS.docs.forEach(d => {
+    const o = d.data() || {};
+    const names = (o.items || []).map(i => (i.name || 'Produk') + (i.qty > 1 ? ' (' + i.qty + 'x)' : '')).join(', ') || o.productName || 'Pembelian Produk';
+    items.push({
+      id: d.id, cat: 'produk', ico: '🛒', dir: 'out',
+      title: names,
+      sub: o.payMethod || 'Belanja Produk / Studio Digital',
+      amount: Number(o.total || o.amount || 0),
+      status: o.status || 'success',
+      ts: Number(o.createdAt || 0)
+    });
+  });
+
+  ppobS.docs.forEach(d => {
+    const p = d.data() || {};
+    items.push({
+      id: d.id, cat: 'ppob', ico: '📱', dir: 'out',
+      title: (p.productName || p.label || p.type || 'Transaksi PPOB'),
+      sub: 'Tujuan: ' + (p.phone || p.target || p.meterNo || '-'),
+      amount: Number(p.price || p.total || p.amount || 0),
+      status: p.status || 'pending',
+      ts: Number(p.createdAt || 0)
+    });
+  });
+
+  ewS.docs.forEach(d => {
+    const e = d.data() || {};
+    items.push({
+      id: d.id, cat: 'ewallet', ico: '💳', dir: 'out',
+      title: 'Top Up ' + (e.provider || 'E-Wallet') + ' ' + rupiah(e.nominal || e.amount || 0),
+      sub: 'Tujuan: ' + (e.phone || e.target || '-'),
+      amount: Number(e.totalPay || e.total || e.price || e.amount || 0),
+      status: e.status || 'pending',
+      ts: Number(e.createdAt || 0)
+    });
+  });
+
+  topupS.docs.forEach(d => {
+    const t = d.data() || {};
+    items.push({
+      id: d.id, cat: 'topup', ico: '➕', dir: 'in',
+      title: 'Isi Saldo Utama (Top Up)',
+      sub: t.method || t.note || 'Top Up QRIS / Admin',
+      amount: Number(t.amount || t.nominal || 0),
+      status: t.status || 'pending',
+      ts: Number(t.createdAt || 0)
+    });
+  });
+
+  tarikS.docs.forEach(d => {
+    const w = d.data() || {};
+    items.push({
+      id: d.id, cat: 'tarik', ico: '🏦', dir: 'out',
+      title: 'Penarikan Saldo / Komisi',
+      sub: (w.bank || w.method || '') + (w.account ? ' • ' + w.account : ''),
+      amount: Number(w.amount || w.nominal || 0),
+      status: w.status || 'pending',
+      ts: Number(w.createdAt || 0)
+    });
+  });
+
+  komisiS.docs.forEach(d => {
+    const k = d.data() || {};
+    items.push({
+      id: d.id, cat: 'komisi', ico: '💸', dir: 'in',
+      title: 'Pindah Komisi → Saldo Utama',
+      sub: 'Periode: ' + (k.monthKey || '-'),
+      amount: Number(k.totalMoved || k.amount || 0),
+      status: 'success',
+      ts: Number(k.createdAt || 0)
+    });
+  });
+
+  const seenTr = new Set();
+  const pushTr = (d, isOut) => {
+    if (seenTr.has(d.id)) return;
+    seenTr.add(d.id);
+    const t = d.data() || {};
+    items.push({
+      id: d.id, cat: 'transfer', ico: '🔁', dir: isOut ? 'out' : 'in',
+      title: isOut ? ('Transfer ke ' + (t.toUserName || 'User')) : ('Transfer dari ' + (t.fromUserName || 'Admin')),
+      sub: t.ket || t.type || 'Transfer Saldo',
+      amount: Number(t.amount || 0),
+      status: t.status || 'success',
+      ts: Number(t.createdAt || 0)
+    });
+  };
+  trOutS.docs.forEach(d => pushTr(d, true));
+  trInS.docs.forEach(d => pushTr(d, false));
+
+  items.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+  return items;
+}
+
+function _renderTxSummaryAndList(sumEl, listEl, list){
+  if (!listEl) return;
+  const okStatus = s => ['success','berhasil','approved','ok','done','completed','selesai','paid'].includes(String(s||'').toLowerCase());
+  const totalIn = list.filter(x => x.dir === 'in' && okStatus(x.status)).reduce((s,x)=>s+x.amount, 0);
+  const totalOut = list.filter(x => x.dir === 'out' && okStatus(x.status)).reduce((s,x)=>s+x.amount, 0);
+
+  if (sumEl) {
+    sumEl.innerHTML = `
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px;text-align:center;">
+        <div style="font-size:10px;color:#94a3b8;font-weight:700;">TOTAL TX</div>
+        <div style="font-size:14px;color:#fde68a;font-weight:900;">${list.length}</div>
+      </div>
+      <div style="background:#064e3b;border:1px solid #10b981;border-radius:10px;padding:8px;text-align:center;">
+        <div style="font-size:10px;color:#a7f3d0;font-weight:700;">MASUK</div>
+        <div style="font-size:12px;color:#ecfdf5;font-weight:900;">${rupiah(totalIn)}</div>
+      </div>
+      <div style="background:#7f1d1d;border:1px solid #ef4444;border-radius:10px;padding:8px;text-align:center;">
+        <div style="font-size:10px;color:#fecaca;font-weight:700;">KELUAR</div>
+        <div style="font-size:12px;color:#fef2f2;font-weight:900;">${rupiah(totalOut)}</div>
+      </div>
+    `;
+  }
+
+  if (list.length === 0) {
+    listEl.innerHTML = '<p style="color:#94a3b8;font-size:12px;text-align:center;padding:14px 0;">Belum ada riwayat transaksi yang sesuai.</p>';
+    return;
+  }
+
+  listEl.innerHTML = list.map(t => {
+    const dt = t.ts ? new Date(t.ts).toLocaleString('id-ID') : '-';
+    const isIn = t.dir === 'in';
+    return `<div style="background:#0f172a;border:1px solid #334155;border-radius:11px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:12.5px;font-weight:800;color:#f8fafc;word-break:break-word;">${t.ico} ${_txEsc(t.title)}</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px;word-break:break-word;">${_txEsc(t.sub || '-')}</div>
+        <div style="font-size:10px;color:#64748b;margin-top:3px;">${_txEsc(dt)}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div style="font-size:12.5px;font-weight:900;color:${isIn ? '#34d399' : '#f87171'};margin-bottom:4px;">${isIn ? '+' : '-'}${rupiah(t.amount)}</div>
+        ${_txStatusBadge(t.status)}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function setUserTxFilter(cat){
+  _userTxFilter = cat;
+  const row = document.getElementById('userTxFilterRow');
+  if (row) {
+    row.querySelectorAll('button').forEach(btn => {
+      const m = (btn.getAttribute('onclick')||'').match(/'([^']+)'/);
+      const active = m && m[1] === cat;
+      btn.style.background = active ? '#0f172a' : '#e2e8f0';
+      btn.style.color = active ? '#fde68a' : '#0f172a';
+    });
+  }
+  renderUserTxHistoryFiltered();
+}
+
+function renderUserTxHistoryFiltered(){
+  const kw = (document.getElementById('userTxSearchInput')?.value || '').trim().toLowerCase();
+  const filtered = _userTxCache.filter(t =>
+    (_userTxFilter === 'all' || t.cat === _userTxFilter) &&
+    (!kw || (t.title + ' ' + t.sub + ' ' + t.status + ' ' + t.id).toLowerCase().includes(kw))
+  );
+  _renderTxSummaryAndList(
+    document.getElementById('userTxSummaryBox'),
+    document.getElementById('userTxHistoryList'),
+    filtered
+  );
+}
+
+async function loadUserTxHistoryTab(force){
+  if (!currentUser || !currentUser.id) return;
+  const listEl = document.getElementById('userTxHistoryList');
+  if (listEl && (force || _userTxCache.length === 0)) {
+    listEl.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Memuat history transaksi Anda...</p>';
+  }
+  _userTxCache = await fetchUnifiedTxHistory(currentUser.id);
+  renderUserTxHistoryFiltered();
+}
+
+async function openAdminUserHistoryModal(uid){
+  const modal = document.getElementById('adminUserHistoryModal');
+  const titleEl = document.getElementById('admTxModalTitle');
+  const listEl = document.getElementById('admTxHistoryList');
+  const sumEl = document.getElementById('admTxSummaryBox');
+  if (!modal) return;
+  const u = (typeof allUsersCache !== 'undefined' && Array.isArray(allUsersCache)) ? allUsersCache.find(x => x.id === uid) : null;
+  if (titleEl) titleEl.textContent = '📜 History Transaksi: ' + (u ? (u.name || uid) : uid);
+  if (listEl) listEl.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Memuat seluruh transaksi user...</p>';
+  if (sumEl) sumEl.innerHTML = '';
+  modal.classList.remove('hidden');
+  const list = await fetchUnifiedTxHistory(uid);
+  _renderTxSummaryAndList(sumEl, listEl, list);
+}
+
+function closeAdminUserHistoryModal(){
+  const modal = document.getElementById('adminUserHistoryModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+window.loadUserTxHistoryTab = loadUserTxHistoryTab;
+window.setUserTxFilter = setUserTxFilter;
+window.renderUserTxHistoryFiltered = renderUserTxHistoryFiltered;
+window.openAdminUserHistoryModal = openAdminUserHistoryModal;
+window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
+</script>
+
 </body>
 </html>
