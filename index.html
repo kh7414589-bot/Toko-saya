@@ -17203,15 +17203,25 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
 </script>
 <script>
 (function(){
-  // Hapus tombol melayang "📤 Bagikan" & modal template-nya
+  // Pengaman agar show() tidak error jika elemen sudah dihapus
+  const _origShow = window.show;
+  window.show = function(id, yes){
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (typeof _origShow === 'function') return _origShow(id, yes);
+    el.classList.toggle('hidden', yes === false);
+  };
+
+  // Matikan fungsi tombol melayang "📤 Bagikan" & modal template-nya
+  window.showFloatingShare = function(){};
+  window.openShareModal = function(){};
+  window.closeShareModal = function(){};
   const oldBtn = document.getElementById('floatingShareBtn');
   if (oldBtn) oldBtn.remove();
   const oldModal = document.getElementById('shareModal');
   if (oldModal) oldModal.remove();
-  window.openShareModal = function(){};
-  window.closeShareModal = function(){};
 
-  // Rapikan posisi tombol Warung Online turun ke pojok kanan bawah
+  // Rapikan posisi tombol Warung Online di pojok kanan bawah
   let a = document.getElementById('btnFloatWarungOnline');
   if (!a) {
     a = document.createElement('a');
@@ -17223,6 +17233,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   a.style.cssText = 'position:fixed;right:14px;bottom:20px;z-index:999;background:linear-gradient(135deg,#f59e0b,#d97706);color:#061224;font-weight:900;font-size:13px;padding:10px 14px;border-radius:999px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);border:1px solid #fde68a;';
 })();
 </script>
+
 
 </body>
 </html>
