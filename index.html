@@ -14518,6 +14518,22 @@ function copyAdmin2faSecret() {
 </div>
 
 
+<!-- MODAL IN-APP STUDIO VIEWER (BUKA PRODUK TANPA KELUAR APLIKASI) -->
+<div id="inAppStudioViewerModal" class="share-modal hidden" style="z-index:10090;padding:0;background:#0f172a;">
+  <div style="display:flex;flex-direction:column;width:100%;height:100vh;background:#0f172a;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;background:linear-gradient(135deg,#0f172a,#1e3a8a);border-bottom:1.5px solid #f59e0b;color:#fff;flex-shrink:0;">
+      <button type="button" class="small" style="background:#334155;color:#fff;padding:7px 11px;border-radius:8px;font-weight:700;white-space:nowrap;" onclick="closeInAppStudioViewer()">← Kembali</button>
+      <div id="inAppStudioViewerTitle" style="font-size:13px;font-weight:800;color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center;">Studio Digital</div>
+      <button type="button" id="inAppStudioViewerExtBtn" class="small" style="background:rgba(255,255,255,0.12);color:#e2e8f0;padding:7px 9px;border-radius:8px;font-size:11px;white-space:nowrap;" onclick="openInAppStudioExternal()">↗ Layar Penuh</button>
+    </div>
+    <div id="inAppStudioViewerBar" style="display:none;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:#fffbeb;border-bottom:1px solid #f59e0b;font-size:11.5px;color:#78350f;flex-shrink:0;">
+      <span id="inAppStudioViewerBarText">🔒 Mode Preview</span>
+      <button type="button" id="inAppStudioViewerBuyBtn" class="small success" style="font-weight:800;padding:6px 12px;border-radius:7px;white-space:nowrap;">🛒 Beli Sekarang</button>
+    </div>
+    <iframe id="inAppStudioViewerFrame" src="about:blank" style="flex:1;width:100%;border:0;background:#fff;" allow="autoplay; clipboard-write; encrypted-media; fullscreen"></iframe>
+  </div>
+</div>
+
 <!-- MODAL EDIT STUDIO DIGITAL (ADMIN) -->
 <div id="editStudioItemModal" class="share-modal hidden" style="z-index:10075;">
   <div class="share-content" style="max-width:420px;">
@@ -15776,7 +15792,15 @@ const DIGITAL_STUDIO_SUITE = [
   { id:'jadwal_planner', ico:'🗓️', title:'Jadwal Pelajaran, Piket & Planner', price:5000, desc:'Jadwal sekolah, piket & planner harian siap cetak A4.' },
   { id:'doa_harian', ico:'🤲', title:'Studio Poster & Video Doa Harian', price:7000, desc:'18+ doa & dzikir Arab-Latin-Arti + PNG & Video.' },
   { id:'kalender_konten', ico:'✍️', title:'Generator Kalender Konten & Caption', price:7000, desc:'30 ide konten & caption jualan UMKM siap salin.' },
-  { id:'kartu_nama_qr', ico:'💳', title:'Kartu Nama Digital & QR Kontak', price:6000, desc:'Kartu nama elegan + QR kontak WA siap scan.' }
+  { id:'kartu_nama_qr', ico:'💳', title:'Kartu Nama Digital & QR Kontak', price:6000, desc:'Kartu nama elegan + QR kontak WA siap scan.' },
+  { id:'resep_minuman', ico:'🧋', title:'Aneka Resep Minuman Untuk Dijual', price:5000, desc:'12+ resep minuman segar laris jualan lengkap estimasi modal & harga jual.' },
+  { id:'weton_online', ico:'🌙', title:'Weton Online & Kecocokan Jawa', price:10000, desc:'Hitung hari, pasaran, neptu, watak & kecocokan pasangan/mitra usaha.' },
+  { id:'resep_kue_jajanan', ico:'🧁', title:'Resep Membuat Kue & Jajanan', price:10000, desc:'12+ resep kue basah & jajanan pasar laris lengkap tips anti-gagal.' },
+  { id:'info_loker_medan', ico:'💼', title:'Info Loker Medan & Sekitarnya', price:10000, desc:'Akses cepat lowongan Medan & Deli Serdang, filter area, & template lamaran WA.' },
+  { id:'magnet_uang', ico:'🧲', title:'Rahasia Magnet Uang', price:15000, desc:'Panduan mindset rezeki, checklist kebiasaan 21 hari & kalkulator target tabungan.' },
+  { id:'pabrik_aplikasi', ico:'🏭', title:'Pabrik Aplikasi (App Builder)', price:25000, desc:'Buat aplikasi web mini HTML siap pakai & upload ke Vercel/GitHub tanpa coding.' },
+  { id:'obat_tradisional', ico:'🌿', title:'Panduan Meramu Obat Tradisional', price:55000, desc:'12+ ramuan herbal Nusantara lengkap takaran, cara meramu & daftar pustaka.' },
+  { id:'audio_penarik_rezeki', ico:'🎧', title:'Audio Penarik Rezeki (Terapi Fokus)', price:99000, desc:'Generator frekuensi tenang 432–741 Hz, suara hujan, timer & panduan rilis beban.' }
 ];
 
 function isDigitalToolOwned(id){
@@ -15803,12 +15827,45 @@ function isLinkedProdOwned(id){
   return currentUser.role === 'admin' || !!currentUser['ownedProd_' + id];
 }
 
+let _inAppStudioCurrentUrl = '';
 function openLinkedStudioProduct(id){
   const p = (typeof produkList !== 'undefined' && Array.isArray(produkList)) ? produkList.find(x => x.id === id) : null;
-  if(!p || !p.link) return alert('Link produk belum tersedia.');
+  if(!p || !p.link) return alert('Konten studio produk belum tersedia.');
   let url = String(p.link).trim();
   if(!/^https?:\/\//i.test(url) && !url.startsWith('./') && !url.startsWith('/')) url = 'https://' + url;
-  window.open(url, '_blank', 'noopener');
+  _inAppStudioCurrentUrl = url;
+  const modal = document.getElementById('inAppStudioViewerModal');
+  const frame = document.getElementById('inAppStudioViewerFrame');
+  const titleEl = document.getElementById('inAppStudioViewerTitle');
+  const bar = document.getElementById('inAppStudioViewerBar');
+  const barTxt = document.getElementById('inAppStudioViewerBarText');
+  const buyBtn = document.getElementById('inAppStudioViewerBuyBtn');
+  if(!modal || !frame) return window.open(url, '_blank', 'noopener');
+  if(titleEl) titleEl.textContent = p.name || 'Studio Digital';
+  const owned = isLinkedProdOwned(p.id);
+  if(bar && barTxt && buyBtn){
+    if(owned){
+      bar.style.display = 'none';
+    } else {
+      bar.style.display = 'flex';
+      barTxt.textContent = `🔒 Mode Preview — Beli ${rupiah(Number(p.price || 0))} untuk akses penuh`;
+      buyBtn.onclick = () => beliLinkedStudioProduct(p.id);
+    }
+  }
+  frame.src = url;
+  modal.classList.remove('hidden');
+}
+
+function closeInAppStudioViewer(){
+  const modal = document.getElementById('inAppStudioViewerModal');
+  const frame = document.getElementById('inAppStudioViewerFrame');
+  if(frame) frame.src = 'about:blank';
+  if(modal) modal.classList.add('hidden');
+  _inAppStudioCurrentUrl = '';
+}
+
+function openInAppStudioExternal(){
+  if(_inAppStudioCurrentUrl) window.open(_inAppStudioCurrentUrl, '_blank', 'noopener');
 }
 
 function beliLinkedStudioProduct(id){
@@ -15848,42 +15905,47 @@ function renderStudioSuiteGrid(){
     g.innerHTML = '<p style="font-size:12px;color:#94a3b8;">Semua studio sedang disembunyikan oleh Admin.</p>';
     return;
   }
-  const linkedHTML = visLinked.map(p => {
-    const owned = isLinkedProdOwned(p.id);
-    const rawDesc = String(p.desc || p.description || '').replace(/<[^>]+>/g, '').trim();
-    const shortDesc = rawDesc.length > 90 ? rawDesc.slice(0, 88) + '…' : (rawDesc || 'Aplikasi produk digital siap pakai.');
-    const safeTitle = String(p.name || 'Produk Digital').replace(/</g, '&lt;');
-    const safeDesc = shortDesc.replace(/</g, '&lt;');
-    return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.55)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
-      <div>
-        <div style="font-size:13px;font-weight:800;color:#f8fafc;">🚀 ${safeTitle}</div>
-        <div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.35;">${safeDesc}</div>
-        <div style="font-size:12px;font-weight:800;color:#fde68a;margin-top:4px;">${rupiah(Number(p.price || 0))} ${owned?'<span class="badge approved" style="font-size:9px;margin-left:4px;">✅ Aktif</span>':''}</div>
-      </div>
-      <div style="display:flex;gap:5px;">
-        <button type="button" class="small" style="flex:1;background:#334155;color:#fff;font-size:11px;padding:6px 6px;border-radius:7px;" onclick="openLinkedStudioProduct('${p.id}')">👁️ Buka</button>
-        <button type="button" class="small ${owned?'':'success'}" style="flex:1;font-size:11px;padding:6px 6px;border-radius:7px;font-weight:700;${owned?'background:#059669;color:#fff;':''}" onclick="beliLinkedStudioProduct('${p.id}')">${owned?'🚀 Pakai':'🛒 Beli'}</button>
-        <button type="button" class="small" style="background:#0ea5e9;color:#fff;font-size:11px;padding:6px 7px;border-radius:7px;" onclick="openShareModal('${p.id}')">📤</button>
-      </div>
-    </div>`;
-  }).join('');
+  const combinedItems = [
+    ...visTools.map(t => ({ kind: 'tool', price: Number(t.price || 0), title: String(t.title || ''), data: t })),
+    ...visLinked.map(p => ({ kind: 'linked', price: Number(p.price || 0), title: String(p.name || ''), data: p }))
+  ].sort((a, b) => (a.price - b.price) || a.title.localeCompare(b.title));
 
-  const toolsHTML = visTools.map(t => {
-    const owned = isDigitalToolOwned(t.id);
-    return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.35)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
-      <div>
-        <div style="font-size:13px;font-weight:800;color:#f8fafc;">${t.ico} ${t.title}</div>
-        <div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.35;">${t.desc}</div>
-        <div style="font-size:12px;font-weight:800;color:#fde68a;margin-top:4px;">${rupiah(t.price)} ${owned?'<span class="badge approved" style="font-size:9px;margin-left:4px;">✅ Aktif</span>':''}</div>
-      </div>
-      <div style="display:flex;gap:5px;">
-        <button type="button" class="small" style="flex:1;background:#334155;color:#fff;font-size:11px;padding:6px 8px;border-radius:7px;" onclick="openDigitalTool('${t.id}')">👁️ Buka</button>
-        <button type="button" class="small ${owned?'':'success'}" style="flex:1;font-size:11px;padding:6px 8px;border-radius:7px;font-weight:700;${owned?'background:#059669;color:#fff;':''}" onclick="beliDigitalTool('${t.id}')">${owned?'🚀 Pakai':'🛒 Beli'}</button>
-      </div>
-    </div>`;
+  g.innerHTML = combinedItems.map(entry => {
+    if(entry.kind === 'linked'){
+      const p = entry.data;
+      const owned = isLinkedProdOwned(p.id);
+      const rawDesc = String(p.desc || p.description || '').replace(/<[^>]+>/g, '').trim();
+      const shortDesc = rawDesc.length > 90 ? rawDesc.slice(0, 88) + '…' : (rawDesc || 'Aplikasi produk digital siap pakai.');
+      const safeTitle = String(p.name || 'Produk Digital').replace(/</g, '&lt;');
+      const safeDesc = shortDesc.replace(/</g, '&lt;');
+      return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.55)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+        <div>
+          <div style="font-size:13px;font-weight:800;color:#f8fafc;">🚀 ${safeTitle}</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.35;">${safeDesc}</div>
+          <div style="font-size:12px;font-weight:800;color:#fde68a;margin-top:4px;">${rupiah(Number(p.price || 0))} ${owned?'<span class="badge approved" style="font-size:9px;margin-left:4px;">✅ Aktif</span>':''}</div>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="small" style="flex:1;background:#334155;color:#fff;font-size:11px;padding:6px 6px;border-radius:7px;" onclick="openLinkedStudioProduct('${p.id}')">👁️ Buka</button>
+          <button type="button" class="small ${owned?'':'success'}" style="flex:1;font-size:11px;padding:6px 6px;border-radius:7px;font-weight:700;${owned?'background:#059669;color:#fff;':''}" onclick="beliLinkedStudioProduct('${p.id}')">${owned?'🚀 Pakai':'🛒 Beli'}</button>
+          <button type="button" class="small" style="background:#0ea5e9;color:#fff;font-size:11px;padding:6px 7px;border-radius:7px;" onclick="openShareModal('${p.id}')">📤</button>
+        </div>
+      </div>`;
+    } else {
+      const t = entry.data;
+      const owned = isDigitalToolOwned(t.id);
+      return `<div style="background:rgba(15,23,42,0.88);border:1px solid ${owned?'#10b981':'rgba(245,158,11,0.35)'};border-radius:12px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;gap:6px;">
+        <div>
+          <div style="font-size:13px;font-weight:800;color:#f8fafc;">${t.ico} ${t.title}</div>
+          <div style="font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.35;">${t.desc}</div>
+          <div style="font-size:12px;font-weight:800;color:#fde68a;margin-top:4px;">${rupiah(t.price)} ${owned?'<span class="badge approved" style="font-size:9px;margin-left:4px;">✅ Aktif</span>':''}</div>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="small" style="flex:1;background:#334155;color:#fff;font-size:11px;padding:6px 8px;border-radius:7px;" onclick="openDigitalTool('${t.id}')">👁️ Buka</button>
+          <button type="button" class="small ${owned?'':'success'}" style="flex:1;font-size:11px;padding:6px 8px;border-radius:7px;font-weight:700;${owned?'background:#059669;color:#fff;':''}" onclick="beliDigitalTool('${t.id}')">${owned?'🚀 Pakai':'🛒 Beli'}</button>
+        </div>
+      </div>`;
+    }
   }).join('');
-
-  g.innerHTML = linkedHTML + toolsHTML;
 }
 
 function beliDigitalTool(id){
@@ -15911,6 +15973,8 @@ window.openEditStudioItemModal = openEditStudioItemModal;
 window.closeEditStudioItemModal = closeEditStudioItemModal;
 window.saveEditStudioItemAdmin = saveEditStudioItemAdmin;
 window.getStudioEffectiveItem = getStudioEffectiveItem;
+window.closeInAppStudioViewer = closeInAppStudioViewer;
+window.openInAppStudioExternal = openInAppStudioExternal;
 let _hiddenStudioMap = {};
 let _studioOverridesMap = {};
 let _studioOverridesUnsub = null;
