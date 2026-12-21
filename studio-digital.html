@@ -196,7 +196,7 @@
       <div class="sub"><span id="accessBadge" class="badge badge-preview">⏳ Memeriksa akses...</span></div>
     </div>
   </div>
-  <button class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (27)</button>
+  <button class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (31)</button>
 </div>
 
 <div class="wrap">
@@ -264,6 +264,10 @@ const TOOLS = [
   { id:'pabrik_aplikasi', ico:'🏭', name:'Pabrik Aplikasi Online (32 Builder)', price:25000, flag:'ownedTool_pabrik_aplikasi', desc:'32 generator aplikasi bisnis asli siap pakai & ekspor HTML tanpa coding.' },
   { id:'obat_tradisional', ico:'🌿', name:'Panduan Meramu Obat Tradisional', price:55000, flag:'ownedTool_obat_tradisional', desc:'12+ ramuan herbal Nusantara lengkap takaran, cara meramu & daftar pustaka.' },
   { id:'audio_penarik_rezeki', ico:'🎧', name:'Audio Afirmasi Menarik Keberlimpahan', price:99000, flag:'ownedTool_audio_penarik_rezeki', desc:'3 audio afirmasi & meditasi keberlimpahan asli + frekuensi relaksasi offline.' },
+  { id:'catatan_uang_harian', ico:'📒', name:'Catatan Keluar Masuk Uang Harian', price:10000, flag:'ownedTool_catatan_uang_harian', desc:'Catat pemasukan & pengeluaran harian otomatis terjumlahkan, rekap bulan, CSV & WA.' },
+  { id:'catatan_terapis', ico:'💆', name:'Catatan Pasien Terapis, Kusuk & Herbal', price:15000, flag:'ownedTool_catatan_terapis', desc:'No antrian, data pasien, keluhan, janji temu, pengobatan ke-2 dst., tarif & WA.' },
+  { id:'daftar_arisan', ico:'🎲', name:'Catatan Arisan & Iuran RT / Pengajian', price:10000, flag:'ownedTool_daftar_arisan', desc:'Kelola anggota, status bayar, kocok pemenang acak, total kas & kirim info WA.' },
+  { id:'buku_hutang', ico:'🤝', name:'Buku Hutang, Piutang & Kasbon', price:10000, flag:'ownedTool_buku_hutang', desc:'Catat hutang/piutang, cicilan, sisa otomatis, jatuh tempo & pengingat ramah WA.' },
 ];
 
 const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
@@ -5145,6 +5149,521 @@ function mountAnekaTemplete(host){
   renderCats(); loadSel(sel); renderGrid();
 }
 
+
+// 13. CATATAN KELUAR MASUK UANG HARIAN (Terjumlahkan Otomatis + Rekap + CSV + WA)
+function mountCatatanUangHarian(host){
+  const KEY = 'tm_uang_harian_v1';
+  const today = new Date().toISOString().slice(0,10);
+  const thisMonth = today.slice(0,7);
+  let rows = [];
+  try { const s = JSON.parse(localStorage.getItem(KEY)||'[]'); if(Array.isArray(s)) rows = s; } catch(e){}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch(e){} };
+
+  const KAT_IN = ['Penjualan','Gaji / Upah','Komisi / Fee','Modal Masuk','Lainnya'];
+  const KAT_OUT = ['Belanja Dapur','Operasional Usaha','Listrik / Air / Pulsa','Transport / Bensin','Sekolah / Keluarga','Hutang / Cicilan','Lainnya'];
+
+  host.innerHTML = `
+    ${_previewBannerHtml('Simpan transaksi, hapus, ekspor CSV & kirim rekap WA terkunci sampai produk ini dibeli.')}
+    <div class="panel">
+      <h2>📒 Catatan Keluar Masuk Uang Harian</h2>
+      <div class="row">
+        <div>
+          <label>Jenis Transaksi</label>
+          <select id="cuJenis">
+            <option value="in">➕ Pemasukan (+)</option>
+            <option value="out">➖ Pengeluaran (−)</option>
+          </select>
+        </div>
+        <div><label>Tanggal</label><input id="cuTgl" type="date" value="${today}" /></div>
+      </div>
+      <div class="row">
+        <div><label>Nominal (Rp)</label><input id="cuNom" type="number" placeholder="Contoh: 50000" /></div>
+        <div><label>Kategori</label><select id="cuKat">${KAT_IN.map(k=>`<option>${k}</option>`).join('')}</select></div>
+      </div>
+      <div class="row">
+        <div><label>Keterangan Singkat</label><input id="cuKet" placeholder="Contoh: Hasil jualan pagi / Beli beras" /></div>
+        <div><label>Metode</label><select id="cuMet"><option>Tunai</option><option>Transfer Bank</option><option>QRIS / E-Wallet</option></select></div>
+      </div>
+      <button type="button" class="btn btn-gold btn-block" id="cuAdd" style="margin-top:10px;">💾 Simpan Transaksi</button>
+    </div>
+
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <h3 style="margin:0;">📊 Ringkasan Otomatis</h3>
+        <input id="cuFilterBulan" type="month" value="${thisMonth}" style="width:auto;padding:5px 8px;font-size:12px;" />
+      </div>
+      <div id="cuSummary" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
+      <div id="cuTodaySum" style="font-size:12px;color:#fde68a;margin-top:8px;font-weight:700;"></div>
+      <div class="row" style="margin-top:10px;">
+        <button type="button" class="btn btn-cyan btn-sm" id="cuCsv">⬇️ Ekspor CSV</button>
+        <button type="button" class="btn btn-green btn-sm" id="cuWa">📲 Kirim Rekap WA</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>Daftar Transaksi</h3>
+      <div id="cuList"></div>
+    </div>
+  `;
+
+  const syncKat = () => {
+    const arr = host.querySelector('#cuJenis').value === 'in' ? KAT_IN : KAT_OUT;
+    host.querySelector('#cuKat').innerHTML = arr.map(k=>`<option>${k}</option>`).join('');
+  };
+  host.querySelector('#cuJenis').onchange = syncKat;
+
+  function render(){
+    const bln = host.querySelector('#cuFilterBulan').value || thisMonth;
+    const blnRows = rows.filter(r => (r.tgl||'').startsWith(bln));
+    const tglRows = rows.filter(r => r.tgl === today);
+
+    const bIn = blnRows.filter(r=>r.jenis==='in').reduce((s,r)=>s+Number(r.nom||0),0);
+    const bOut = blnRows.filter(r=>r.jenis==='out').reduce((s,r)=>s+Number(r.nom||0),0);
+    const tIn = tglRows.filter(r=>r.jenis==='in').reduce((s,r)=>s+Number(r.nom||0),0);
+    const tOut = tglRows.filter(r=>r.jenis==='out').reduce((s,r)=>s+Number(r.nom||0),0);
+
+    host.querySelector('#cuSummary').innerHTML = `
+      <div class="card-mini" style="margin:0;text-align:center;border-color:#10b981;">
+        <div style="font-size:10px;color:#6ee7b7;font-weight:800;">MASUK BULAN INI</div>
+        <div style="font-size:13px;font-weight:900;color:#ecfdf5;">${rupiah(bIn)}</div>
+      </div>
+      <div class="card-mini" style="margin:0;text-align:center;border-color:#ef4444;">
+        <div style="font-size:10px;color:#fca5a5;font-weight:800;">KELUAR BULAN INI</div>
+        <div style="font-size:13px;font-weight:900;color:#fef2f2;">${rupiah(bOut)}</div>
+      </div>
+      <div class="card-mini" style="margin:0;text-align:center;border-color:#f59e0b;">
+        <div style="font-size:10px;color:#fde68a;font-weight:800;">SISA / SALDO</div>
+        <div style="font-size:13px;font-weight:900;color:${bIn-bOut>=0?'#fde68a':'#f87171'};">${rupiah(bIn-bOut)}</div>
+      </div>
+    `;
+    host.querySelector('#cuTodaySum').textContent = `Hari ini (${today}): Masuk ${rupiah(tIn)} • Keluar ${rupiah(tOut)} • Selisih ${rupiah(tIn-tOut)}`;
+
+    const sorted = blnRows.slice().sort((a,b) => (b.tgl||'').localeCompare(a.tgl||'') || (b.ts||0)-(a.ts||0));
+    host.querySelector('#cuList').innerHTML = sorted.map((r) => `
+      <div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:12.5px;font-weight:800;color:#f8fafc;">${r.jenis==='in'?'➕':'➖'} ${_esc(r.kat)} — ${_esc(r.ket||'-')}</div>
+          <div style="font-size:10.5px;color:#94a3b8;">${_esc(r.tgl)} • ${_esc(r.met||'Tunai')}</div>
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="font-size:12.5px;font-weight:900;color:${r.jenis==='in'?'#34d399':'#f87171'};">${r.jenis==='in'?'+':'-'}${rupiah(r.nom)}</div>
+          <button type="button" class="btn btn-red btn-sm" style="margin-top:4px;padding:3px 7px;font-size:10px;" data-del="${r.id}">Hapus</button>
+        </div>
+      </div>
+    `).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada catatan pada bulan ini.</p>';
+
+    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      rows = rows.filter(x => String(x.id) !== b.dataset.del);
+      save(); render(); toast('🗑️ Catatan dihapus.');
+    });
+  }
+
+  host.querySelector('#cuAdd').onclick = () => {
+    const nom = Number(host.querySelector('#cuNom').value || 0);
+    if (!nom || nom <= 0) return toast('Masukkan nominal uang lebih dari 0.', true);
+    rows.push({
+      id: Date.now() + Math.floor(Math.random()*999),
+      jenis: host.querySelector('#cuJenis').value,
+      tgl: host.querySelector('#cuTgl').value || today,
+      nom,
+      kat: host.querySelector('#cuKat').value,
+      ket: host.querySelector('#cuKet').value.trim(),
+      met: host.querySelector('#cuMet').value,
+      ts: Date.now()
+    });
+    host.querySelector('#cuNom').value = '';
+    host.querySelector('#cuKet').value = '';
+    save(); render(); toast('✅ Transaksi tersimpan & otomatis terjumlahkan!');
+  };
+  host.querySelector('#cuFilterBulan').onchange = render;
+
+  host.querySelector('#cuCsv').onclick = () => {
+    const bln = host.querySelector('#cuFilterBulan').value || thisMonth;
+    const csv = ['Tanggal,Jenis,Kategori,Keterangan,Metode,Nominal'].concat(
+      rows.filter(r=>(r.tgl||'').startsWith(bln)).map(r => `${r.tgl},${r.jenis==='in'?'Masuk':'Keluar'},"${r.kat}","${(r.ket||'').replace(/"/g,'""')}",${r.met},${r.nom}`)
+    ).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = 'catatan-uang-' + bln + '.csv';
+    a.click();
+    toast('✅ CSV berhasil diunduh!');
+  };
+
+  host.querySelector('#cuWa').onclick = () => {
+    const bln = host.querySelector('#cuFilterBulan').value || thisMonth;
+    const blnRows = rows.filter(r => (r.tgl||'').startsWith(bln));
+    const bIn = blnRows.filter(r=>r.jenis==='in').reduce((s,r)=>s+Number(r.nom||0),0);
+    const bOut = blnRows.filter(r=>r.jenis==='out').reduce((s,r)=>s+Number(r.nom||0),0);
+    const txt = `REKAP UANG (${bln})\nPemasukan: ${rupiah(bIn)}\nPengeluaran: ${rupiah(bOut)}\nSaldo/Selisih: ${rupiah(bIn-bOut)}\nTotal catatan: ${blnRows.length} transaksi`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  };
+  render();
+}
+
+// 14. CATATAN PASIEN TERAPIS, KUSUK & PENGOBATAN TRADISIONAL
+function mountCatatanTerapis(host){
+  const KEY = 'tm_terapis_v1';
+  const today = new Date().toISOString().slice(0,10);
+  let state = { bizName: 'Praktik Terapi & Kusuk Tradisional', bizWa: '', patients: [] };
+  try { const s = JSON.parse(localStorage.getItem(KEY)||'null'); if(s) state = Object.assign(state, s); } catch(e){}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} };
+
+  const nextQueueNo = (tgl) => {
+    const cnt = state.patients.filter(p => p.tgl === tgl).length + 1;
+    return 'A-' + String(cnt).padStart(3, '0');
+  };
+
+  host.innerHTML = `
+    ${_previewBannerHtml('Simpan pasien, antrian, kunjungan lanjutan & kirim pengingat WA terkunci sampai produk ini dibeli.')}
+    <div class="panel">
+      <h2>💆 Catatan Pasien Terapis, Kusuk & Pengobatan Tradisional</h2>
+      <div class="row">
+        <div><label>Nama Usaha / Praktik</label><input id="tpBiz" value="${_esc(state.bizName)}" placeholder="Contoh: Rumah Kusuk Berkah" /></div>
+        <div><label>No. HP / WA Terapis</label><input id="tpBizWa" value="${_esc(state.bizWa)}" placeholder="Contoh: 6281234567890" /></div>
+      </div>
+      <div style="margin-top:8px;border-top:1px dashed rgba(245,158,11,0.35);padding-top:8px;">
+        <h3 style="margin:0 0 6px;">➕ Daftar Pasien / Janji Temu Baru</h3>
+        <div class="row">
+          <div><label>Nama Pasien</label><input id="tpNama" placeholder="Nama lengkap pasien" /></div>
+          <div><label>No. HP / WA Pasien</label><input id="tpHp" placeholder="0812..." /></div>
+        </div>
+        <label>Alamat Pasien</label>
+        <input id="tpAlamat" placeholder="Jl. / Kelurahan / Kecamatan" />
+        <div class="row">
+          <div><label>Jenis Keluhan / Sakit</label><input id="tpSakit" placeholder="Mis: Pegal linu, keseleo, saraf kejepit..." /></div>
+          <div><label>Pengobatan / Kunjungan Ke-</label><input id="tpKe" type="number" min="1" value="1" /></div>
+        </div>
+        <div class="row">
+          <div><label>Tanggal Janji Temu</label><input id="tpTgl" type="date" value="${today}" /></div>
+          <div><label>Jam</label><input id="tpJam" type="time" value="09:00" /></div>
+          <div><label>Biaya / Tarif (Rp)</label><input id="tpBiaya" type="number" placeholder="50000" /></div>
+        </div>
+        <label>Catatan Terapi / Ramuan / Tindak Lanjut</label>
+        <textarea id="tpCatatan" placeholder="Contoh: Fokus punggung & bahu kanan, sarankan kontrol 3 hari lagi."></textarea>
+        <button type="button" class="btn btn-gold btn-block" id="tpAdd" style="margin-top:10px;">💾 Simpan & Buat Nomor Antrian</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>📊 Rekap Hari Ini (${today})</h3>
+      <div id="tpStat" style="font-size:12.5px;color:#6ee7b7;font-weight:800;"></div>
+      <div class="row" style="margin-top:8px;">
+        <input id="tpSearch" placeholder="🔍 Cari nama, keluhan, HP, atau no antrian..." style="flex:2;" />
+        <button type="button" class="btn btn-cyan btn-sm" id="tpCsv" style="flex:1;">⬇️ CSV</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>📋 Daftar Pasien &amp; Antrian</h3>
+      <div id="tpList"></div>
+    </div>
+  `;
+
+  function normWa(hp){
+    const d = String(hp||'').replace(/[^0-9]/g,'');
+    if (d.startsWith('0')) return '62' + d.slice(1);
+    return d;
+  }
+
+  function render(){
+    const q = (host.querySelector('#tpSearch').value||'').trim().toLowerCase();
+    const todayRows = state.patients.filter(p => p.tgl === today);
+    const doneToday = todayRows.filter(p => p.status === 'selesai');
+    const omzetToday = doneToday.reduce((s,p)=>s+Number(p.biaya||0),0);
+    host.querySelector('#tpStat').textContent = `Antrian hari ini: ${todayRows.length} pasien • Selesai: ${doneToday.length} • Total Pendapatan: ${rupiah(omzetToday)} • Total Arsip: ${state.patients.length}`;
+
+    const list = state.patients.filter(p =>
+      !q || [p.noAntri, p.nama, p.hp, p.alamat, p.sakit, p.catatan].join(' ').toLowerCase().includes(q)
+    ).slice().sort((a,b) => (b.ts||0) - (a.ts||0));
+
+    host.querySelector('#tpList').innerHTML = list.map(p => {
+      const waMsg = `Halo ${p.nama}, konfirmasi jadwal terapi di *${state.bizName}*\nNo. Antrian: *${p.noAntri}*\nTanggal: ${p.tgl} jam ${p.jam||'-'}\nKunjungan ke-${p.ke||1}\nKeluhan: ${p.sakit||'-'}\nMohon hadir tepat waktu ya. Terima kasih.`;
+      return `
+      <div class="card-mini" style="border-color:${p.status==='selesai'?'#10b981':'#f59e0b'};">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div>
+            <span class="badge ${p.status==='selesai'?'badge-ok':'badge-preview'}">${_esc(p.noAntri)} • Ke-${p.ke||1}</span>
+            <div style="font-size:13.5px;font-weight:900;color:#fef3c7;margin-top:4px;">${_esc(p.nama)}</div>
+            <div style="font-size:11.5px;color:#38bdf8;">🩺 ${_esc(p.sakit||'-')} • 💰 ${rupiah(p.biaya||0)}</div>
+            <div style="font-size:11px;color:#cbd5e1;">📅 ${_esc(p.tgl)} ${_esc(p.jam||'')} • 📞 ${_esc(p.hp||'-')}</div>
+            ${p.alamat ? `<div style="font-size:11px;color:#94a3b8;">📍 ${_esc(p.alamat)}</div>` : ''}
+            ${p.catatan ? `<div style="font-size:11px;color:#fde68a;margin-top:3px;">📝 ${_esc(p.catatan)}</div>` : ''}
+          </div>
+          <span style="font-size:10px;font-weight:800;color:${p.status==='selesai'?'#34d399':'#fbbf24'};">${p.status==='selesai'?'✅ Selesai':'⏳ Menunggu'}</span>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          ${p.status!=='selesai' ? `<button type="button" class="btn btn-green btn-sm" data-done="${p.id}">✅ Selesai</button>` : ''}
+          <button type="button" class="btn btn-cyan btn-sm" data-next="${p.id}">🔁 Kunjungan Ke-${Number(p.ke||1)+1}</button>
+          <a class="btn btn-gold btn-sm" data-lockable="1" href="https://wa.me/${normWa(p.hp)}?text=${encodeURIComponent(waMsg)}" target="_blank" rel="noopener">📲 WA</a>
+          <button type="button" class="btn btn-red btn-sm" data-del="${p.id}">Hapus</button>
+        </div>
+      </div>`;
+    }).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada data pasien.</p>';
+
+    host.querySelectorAll('[data-done]').forEach(b => b.onclick = () => {
+      const it = state.patients.find(x => String(x.id) === b.dataset.done);
+      if (it) { it.status = 'selesai'; save(); render(); toast('✅ Pasien ditandai selesai!'); }
+    });
+    host.querySelectorAll('[data-next]').forEach(b => b.onclick = () => {
+      const it = state.patients.find(x => String(x.id) === b.dataset.next);
+      if (!it) return;
+      host.querySelector('#tpNama').value = it.nama || '';
+      host.querySelector('#tpHp').value = it.hp || '';
+      host.querySelector('#tpAlamat').value = it.alamat || '';
+      host.querySelector('#tpSakit').value = it.sakit || '';
+      host.querySelector('#tpBiaya').value = it.biaya || '';
+      host.querySelector('#tpKe').value = Number(it.ke || 1) + 1;
+      host.querySelector('#tpTgl').value = today;
+      host.querySelector('#tpCatatan').value = 'Lanjutan dari kunjungan ke-' + (it.ke||1) + ' (' + (it.tgl||'') + ')';
+      toast('🔁 Data pasien dimuat untuk pengobatan ke-' + (Number(it.ke||1)+1) + '. Klik Simpan!');
+      window.scrollTo({top:0, behavior:'smooth'});
+    });
+    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      state.patients = state.patients.filter(x => String(x.id) !== b.dataset.del);
+      save(); render(); toast('🗑️ Data pasien dihapus.');
+    });
+  }
+
+  host.querySelector('#tpAdd').onclick = () => {
+    state.bizName = host.querySelector('#tpBiz').value.trim() || 'Praktik Terapi';
+    state.bizWa = host.querySelector('#tpBizWa').value.trim();
+    const nama = host.querySelector('#tpNama').value.trim();
+    if (!nama) return toast('Masukkan nama pasien terlebih dahulu.', true);
+    const tgl = host.querySelector('#tpTgl').value || today;
+    const noAntri = nextQueueNo(tgl);
+    state.patients.unshift({
+      id: Date.now() + Math.floor(Math.random()*999),
+      noAntri,
+      nama,
+      hp: host.querySelector('#tpHp').value.trim(),
+      alamat: host.querySelector('#tpAlamat').value.trim(),
+      sakit: host.querySelector('#tpSakit').value.trim(),
+      ke: Math.max(1, Number(host.querySelector('#tpKe').value || 1)),
+      tgl,
+      jam: host.querySelector('#tpJam').value || '',
+      biaya: Number(host.querySelector('#tpBiaya').value || 0),
+      catatan: host.querySelector('#tpCatatan').value.trim(),
+      status: 'menunggu',
+      ts: Date.now()
+    });
+    host.querySelector('#tpNama').value = '';
+    host.querySelector('#tpHp').value = '';
+    host.querySelector('#tpAlamat').value = '';
+    host.querySelector('#tpSakit').value = '';
+    host.querySelector('#tpKe').value = '1';
+    host.querySelector('#tpCatatan').value = '';
+    save(); render(); toast('✅ Pasien tersimpan! Nomor antrian: ' + noAntri);
+  };
+  host.querySelector('#tpSearch').oninput = render;
+  host.querySelector('#tpCsv').onclick = () => {
+    const csv = ['No Antrian,Tanggal,Jam,Nama,HP,Alamat,Keluhan,Kunjungan Ke,Biaya,Status,Catatan'].concat(
+      state.patients.map(p => `${p.noAntri},${p.tgl},${p.jam},"${(p.nama||'').replace(/"/g,'""')}","${p.hp||''}","${(p.alamat||'').replace(/"/g,'""')}","${(p.sakit||'').replace(/"/g,'""')}",${p.ke||1},${p.biaya||0},${p.status},"${(p.catatan||'').replace(/"/g,'""')}"`)
+    ).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = 'data-pasien-terapis.csv';
+    a.click();
+    toast('✅ CSV data pasien berhasil diunduh!');
+  };
+  render();
+}
+
+// 15. CATATAN ARISAN & IURAN RT / PENGAJIAN
+function mountDaftarArisan(host){
+  const KEY = 'tm_arisan_v1';
+  let st = { title: 'Arisan Keluarga / RT', nominal: 50000, members: [], winners: [] };
+  try { const s = JSON.parse(localStorage.getItem(KEY)||'null'); if(s) st = Object.assign(st, s); } catch(e){}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e){} };
+
+  host.innerHTML = `
+    ${_previewBannerHtml('Tambah anggota, ubah status lunas, kocok pemenang & kirim WA terkunci sampai produk ini dibeli.')}
+    <div class="panel">
+      <h2>🎲 Catatan Arisan &amp; Iuran RT / Pengajian</h2>
+      <div class="row">
+        <div><label>Nama Group / Arisan</label><input id="arTitle" value="${_esc(st.title)}" /></div>
+        <div><label>Nominal Iuran (Rp)</label><input id="arNom" type="number" value="${st.nominal}" /></div>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <input id="arNama" placeholder="Nama anggota baru" style="flex:2;" />
+        <button type="button" class="btn btn-gold btn-sm" id="arAdd" style="flex:1;">+ Tambah</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button type="button" class="btn btn-green btn-sm" id="arKocok">🎲 Kocok Pemenang</button>
+        <button type="button" class="btn btn-cyan btn-sm" id="arResetPay">🔄 Putaran Baru</button>
+        <button type="button" class="btn btn-sm" id="arWa">📲 Kirim Info WA</button>
+      </div>
+      <div id="arStat" style="font-size:12px;color:#fde68a;font-weight:800;margin-top:8px;"></div>
+    </div>
+    <div class="panel">
+      <h3>Daftar Anggota</h3>
+      <div id="arList"></div>
+    </div>
+  `;
+
+  function render(){
+    const lunas = st.members.filter(m => m.paid).length;
+    const totalKas = lunas * Number(st.nominal || 0);
+    host.querySelector('#arStat').textContent = `Anggota: ${st.members.length} • Sudah Bayar: ${lunas} • Terkumpul: ${rupiah(totalKas)} • Sudah Dapat: ${st.winners.length}`;
+    host.querySelector('#arList').innerHTML = st.members.map((m,i) => {
+      const won = st.winners.includes(m.name);
+      return `<div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div>
+          <div style="font-weight:800;color:#f8fafc;">${i+1}. ${_esc(m.name)} ${won ? '<span class="badge badge-ok">🏆 Sudah Dapat</span>' : ''}</div>
+          <div style="font-size:11px;color:${m.paid?'#34d399':'#fca5a5'};">${m.paid?'✅ Lunas':'⏳ Belum Bayar'}</div>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button type="button" class="btn ${m.paid?'btn-sm':'btn-green btn-sm'}" data-tog="${i}">${m.paid?'Batal':'Lunas'}</button>
+          <button type="button" class="btn btn-red btn-sm" data-del="${i}">Hapus</button>
+        </div>
+      </div>`;
+    }).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada anggota. Tambahkan nama anggota di atas.</p>';
+
+    host.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => {
+      const m = st.members[Number(b.dataset.tog)];
+      if (m) { m.paid = !m.paid; save(); render(); }
+    });
+    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      st.members.splice(Number(b.dataset.del), 1); save(); render();
+    });
+  }
+  host.querySelector('#arAdd').onclick = () => {
+    st.title = host.querySelector('#arTitle').value.trim() || 'Arisan';
+    st.nominal = Number(host.querySelector('#arNom').value || 0);
+    const nm = host.querySelector('#arNama').value.trim();
+    if (!nm) return toast('Masukkan nama anggota.', true);
+    st.members.push({ name: nm, paid: false });
+    host.querySelector('#arNama').value = '';
+    save(); render(); toast('✅ Anggota ditambahkan!');
+  };
+  host.querySelector('#arKocok').onclick = () => {
+    const pool = st.members.filter(m => !st.winners.includes(m.name));
+    if (!pool.length) return toast('Semua anggota sudah pernah menang!', true);
+    const win = pool[Math.floor(Math.random()*pool.length)];
+    st.winners.push(win.name);
+    save(); render();
+    toast('🎉 Pemenang putaran ini: ' + win.name + '!');
+  };
+  host.querySelector('#arResetPay').onclick = () => {
+    st.members.forEach(m => m.paid = false);
+    save(); render(); toast('🔄 Status bayar direset untuk putaran baru.');
+  };
+  host.querySelector('#arWa').onclick = () => {
+    const belum = st.members.filter(m=>!m.paid).map(m=>m.name);
+    const lunas = st.members.filter(m=>m.paid).length;
+    const msg = `*${st.title}*\nIuran: ${rupiah(st.nominal)}/orang\nTerkumpul: ${rupiah(lunas*st.nominal)} (${lunas}/${st.members.length} lunas)\nBelum bayar: ${belum.length ? belum.join(', ') : 'Tidak ada (Semua lunas!)'}\nSudah dapat: ${st.winners.length ? st.winners.join(', ') : '-'}`;
+    window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+  };
+  render();
+}
+
+// 16. BUKU HUTANG, PIUTANG & KASBON
+function mountBukuHutang(host){
+  const KEY = 'tm_hutang_v1';
+  const today = new Date().toISOString().slice(0,10);
+  let rows = [];
+  try { const s = JSON.parse(localStorage.getItem(KEY)||'[]'); if(Array.isArray(s)) rows = s; } catch(e){}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch(e){} };
+
+  host.innerHTML = `
+    ${_previewBannerHtml('Catat hutang/piutang, cicilan & kirim pengingat WA terkunci sampai produk ini dibeli.')}
+    <div class="panel">
+      <h2>🤝 Buku Hutang, Piutang &amp; Kasbon</h2>
+      <div class="row">
+        <div><label>Jenis</label><select id="bhJenis"><option value="piutang">🟢 Orang Berhutang ke Saya (Piutang)</option><option value="hutang">🔴 Saya Berhutang (Hutang)</option></select></div>
+        <div><label>Nama</label><input id="bhNama" placeholder="Nama orang / toko" /></div>
+      </div>
+      <div class="row">
+        <div><label>No. HP / WA (opsional)</label><input id="bhHp" placeholder="0812..." /></div>
+        <div><label>Nominal (Rp)</label><input id="bhNom" type="number" placeholder="100000" /></div>
+      </div>
+      <div class="row">
+        <div><label>Keterangan</label><input id="bhKet" placeholder="Contoh: Kasbon belanja" /></div>
+        <div><label>Jatuh Tempo</label><input id="bhTempo" type="date" value="${today}" /></div>
+      </div>
+      <button type="button" class="btn btn-gold btn-block" id="bhAdd" style="margin-top:10px;">💾 Simpan Catatan</button>
+    </div>
+    <div class="panel">
+      <div id="bhSum" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+    </div>
+    <div class="panel">
+      <h3>Daftar Aktif &amp; Lunas</h3>
+      <div id="bhList"></div>
+    </div>
+  `;
+
+  function normWa(hp){
+    const d = String(hp||'').replace(/[^0-9]/g,'');
+    return d.startsWith('0') ? '62' + d.slice(1) : d;
+  }
+
+  function render(){
+    const totPiutang = rows.filter(r=>r.jenis==='piutang').reduce((s,r)=>s+Math.max(0, Number(r.nom||0)-Number(r.dibayar||0)),0);
+    const totHutang = rows.filter(r=>r.jenis==='hutang').reduce((s,r)=>s+Math.max(0, Number(r.nom||0)-Number(r.dibayar||0)),0);
+    host.querySelector('#bhSum').innerHTML = `
+      <div class="card-mini" style="margin:0;text-align:center;border-color:#10b981;">
+        <div style="font-size:10px;color:#6ee7b7;font-weight:800;">TOTAL PIUTANG (AKAN DITERIMA)</div>
+        <div style="font-size:14px;font-weight:900;color:#ecfdf5;">${rupiah(totPiutang)}</div>
+      </div>
+      <div class="card-mini" style="margin:0;text-align:center;border-color:#ef4444;">
+        <div style="font-size:10px;color:#fca5a5;font-weight:800;">TOTAL HUTANG (HARUS DIBAYAR)</div>
+        <div style="font-size:14px;font-weight:900;color:#fef2f2;">${rupiah(totHutang)}</div>
+      </div>
+    `;
+
+    host.querySelector('#bhList').innerHTML = rows.map(r => {
+      const sisa = Math.max(0, Number(r.nom||0) - Number(r.dibayar||0));
+      const lunas = sisa === 0;
+      const msg = `Assalamu'alaikum / Halo ${r.nama}, izin mengingatkan dengan hormat terkait catatan ${r.ket||'hutang/kasbon'} sebesar ${rupiah(r.nom)} (sisa: ${rupiah(sisa)}). Terima kasih banyak atas pengertiannya.`;
+      return `<div class="card-mini" style="border-color:${lunas?'#10b981':(r.jenis==='piutang'?'#38bdf8':'#ef4444')};">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div>
+            <div style="font-size:13px;font-weight:800;color:#f8fafc;">${r.jenis==='piutang'?'🟢':'🔴'} ${_esc(r.nama)} ${lunas?'<span class="badge badge-ok">LUNAS</span>':''}</div>
+            <div style="font-size:11px;color:#cbd5e1;">${_esc(r.ket||'-')} • Tempo: ${_esc(r.tempo||'-')}</div>
+            <div style="font-size:11.5px;color:#fde68a;font-weight:700;margin-top:3px;">Total: ${rupiah(r.nom)} • Dibayar: ${rupiah(r.dibayar||0)} • Sisa: ${rupiah(sisa)}</div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:7px;">
+          ${!lunas ? `<button type="button" class="btn btn-green btn-sm" data-pay="${r.id}">💵 Cicil / Bayar</button>` : ''}
+          ${!lunas && r.hp ? `<a class="btn btn-cyan btn-sm" data-lockable="1" href="https://wa.me/${normWa(r.hp)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">📲 Ingatkan WA</a>` : ''}
+          <button type="button" class="btn btn-red btn-sm" data-del="${r.id}">Hapus</button>
+        </div>
+      </div>`;
+    }).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada catatan hutang/piutang.</p>';
+
+    host.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => {
+      const it = rows.find(x => String(x.id) === b.dataset.pay);
+      if (!it) return;
+      const sisa = Math.max(0, Number(it.nom||0) - Number(it.dibayar||0));
+      const inp = prompt('Masukkan jumlah bayar/cicilan (Sisa: ' + rupiah(sisa) + '):', sisa);
+      const val = Number(inp || 0);
+      if (val > 0) { it.dibayar = Number(it.dibayar||0) + val; save(); render(); toast('✅ Pembayaran dicatat!'); }
+    });
+    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      rows = rows.filter(x => String(x.id) !== b.dataset.del);
+      save(); render(); toast('🗑️ Catatan dihapus.');
+    });
+  }
+
+  host.querySelector('#bhAdd').onclick = () => {
+    const nama = host.querySelector('#bhNama').value.trim();
+    const nom = Number(host.querySelector('#bhNom').value || 0);
+    if (!nama || nom <= 0) return toast('Isi nama & nominal lebih dari 0.', true);
+    rows.unshift({
+      id: Date.now() + Math.floor(Math.random()*999),
+      jenis: host.querySelector('#bhJenis').value,
+      nama, hp: host.querySelector('#bhHp').value.trim(),
+      nom, dibayar: 0,
+      ket: host.querySelector('#bhKet').value.trim(),
+      tempo: host.querySelector('#bhTempo').value || today
+    });
+    host.querySelector('#bhNama').value = '';
+    host.querySelector('#bhNom').value = '';
+    host.querySelector('#bhKet').value = '';
+    save(); render(); toast('✅ Catatan tersimpan!');
+  };
+  render();
+}
+
 const MOUNTERS = {
   poster_promo: mountPosterPromo,
   menu_digital: mountMenuDigital,
@@ -5173,6 +5692,10 @@ const MOUNTERS = {
   resep_makanan_murah: mountResepMakananMurah,
   doorsmeer: mountDoorsmeer,
   aneka_templete: mountAnekaTemplete,
+  catatan_uang_harian: mountCatatanUangHarian,
+  catatan_terapis: mountCatatanTerapis,
+  daftar_arisan: mountDaftarArisan,
+  buku_hutang: mountBukuHutang,
 };
 
 function openTool(id){
