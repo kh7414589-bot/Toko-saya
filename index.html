@@ -727,7 +727,7 @@
         <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;">Cukup masukkan Nama &amp; No WhatsApp — posisi Anda otomatis tersusun di bawah chain link yang membagikan.</div>
         <div id="refTutorialVideoWrap" style="margin-bottom:9px;text-align:center;">
           <div style="font-size:10px;color:#fde68a;font-weight:700;margin-bottom:4px;">🎬 Tonton Video Panduan Singkat Alur Daftar:</div>
-          <video src="./video-alur-daftar.mp4" controls playsinline preload="metadata" onerror="this.parentElement.style.display='none'" style="width:100%;max-height:240px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:#000;"></video>
+          <video src="./gemini_generated_video_8242d39b.mp4" controls playsinline preload="metadata" onerror="this.parentElement.style.display='none'" style="width:100%;max-height:240px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:#000;"></video>
         </div>
         <label style="color:#fde68a;font-size:11px;">Nama Lengkap</label>
         <input id="refRegName" placeholder="Nama lengkap Anda" style="margin-bottom:6px;">
@@ -15639,7 +15639,7 @@ function _getPromoShareCaption(){
     `✅ Raih Komisi 10% & Komisi 7 Chain (tanpa hangus, akumulasi)\n` +
     `🛡️ *GARANSI KAMI KEMBALIKAN MODAL ANDA 10X LIPAT JIKA TERNYATA PAKAI MODAL!*\n\n` +
     `⏳ Tunggu apa lagi? *AMANKAN POSISI SEKARANG!*\n` +
-    `👉 ${shareUrl}\n🎬 Panduan daftar: ${base}/video-alur-daftar.mp4`;
+    `👉 ${shareUrl}\n🎬 Panduan daftar: ${base}/gemini_generated_video_8242d39b.mp4`;
 }
 
 function _dataUrlToFile(dataUrl, filename){
@@ -15743,8 +15743,8 @@ function copyPromoFlyerCaption(){
 async function shareTutorialVideoWithLink(){
   const text = (document.getElementById('tmPromoShareCaption')?.value || _getPromoShareCaption());
   try {
-    const res = await fetch('./video-alur-daftar.mp4');
-    if(!res.ok) throw new Error('File video-alur-daftar.mp4 belum diupload ke repo GitHub.');
+    const res = await fetch('./gemini_generated_video_8242d39b.mp4');
+    if(!res.ok) throw new Error('File gemini_generated_video_8242d39b.mp4 belum diupload ke repo GitHub.');
     const blob = await res.blob();
     const file = new File([blob], 'video-alur-daftar-toko-modern.mp4', { type: 'video/mp4' });
     if(navigator.canShare && navigator.canShare({ files: [file] })){
@@ -15759,7 +15759,7 @@ async function shareTutorialVideoWithLink(){
     sharePromoFlyerWaText();
   } catch(e){
     if(e && e.name === 'AbortError') return;
-    alert('ℹ️ ' + (e.message || 'Video belum tersedia.') + '\nPastikan file video-alur-daftar.mp4 sudah diupload ke GitHub.');
+    alert('ℹ️ ' + (e.message || 'Video belum tersedia.') + '\nPastikan file gemini_generated_video_8242d39b.mp4 sudah diupload ke GitHub.');
   }
 }
 
