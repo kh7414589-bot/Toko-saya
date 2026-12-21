@@ -1,19 +1,7 @@
 {
-  "version": 2,
-  "builds": [
-    { "src": "index.html", "use": "@vercel/static" },
-    { "src": "kartu-ucapan.html", "use": "@vercel/static" },
-    { "src": "kartu-motivasi.html", "use": "@vercel/static" },
-    { "src": "kalender-2027.html", "use": "@vercel/static" },
-    { "src": "studio-digital.html", "use": "@vercel/static" },
-    { "src": "gemini_generated_video_8242d39b.mp4", "use": "@vercel/static" },
-    { "src": "sw.js", "use": "@vercel/static" },
-    { "src": "api/*.js", "use": "@vercel/node" }
-  ],
-  "routes": [
-    { "src": "/api/ppob-fonnte-webhook", "dest": "/api/ppob-fonnte-webhook.js" },
-    { "src": "/api/qris-mutasi-webhook", "dest": "/api/qris-mutasi-webhook.js" },
-    { "src": "/", "dest": "/index.html" },
-    { "src": "/(.*)", "dest": "/$1" }
-  ]
+  "name": "tokomodern",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  }
 }
