@@ -196,7 +196,7 @@
       <div class="sub"><span id="accessBadge" class="badge badge-preview">⏳ Memeriksa akses...</span></div>
     </div>
   </div>
-  <button class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (15)</button>
+  <button class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (27)</button>
 </div>
 
 <div class="wrap">
@@ -4532,6 +4532,7 @@ function mountWetonOnline(host){
 
 // 4. OBAT TRADISIONAL (Keep existing content intact)
 function mountObatTradisional(host){
+  const owned = isToolOwned(currentToolId);
   const RAMUAN = [
     { name:'Jamu Kunyit Asam', kat:'Imunitas & Pencernaan', bahan:'50g kunyit segar, 30g asam jawa, 60g gula aren, 700ml air, sejumput garam', cara:'Parut kunyit lalu peras sarinya. Rebus air bersama asam jawa & gula aren hingga larut, masukkan sari kunyit, didihkan 5 menit, saring & sajikan.', ref:'Formularium Ramuan Obat Tradisional Indonesia (Kemenkes RI)' },
     { name:'Wedang Jahe Merah', kat:'Masuk Angin & Hangatkan Badan', bahan:'40g jahe merah geprek, 1 batang serai memarkan, 2 lembar daun pandan, 500ml air, madu secukupnya', cara:'Rebus jahe, serai, dan pandan dengan api kecil 15 menit. Saring, tunggu hangat, lalu tambahkan madu.', ref:'Vademekum Tanaman Obat Nasional' },
@@ -4547,8 +4548,9 @@ function mountObatTradisional(host){
     { name:'Daun Sirih Rebus (Luar)', kat:'Kebersihan Mulut / Kumur', bahan:'5 lembar daun sirih segar, 500ml air', cara:'Rebus hingga mendidih 10 menit, biarkan hangat lalu gunakan untuk berkumur (tidak ditelan berlebihan).', ref:'Formularium Ramuan Obat Tradisional Indonesia' }
   ];
   host.innerHTML = `
-    <div class="card">
-      <h3>🌿 Panduan Meramu Obat Tradisional</h3>
+    ${_previewBannerHtml('Takaran bahan & cara meramu disembunyikan di Mode Pratinjau. Beli untuk membuka seluruh 12+ ramuan lengkap & referensi resmi!')}
+    <div class="panel">
+      <h2>🌿 Panduan Meramu Obat Tradisional</h2>
       <input id="otSearch" placeholder="🔍 Cari ramuan atau manfaat (misal: jahe, stamina, pencernaan)..." style="margin-bottom:8px;">
       <div style="font-size:10.5px;color:#fde68a;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:8px;padding:7px;margin-bottom:10px;">
         ⚠️ Informasi ramuan tradisional ini bersifat edukatif &amp; tidak menggantikan diagnosis atau resep tenaga medis profesional.
@@ -4557,14 +4559,26 @@ function mountObatTradisional(host){
     </div>`;
   const render = () => {
     const q = (document.getElementById('otSearch').value||'').toLowerCase().trim();
-    const list = RAMUAN.filter(r => !q || (r.name+' '+r.kat+' '+r.bahan+' '+r.cara).toLowerCase().includes(q));
-    document.getElementById('otList').innerHTML = list.map(r=>`
+    const list = RAMUAN.filter(r => !q || (owned ? (r.name+' '+r.kat+' '+r.bahan+' '+r.cara) : (r.name+' '+r.kat)).toLowerCase().includes(q));
+    document.getElementById('otList').innerHTML = list.map(r => owned ? `
       <div style="background:rgba(15,23,42,0.8);border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.45;">
         <div style="font-weight:900;color:#fde68a;font-size:13.5px;">🌿 ${r.name}</div>
         <div style="font-size:10.5px;color:#7dd3fc;margin-bottom:4px;">Fokus tradisional: ${r.kat}</div>
         <div><b>Bahan:</b> ${r.bahan}</div>
         <div style="margin-top:3px;"><b>Cara meramu:</b> ${r.cara}</div>
         <div style="font-size:10px;color:#94a3b8;margin-top:4px;"><i>Ref: ${r.ref}</i></div>
+      </div>` : `
+      <div style="background:rgba(15,23,42,0.88);border:1px solid rgba(245,158,11,0.35);border-radius:12px;padding:11px;margin-bottom:9px;font-size:12px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div style="font-weight:900;color:#fde68a;font-size:13.5px;">🌿 ${r.name}</div>
+          <span class="badge badge-preview">🔒 Terkunci</span>
+        </div>
+        <div style="font-size:11px;color:#7dd3fc;margin:3px 0 8px;">Fokus tradisional: ${r.kat}</div>
+        <div style="background:rgba(2,6,23,0.65);border:1px dashed rgba(245,158,11,0.45);border-radius:9px;padding:10px;text-align:center;">
+          <div style="font-size:11.5px;color:#cbd5e1;filter:blur(4px);user-select:none;pointer-events:none;margin-bottom:4px;">Bahan: ██████████, ███ ████, ███████ • Cara meramu: ████████████ █████ ███</div>
+          <button type="button" class="btn btn-gold btn-sm" data-lockable="1">🔒 Buka Takaran & Cara Meramu</button>
+        </div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:6px;"><i>Ref: ${r.ref}</i></div>
       </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Ramuan tidak ditemukan.</p>';
   };
   document.getElementById('otSearch').oninput = render;
@@ -4602,6 +4616,7 @@ function mountMagnetUang(host){
 
 // 6. RESEP MINUMAN (Keep existing content intact)
 function mountResepMinuman(host){
+  const owned = isToolOwned(currentToolId);
   const RESEP = [
     { name:'Es Kopi Susu Gula Aren', modal:5500, jual:15000, bahan:'1 shot kopi robusta/arabika, 30ml gula aren cair, 120ml susu UHT full cream, es batu', cara:'Tuang gula aren cair di dasar cup, masukkan es batu penuh, tuang susu UHT, terakhir siram kopi perlahan agar membentuk layer.' },
     { name:'Es Teh Tarik Segar', modal:3500, jual:10000, bahan:'2 kantong teh hitam, 150ml air panas, 40g kental manis, 30ml susu evaporasi, es batu', cara:'Seduh teh kental lalu saring. Campur kental manis & evaporasi, kocok/tarik hingga berbusa, tuang di atas es batu.' },
@@ -4617,15 +4632,18 @@ function mountResepMinuman(host){
     { name:'Es Cendol Dawet Gula Merah', modal:4000, jual:10000, bahan:'60g cendol hijau, 40ml santan matang gurih, 35ml sirup gula merah pandan, es batu', cara:'Tuang sirup gula merah, es batu, cendol hijau, terakhir siram santan matang.' }
   ];
   host.innerHTML = `
-    <div class="card">
-      <h3>🧋 Aneka Resep Minuman Untuk Dijual</h3>
+    ${_previewBannerHtml('Takaran bahan & cara membuat disembunyikan di Mode Pratinjau. Beli untuk membuka seluruh 12+ resep lengkap siap jual!')}
+    <div class="panel">
+      <h2>🧋 Aneka Resep Minuman Untuk Dijual</h2>
       <input id="rmSearch" placeholder="🔍 Cari resep minuman..." style="margin-bottom:10px;">
       <div id="rmList"></div>
     </div>`;
   const render = () => {
     const q = (document.getElementById('rmSearch').value||'').toLowerCase().trim();
-    const list = RESEP.filter(r => !q || (r.name+' '+r.bahan).toLowerCase().includes(q));
-    document.getElementById('rmList').innerHTML = list.map(r=>`
+    const list = RESEP.filter(r => !q || (owned ? (r.name+' '+r.bahan) : r.name).toLowerCase().includes(q));
+    document.getElementById('rmList').innerHTML = list.map(r => {
+      const untung = (r.jual || 0) - (r.modal || 0);
+      return owned ? `
       <div style="background:rgba(15,23,42,0.8);border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.45;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <b style="color:#fde68a;font-size:13.5px;">🧋 ${r.name}</b>
@@ -4633,7 +4651,19 @@ function mountResepMinuman(host){
         </div>
         <div style="margin-top:4px;"><b>Bahan:</b> ${r.bahan}</div>
         <div style="margin-top:3px;"><b>Cara buat:</b> ${r.cara}</div>
-      </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Resep tidak ditemukan.</p>';
+      </div>` : `
+      <div style="background:rgba(15,23,42,0.88);border:1px solid rgba(245,158,11,0.35);border-radius:12px;padding:11px;margin-bottom:9px;font-size:12px;line-height:1.45;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+          <b style="color:#fde68a;font-size:13.5px;">🧋 ${r.name}</b>
+          <span style="font-size:10.5px;color:#6ee7b7;font-weight:700;">Modal ~${rupiah(r.modal)} • Jual ${rupiah(r.jual)}</span>
+        </div>
+        <div style="font-size:11px;color:#38bdf8;font-weight:700;margin:3px 0 8px;">💰 Potensi untung: ~${rupiah(untung)} / cup</div>
+        <div style="background:rgba(2,6,23,0.65);border:1px dashed rgba(245,158,11,0.45);border-radius:9px;padding:10px;text-align:center;">
+          <div style="font-size:11.5px;color:#cbd5e1;filter:blur(4px);user-select:none;pointer-events:none;margin-bottom:4px;">Bahan rahasia: ████████, ██ml ████████, ███gr • Cara racik: ██████████</div>
+          <button type="button" class="btn btn-gold btn-sm" data-lockable="1">🔒 Buka Takaran & Cara Buat</button>
+        </div>
+      </div>`;
+    }).join('') || '<p style="color:#94a3b8;font-size:12px;">Resep tidak ditemukan.</p>';
   };
   document.getElementById('rmSearch').oninput = render;
   render();
