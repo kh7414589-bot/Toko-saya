@@ -723,19 +723,17 @@
       </div>
 
       <div id="refSelfRegBox" class="hidden" style="margin-top:14px;padding:12px;background:linear-gradient(145deg,#0b132b,#172554);border:1.5px solid #f59e0b;border-radius:12px;color:#f8fafc;">
-        <div style="font-size:13px;font-weight:900;color:#fde68a;margin-bottom:4px;">🎉 Belum Punya Akun? Daftar Gratis Sekarang!</div>
-        <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;">Posisi Anda otomatis tersusun di bawah chain link yang membagikan.</div>
+        <div style="font-size:13px;font-weight:900;color:#fde68a;margin-bottom:4px;">🎉 Daftar Gratis &amp; Langsung Masuk!</div>
+        <div style="font-size:11px;color:#cbd5e1;margin-bottom:8px;">Cukup masukkan Nama &amp; No WhatsApp — posisi Anda otomatis tersusun di bawah chain link yang membagikan.</div>
         <label style="color:#fde68a;font-size:11px;">Nama Lengkap</label>
         <input id="refRegName" placeholder="Nama lengkap Anda" style="margin-bottom:6px;">
-        <label style="color:#fde68a;font-size:11px;">No HP / WhatsApp</label>
-        <input id="refRegPhone" type="tel" placeholder="08xxxxxxxxxx" style="margin-bottom:6px;">
-        <label style="color:#fde68a;font-size:11px;">Pertanyaan Keamanan (Kota Lahir / Panggilan Kecil)</label>
-        <input id="refRegSec" placeholder="Contoh: Medan / Budi" style="margin-bottom:8px;">
-        <button type="button" id="btnRefSelfReg" onclick="daftarMandiriViaLink()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;padding:10px;border:none;border-radius:10px;cursor:pointer;">🚀 Daftar Gratis &amp; Amankan Posisi</button>
+        <label style="color:#fde68a;font-size:11px;">No WhatsApp</label>
+        <input id="refRegPhone" type="tel" placeholder="08xxxxxxxxxx" style="margin-bottom:8px;">
+        <button type="button" id="btnRefSelfReg" onclick="daftarMandiriViaLink()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;padding:11px;border:none;border-radius:10px;cursor:pointer;">🚀 Daftar Gratis &amp; Langsung Masuk</button>
         <div id="refRegMsg" style="margin-top:8px;font-size:12px;"></div>
       </div>
 
-      <div style="margin-top:14px;padding-top:12px;border-top:1px dashed #cbd5e1;text-align:center;">
+      <div id="loginMasterPulsaWrap" style="margin-top:14px;padding-top:12px;border-top:1px dashed #cbd5e1;text-align:center;">
         <div style="font-size:12px;color:#475569;margin-bottom:6px;font-weight:600;">Punya konter pulsa / mau buka brand PPOB sendiri?</div>
         <button type="button" onclick="openMasterPulsaApp()" style="width:100%;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1px solid #d4af37;font-weight:700;">⚡ Daftar / Masuk Master Pulsa</button>
       </div>
@@ -15754,8 +15752,10 @@ function _initRefLinkDetection(){
       _activeRefId = localStorage.getItem('tm_ref_id') || '';
     }
     const box = document.getElementById('refSelfRegBox');
+    const mpWrap = document.getElementById('loginMasterPulsaWrap');
     if(box && _activeRefId){
       box.classList.remove('hidden');
+      if(mpWrap) mpWrap.classList.add('hidden');
     }
   } catch(e){}
 }
@@ -15786,18 +15786,16 @@ async function daftarMandiriViaLink(){
   };
   const name = (document.getElementById('refRegName')?.value || '').trim();
   const phoneRaw = (document.getElementById('refRegPhone')?.value || '').trim();
-  const sec = (document.getElementById('refRegSec')?.value || '').trim();
-  if(!name || !phoneRaw) return setMsg('Nama lengkap dan No HP wajib diisi.', true);
-  if(sec.length < 2) return setMsg('Isi jawaban keamanan (contoh: kota lahir) untuk pengaman ganti HP.', true);
+  if(!name || !phoneRaw) return setMsg('Nama lengkap dan No WhatsApp wajib diisi.', true);
   const refId = _activeRefId || localStorage.getItem('tm_ref_id') || ADMIN_ID;
 
   const btn = document.getElementById('btnRefSelfReg');
   if(btn) btn.disabled = true;
-  setMsg('⏳ Memeriksa data &amp; menempatkan posisi chain...');
+  setMsg('⏳ Mendaftarkan &amp; langsung masuk ke aplikasi...');
   try {
     if(await isPhoneAlreadyRegistered(phoneRaw)){
       if(btn) btn.disabled = false;
-      return setMsg('❌ Nomor HP ini sudah terdaftar. Silakan langsung login di atas.', true);
+      return setMsg('❌ Nomor WhatsApp ini sudah terdaftar. Silakan langsung login di atas.', true);
     }
     const uSnap = await db.collection('users').get();
     const allUsers = uSnap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -15807,17 +15805,17 @@ async function daftarMandiriViaLink(){
     const code = genCode();
     const normPhone = normalizePhone(phoneRaw) || phoneRaw;
     const isMemberRef = finalSponsor !== ADMIN_ID;
-
-    await db.collection('users').add({
+    const now = Date.now();
+    const newUserObj = {
       name,
       phone: normPhone,
       address: '',
       role: 'user',
       parentId,
       registeredBy: finalSponsor,
-      securityAnswer: sec.toLowerCase(),
+      securityAnswer: '',
       blocked: false,
-      deviceId: '',
+      deviceId: (typeof getDeviceId === 'function' ? getDeviceId() : ''),
       accessCode: code,
       saldoUtama: 0,
       saldoVoucherDigital: 0,
@@ -15828,25 +15826,35 @@ async function daftarMandiriViaLink(){
       regDigitalRewardPaid: isMemberRef ? false : true,
       regDigitalRewardAmount: isMemberRef ? 10000 : 0,
       totalItemsBought: 0,
-      createdAt: Date.now()
-    });
+      createdAt: now
+    };
+    const docRef = await db.collection('users').add(newUserObj);
 
     try {
       await db.collection('announcements').add({
-        text: `🎉 SELAMAT DATANG! ${name} baru saja mendaftar gratis via link promosi TOKO MODERN AFFILIATE!`,
+        text: `🎉 SELAMAT DATANG! ${name} baru saja bergabung gratis di TOKO MODERN AFFILIATE!`,
         active: true,
         autoType: 'recruitment',
-        createdAt: Date.now()
+        createdAt: now
       });
     } catch(e){}
 
-    // Prefill login form so user can enter with 1 tap (and immediately trigger KSD Rp 10.000!)
-    const lp = document.getElementById('loginPhone'); if(lp) lp.value = normPhone;
-    const lc = document.getElementById('loginCode'); if(lc) lc.value = code;
-    const ls = document.getElementById('loginSecAnswer'); if(ls) ls.value = sec;
-    try { cekLoginState(); } catch(e){}
-    setMsg(`✅ Pendaftaran berhasil! Kode akses Anda: <b style="color:#fde68a;letter-spacing:3px;font-size:15px;">${code}</b><br><small>Silakan simpan kode ini, lalu ketuk <b>Masuk Sekarang</b> di atas untuk mengaktifkan akun.</small>`);
+    // Auto-login straight into the app!
+    currentUser = Object.assign({ id: docRef.id }, newUserObj);
+    try { saveSession(currentUser); } catch(e){}
     try { localStorage.removeItem('tm_ref_id'); } catch(e){}
+
+    const pLogin = document.getElementById('pageLogin');
+    const pUser = document.getElementById('pageUser');
+    if(pLogin) pLogin.classList.add('hidden');
+    if(pUser) pUser.classList.remove('hidden');
+
+    if(typeof loadUser === 'function') await loadUser();
+    if(typeof trackUserLoginActivity === 'function') trackUserLoginActivity();
+    if(typeof claimFirstLoginDigitalRewardIfEligible === 'function') claimFirstLoginDigitalRewardIfEligible();
+
+    // Prompt PIN & Install right after entering the app
+    showNewUserPinAndInstallModal(code);
   } catch(e){
     setMsg('❌ Gagal mendaftar: ' + (e.message || e), true);
   } finally {
@@ -15854,6 +15862,51 @@ async function daftarMandiriViaLink(){
   }
 }
 
+function showNewUserPinAndInstallModal(accessCode){
+  let m = document.getElementById('refOnboardModal');
+  if(!m){
+    m = document.createElement('div');
+    m.id = 'refOnboardModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.9);display:flex;align-items:center;justify-content:center;padding:14px;';
+    m.innerHTML = `<div style="max-width:410px;width:100%;background:#0f172a;border:2px solid #f59e0b;border-radius:18px;padding:16px;color:#f8fafc;box-shadow:0 16px 40px rgba(0,0,0,0.6);">
+      <div style="font-size:16px;font-weight:900;color:#fde68a;margin-bottom:4px;">🎉 Selamat Datang di Toko Modern!</div>
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:10px;">Akun Anda sudah aktif. Simpan kode akses sementara Anda: <b style="color:#fde68a;letter-spacing:2px;">${accessCode||'-'}</b></div>
+      <label style="font-size:12px;font-weight:700;color:#fde68a;display:block;margin-bottom:4px;">🔐 Langkah 1: Buat No PIN / Pengaman Akun</label>
+      <input id="refOnboardPinInput" type="tel" maxlength="6" placeholder="Masukkan 4–6 angka PIN pilihan Anda" style="width:100%;padding:10px;border-radius:10px;border:1px solid #475569;background:#0b1224;color:#fff;font-size:15px;letter-spacing:4px;text-align:center;box-sizing:border-box;margin-bottom:8px;">
+      <div id="refOnboardMsg" style="font-size:11px;margin-bottom:8px;"></div>
+      <button type="button" onclick="simpanPinOnboarding()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;padding:11px;border:none;border-radius:10px;cursor:pointer;margin-bottom:10px;">💾 Simpan PIN Akun</button>
+      <div style="border-top:1px dashed #334155;padding-top:10px;">
+        <div style="font-size:12px;font-weight:700;color:#7dd3fc;margin-bottom:6px;">📲 Langkah 2: Install Aplikasi ke Layar HP</div>
+        <button type="button" onclick="try{triggerInstallApp();}catch(e){}" style="width:100%;background:#10b981;color:#fff;font-weight:900;padding:11px;border:none;border-radius:10px;cursor:pointer;margin-bottom:8px;">📲 Install Aplikasi Sekarang</button>
+      </div>
+      <button type="button" onclick="document.getElementById('refOnboardModal').remove()" style="width:100%;background:#334155;color:#e2e8f0;font-weight:700;padding:8px;border:none;border-radius:8px;cursor:pointer;font-size:12px;">Lanjut ke Toko</button>
+    </div>`;
+    document.body.appendChild(m);
+  }
+}
+
+async function simpanPinOnboarding(){
+  const pin = (document.getElementById('refOnboardPinInput')?.value || '').trim();
+  const msg = document.getElementById('refOnboardMsg');
+  if(!pin || pin.length < 4){
+    if(msg) msg.innerHTML = '<span style="color:#fca5a5;">PIN minimal 4 angka.</span>';
+    return;
+  }
+  try {
+    await db.collection('users').doc(currentUser.id).update({
+      securityAnswer: pin,
+      pinSetAt: Date.now()
+    });
+    currentUser.securityAnswer = pin;
+    try { saveSession(currentUser); } catch(e){}
+    if(msg) msg.innerHTML = '<span style="color:#86efac;">✅ PIN berhasil disimpan! Sekarang ketuk Install Aplikasi di bawah.</span>';
+  } catch(e){
+    if(msg) msg.innerHTML = '<span style="color:#fca5a5;">Gagal menyimpan PIN: ' + (e.message||e) + '</span>';
+  }
+}
+
+window.showNewUserPinAndInstallModal = showNewUserPinAndInstallModal;
+window.simpanPinOnboarding = simpanPinOnboarding;
 window.daftarMandiriViaLink = daftarMandiriViaLink;
 setTimeout(_initRefLinkDetection, 350);
 </script>
