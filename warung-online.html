@@ -1152,11 +1152,7 @@ document.getElementById('admItemVideoFile').addEventListener('change', async (e)
   const file = e.target.files && e.target.files[0];
   const st = document.getElementById('admVideoUploadStatus');
   if (!file) return;
-  if (file.size > 50 * 1024 * 1024) {
-    st.textContent = '❌ Ukuran video maksimal 50 MB.';
-    e.target.value = '';
-    return;
-  }
+  // Tanpa batas ukuran video (mengikuti kuota Firebase Storage)
   await ensureAuth();
   if (storage) {
     isVideoUploading = true;
