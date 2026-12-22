@@ -1794,16 +1794,10 @@ function mountKolase(host){
 
   host.innerHTML = `<div class="panel">
     <h2>🎞️ Studio Kolase Foto &amp; Video Kenangan</h2>
-    <div class="row">
-      <div>
-        <label>Upload Foto / Video (2–6 file)</label>
-        <input type="file" id="klImgs" accept="image/*,video/*" multiple>
-      </div>
-      <div>
-        <label>Musik Video (MP3/M4A opsional)</label>
-        <input type="file" id="klAudio" accept="audio/*">
-      </div>
-    </div>
+    <label>1. Upload Foto / Video Utama (1–6 file)</label>
+    <input type="file" id="klImgs" accept="image/*,video/*" multiple>
+    <label style="margin-top:6px;">2. Musik Latar Belakang (MP3 / M4A — Opsional)</label>
+    <input type="file" id="klAudio" accept="audio/*">
     <label>Judul Kenangan</label>
     <input id="klTitle" value="Momen Indah Bersama Keluarga">
     <div class="row">
@@ -2096,25 +2090,38 @@ function mountKolase(host){
     drawTitle(ctx, W, H, theme, title);
   }
 
-  document.getElementById('klImgs').onchange = e => {
-    const files = Array.from(e.target.files || []).slice(0, 6);
+  function isVideoFile(f){
+    if (!f) return false;
+    if (f.type && f.type.startsWith('video/')) return true;
+    return /\.(mp4|webm|mov|m4v|3gp|mkv)$/i.test(f.name || '');
+  }
+
+  function updateKlCountInfo(){
+    const vids = media.filter(x => x && x.type === 'video').length;
+    const imgs = media.filter(x => x && x.type === 'image').length;
+    const el = document.getElementById('klCountInfo');
+    if (el) el.textContent = (imgs + vids) > 0 ? `📁 ${imgs} foto, ${vids} video masuk` : 'Belum ada file dipilih';
+  }
+
+  function loadKlFiles(fileList, append){
+    const files = Array.from(fileList || []).slice(0, 6);
     if (files.length === 0) return;
-    // Release old video URLs
-    media.forEach(m => { if (m.type === 'video' && m.url) URL.revokeObjectURL(m.url); });
-    media = new Array(files.length);
+    if (!append) {
+      media.forEach(m => { if (m && m.type === 'video' && m.url) URL.revokeObjectURL(m.url); });
+      media = [];
+    }
+    const baseIdx = media.length;
     let done = 0;
     const finishOne = () => {
       done++;
-      const vids = media.filter(x => x && x.type === 'video').length;
-      const imgs = media.filter(x => x && x.type === 'image').length;
-      document.getElementById('klCountInfo').textContent = `📁 ${imgs} foto, ${vids} video masuk`;
       if (done === files.length) {
         media = media.filter(Boolean);
+        updateKlCountInfo();
         drawGrid();
       }
     };
     files.forEach((f, i) => {
-      if (f.type && f.type.startsWith('video/')) {
+      if (isVideoFile(f)) {
         const url = URL.createObjectURL(f);
         const v = document.createElement('video');
         v.src = url;
@@ -2122,26 +2129,46 @@ function mountKolase(host){
         v.playsInline = true;
         v.loop = true;
         v.preload = 'auto';
-        const onReady = () => {
-          media[i] = { type:'video', el:v, name:f.name, url };
-          v.currentTime = Math.min(0.2, (v.duration || 1) / 4);
+        let settled = false;
+        const commit = () => {
+          if (settled) return;
+          settled = true;
+          media[baseIdx + i] = { type:'video', el:v, name:f.name, url };
+          try { if (v.readyState >= 1) v.currentTime = Math.min(0.2, (v.duration || 1) / 4); } catch(_){}
+          finishOne();
         };
-        v.onloadeddata = () => { onReady(); finishOne(); };
-        v.onerror = () => { toast(`Video ${f.name} gagal dimuat`, true); finishOne(); };
+        v.onloadeddata = commit;
+        v.onseeked = () => { if (settled) drawGrid(); };
+        v.onloadedmetadata = () => setTimeout(commit, 150);
+        v.onerror = () => { if (!settled) { settled = true; toast(`Video ${f.name} gagal dimuat`, true); finishOne(); } };
+        setTimeout(() => { if (!settled) commit(); }, 2500);
       } else {
         const r = new FileReader();
         r.onload = () => {
           const im = new Image();
-          im.onload = () => { media[i] = { type:'image', el:im, name:f.name }; finishOne(); };
+          im.onload = () => { media[baseIdx + i] = { type:'image', el:im, name:f.name }; finishOne(); };
           im.onerror = () => finishOne();
           im.src = r.result;
         };
         r.readAsDataURL(f);
       }
     });
-  };
+  }
 
-  document.getElementById('klAudio').onchange = e => { audioFile = e.target.files[0] || null; };
+  document.getElementById('klImgs').onchange = e => loadKlFiles(e.target.files, false);
+
+  document.getElementById('klAudio').onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) { audioFile = null; return; }
+    if (isVideoFile(f)) {
+      // Automatically route video picked in audio box into the center collage too!
+      audioFile = f;
+      loadKlFiles([f], media.length > 0);
+      toast('🎬 File video otomatis dimasukkan ke kotak tengah!', false);
+      return;
+    }
+    audioFile = f;
+  };
   document.getElementById('klTitle').oninput = drawGrid;
   document.getElementById('klFrame').onchange = drawGrid;
   document.getElementById('klTheme').onchange = drawGrid;
