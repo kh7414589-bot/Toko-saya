@@ -288,10 +288,18 @@ function getQuery(k){
   return new URLSearchParams(window.location.search).get(k) || '';
 }
 
+function isUserObjAdmin(u){
+  if (!u || typeof u !== 'object') return false;
+  const role = String(u.role || '').trim().toUpperCase();
+  const id = String(u.id || u.uid || u.userId || '').trim().toUpperCase();
+  const uname = String(u.username || '').trim().toUpperCase();
+  return !!(u.isAdmin === true || role === 'ADMIN' || id === ADMIN_ID || uname === ADMIN_ID);
+}
+
 function isToolOwned(toolId){
   if (isAdmin) return true;
   if (!currentUserData) return false;
-  if (currentUserData.role === 'admin' || currentUserData.id === ADMIN_ID) return true;
+  if (isUserObjAdmin(currentUserData)) return true;
   const tool = TOOLS.find(t=>t.id===toolId);
   if (!tool) return false;
   return !!currentUserData[tool.flag];
@@ -377,22 +385,25 @@ async function verifyAccess(){
       const s = JSON.parse(raw);
       if (s && typeof s === 'object') {
         currentUserData = s;
-        if (s.role === 'admin' || s.id === ADMIN_ID) isAdmin = true;
+        if (isUserObjAdmin(s)) isAdmin = true;
       }
     }
   } catch(e){}
-  const qUid = getQuery('uid');
-  if (qUid === ADMIN_ID || getQuery('admin') === '1') isAdmin = true;
-  if (!isAdmin && db && qUid && qUid !== ADMIN_ID) {
+  const qUid = String(getQuery('uid') || '').trim();
+  const qRole = String(getQuery('role') || '').trim().toUpperCase();
+  if (qUid.toUpperCase() === ADMIN_ID || getQuery('admin') === '1' || qRole === 'ADMIN') isAdmin = true;
+  const lookupId = qUid || (currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) || '';
+  if (!isAdmin && db && lookupId && String(lookupId).toUpperCase() !== ADMIN_ID) {
     try {
-      const doc = await db.collection('users').doc(qUid).get();
+      const doc = await db.collection('users').doc(lookupId).get();
       if (doc.exists) {
         currentUserData = Object.assign({ id: doc.id }, currentUserData || {}, doc.data());
-        if (currentUserData.role === 'admin') isAdmin = true;
+        if (isUserObjAdmin(currentUserData)) isAdmin = true;
       }
     } catch(e){}
   }
   updateAccessUI();
+  if (isAdmin && document.getElementById('hubGrid')) renderHub();
 }
 
 function goBack(){
@@ -425,8 +436,8 @@ function renderHub(){
         <div style="font-size:10px;color:#94a3b8;margin-top:3px;">${t.desc}</div>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-        <span class="pr">${rupiah(t.price)}</span>
-        <span class="badge ${owned?'badge-ok':'badge-preview'}">${owned?'Aktif':'Pratinjau'}</span>
+        <span class="pr">${isAdmin ? 'GRATIS (Admin)' : rupiah(t.price)}</span>
+        <span class="badge ${owned?'badge-ok':'badge-preview'}">${isAdmin ? 'Admin Bebas' : (owned?'Aktif':'Pratinjau')}</span>
       </div>
     </div>`;
   }).join('');
@@ -544,19 +555,21 @@ function loadImgFile(input, cb){
 }
 
 // Simple WebM/MP4 Video Recorder from Canvas (+ optional audio file)
-async function recordCanvasVideo(drawFrameFn, width, height, durationSec, audioFile, statusEl, filename){
+async function recordCanvasVideo(drawFrameFn, width, height, durationSec, audioFile, statusEl, filename, opts){
   if (!ensureOwnedForExport()) return;
+  opts = opts || {};
   try {
-    const c = document.createElement('canvas');
+    const c = opts.previewCanvas || document.createElement('canvas');
     c.width = width; c.height = height;
     const ctx = c.getContext('2d');
-    const stream = c.captureStream(20);
+    const stream = c.captureStream(24);
     let audioCtx = null, audioSrc = null, audioEl = null;
     if (audioFile) {
       audioEl = document.createElement('audio');
       audioEl.src = URL.createObjectURL(audioFile);
       audioEl.crossOrigin = 'anonymous';
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await audioCtx.resume().catch(()=>{});
       const dest = audioCtx.createMediaStreamDestination();
       audioSrc = audioCtx.createMediaElementSource(audioEl);
       audioSrc.connect(dest);
@@ -564,23 +577,43 @@ async function recordCanvasVideo(drawFrameFn, width, height, durationSec, audioF
       dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
       await audioEl.play().catch(()=>{});
     }
-    const mime = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4'
-      : (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus') ? 'video/webm;codecs=vp9,opus' : 'video/webm');
-    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2000000, audioBitsPerSecond: 128000 });
+    const candidates = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    let mime = '';
+    for (const m of candidates) {
+      try { if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m)) { mime = m; break; } } catch(_){}
+    }
+    const recOpts = mime ? { mimeType: mime, videoBitsPerSecond: 2200000, audioBitsPerSecond: 128000 } : { videoBitsPerSecond: 2200000 };
+    const rec = new MediaRecorder(stream, recOpts);
+    const outMime = mime || rec.mimeType || 'video/webm';
+    const ext = outMime.includes('mp4') ? '.mp4' : '.webm';
     const chunks = [];
     rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
     rec.onstop = () => {
       if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
       if (audioCtx) audioCtx.close().catch(()=>{});
-      const blob = new Blob(chunks, { type: mime });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = filename + (mime.includes('mp4') ? '.mp4' : '.webm');
-      a.click();
-      if (statusEl) statusEl.textContent = '✅ Video berhasil direkam & diunduh!';
-      toast('✅ Video berhasil diunduh!');
+      const blob = new Blob(chunks, { type: outMime });
+      const blobUrl = URL.createObjectURL(blob);
+      const outName = filename + ext;
+      if (opts.onDone) opts.onDone(blobUrl, outName, blob);
+      try {
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = outName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { a.remove(); }, 1500);
+      } catch(_){}
+      if (statusEl) statusEl.textContent = `✅ Video siap (${(blob.size/1024/1024).toFixed(2)} MB)! Jika belum otomatis tersimpan, tekan tombol Download Video di bawah.`;
+      toast('✅ Video selesai dibuat!');
     };
-    rec.start(250);
+    rec.start(200);
     const start = performance.now();
     const tick = () => {
       const elapsed = (performance.now() - start) / 1000;
@@ -588,12 +621,12 @@ async function recordCanvasVideo(drawFrameFn, width, height, durationSec, audioF
       drawFrameFn(ctx, width, height, p, elapsed);
       if (statusEl) statusEl.textContent = `🎬 Merekam video... ${Math.round(p*100)}%`;
       if (elapsed < durationSec) requestAnimationFrame(tick);
-      else rec.stop();
+      else setTimeout(() => { try { if (rec.state !== 'inactive') rec.stop(); } catch(_){} }, 120);
     };
     tick();
   } catch(e){
     if (statusEl) statusEl.textContent = '❌ Gagal merekam: ' + e.message;
-    toast('Gagal merekam video', true);
+    toast('Gagal merekam video: ' + e.message, true);
   }
 }
 
@@ -607,6 +640,12 @@ const PROMO_THEMES = [
   { id:'orange', name:'Oranye Kuliner', bg1:'#7c2d12', bg2:'#ea580c', acc:'#fef08a', txt:'#ffffff' },
   { id:'pink', name:'Pink Estetik', bg1:'#831843', bg2:'#db2777', acc:'#fbcfe8', txt:'#ffffff' },
   { id:'dark', name:'Hitam Elegan', bg1:'#09090b', bg2:'#27272a', acc:'#eab308', txt:'#ffffff' },
+  { id:'rosegold', name:'Rose Gold Luxury', bg1:'#2e0919', bg2:'#9d174d', acc:'#fbcfe8', txt:'#fff1f2' },
+  { id:'royalpurple', name:'Ungu Velvet', bg1:'#1e1b4b', bg2:'#6d28d9', acc:'#fde047', txt:'#f5f3ff' },
+  { id:'cyberteal', name:'Teal Modern', bg1:'#042f2e', bg2:'#0d9488', acc:'#fef08a', txt:'#f0fdfa' },
+  { id:'espresso', name:'Kopi Espresso', bg1:'#1c1917', bg2:'#78350f', acc:'#fbbf24', txt:'#fef3c7' },
+  { id:'ocean', name:'Ocean Glass', bg1:'#082f49', bg2:'#0284c7', acc:'#bae6fd', txt:'#ffffff' },
+  { id:'pearl', name:'Putih Minimalis', bg1:'#f8fafc', bg2:'#e2e8f0', acc:'#b45309', txt:'#0f172a' },
 ];
 
 function mountPosterPromo(host){
@@ -745,6 +784,13 @@ function mountMenuDigital(host){
     { n:'Sapphire Gold', bg:'#0b132b', acc:'#fbbf24', txt:'#f8fafc' },
     { n:'Merah Pedas', bg:'#450a0a', acc:'#fbbf24', txt:'#fff1f2' },
     { n:'Minimalis Putih', bg:'#ffffff', acc:'#0f172a', txt:'#1e293b' },
+    { n:'Cream Cafe', bg:'#fefce8', acc:'#92400e', txt:'#451a03' },
+    { n:'Matcha Estetik', bg:'#ecfdf5', acc:'#047857', txt:'#064e3b' },
+    { n:'Midnight Luxury', bg:'#09090b', acc:'#eab308', txt:'#fef08a' },
+    { n:'Rose Bakery', bg:'#4c0519', acc:'#f9a8d4', txt:'#fff1f2' },
+    { n:'Ocean Seafood', bg:'#082f49', acc:'#38bdf8', txt:'#f0f9ff' },
+    { n:'Terracotta Resto', bg:'#431407', acc:'#fb923c', txt:'#fff7ed' },
+    { n:'Marble Gold', bg:'#f8fafc', acc:'#b45309', txt:'#1e293b' },
   ];
   host.innerHTML = `<div class="panel">
     <h2>🍽️ Studio Daftar Menu Digital</h2>
@@ -1525,6 +1571,13 @@ function mountUndanganDigital(host){
     { n:'Rose Wedding', bg1:'#4c0519', bg2:'#9f1239', acc:'#fbcfe8', txt:'#fff' },
     { n:'Ocean Biru', bg1:'#0c4a6e', bg2:'#0369a1', acc:'#fde047', txt:'#fff' },
     { n:'Cream Elegan', bg1:'#fffbeb', bg2:'#fef3c7', acc:'#92400e', txt:'#451a03' },
+    { n:'Champagne Pearl', bg1:'#fafaf9', bg2:'#f5f5f4', acc:'#b45309', txt:'#1c1917' },
+    { n:'Sage Botanical', bg1:'#1a2e22', bg2:'#365341', acc:'#d9f99d', txt:'#ecfdf5' },
+    { n:'Lavender Dream', bg1:'#2e1065', bg2:'#6d28d9', acc:'#f3e8ff', txt:'#faf5ff' },
+    { n:'Burgundy Velvet', bg1:'#2a0812', bg2:'#7f1d1d', acc:'#fcd34d', txt:'#fff1f2' },
+    { n:'Dusty Pink', bg1:'#fdf2f8', bg2:'#fce7f3', acc:'#be185d', txt:'#500724' },
+    { n:'Midnight Star', bg1:'#020617', bg2:'#1e293b', acc:'#facc15', txt:'#f8fafc' },
+    { n:'Jawa Klasik', bg1:'#291808', bg2:'#573518', acc:'#fbbf24', txt:'#fef3c7' },
   ];
   host.innerHTML = `<div class="panel">
     <h2>💌 Studio Undangan Digital (Gambar &amp; Video)</h2>
@@ -1634,6 +1687,13 @@ function mountTwibbon(host){
     { n:'Reuni / Alumni', c1:'#1e3a8a', c2:'#1d4ed8', acc:'#fbbf24' },
     { n:'Hari Guru', c1:'#7c2d12', c2:'#c2410c', acc:'#fef08a' },
     { n:'Komunitas Gold', c1:'#0f172a', c2:'#1e293b', acc:'#f59e0b' },
+    { n:'Idul Fitri Luxury', c1:'#022c22', c2:'#0d9488', acc:'#fde047' },
+    { n:'Maulid / Pengajian', c1:'#14532d', c2:'#16a34a', acc:'#fef08a' },
+    { n:'Wedding / Walimah', c1:'#831843', c2:'#be185d', acc:'#fbcfe8' },
+    { n:'Wisuda / Seminar', c1:'#1e1b4b', c2:'#4338ca', acc:'#fbbf24' },
+    { n:'UMKM / Grand Open', c1:'#9a3412', c2:'#ea580c', acc:'#fef08a' },
+    { n:'Modern Neon Teal', c1:'#0f172a', c2:'#0e7490', acc:'#67e8f9' },
+    { n:'Royal Black Gold', c1:'#09090b', c2:'#27272a', acc:'#eab308' },
   ];
   host.innerHTML = `<div class="panel">
     <h2>🖼️ Studio Twibbon &amp; Bingkai Foto</h2>
@@ -1692,77 +1752,508 @@ function mountTwibbon(host){
 // TOOL 7: KOLASE FOTO & VIDEO KENANGAN
 // ============================================================
 function mountKolase(host){
-  let imgs = [], audioFile = null;
+  let media = []; // { type:'image'|'video', el:Image|HTMLVideoElement, name, url? }
+  let audioFile = null;
+  let lastVidUrl = '', lastVidName = 'video-kenangan.webm';
+  let randSeed = 1;
+
+  const FRAMES = [
+    { id:'grid',      label:'📐 Grid Klasik' },
+    { id:'editorial', label:'📰 Majalah / Editorial' },
+    { id:'oval',      label:'🥚 Oval Mewah' },
+    { id:'circle',    label:'⭕ Lingkaran Royal' },
+    { id:'polaroid',  label:'📷 Polaroid Acak' },
+    { id:'random',    label:'🎲 Kolase Acak Artistik' },
+    { id:'heart',     label:'💖 Bingkai Hati' },
+    { id:'hex',       label:'⬡ Hexagon Modern' },
+    { id:'film',      label:'🎞️ Rol Film Sinema' },
+    { id:'diamond',   label:'💎 Berlian (Diamond)' },
+    { id:'arch',      label:'🕌 Kubah Arch Luxury' },
+    { id:'goldframe', label:'✨ Bingkai Ganda Emas' }
+  ];
+
+  const THEMES = {
+    sapphire: { label:'Sapphire Gold', bg1:'#09152b', bg2:'#1e3a8a', acc:'#fbbf24', txt:'#fde68a', frame:'#f59e0b', sub:'#cbd5e1' },
+    maroon:   { label:'Maroon Royal',  bg1:'#3b0714', bg2:'#881337', acc:'#fcd34d', txt:'#fef3c7', frame:'#f59e0b', sub:'#fecdd3' },
+    emerald:  { label:'Emerald Islami',bg1:'#022c22', bg2:'#065f46', acc:'#fde68a', txt:'#ecfdf5', frame:'#eab308', sub:'#a7f3d0' },
+    rosegold: { label:'Rose Gold',     bg1:'#3b0a26', bg2:'#9d174d', acc:'#fbcfe8', txt:'#fff1f2', frame:'#f472b6', sub:'#fce7f3' },
+    white:    { label:'Studio Putih',  bg1:'#ffffff', bg2:'#f1f5f9', acc:'#b45309', txt:'#0f172a', frame:'#d97706', sub:'#475569' },
+    midnight: { label:'Midnight Black',bg1:'#050507', bg2:'#18181b', acc:'#eab308', txt:'#fef08a', frame:'#ca8a04', sub:'#a1a1aa' }
+  };
+
+  const VID_MODES = [
+    { id:'kenburns',  label:'🔍 Ken Burns (Zoom Halus)' },
+    { id:'slide',     label:'➡️ Slide Kiri → Kanan' },
+    { id:'fade',      label:'🌫️ Fade Romantis' },
+    { id:'zoomout',   label:'🔭 Zoom Out Dramatis' },
+    { id:'rotatepop', label:'🌀 Putar Lembut (Pop)' },
+    { id:'goldbox',   label:'✨ Bingkai Emas Bergerak' },
+    { id:'polaroidv', label:'📷 Polaroid Jatuh' },
+    { id:'cinema',    label:'🎬 Sinema Letterbox' }
+  ];
+
   host.innerHTML = `<div class="panel">
     <h2>🎞️ Studio Kolase Foto &amp; Video Kenangan</h2>
     <div class="row">
-      <div><label>Upload 2–6 Foto</label><input type="file" id="klImgs" accept="image/*" multiple></div>
-      <div><label>Musik Video (MP3/M4A opsional)</label><input type="file" id="klAudio" accept="audio/*"></div>
+      <div>
+        <label>Upload Foto / Video (2–6 file)</label>
+        <input type="file" id="klImgs" accept="image/*,video/*" multiple>
+      </div>
+      <div>
+        <label>Musik Video (MP3/M4A opsional)</label>
+        <input type="file" id="klAudio" accept="audio/*">
+      </div>
     </div>
-    <label>Judul Kenangan</label><input id="klTitle" value="Momen Indah Bersama Keluarga">
+    <label>Judul Kenangan</label>
+    <input id="klTitle" value="Momen Indah Bersama Keluarga">
+    <div class="row">
+      <div>
+        <label>Pilihan Bingkai / Layout</label>
+        <select id="klFrame">${FRAMES.map(f => `<option value="${f.id}">${f.label}</option>`).join('')}</select>
+      </div>
+      <div>
+        <label>Tema Warna Mewah</label>
+        <select id="klTheme">${Object.entries(THEMES).map(([k,v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>Mode / Efek Video</label>
+        <select id="klVidMode">${VID_MODES.map(m => `<option value="${m.id}">${m.label}</option>`).join('')}</select>
+      </div>
+      <div>
+        <label>Rasio Video / Kolase</label>
+        <select id="klRatio">
+          <option value="1:1">1:1 Kotak (Feed)</option>
+          <option value="9:16">9:16 Vertikal (Reels / Story)</option>
+          <option value="16:9">16:9 Lebar (YouTube)</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;">
+      <button type="button" class="btn btn-outline" id="klShuffle" style="width:auto;padding:7px 12px;">🎲 Acak Posisi</button>
+      <span id="klCountInfo" style="font-size:12px;color:#fde68a;font-weight:700;">Belum ada file dipilih</span>
+    </div>
     <div class="canvas-box"><canvas id="klCanvas" width="1080" height="1080"></canvas></div>
-    <div id="klStatus" style="font-size:12px;color:#fde68a;margin-bottom:8px;"></div>
+    <div id="klStatus" style="font-size:12px;color:#fde68a;margin:6px 0;"></div>
     <div class="row">
       <button class="btn btn-gold" id="klDl">💾 Download Kolase PNG</button>
       <button class="btn btn-pink" id="klVid">🎬 Buat Video Slideshow</button>
     </div>
+    <div id="klVideoOut" class="hidden" style="margin-top:12px;padding:12px;border-radius:14px;border:1px solid rgba(251,191,36,0.5);background:rgba(9,21,43,0.9);">
+      <div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:8px;">✅ Hasil Video Siap Putar &amp; Download:</div>
+      <video id="klResultVid" controls playsinline style="width:100%;max-height:360px;border-radius:10px;background:#000;"></video>
+      <a id="klManualDl" class="btn btn-green" style="display:block;text-align:center;text-decoration:none;margin-top:8px;" download="video-kenangan.webm">⬇️ Simpan / Download Video</a>
+    </div>
   </div>`;
+
+  function getDims(){
+    const r = document.getElementById('klRatio').value;
+    if (r === '9:16') return { W: 720, H: 1280 };
+    if (r === '16:9') return { W: 1280, H: 720 };
+    return { W: 1080, H: 1080 };
+  }
+
+  function seededRand(i){
+    const x = Math.sin((randSeed * 97.13) + (i * 31.77)) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function drawMediaCover(ctx, item, x, y, w, h, zoom){
+    if (!item || !item.el) return;
+    const el = item.el;
+    const iw = item.type === 'video' ? (el.videoWidth || 640) : (el.width || 1);
+    const ih = item.type === 'video' ? (el.videoHeight || 480) : (el.height || 1);
+    if (!iw || !ih) return;
+    const scale = Math.max(w / iw, h / ih) * (zoom || 1);
+    const dw = iw * scale, dh = ih * scale;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+    ctx.drawImage(el, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    ctx.restore();
+  }
+
+  function clipShape(ctx, kind, cx, cy, rw, rh){
+    ctx.beginPath();
+    if (kind === 'oval' || kind === 'circle'){
+      const rx = kind === 'circle' ? Math.min(rw, rh) : rw;
+      const ry = kind === 'circle' ? Math.min(rw, rh) : rh;
+      ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    } else if (kind === 'diamond'){
+      ctx.moveTo(cx, cy - rh);
+      ctx.lineTo(cx + rw, cy);
+      ctx.lineTo(cx, cy + rh);
+      ctx.lineTo(cx - rw, cy);
+      ctx.closePath();
+    } else if (kind === 'hex'){
+      const r = Math.min(rw, rh);
+      for (let i = 0; i < 6; i++){
+        const a = -Math.PI / 2 + i * (Math.PI / 3);
+        const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    } else if (kind === 'heart'){
+      const s = Math.min(rw, rh) * 0.92;
+      ctx.moveTo(cx, cy + s * 0.85);
+      ctx.bezierCurveTo(cx - s * 1.35, cy + s * 0.1, cx - s * 1.15, cy - s * 0.95, cx, cy - s * 0.25);
+      ctx.bezierCurveTo(cx + s * 1.15, cy - s * 0.95, cx + s * 1.35, cy + s * 0.1, cx, cy + s * 0.85);
+      ctx.closePath();
+    } else if (kind === 'arch'){
+      const x = cx - rw, y = cy - rh, w = rw * 2, h = rh * 2;
+      ctx.moveTo(x, y + h);
+      ctx.lineTo(x, y + rw);
+      ctx.arc(cx, y + rw, rw, Math.PI, 0, false);
+      ctx.lineTo(x + w, y + h);
+      ctx.closePath();
+    } else {
+      ctx.roundRect(cx - rw, cy - rh, rw * 2, rh * 2, 18);
+    }
+  }
+
+  function paintBg(ctx, W, H, theme){
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, theme.bg1);
+    g.addColorStop(1, theme.bg2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    const rg = ctx.createRadialGradient(W/2, H*0.42, 40, W/2, H*0.45, Math.max(W,H)*0.65);
+    rg.addColorStop(0, 'rgba(255,255,255,0.12)');
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawTitle(ctx, W, H, theme, title){
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = theme.txt;
+    ctx.shadowColor = 'rgba(0,0,0,0.45)';
+    ctx.shadowBlur = 10;
+    const fz = Math.min(48, Math.max(28, W * 0.044));
+    ctx.font = `900 ${fz}px serif`;
+    ctx.fillText(title || 'Momen Indah', W / 2, Math.max(62, H * 0.075));
+    ctx.restore();
+  }
 
   function drawGrid(){
     const c = document.getElementById('klCanvas');
+    const { W, H } = getDims();
+    c.width = W; c.height = H;
     const ctx = c.getContext('2d');
-    const W=1080, H=1080;
-    ctx.fillStyle='#0f172a'; ctx.fillRect(0,0,W,H);
-    const n = imgs.length;
-    if (n===0){
-      ctx.fillStyle='#94a3b8'; ctx.textAlign='center'; ctx.font='bold 42px sans-serif';
-      ctx.fillText('📸 PILIH 2–6 FOTO', W/2, H/2);
-    } else {
-      const cols = n<=2 ? n : (n<=4 ? 2 : 3);
-      const rows = Math.ceil(n/cols);
-      const gap = 16, pad = 24, top = 120;
-      const cw = (W - pad*2 - gap*(cols-1)) / cols;
-      const ch = (H - top - pad - gap*(rows-1)) / rows;
-      imgs.forEach((im,i)=>{
+    const frame = document.getElementById('klFrame').value;
+    const theme = THEMES[document.getElementById('klTheme').value] || THEMES.sapphire;
+    const title = document.getElementById('klTitle').value;
+
+    paintBg(ctx, W, H, theme);
+
+    // Outer luxury border
+    ctx.strokeStyle = theme.frame;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(18, 18, W - 36, H - 36);
+    ctx.strokeStyle = theme.acc;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(30, 30, W - 60, H - 60);
+
+    const n = media.length;
+    if (n === 0){
+      ctx.fillStyle = theme.sub; ctx.textAlign = 'center'; ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('📸 PILIH 2–6 FOTO / VIDEO', W/2, H/2 - 14);
+      ctx.font = '20px sans-serif';
+      ctx.fillText('Mendukung PNG/JPG & MP4/WebM', W/2, H/2 + 26);
+      drawTitle(ctx, W, H, theme, title);
+      return;
+    }
+
+    const top = Math.max(106, H * 0.12);
+    const pad = 42;
+    const areaW = W - pad * 2;
+    const areaH = H - top - pad;
+
+    const drawCellShape = (item, x, y, w, h, kind) => {
+      const cx = x + w/2, cy = y + h/2;
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.42)';
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 6;
+      clipShape(ctx, kind, cx, cy, w/2, h/2);
+      ctx.fillStyle = theme.bg1;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      clipShape(ctx, kind, cx, cy, w/2, h/2);
+      drawMediaCover(ctx, item, x, y, w, h, 1);
+      ctx.restore();
+
+      ctx.save();
+      clipShape(ctx, kind, cx, cy, w/2, h/2);
+      ctx.strokeStyle = theme.frame;
+      ctx.lineWidth = frame === 'goldframe' ? 9 : 5;
+      ctx.stroke();
+      if (frame === 'goldframe'){
+        clipShape(ctx, kind, cx, cy, w/2 - 10, h/2 - 10);
+        ctx.strokeStyle = theme.acc;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if (item.type === 'video'){
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.beginPath(); ctx.arc(cx, cy, Math.min(w,h)*0.16, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        const tr = Math.min(w,h)*0.075;
+        ctx.beginPath();
+        ctx.moveTo(cx - tr*0.6, cy - tr);
+        ctx.lineTo(cx + tr, cy);
+        ctx.lineTo(cx - tr*0.6, cy + tr);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    };
+
+    if (frame === 'polaroid' || frame === 'random'){
+      const cols = n <= 2 ? n : (n <= 4 ? 2 : 3);
+      const rows = Math.ceil(n / cols);
+      const cw = areaW / cols, ch = areaH / rows;
+      media.forEach((m, i) => {
+        const r = Math.floor(i / cols), col = i % cols;
+        const jx = (seededRand(i * 3 + 1) - 0.5) * 26;
+        const jy = (seededRand(i * 3 + 2) - 0.5) * 22;
+        const rot = (seededRand(i * 3 + 3) - 0.5) * (frame === 'polaroid' ? 0.24 : 0.34);
+        const cx = pad + col * cw + cw/2 + jx;
+        const cy = top + r * ch + ch/2 + jy;
+        const bw = cw * (frame === 'random' ? (0.78 + seededRand(i+9)*0.16) : 0.84);
+        const bh = ch * (frame === 'random' ? (0.76 + seededRand(i+5)*0.16) : 0.82);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rot);
+        if (frame === 'polaroid'){
+          ctx.shadowColor = 'rgba(0,0,0,0.48)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 8;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.roundRect(-bw/2, -bh/2, bw, bh, 8); ctx.fill();
+          ctx.shadowColor = 'transparent';
+          drawMediaCover(ctx, m, -bw/2 + 12, -bh/2 + 12, bw - 24, bh - 46, 1);
+          // tape strip
+          ctx.fillStyle = 'rgba(253,230,138,0.68)';
+          ctx.fillRect(-32, -bh/2 - 10, 64, 20);
+        } else {
+          ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 20;
+          ctx.fillStyle = theme.frame;
+          ctx.beginPath(); ctx.roundRect(-bw/2 - 6, -bh/2 - 6, bw + 12, bh + 12, 16); ctx.fill();
+          ctx.shadowColor = 'transparent';
+          ctx.save(); ctx.beginPath(); ctx.roundRect(-bw/2, -bh/2, bw, bh, 12); ctx.clip();
+          drawMediaCover(ctx, m, -bw/2, -bh/2, bw, bh, 1);
+          ctx.restore();
+        }
+        ctx.restore();
+      });
+    } else if (frame === 'editorial' && n >= 2){
+      const gap = 16;
+      const heroW = areaW * 0.62;
+      drawCellShape(media[0], pad, top, heroW, areaH, 'rect');
+      const rest = media.slice(1);
+      const sideX = pad + heroW + gap;
+      const sideW = areaW - heroW - gap;
+      const sh = (areaH - gap * (rest.length - 1)) / rest.length;
+      rest.forEach((m, i) => drawCellShape(m, sideX, top + i * (sh + gap), sideW, sh, 'rect'));
+    } else if (frame === 'film'){
+      // Cinema film strip
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(pad - 8, top, areaW + 16, areaH);
+      ctx.fillStyle = theme.acc;
+      const holeCount = 12;
+      const step = areaH / holeCount;
+      for (let i = 0; i < holeCount; i++){
+        ctx.beginPath(); ctx.roundRect(pad + 4, top + i*step + step*0.25, 18, step*0.45, 4); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(W - pad - 22, top + i*step + step*0.25, 18, step*0.45, 4); ctx.fill();
+      }
+      const cols = n <= 2 ? 1 : 2;
+      const rows = Math.ceil(n / cols);
+      const gap = 14, innerX = pad + 34, innerW = areaW - 68;
+      const cw = (innerW - gap*(cols-1)) / cols;
+      const ch = (areaH - 28 - gap*(rows-1)) / rows;
+      media.forEach((m, i) => {
         const r = Math.floor(i/cols), col = i%cols;
-        drawCoverImage(ctx, im, pad + col*(cw+gap), top + r*(ch+gap), cw, ch, 1);
+        drawMediaCover(ctx, m, innerX + col*(cw+gap), top + 14 + r*(ch+gap), cw, ch, 1);
+      });
+    } else {
+      const shapeMap = { oval:'oval', circle:'circle', heart:'heart', hex:'hex', diamond:'diamond', arch:'arch', grid:'rect', goldframe:'rect' };
+      const kind = shapeMap[frame] || 'rect';
+      const cols = n <= 1 ? 1 : (n <= 2 ? (H > W ? 1 : 2) : (n <= 4 ? 2 : 3));
+      const rows = Math.ceil(n / cols);
+      const gap = 18;
+      const cw = (areaW - gap*(cols-1)) / cols;
+      const ch = (areaH - gap*(rows-1)) / rows;
+      media.forEach((m, i) => {
+        const r = Math.floor(i / cols), col = i % cols;
+        drawCellShape(m, pad + col*(cw+gap), top + r*(ch+gap), cw, ch, kind);
       });
     }
-    ctx.fillStyle='#fde68a'; ctx.textAlign='center'; ctx.font='900 44px serif';
-    ctx.fillText(document.getElementById('klTitle').value, W/2, 76);
+
+    drawTitle(ctx, W, H, theme, title);
   }
 
   document.getElementById('klImgs').onchange = e => {
-    const files = Array.from(e.target.files||[]).slice(0,6);
-    imgs = [];
+    const files = Array.from(e.target.files || []).slice(0, 6);
+    if (files.length === 0) return;
+    // Release old video URLs
+    media.forEach(m => { if (m.type === 'video' && m.url) URL.revokeObjectURL(m.url); });
+    media = new Array(files.length);
     let done = 0;
-    files.forEach((f,i)=>{
-      const r = new FileReader();
-      r.onload = () => {
-        const im = new Image();
-        im.onload = () => { imgs[i]=im; done++; if(done===files.length) drawGrid(); };
-        im.src = r.result;
-      };
-      r.readAsDataURL(f);
+    const finishOne = () => {
+      done++;
+      const vids = media.filter(x => x && x.type === 'video').length;
+      const imgs = media.filter(x => x && x.type === 'image').length;
+      document.getElementById('klCountInfo').textContent = `📁 ${imgs} foto, ${vids} video masuk`;
+      if (done === files.length) {
+        media = media.filter(Boolean);
+        drawGrid();
+      }
+    };
+    files.forEach((f, i) => {
+      if (f.type && f.type.startsWith('video/')) {
+        const url = URL.createObjectURL(f);
+        const v = document.createElement('video');
+        v.src = url;
+        v.muted = true;
+        v.playsInline = true;
+        v.loop = true;
+        v.preload = 'auto';
+        const onReady = () => {
+          media[i] = { type:'video', el:v, name:f.name, url };
+          v.currentTime = Math.min(0.2, (v.duration || 1) / 4);
+        };
+        v.onloadeddata = () => { onReady(); finishOne(); };
+        v.onerror = () => { toast(`Video ${f.name} gagal dimuat`, true); finishOne(); };
+      } else {
+        const r = new FileReader();
+        r.onload = () => {
+          const im = new Image();
+          im.onload = () => { media[i] = { type:'image', el:im, name:f.name }; finishOne(); };
+          im.onerror = () => finishOne();
+          im.src = r.result;
+        };
+        r.readAsDataURL(f);
+      }
     });
   };
-  document.getElementById('klAudio').onchange = e => { audioFile = e.target.files[0]||null; };
+
+  document.getElementById('klAudio').onchange = e => { audioFile = e.target.files[0] || null; };
   document.getElementById('klTitle').oninput = drawGrid;
-  document.getElementById('klDl').onclick = () => downloadCanvasPNG(document.getElementById('klCanvas'), 'kolase-kenangan.png');
-  document.getElementById('klVid').onclick = () => {
-    if (imgs.length===0) return toast('Upload minimal 1 foto dulu!', true);
-    const dur = Math.max(8, imgs.length * 3.5);
-    recordCanvasVideo((ctx,W,H,p,t)=>{
-      ctx.fillStyle='#060c1f'; ctx.fillRect(0,0,W,H);
-      const per = dur / imgs.length;
-      const idx = Math.min(imgs.length-1, Math.floor(t / per));
-      const local = (t % per) / per;
-      drawCoverImage(ctx, imgs[idx], 0, 0, W, H, 1.0 + local*0.1);
-      ctx.fillStyle='rgba(0,0,0,0.45)'; ctx.fillRect(0,H-130,W,130);
-      ctx.fillStyle='#fde68a'; ctx.textAlign='center'; ctx.font='bold 42px serif';
-      ctx.fillText(document.getElementById('klTitle').value, W/2, H-52);
-    }, 1080, 1080, dur, audioFile, document.getElementById('klStatus'), 'video-kenangan');
+  document.getElementById('klFrame').onchange = drawGrid;
+  document.getElementById('klTheme').onchange = drawGrid;
+  document.getElementById('klRatio').onchange = drawGrid;
+  document.getElementById('klShuffle').onclick = () => {
+    randSeed++;
+    const f = document.getElementById('klFrame');
+    if (f.value !== 'polaroid' && f.value !== 'random') f.value = 'random';
+    drawGrid();
   };
+  document.getElementById('klDl').onclick = () => downloadCanvasPNG(document.getElementById('klCanvas'), 'kolase-kenangan.png');
+
+  document.getElementById('klVid').onclick = () => {
+    if (media.length === 0) return toast('Upload minimal 1 foto atau video dulu!', true);
+    const { W, H } = getDims();
+    const mode = document.getElementById('klVidMode').value;
+    const theme = THEMES[document.getElementById('klTheme').value] || THEMES.sapphire;
+    const title = document.getElementById('klTitle').value;
+    const dur = Math.max(8, media.length * 3.5);
+    const canvas = document.getElementById('klCanvas');
+    // Start playing any video items silently so frames animate during recording
+    media.forEach(m => { if (m.type === 'video') { try { m.el.currentTime = 0; m.el.play().catch(()=>{}); } catch(_){} } });
+
+    document.getElementById('klVideoOut').classList.add('hidden');
+    recordCanvasVideo((ctx, w, h, p, t) => {
+      paintBg(ctx, w, h, theme);
+      const per = dur / media.length;
+      const idx = Math.min(media.length - 1, Math.floor(t / per));
+      const nextIdx = (idx + 1) % media.length;
+      const local = (t % per) / per;
+      const cur = media[idx];
+      const nxt = media[nextIdx];
+
+      if (mode === 'slide'){
+        const trans = local > 0.78 ? (local - 0.78) / 0.22 : 0;
+        drawMediaCover(ctx, cur, -trans * w, 0, w, h, 1.04);
+        if (trans > 0) drawMediaCover(ctx, nxt, (1 - trans) * w, 0, w, h, 1.04);
+      } else if (mode === 'fade'){
+        drawMediaCover(ctx, cur, 0, 0, w, h, 1.02 + local * 0.06);
+        if (local > 0.75 && media.length > 1){
+          ctx.save(); ctx.globalAlpha = (local - 0.75) / 0.25;
+          drawMediaCover(ctx, nxt, 0, 0, w, h, 1.02);
+          ctx.restore();
+        }
+      } else if (mode === 'zoomout'){
+        drawMediaCover(ctx, cur, 0, 0, w, h, 1.24 - local * 0.22);
+      } else if (mode === 'rotatepop'){
+        const pop = Math.min(1, local * 4);
+        const angle = (1 - pop) * (idx % 2 === 0 ? -0.14 : 0.14);
+        ctx.save();
+        ctx.translate(w/2, h/2);
+        ctx.rotate(angle);
+        ctx.scale(0.86 + pop * 0.14, 0.86 + pop * 0.14);
+        ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 24;
+        ctx.fillStyle = theme.frame;
+        ctx.fillRect(-w*0.44 - 8, -h*0.44 - 8, w*0.88 + 16, h*0.88 + 16);
+        drawMediaCover(ctx, cur, -w*0.44, -h*0.44, w*0.88, h*0.88, 1.0 + local*0.06);
+        ctx.restore();
+      } else if (mode === 'goldbox'){
+        ctx.strokeStyle = theme.frame; ctx.lineWidth = 14;
+        ctx.strokeRect(24, 24, w - 48, h - 48);
+        ctx.strokeStyle = theme.acc; ctx.lineWidth = 3;
+        ctx.strokeRect(42, 42, w - 84, h - 84);
+        drawMediaCover(ctx, cur, 62, 62, w - 124, h - 180, 1.0 + local * 0.1);
+      } else if (mode === 'polaroidv'){
+        const drop = Math.min(1, local * 5);
+        const rot = (idx % 2 === 0 ? -0.06 : 0.06);
+        const pw = w * 0.78, ph = h * 0.76;
+        ctx.save();
+        ctx.translate(w/2, h/2 - 20 + (1 - drop) * -80);
+        ctx.rotate(rot);
+        ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 26;
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.roundRect(-pw/2, -ph/2, pw, ph, 10); ctx.fill();
+        ctx.shadowColor = 'transparent';
+        drawMediaCover(ctx, cur, -pw/2 + 20, -ph/2 + 20, pw - 40, ph - 85, 1.0 + local*0.05);
+        ctx.restore();
+      } else if (mode === 'cinema'){
+        drawMediaCover(ctx, cur, 0, 0, w, h, 1.04 + local * 0.08);
+        ctx.fillStyle = '#000';
+        const bar = Math.round(h * 0.11);
+        ctx.fillRect(0, 0, w, bar);
+        ctx.fillRect(0, h - bar, w, bar);
+      } else {
+        // Ken Burns default
+        drawMediaCover(ctx, cur, 0, 0, w, h, 1.0 + local * 0.12);
+      }
+
+      // Bottom title banner
+      const bh = Math.round(h * 0.11);
+      ctx.fillStyle = 'rgba(0,0,0,0.48)';
+      ctx.fillRect(0, h - bh, w, bh);
+      ctx.fillStyle = theme.txt;
+      ctx.textAlign = 'center';
+      ctx.font = `900 ${Math.min(44, Math.max(26, w * 0.04))}px serif`;
+      ctx.fillText(title, w / 2, h - bh * 0.34);
+    }, W, H, dur, audioFile, document.getElementById('klStatus'), 'video-kenangan', {
+      previewCanvas: canvas,
+      onDone: (blobUrl, outName) => {
+        if (lastVidUrl) URL.revokeObjectURL(lastVidUrl);
+        lastVidUrl = blobUrl;
+        lastVidName = outName;
+        const rv = document.getElementById('klResultVid');
+        const dl = document.getElementById('klManualDl');
+        if (rv) { rv.src = blobUrl; rv.load(); }
+        if (dl) { dl.href = blobUrl; dl.download = outName; }
+        document.getElementById('klVideoOut').classList.remove('hidden');
+        drawGrid();
+      }
+    });
+  };
+
   drawGrid();
 }
 
@@ -1776,6 +2267,14 @@ function mountSertifikat(host){
     { n:'Biru Akademik', bg:'#f8fafc', b:'#1d4ed8', acc:'#0f172a' },
     { n:'Hijau Islami', bg:'#f0fdf4', b:'#047857', acc:'#064e3b' },
     { n:'Marun Klasik', bg:'#fff1f2', b:'#9f1239', acc:'#4c0519' },
+    { n:'Platinum Silver', bg:'#f8fafc', b:'#475569', acc:'#0f172a' },
+    { n:'Ungu Prestasi', bg:'#faf5ff', b:'#6d28d9', acc:'#2e1065' },
+    { n:'Rose Elegance', bg:'#fdf2f8', b:'#be185d', acc:'#500724' },
+    { n:'Teal Korporat', bg:'#f0fdfa', b:'#0f766e', acc:'#134e4a' },
+    { n:'Cokelat Heritage', bg:'#fffbeb', b:'#78350f', acc:'#451a03' },
+    { n:'Navy Diplomat', bg:'#f1f5f9', b:'#1e3a8a', acc:'#0f172a' },
+    { n:'Bronze Juara', bg:'#fff7ed', b:'#c2410c', acc:'#431407' },
+    { n:'Hitam Eksekutif', bg:'#fafaf9', b:'#18181b', acc:'#b45309' },
   ];
   host.innerHTML = `<div class="panel">
     <h2>🏆 Studio Sertifikat &amp; Piagam Otomatis</h2>
@@ -2266,6 +2765,14 @@ function mountKartuNama(host){
     { n:'Hitam Mewah', bg1:'#09090b', bg2:'#27272a', acc:'#eab308' },
     { n:'Emerald', bg1:'#022c22', bg2:'#065f46', acc:'#fde68a' },
     { n:'Putih Bersih', bg1:'#f8fafc', bg2:'#e2e8f0', acc:'#0f172a', darkTxt:true },
+    { n:'Maroon CEO', bg1:'#3b0714', bg2:'#881337', acc:'#fcd34d' },
+    { n:'Rose Gold', bg1:'#3b0a26', bg2:'#be185d', acc:'#fbcfe8' },
+    { n:'Royal Purple', bg1:'#1e1b4b', bg2:'#5b21b6', acc:'#fde047' },
+    { n:'Ocean Tech', bg1:'#082f49', bg2:'#0284c7', acc:'#7dd3fc' },
+    { n:'Teal Startup', bg1:'#042f2e', bg2:'#0d9488', acc:'#fef08a' },
+    { n:'Espresso', bg1:'#1c1917', bg2:'#78350f', acc:'#fbbf24' },
+    { n:'Cream Minimal', bg1:'#fffbeb', bg2:'#fef3c7', acc:'#92400e', darkTxt:true },
+    { n:'Slate Modern', bg1:'#1e293b', bg2:'#475569', acc:'#38bdf8' },
   ];
   host.innerHTML = `<div class="panel">
     <h2>💳 Kartu Nama Digital &amp; QR Kontak Bisnis</h2>
