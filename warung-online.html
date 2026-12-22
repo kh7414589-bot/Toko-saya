@@ -7,6 +7,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <style>
   :root{
     --bg:#061224; --panel:#0d1f3a; --card:#102749; --border:#1f3f6b;
@@ -151,6 +152,18 @@
     background:#102749;color:#fde68a;border:1px solid rgba(245,158,11,0.6);
     border-radius:999px;padding:8px 18px;font-weight:800;font-size:13px;cursor:pointer;
   }
+  .pcard-media{position:relative;width:100%;height:140px;background:#081629;cursor:zoom-in;overflow:hidden;}
+  .pcard-media img,.pcard-media video{width:100%;height:100%;object-fit:cover;display:block;}
+  .vid-badge{
+    position:absolute;top:6px;right:6px;
+    background:rgba(6,18,36,0.85);color:#fde68a;border:1px solid rgba(245,158,11,0.7);
+    border-radius:999px;padding:2px 8px;font-size:10.5px;font-weight:800;
+  }
+  .lightbox-bg video,.lightbox-bg iframe{
+    max-width:96vw;max-height:78vh;width:92vw;border-radius:14px;
+    border:1px solid rgba(245,158,11,0.5);box-shadow:0 12px 36px rgba(0,0,0,0.65);background:#000;
+  }
+  .lightbox-bg iframe{height:52vw;max-height:70vh;}
   .pcard img{cursor:zoom-in;}
   .toast{
     position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:80;
@@ -285,6 +298,11 @@
         <input type="file" id="admItemPhotoFile" accept="image/*">
         <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Atau tempel URL gambar:</div>
         <input id="admItemPhotoUrl" placeholder="https://...">
+        <label style="margin-top:10px;">Video Produk dari Galeri / URL (Opsional)</label>
+        <input type="file" id="admItemVideoFile" accept="video/*">
+        <div id="admVideoUploadStatus" style="font-size:11.5px;color:#fde68a;margin-top:4px;"></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Atau tempel URL video (.mp4 / link YouTube):</div>
+        <input id="admItemVideoUrl" placeholder="https://... (mp4 atau youtube.com/watch?v=...)">
         <div class="row" style="margin-top:10px;">
           <button class="btn btn-gold" onclick="saveWarungProduct()">💾 Simpan Produk</button>
           <button class="btn btn-outline" onclick="resetProductForm()">↩️ Reset Form</button>
@@ -333,7 +351,9 @@
 
 <!-- FULL IMAGE LIGHTBOX -->
 <div id="imgLightbox" class="lightbox-bg hidden" onclick="if(event.target===this) closeImgLightbox()">
-  <img id="imgLightboxSrc" src="" alt="Foto Produk">
+  <img id="imgLightboxSrc" src="" alt="Foto Produk" class="hidden">
+  <video id="imgLightboxVid" controls playsinline class="hidden"></video>
+  <iframe id="imgLightboxIframe" frameborder="0" allowfullscreen class="hidden"></iframe>
   <div id="imgLightboxCap" class="lightbox-cap"></div>
   <button type="button" class="lightbox-close" onclick="closeImgLightbox()">✕ Tutup</button>
 </div>
@@ -355,6 +375,8 @@ const firebaseConfig = {
 if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 const auth = firebase.auth();
+let storage = null;
+try { storage = firebase.storage(); } catch(e){ console.warn('storage init:', e); }
 
 let currentUser = null;
 let isAdmin = false;
@@ -368,6 +390,8 @@ let warungConfig = {
   adminWa: '081346657177'
 };
 let pendingPhotoData = '';
+let pendingVideoUrl = '';
+let isVideoUploading = false;
 let highlightOrderCode = '';
 
 function rp(n){ return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
@@ -567,7 +591,12 @@ function renderShop(){
     const stock = Number(p.stock || 0);
     const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="24" font-family="sans-serif">☕</text></svg>`);
     return `<div class="pcard">
-      <img src="${esc(img)}" alt="${esc(p.name)}" title="Ketuk untuk memperbesar" onclick="openImgLightboxById('${p.id}')">
+      <div class="pcard-media" title="Ketuk untuk melihat penuh" onclick="openImgLightboxById('${p.id}')">
+        ${p.videoUrl && !p.photoUrl
+          ? `<video src="${esc(p.videoUrl)}" muted playsinline preload="metadata"></video>`
+          : `<img src="${esc(img)}" alt="${esc(p.name)}">`}
+        ${p.videoUrl ? '<span class="vid-badge">▶ Video</span>' : ''}
+      </div>
       <div class="pcard-body">
         <div class="pcard-name">${esc(p.name)}</div>
         <div class="pcard-shop">🏪 ${esc(p.produsenTokoName || 'Mitra Warung')} • ${esc(p.originCity || 'Medan')}</div>
@@ -1119,6 +1148,60 @@ document.getElementById('admItemPhotoFile').addEventListener('change', (e) => {
   reader.readAsDataURL(file);
 });
 
+document.getElementById('admItemVideoFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  const st = document.getElementById('admVideoUploadStatus');
+  if (!file) return;
+  if (file.size > 50 * 1024 * 1024) {
+    st.textContent = '❌ Ukuran video maksimal 50 MB.';
+    e.target.value = '';
+    return;
+  }
+  await ensureAuth();
+  if (storage) {
+    isVideoUploading = true;
+    st.textContent = '⏳ Mengunggah video ke server (0%)...';
+    try {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const ref = storage.ref(`warungMedia/${Date.now()}_${safeName}`);
+      const task = ref.put(file, { contentType: file.type || 'video/mp4' });
+      await new Promise((resolve, reject) => {
+        task.on('state_changed',
+          snap => {
+            const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
+            st.textContent = `⏳ Mengunggah video... ${pct}%`;
+          },
+          err => reject(err),
+          () => resolve()
+        );
+      });
+      const url = await task.snapshot.ref.getDownloadURL();
+      pendingVideoUrl = url;
+      document.getElementById('admItemVideoUrl').value = url;
+      st.textContent = '✅ Video berhasil diunggah & siap disimpan!';
+      toast('🎬 Video berhasil diunggah.');
+      isVideoUploading = false;
+      return;
+    } catch (err) {
+      console.warn('Storage upload failed:', err);
+      isVideoUploading = false;
+    }
+  }
+  // Fallback for tiny videos (<= 600 KB) if Firebase Storage rules not enabled yet
+  if (file.size <= 600 * 1024) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingVideoUrl = reader.result;
+      st.textContent = '✅ Video pendek siap disimpan.';
+      toast('🎬 Video siap disimpan.');
+    };
+    reader.readAsDataURL(file);
+  } else {
+    st.textContent = '⚠️ Firebase Storage belum aktif untuk file besar (>600 KB). Aktifkan Storage rules atau tempel URL video (.mp4 / YouTube) di bawah.';
+    e.target.value = '';
+  }
+});
+
 async function saveWarungProduct(){
   const editId = document.getElementById('admProdEditId').value;
   const name = (document.getElementById('admItemName').value || '').trim();
@@ -1128,7 +1211,9 @@ async function saveWarungProduct(){
   const sellPrice = Number(document.getElementById('admItemSell').value || 0);
   const weightGram = Number(document.getElementById('admItemWeight').value || 250);
   const stock = Number(document.getElementById('admItemStock').value || 0);
+  if (isVideoUploading) return toast('Tunggu video selesai diunggah dulu ya.');
   const photoUrl = pendingPhotoData || (document.getElementById('admItemPhotoUrl').value || '').trim();
+  const videoUrl = pendingVideoUrl || (document.getElementById('admItemVideoUrl').value || '').trim();
 
   if (!name || !prodUid || modalPrice <= 0 || sellPrice < modalPrice) {
     return toast('Isi nama, produsen, modal, dan harga jual (>= modal).');
@@ -1139,7 +1224,7 @@ async function saveWarungProduct(){
     produsenTokoName: prodObj ? prodObj.tokoName : 'Mitra Warung',
     originCity: prodObj ? (prodObj.originCity || 'Medan') : 'Medan',
     modalPrice, sellPrice, weightGram, stock,
-    photoUrl, active: true, updatedAt: Date.now()
+    photoUrl, videoUrl, active: true, updatedAt: Date.now()
   };
   if (editId) {
     await db.collection('warungProducts').doc(editId).update(payload);
@@ -1163,7 +1248,10 @@ function editWarungProduct(id){
   document.getElementById('admItemWeight').value = p.weightGram || 250;
   document.getElementById('admItemStock').value = p.stock || 0;
   document.getElementById('admItemPhotoUrl').value = p.photoUrl || '';
+  document.getElementById('admItemVideoUrl').value = p.videoUrl || '';
+  document.getElementById('admVideoUploadStatus').textContent = p.videoUrl ? '🎬 Produk ini memiliki video.' : '';
   pendingPhotoData = '';
+  pendingVideoUrl = '';
   previewMargin();
 }
 
@@ -1174,11 +1262,14 @@ async function deleteWarungProduct(id){
 }
 
 function resetProductForm(){
-  ['admProdEditId','admItemName','admItemModal','admItemSell','admItemPhotoUrl'].forEach(id => document.getElementById(id).value = '');
+  ['admProdEditId','admItemName','admItemModal','admItemSell','admItemPhotoUrl','admItemVideoUrl'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('admItemWeight').value = 250;
   document.getElementById('admItemStock').value = 20;
   document.getElementById('admItemPhotoFile').value = '';
+  document.getElementById('admItemVideoFile').value = '';
+  document.getElementById('admVideoUploadStatus').textContent = '';
   pendingPhotoData = '';
+  pendingVideoUrl = '';
   previewMargin();
 }
 
@@ -1188,7 +1279,7 @@ function renderAdminProducts(){
   if (products.length === 0) { el.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada produk.</p>'; return; }
   el.innerHTML = products.map(p => `<div class="small-list-item">
     <div style="font-size:12px;">
-      <b>${esc(p.name)}</b> (${esc(p.produsenTokoName)})<br>
+      <b>${esc(p.name)}</b> ${p.videoUrl ? '🎬' : ''} (${esc(p.produsenTokoName)})<br>
       Modal ${rp(p.modalPrice)} • Jual ${rp(p.sellPrice)} • Laba <b>${rp(Math.max(0,(p.sellPrice||0)-(p.modalPrice||0)))}</b> • Stok ${p.stock}
     </div>
     <div style="display:flex;gap:6px;">
@@ -1218,17 +1309,48 @@ function renderAdminOrders(){
   </div>`).join('');
 }
 
+function getYoutubeEmbed(url){
+  const s = String(url || '').trim();
+  const m = s.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
+  return m ? `https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0` : '';
+}
 function openImgLightboxById(pid){
   const p = products.find(x => x.id === pid);
   if (!p) return;
-  const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="64" font-family="sans-serif">☕</text></svg>`);
-  document.getElementById('imgLightboxSrc').src = img;
+  const imgEl = document.getElementById('imgLightboxSrc');
+  const vidEl = document.getElementById('imgLightboxVid');
+  const ifrEl = document.getElementById('imgLightboxIframe');
+  imgEl.classList.add('hidden');
+  vidEl.classList.add('hidden');
+  ifrEl.classList.add('hidden');
+  vidEl.pause(); vidEl.src = '';
+  ifrEl.src = '';
+
+  if (p.videoUrl) {
+    const yt = getYoutubeEmbed(p.videoUrl);
+    if (yt) {
+      ifrEl.src = yt;
+      ifrEl.classList.remove('hidden');
+    } else {
+      vidEl.src = p.videoUrl;
+      vidEl.classList.remove('hidden');
+      vidEl.play().catch(()=>{});
+    }
+  } else {
+    const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="64" font-family="sans-serif">☕</text></svg>`);
+    imgEl.src = img;
+    imgEl.classList.remove('hidden');
+  }
   document.getElementById('imgLightboxCap').textContent = `${p.name || 'Produk'} — ${rp(p.sellPrice || 0)}`;
   document.getElementById('imgLightbox').classList.remove('hidden');
 }
 function closeImgLightbox(){
+  const vidEl = document.getElementById('imgLightboxVid');
+  const ifrEl = document.getElementById('imgLightboxIframe');
   document.getElementById('imgLightbox').classList.add('hidden');
   document.getElementById('imgLightboxSrc').src = '';
+  vidEl.pause(); vidEl.src = '';
+  ifrEl.src = '';
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeImgLightbox(); });
 
