@@ -999,11 +999,49 @@ function mountStikerLabel(host){
     '2':   { label: 'Kotak 2 kg (12 × 12 cm)', px: 1200, netto: 'NETTO: 2 kg', cm: '12×12 cm' },
     '5':   { label: 'Kotak 5 kg (15 × 15 cm)', px: 1440, netto: 'NETTO: 5 kg', cm: '15×15 cm' }
   };
+  const TPL_THEMES = {
+    red:    { label: 'Merah Menyala',   bg1: '#ef4444', bg2: '#7f1d1d', glow: 'rgba(254,226,226,0.22)', fg: '#ffffff', acc: '#fde047', border: '#ffffff', badge: 'rgba(255,255,255,0.18)', shadow: 'rgba(69,10,10,0.55)' },
+    navy:   { label: 'Navy Emas Mewah', bg1: '#1e3a8a', bg2: '#091326', glow: 'rgba(251,191,36,0.22)',  fg: '#ffffff', acc: '#fbbf24', border: '#f59e0b', badge: 'rgba(251,191,36,0.18)',  shadow: 'rgba(0,0,0,0.6)' },
+    green:  { label: 'Hijau Emerald',   bg1: '#10b981', bg2: '#064e3b', glow: 'rgba(209,250,229,0.22)', fg: '#ffffff', acc: '#fef08a', border: '#d1fae5', badge: 'rgba(255,255,255,0.18)', shadow: 'rgba(2,44,34,0.55)' },
+    yellow: { label: 'Kuning Rambu',    bg1: '#fde047', bg2: '#f59e0b', glow: 'rgba(255,255,255,0.35)', fg: '#0f172a', acc: '#b91c1c', border: '#0f172a', badge: 'rgba(15,23,42,0.10)',    shadow: 'rgba(255,255,255,0.35)' },
+    blue:   { label: 'Biru Cafe Segar', bg1: '#0ea5e9', bg2: '#1e3a8a', glow: 'rgba(186,230,253,0.26)', fg: '#ffffff', acc: '#fde047', border: '#bae6fd', badge: 'rgba(255,255,255,0.18)', shadow: 'rgba(12,74,110,0.55)' },
+    orange: { label: 'Oranye Promo',    bg1: '#fb923c', bg2: '#9a3412', glow: 'rgba(254,240,138,0.24)', fg: '#ffffff', acc: '#fef08a', border: '#fef08a', badge: 'rgba(255,255,255,0.18)', shadow: 'rgba(67,20,7,0.55)' },
+    purple: { label: 'Ungu Modern',     bg1: '#a855f7', bg2: '#4c1d95', glow: 'rgba(243,232,255,0.22)', fg: '#ffffff', acc: '#fde047', border: '#e9d5ff', badge: 'rgba(255,255,255,0.18)', shadow: 'rgba(46,16,101,0.55)' },
+    pink:   { label: 'Pink Cafe',       bg1: '#ec4899', bg2: '#831843', glow: 'rgba(252,231,243,0.24)', fg: '#ffffff', acc: '#fef08a', border: '#fbcfe8', badge: 'rgba(255,255,255,0.2)',  shadow: 'rgba(80,7,36,0.55)' },
+    teal:   { label: 'Teal Fresh',      bg1: '#14b8a6', bg2: '#115e59', glow: 'rgba(204,251,241,0.24)', fg: '#ffffff', acc: '#fde047', border: '#99f6e4', badge: 'rgba(255,255,255,0.18)', shadow: 'rgba(19,78,74,0.55)' },
+    black:  { label: 'Hitam Emas',      bg1: '#374151', bg2: '#090d16', glow: 'rgba(251,191,36,0.2)',   fg: '#f8fafc', acc: '#fbbf24', border: '#fbbf24', badge: 'rgba(251,191,36,0.15)',  shadow: 'rgba(0,0,0,0.65)' }
+  };
+  const TPL_PRESETS = [
+    { id:'no_smoking', icon:'🚭', main:'NO SMOKING', sub:'DILARANG MEROKOK • AREA BEBAS ASAP', shape:'bulat', theme:'red' },
+    { id:'kontan', icon:'💵', main:'HARI INI KONTAN', sub:'BESOK BOLEH HUTANG', shape:'kotak', theme:'navy' },
+    { id:'no_parkir', icon:'🚫', main:'DILARANG PARKIR', sub:'DI DEPAN PINTU / AKSES MASUK', shape:'bulat', theme:'red' },
+    { id:'no_hutang', icon:'🙏', main:'TIDAK MELAYANI HUTANG', sub:'MOHON MAAF, HARAP MAKLUM', shape:'kotak', theme:'red' },
+    { id:'buka', icon:'✅', main:'BUKA', sub:'SILAKAN MASUK • SELAMAT DATANG', shape:'kotak', theme:'green' },
+    { id:'tutup', icon:'🔒', main:'TUTUP', sub:'MAAF KAMI SUDAH TUTUP', shape:'kotak', theme:'red' },
+    { id:'istirahat', icon:'⏳', main:'ISTIRAHAT SEBENTAR', sub:'BUKA KEMBALI SEGERA', shape:'segi4', theme:'yellow' },
+    { id:'cctv', icon:'📹', main:'CCTV 24 JAM', sub:'AREA INI DALAM PENGAWASAN', shape:'segi3', theme:'yellow' },
+    { id:'qris', icon:'📱', main:'TERIMA QRIS', sub:'BAYAR NON-TUNAI PRAKTIS & CEPAT', shape:'segi4', theme:'blue' },
+    { id:'wifi', icon:'📶', main:'FREE WIFI', sub:'TANYA PASSWORD DI KASIR', shape:'kotak', theme:'teal' },
+    { id:'bayar_dulu', icon:'🧾', main:'BAYAR DULU', sub:'BARU MAKAN • TERIMA KASIH', shape:'kotak', theme:'orange' },
+    { id:'uang_pas', icon:'🪙', main:'MOHON UANG PAS', sub:'KEMBALIAN SEDANG TERBATAS', shape:'segi4', theme:'green' },
+    { id:'cek_kembali', icon:'👀', main:'CEK KEMBALIAN', sub:'SEBELUM MENINGGALKAN KASIR', shape:'kotak', theme:'black' },
+    { id:'bersih', icon:'♻️', main:'JAGA KEBERSIHAN', sub:'BUANG SAMPAH PADA TEMPATNYA', shape:'bulat', theme:'green' },
+    { id:'no_food', icon:'🍔', main:'DILARANG BAWA MAKANAN LUAR', sub:'TERIMA KASIH ATAS PENGERTIANNYA', shape:'bulat', theme:'purple' },
+    { id:'tenang', icon:'🤫', main:'HARAP TENANG', sub:'JAGA KENYAMANAN BERSAMA', shape:'segi4', theme:'blue' },
+    { id:'antre', icon:'👥', main:'HARAP ANTRI', sub:'TERIMA KASIH SUDAH TERTIB', shape:'kotak', theme:'purple' },
+    { id:'barang', icon:'👜', main:'JAGA BARANG BAWAAN', sub:'KEHILANGAN BUKAN TANGGUNG JAWAB KAMI', shape:'kotak', theme:'red' },
+    { id:'mushola', icon:'🕌', main:'MUSHOLA', sub:'TEMPAT IBADAH • HARAP TENANG', shape:'segi5', theme:'green' },
+    { id:'toilet', icon:'🚻', main:'TOILET', sub:'SIRAM & JAGA KEBERSIHAN', shape:'segi4', theme:'navy' },
+    { id:'push', icon:'👉', main:'PUSH / DORONG', sub:'DORONG PINTU PERLAHAN', shape:'segi4', theme:'black' },
+    { id:'pull', icon:'👈', main:'PULL / TARIK', sub:'TARIK PINTU PERLAHAN', shape:'segi4', theme:'black' },
+    { id:'promo', icon:'🔥', main:'PROMO SPESIAL', sub:'HARGA HEMAT HARI INI!', shape:'segi5', theme:'pink' },
+    { id:'pesanan', icon:'🛒', main:'TERIMA PESANAN', sub:'HUBUNGI KASIR / WHATSAPP TOKO', shape:'kotak', theme:'green' }
+  ];
 
   host.innerHTML = `<div class="panel">
     <h2>📦 Studio Stiker &amp; Label Pengiriman</h2>
     <div class="row">
-      <div><label>Mode</label><select id="slMode"><option value="label">📦 Label Pengiriman Paket</option><option value="stiker">🏷️ Stiker Kemasan (Multi Bentuk &amp; Ukuran)</option></select></div>
+      <div><label>Mode</label><select id="slMode"><option value="label">📦 Label Pengiriman Paket</option><option value="stiker">🏷️ Stiker Kemasan (Multi Bentuk &amp; Ukuran)</option><option value="poster">🏪 Template Stiker Warung / Cafe / Toko</option></select></div>
       <div><label>Ekspedisi / Tagline</label><input id="slTag" value="REGULER / INSTANT"></div>
     </div>
     <div id="slLabelFields">
@@ -1058,6 +1096,40 @@ function mountStikerLabel(host){
       </div>
       <div id="slMetaInfo" style="margin-top:6px;font-size:12px;color:#fde68a;font-weight:600;"></div>
     </div>
+    <div id="slPosterFields" class="hidden">
+      <div class="row">
+        <div>
+          <label>Pilih Template Kata-Kata Siap Pakai</label>
+          <select id="slTplPreset">${TPL_PRESETS.map(t => `<option value="${t.id}">${t.icon} ${t.main} — ${t.sub}</option>`).join('')}</select>
+        </div>
+        <div>
+          <label>Bentuk Stiker</label>
+          <select id="slTplShape">
+            <option value="kotak">▬ Kotak / Persegi Panjang</option>
+            <option value="bulat">⭕ Bulat</option>
+            <option value="segi4">⬜ Segi Empat</option>
+            <option value="segi5">⬟ Segi Lima</option>
+            <option value="segi3">🔺 Segi Tiga (Rambu)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Tema Warna</label>
+          <select id="slTplTheme">${Object.entries(TPL_THEMES).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join('')}</select>
+        </div>
+        <div>
+          <label>Ikon / Emoji (Opsional)</label>
+          <input id="slTplIcon" value="🚭" placeholder="🚭 / 💵 / ☕ / 📶">
+        </div>
+      </div>
+      <label>Teks Utama (Bisa Diedit)</label>
+      <input id="slTplMain" value="NO SMOKING">
+      <div class="row">
+        <div><label>Subjudul / Keterangan</label><input id="slTplSub" value="DILARANG MEROKOK • AREA BEBAS ASAP"></div>
+        <div><label>Nama Toko / Catatan Bawah (Opsional)</label><input id="slTplFoot" value="" placeholder="Contoh: WARUNG BERKAH"></div>
+      </div>
+    </div>
     <div class="canvas-box"><canvas id="slCanvas" width="1080" height="720"></canvas></div>
     <div class="row">
       <button class="btn btn-gold" id="slDl">💾 Download PNG HD</button>
@@ -1108,6 +1180,7 @@ function mountStikerLabel(host){
     const mode = document.getElementById('slMode').value;
     document.getElementById('slLabelFields').classList.toggle('hidden', mode !== 'label');
     document.getElementById('slStikerFields').classList.toggle('hidden', mode !== 'stiker');
+    document.getElementById('slPosterFields').classList.toggle('hidden', mode !== 'poster');
     const c = document.getElementById('slCanvas');
     const ctx = c.getContext('2d');
 
@@ -1142,6 +1215,144 @@ function mountStikerLabel(host){
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '900 32px sans-serif';
         ctx.fillText('💵 COD', bx + 150, 594);
       }
+      return;
+    }
+
+    if (mode === 'poster'){
+      const tShape = document.getElementById('slTplShape').value;
+      const tTheme = TPL_THEMES[document.getElementById('slTplTheme').value] || TPL_THEMES.navy;
+      const tIcon = (document.getElementById('slTplIcon').value || '').trim();
+      const tMain = (document.getElementById('slTplMain').value || 'INFO TOKO').toUpperCase();
+      const tSub = (document.getElementById('slTplSub').value || '').trim();
+      const tFoot = (document.getElementById('slTplFoot').value || '').trim().toUpperCase();
+
+      if (tShape === 'kotak'){
+        c.width = 1200; c.height = 760;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 1200, 760);
+        const grad = ctx.createLinearGradient(0, 0, 1200, 760);
+        grad.addColorStop(0, tTheme.bg1);
+        grad.addColorStop(1, tTheme.bg2);
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(24, 24, 1152, 712, 46); ctx.clip();
+        ctx.fillStyle = grad; ctx.fillRect(24, 24, 1152, 712);
+        const rad = ctx.createRadialGradient(600, 220, 30, 600, 340, 560);
+        rad.addColorStop(0, tTheme.glow); rad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = rad; ctx.fillRect(24, 24, 1152, 712);
+        ctx.restore();
+
+        ctx.strokeStyle = tTheme.border; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.roundRect(52, 52, 1096, 656, 32); ctx.stroke();
+        ctx.strokeStyle = tTheme.acc; ctx.lineWidth = 5; ctx.setLineDash([14, 10]);
+        ctx.beginPath(); ctx.roundRect(78, 78, 1044, 604, 22); ctx.stroke(); ctx.setLineDash([]);
+
+        ctx.textAlign = 'center';
+        if (tIcon){
+          ctx.fillStyle = tTheme.badge;
+          ctx.beginPath(); ctx.arc(600, 198, 78, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = tTheme.acc; ctx.lineWidth = 4; ctx.stroke();
+          ctx.font = '96px sans-serif';
+          ctx.fillText(tIcon, 600, 232);
+        }
+        const mainY = tIcon ? 395 : 340;
+        ctx.save();
+        ctx.shadowColor = tTheme.shadow; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5;
+        ctx.fillStyle = tTheme.fg;
+        fitText(ctx, tMain, 960, 106, '900');
+        ctx.fillText(tMain, 600, mainY);
+        ctx.restore();
+
+        if (tSub){
+          ctx.fillStyle = tTheme.acc;
+          fitText(ctx, tSub, 940, 44, '800');
+          ctx.fillText(tSub, 600, mainY + 92);
+        }
+        if (tFoot){
+          ctx.fillStyle = tTheme.badge;
+          ctx.beginPath(); ctx.roundRect(350, 560, 500, 62, 31); ctx.fill();
+          ctx.strokeStyle = tTheme.acc; ctx.lineWidth = 3; ctx.stroke();
+          ctx.fillStyle = tTheme.fg;
+          fitText(ctx, tFoot, 440, 30, '900');
+          ctx.fillText(tFoot, 600, 602);
+        }
+        return;
+      }
+
+      // Square-based shapes: bulat, segi4, segi5, segi3
+      c.width = 960; c.height = 960;
+      ctx.save();
+      ctx.scale(960 / 900, 960 / 900);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 900, 900);
+
+      const sGrad = ctx.createLinearGradient(0, 0, 900, 900);
+      sGrad.addColorStop(0, tTheme.bg1);
+      sGrad.addColorStop(1, tTheme.bg2);
+      ctx.save();
+      traceStickerShape(ctx, tShape, 0); ctx.clip();
+      ctx.fillStyle = sGrad; ctx.fillRect(0, 0, 900, 900);
+      const sRad = ctx.createRadialGradient(450, 310, 20, 450, 430, 440);
+      sRad.addColorStop(0, tTheme.glow); sRad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sRad; ctx.fillRect(0, 0, 900, 900);
+      ctx.restore();
+
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = tTheme.border; ctx.lineWidth = 16;
+      traceStickerShape(ctx, tShape, 30); ctx.stroke();
+      ctx.strokeStyle = tTheme.acc; ctx.lineWidth = 5; ctx.setLineDash([12, 10]);
+      traceStickerShape(ctx, tShape, 58); ctx.stroke(); ctx.setLineDash([]);
+
+      const isTri = (tShape === 'segi3');
+      const isPent = (tShape === 'segi5');
+      const iconY = isTri ? 405 : (isPent ? 285 : 275);
+      const mainY = isTri ? 540 : (isPent ? 450 : 445);
+      const subY = isTri ? 625 : (isPent ? 550 : 545);
+      const footY = isTri ? 700 : (isPent ? 660 : 665);
+      const maxMainW = isTri ? 420 : (isPent ? 520 : 600);
+      const maxSubW = isTri ? 480 : (isPent ? 540 : 610);
+
+      ctx.textAlign = 'center';
+      if (tIcon){
+        const rB = isTri ? 54 : 74;
+        ctx.fillStyle = tTheme.badge;
+        ctx.beginPath(); ctx.arc(450, iconY - (isTri ? 28 : 38), rB, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = tTheme.acc; ctx.lineWidth = 4; ctx.stroke();
+        ctx.font = isTri ? '68px sans-serif' : '92px sans-serif';
+        ctx.fillText(tIcon, 450, iconY);
+      }
+      ctx.save();
+      ctx.shadowColor = tTheme.shadow; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+      ctx.fillStyle = tTheme.fg;
+      const linesMain = tMain.split(/\s+/);
+      if (tMain.length > 14 && linesMain.length >= 2){
+        const mid = Math.ceil(linesMain.length / 2);
+        const l1 = linesMain.slice(0, mid).join(' ');
+        const l2 = linesMain.slice(mid).join(' ');
+        const sz1 = fitText(ctx, l1, maxMainW, isTri ? 46 : 68, '900');
+        const sz2 = fitText(ctx, l2, maxMainW, isTri ? 46 : 68, '900');
+        const sz = Math.min(sz1, sz2);
+        ctx.font = `900 ${sz}px sans-serif`;
+        ctx.fillText(l1, 450, mainY - sz * 0.45);
+        ctx.fillText(l2, 450, mainY + sz * 0.65);
+      } else {
+        fitText(ctx, tMain, maxMainW, isTri ? 54 : 84, '900');
+        ctx.fillText(tMain, 450, mainY);
+      }
+      ctx.restore();
+
+      if (tSub){
+        ctx.fillStyle = tTheme.acc;
+        fitText(ctx, tSub, maxSubW, isTri ? 26 : 36, '800');
+        ctx.fillText(tSub, 450, subY + (tMain.length > 14 && linesMain.length >= 2 ? 32 : 0));
+      }
+      if (tFoot){
+        const pillW = isTri ? 260 : 350, pillH = isTri ? 42 : 50;
+        ctx.fillStyle = tTheme.badge;
+        ctx.beginPath(); ctx.roundRect(450 - pillW / 2, footY - pillH + 12, pillW, pillH, 25); ctx.fill();
+        ctx.strokeStyle = tTheme.acc; ctx.lineWidth = 3; ctx.stroke();
+        ctx.fillStyle = tTheme.fg;
+        fitText(ctx, tFoot, pillW - 30, isTri ? 20 : 24, '900');
+        ctx.fillText(tFoot, 450, footY);
+      }
+      ctx.restore();
       return;
     }
 
@@ -1243,7 +1454,21 @@ function mountStikerLabel(host){
     ctx.restore();
   }
 
-  ['slMode','slTag','slFrom','slTo','slAddr','slFragile','slCod','slShape','slSize','slBrand','slProd','slWa','slShowNetto'].forEach(id=>{
+  const presetSel = document.getElementById('slTplPreset');
+  if (presetSel){
+    presetSel.onchange = () => {
+      const p = TPL_PRESETS.find(x => x.id === presetSel.value);
+      if (p){
+        document.getElementById('slTplShape').value = p.shape;
+        document.getElementById('slTplTheme').value = p.theme;
+        document.getElementById('slTplIcon').value = p.icon;
+        document.getElementById('slTplMain').value = p.main;
+        document.getElementById('slTplSub').value = p.sub;
+      }
+      draw();
+    };
+  }
+  ['slMode','slTag','slFrom','slTo','slAddr','slFragile','slCod','slShape','slSize','slBrand','slProd','slWa','slShowNetto','slTplShape','slTplTheme','slTplIcon','slTplMain','slTplSub','slTplFoot'].forEach(id=>{
     const el = document.getElementById(id);
     if (el){ el.oninput = draw; el.onchange = draw; }
   });
@@ -1276,6 +1501,10 @@ function mountStikerLabel(host){
     const mode = document.getElementById('slMode').value;
     if (mode === 'label'){
       downloadCanvasPNG(document.getElementById('slCanvas'), 'label-pengiriman.png');
+    } else if (mode === 'poster'){
+      const pId = document.getElementById('slTplPreset').value || 'custom';
+      const tSh = document.getElementById('slTplShape').value || 'kotak';
+      downloadCanvasPNG(document.getElementById('slCanvas'), `stiker-${pId}-${tSh}.png`);
     } else {
       const shape = document.getElementById('slShape').value;
       const sizeKey = document.getElementById('slSize').value.replace('/', '-');
