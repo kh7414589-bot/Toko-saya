@@ -362,6 +362,37 @@
 
 <script>
 const ADMIN_ID = 'ADMIN';
+const CLOUDINARY_CLOUD_NAME = 'akh4oi7a';
+const CLOUDINARY_UPLOAD_PRESET = 'warung_online';
+
+function uploadToCloudinary(file, resourceType, onProgress){
+  return new Promise((resolve, reject) => {
+    const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`;
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && typeof onProgress === 'function') {
+        onProgress(Math.round((ev.loaded / ev.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText || '{}');
+        if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) {
+          resolve(data.secure_url);
+        } else {
+          reject(new Error((data.error && data.error.message) || `Upload gagal (${xhr.status})`));
+        }
+      } catch(err) { reject(err); }
+    };
+    xhr.onerror = () => reject(new Error('Koneksi ke Cloudinary terputus.'));
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+    fd.append('folder', 'warung_online');
+    xhr.send(fd);
+  });
+}
 const firebaseConfig = {
   apiKey: "AIzaSyCAfA9OfKh4ekfLYcSvB1jisX4HQI4QUWI",
   authDomain: "qmc-baru.firebaseapp.com",
@@ -1152,49 +1183,22 @@ document.getElementById('admItemVideoFile').addEventListener('change', async (e)
   const file = e.target.files && e.target.files[0];
   const st = document.getElementById('admVideoUploadStatus');
   if (!file) return;
-  // Tanpa batas ukuran video (mengikuti kuota Firebase Storage)
-  await ensureAuth();
-  if (storage) {
-    isVideoUploading = true;
-    st.textContent = '⏳ Mengunggah video ke server (0%)...';
-    try {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const ref = storage.ref(`warungMedia/${Date.now()}_${safeName}`);
-      const task = ref.put(file, { contentType: file.type || 'video/mp4' });
-      await new Promise((resolve, reject) => {
-        task.on('state_changed',
-          snap => {
-            const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
-            st.textContent = `⏳ Mengunggah video... ${pct}%`;
-          },
-          err => reject(err),
-          () => resolve()
-        );
-      });
-      const url = await task.snapshot.ref.getDownloadURL();
-      pendingVideoUrl = url;
-      document.getElementById('admItemVideoUrl').value = url;
-      st.textContent = '✅ Video berhasil diunggah & siap disimpan!';
-      toast('🎬 Video berhasil diunggah.');
-      isVideoUploading = false;
-      return;
-    } catch (err) {
-      console.warn('Storage upload failed:', err);
-      isVideoUploading = false;
-    }
-  }
-  // Fallback for tiny videos (<= 600 KB) if Firebase Storage rules not enabled yet
-  if (file.size <= 600 * 1024) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      pendingVideoUrl = reader.result;
-      st.textContent = '✅ Video pendek siap disimpan.';
-      toast('🎬 Video siap disimpan.');
-    };
-    reader.readAsDataURL(file);
-  } else {
-    st.textContent = '⚠️ Firebase Storage belum aktif untuk file besar (>600 KB). Aktifkan Storage rules atau tempel URL video (.mp4 / YouTube) di bawah.';
+  isVideoUploading = true;
+  st.textContent = '⏳ Mengunggah video ke Cloudinary (0%)...';
+  try {
+    const url = await uploadToCloudinary(file, 'video', (pct) => {
+      st.textContent = `⏳ Mengunggah video... ${pct}%`;
+    });
+    pendingVideoUrl = url;
+    document.getElementById('admItemVideoUrl').value = url;
+    st.textContent = '✅ Video berhasil diunggah & siap disimpan!';
+    toast('🎬 Video berhasil diunggah.');
+  } catch (err) {
+    console.warn('Cloudinary video upload error:', err);
+    st.textContent = '❌ Gagal unggah video: ' + (err && err.message ? err.message : err) + ' (pastikan upload preset warung_online sudah disetel Unsigned di Cloudinary).';
     e.target.value = '';
+  } finally {
+    isVideoUploading = false;
   }
 });
 
