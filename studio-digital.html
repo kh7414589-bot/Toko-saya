@@ -2436,68 +2436,495 @@ function mountCvLamaran(host){
 // TOOL 10: KASIR & PEMBUKUAN HARIAN MINI
 // ============================================================
 function mountKasir(host){
-  const KEY = 'tm_kasir_tx_v1';
-  let txs = [];
-  try { txs = JSON.parse(localStorage.getItem(KEY)||'[]'); } catch(e){}
-  const save = () => localStorage.setItem(KEY, JSON.stringify(txs));
+  const KEY = 'tm_kasir_pro_v2';
+  const legacyKey = 'tm_kasir_tx_v1';
+  let state = {
+    ownerCode: '1234',
+    items: [
+      { id:'it1', name:'Kopi Susu', cat:'Minuman', stock:25, modal:6000, price:15000 },
+      { id:'it2', name:'Indomie Goreng Telur', cat:'Makanan', stock:30, modal:7000, price:14000 },
+      { id:'it3', name:'Air Mineral 600ml', cat:'Minuman', stock:40, modal:2000, price:5000 }
+    ],
+    staff: [],
+    txs: [],
+    sales: []
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (saved && typeof saved === 'object') {
+      state = Object.assign(state, saved);
+    } else {
+      const old = JSON.parse(localStorage.getItem(legacyKey) || '[]');
+      if (Array.isArray(old) && old.length) state.txs = old;
+    }
+  } catch(e){}
 
-  host.innerHTML = `<div class="panel">
-    <h2>💰 Kasir &amp; Pembukuan Harian Mini</h2>
-    <div class="kpi-grid" id="ksKpi"></div>
-    <div class="row">
-      <div><label>Jenis</label><select id="ksType"><option value="in">💵 Pemasukan</option><option value="out">📤 Pengeluaran</option><option value="kasbon">📒 Kasbon (Belum Lunas)</option></select></div>
-      <div><label>Nominal (Rp)</label><input id="ksAmt" type="number" placeholder="50000"></div>
+  if (!Array.isArray(state.items)) state.items = [];
+  if (!Array.isArray(state.staff)) state.staff = [];
+  if (!Array.isArray(state.txs)) state.txs = [];
+  if (!Array.isArray(state.sales)) state.sales = [];
+
+  let activeRole = 'owner'; // 'owner' | 'staff'
+  let activeStaffName = 'Owner';
+  let activeTab = 'pos'; // 'pos' | 'stok' | 'rekap' | 'staff'
+  let cart = []; // { id, name, qty, modal, price }
+  let editItemId = '';
+  let editStaffId = '';
+  let unsubFs = null;
+
+  const fsUid = (currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) || '';
+  const canSyncFs = !!(typeof db !== 'undefined' && db && fsUid);
+
+  const save = (pushFs = true) => {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+    if (pushFs && canSyncFs) {
+      db.collection('studioKasir').doc(String(fsUid)).set({
+        ownerCode: state.ownerCode || '1234',
+        items: state.items,
+        staff: state.staff,
+        txs: state.txs.slice(0, 200),
+        sales: state.sales.slice(0, 200),
+        updatedAt: Date.now()
+      }, { merge: true }).catch(()=>{});
+    }
+  };
+
+  if (canSyncFs) {
+    try {
+      unsubFs = db.collection('studioKasir').doc(String(fsUid)).onSnapshot(snap => {
+        if (snap.exists) {
+          const d = snap.data() || {};
+          if (Array.isArray(d.items)) state.items = d.items;
+          if (Array.isArray(d.staff)) state.staff = d.staff;
+          if (Array.isArray(d.txs)) state.txs = d.txs;
+          if (Array.isArray(d.sales)) state.sales = d.sales;
+          if (d.ownerCode) state.ownerCode = String(d.ownerCode);
+          try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){}
+          if (document.getElementById('ksRoot')) renderAll();
+        }
+      }, ()=>{});
+    } catch(e){}
+  }
+
+  host.innerHTML = `<div class="panel" id="ksRoot">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <h2 style="margin:0;">💰 Kasir &amp; Pembukuan Mini</h2>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <span id="ksRoleBadge" class="badge badge-ok" style="font-size:11px;">👑 Owner</span>
+        <button type="button" class="btn btn-outline btn-sm" id="ksSwitchBtn" style="width:auto;padding:5px 10px;">🔑 Ganti Akses</button>
+      </div>
     </div>
-    <label>Keterangan / Nama Pelanggan</label><input id="ksNote" placeholder="Contoh: Penjualan warung / Belanja stok">
-    <div class="row" style="margin-top:8px;">
-      <button class="btn btn-gold" id="ksAdd">➕ Simpan Catatan</button>
-      <button class="btn btn-green" id="ksCsv">📥 Ekspor CSV</button>
-      <button class="btn btn-cyan" onclick="printArea()">🖨️ Cetak PDF</button>
+    <div id="ksSyncNote" style="font-size:11px;color:#93c5fd;margin-bottom:8px;">${canSyncFs ? '🟢 Real-time sync Firestore aktif' : '🟡 Mode lokal real-time (tersimpan otomatis di HP)'}</div>
+    <div id="ksAuthBox" class="hidden" style="background:rgba(15,23,42,0.92);border:1px solid #f59e0b;border-radius:12px;padding:10px;margin-bottom:10px;">
+      <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:6px;">Masukkan Kode Akses Owner / Karyawan</div>
+      <div style="display:flex;gap:6px;">
+        <input id="ksAccessInput" type="password" placeholder="Kode akses (Owner default: 1234)" style="margin:0;flex:1;">
+        <button type="button" class="btn btn-gold btn-sm" id="ksAccessSubmit" style="width:auto;">Masuk</button>
+        <button type="button" class="btn btn-outline btn-sm" id="ksAccessCancel" style="width:auto;">Batal</button>
+      </div>
     </div>
-    <div id="ksList" class="item-list" style="margin-top:12px;"></div>
+    <div class="kpi-grid" id="ksKpi" style="margin-bottom:10px;"></div>
+    <div class="pill-row" id="ksTabs" style="margin-bottom:10px;"></div>
+    <div id="ksBody"></div>
   </div>`;
 
-  function render(){
-    const totIn = txs.filter(t=>t.type==='in').reduce((s,t)=>s+t.amt,0);
-    const totOut = txs.filter(t=>t.type==='out').reduce((s,t)=>s+t.amt,0);
-    const totKasbon = txs.filter(t=>t.type==='kasbon').reduce((s,t)=>s+t.amt,0);
-    document.getElementById('ksKpi').innerHTML = `
-      <div class="kpi"><div class="v" style="color:#86efac;">${rupiah(totIn)}</div><div class="l">Pemasukan</div></div>
-      <div class="kpi"><div class="v" style="color:#fca5a5;">${rupiah(totOut)}</div><div class="l">Pengeluaran</div></div>
-      <div class="kpi"><div class="v">${rupiah(totIn-totOut)}</div><div class="l">Laba / Kas</div></div>
-      <div class="kpi"><div class="v" style="color:#7dd3fc;">${rupiah(totKasbon)}</div><div class="l">Kasbon Aktif</div></div>`;
-    document.getElementById('ksList').innerHTML = txs.length===0
-      ? '<p style="font-size:12px;color:#94a3b8;text-align:center;">Belum ada catatan. Mulai catat transaksi pertama Anda.</p>'
-      : txs.map((t,i)=>`<div class="item-row">
-        <div>
-          <b>${t.type==='in'?'💵':(t.type==='out'?'📤':'📒')} ${t.note}</b>
-          <div style="font-size:10px;color:#94a3b8;">${t.date} • ${rupiah(t.amt)}</div>
-        </div>
-        <div style="display:flex;gap:4px;">
-          ${t.type==='kasbon'?`<button class="btn btn-green btn-sm" onclick="window._ksPay(${i})">Lunas</button>`:''}
-          <button class="btn btn-red btn-sm" onclick="window._ksDel(${i})">×</button>
-        </div>
-      </div>`).join('');
+  function esc(s){ return String(s||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+  function renderTabs(){
+    const tabs = [
+      { id:'pos', label:'💳 Kasir' },
+      { id:'stok', label:'📦 Stok Barang' },
+      { id:'rekap', label:'📊 Rekap & Laba' }
+    ];
+    if (activeRole === 'owner') tabs.push({ id:'staff', label:'👥 Karyawan & Kode' });
+    document.getElementById('ksTabs').innerHTML = tabs.map(t =>
+      `<button type="button" class="pill-btn ${activeTab===t.id?'active':''}" data-tab="${t.id}">${t.label}</button>`
+    ).join('');
+    document.getElementById('ksTabs').querySelectorAll('button').forEach(b => {
+      b.onclick = () => { activeTab = b.dataset.tab; renderAll(); };
+    });
+    document.getElementById('ksRoleBadge').textContent = activeRole === 'owner' ? '👑 Owner' : `👤 ${activeStaffName}`;
   }
-  window._ksPay = i => { txs[i].type='in'; txs[i].note += ' (Lunas)'; save(); render(); toast('Kasbon dipindahkan ke pemasukan!'); };
-  window._ksDel = i => { txs.splice(i,1); save(); render(); };
-  document.getElementById('ksAdd').onclick = () => {
-    const amt = Number(document.getElementById('ksAmt').value||0);
-    const note = document.getElementById('ksNote').value.trim();
-    if (amt<=0 || !note) return toast('Isi nominal & keterangan!', true);
-    txs.unshift({ type:document.getElementById('ksType').value, amt, note, date:new Date().toLocaleString('id-ID') });
-    save(); render();
-    document.getElementById('ksAmt').value=''; document.getElementById('ksNote').value='';
-    toast('✅ Tercatat!');
+
+  function renderKpi(){
+    const salesOmzet = state.sales.reduce((s,x)=>s+Number(x.total||0),0);
+    const salesModal = state.sales.reduce((s,x)=>s+Number(x.modalTotal||0),0);
+    const salesProfit = state.sales.reduce((s,x)=>s+Number(x.profit||0),0);
+    const manualIn = state.txs.filter(t=>t.type==='in').reduce((s,t)=>s+Number(t.amt||0),0);
+    const totOut = state.txs.filter(t=>t.type==='out').reduce((s,t)=>s+Number(t.amt||0),0);
+    const totKasbon = state.txs.filter(t=>t.type==='kasbon').reduce((s,t)=>s+Number(t.amt||0),0);
+    const netProfit = (salesProfit + manualIn) - totOut;
+    document.getElementById('ksKpi').innerHTML = `
+      <div class="kpi"><div class="v" style="color:#86efac;">${rupiah(salesOmzet + manualIn)}</div><div class="l">Omzet + Masuk</div></div>
+      <div class="kpi"><div class="v" style="color:#fca5a5;">${rupiah(salesModal + totOut)}</div><div class="l">Modal + Keluar</div></div>
+      <div class="kpi"><div class="v" style="color:#fde047;">${rupiah(netProfit)}</div><div class="l">Laba Bersih</div></div>
+      <div class="kpi"><div class="v" style="color:#7dd3fc;">${rupiah(totKasbon)}</div><div class="l">Kasbon Aktif</div></div>`;
+  }
+
+  function renderPos(box){
+    const cartTot = cart.reduce((s,c)=>s+c.price*c.qty,0);
+    const cartMod = cart.reduce((s,c)=>s+c.modal*c.qty,0);
+    const cartProf = cartTot - cartMod;
+    box.innerHTML = `
+      <div style="margin-bottom:8px;">
+        <label>Pilih Barang Cepat (Stok Real-Time)</label>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:6px;" id="ksPosItems">
+          ${state.items.length === 0 ? '<p style="font-size:12px;color:#94a3b8;">Belum ada barang. Tambahkan di tab <b>Stok Barang</b>.</p>' :
+            state.items.map(it => `<button type="button" class="card-mini" style="text-align:left;cursor:pointer;margin:0;padding:8px;border-color:${Number(it.stock)<=3?'#ef4444':'rgba(148,163,184,0.3)'};" data-addpos="${esc(it.id)}">
+              <div style="font-size:12px;font-weight:800;color:#fef3c7;">${esc(it.name)}</div>
+              <div style="font-size:11px;color:#86efac;font-weight:700;">${rupiah(it.price)}</div>
+              <div style="font-size:10px;color:${Number(it.stock)<=3?'#fca5a5':'#94a3b8'};">Stok: ${Number(it.stock||0)}</div>
+            </button>`).join('')}
+        </div>
+      </div>
+      <div style="background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:12px;padding:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">🛒 Keranjang Transaksi</div>
+        ${cart.length === 0 ? '<p style="font-size:12px;color:#94a3b8;margin:4px 0;">Ketuk barang di atas untuk masuk keranjang.</p>' :
+          cart.map((c,i) => `<div class="item-row" style="padding:6px 0;">
+            <div><b>${esc(c.name)}</b><div style="font-size:10.5px;color:#94a3b8;">${rupiah(c.price)} × ${c.qty} = <b style="color:#86efac;">${rupiah(c.price*c.qty)}</b></div></div>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;" data-cdec="${i}">−</button>
+              <span style="font-size:12px;font-weight:800;min-width:18px;text-align:center;">${c.qty}</span>
+              <button type="button" class="btn btn-outline btn-sm" style="padding:3px 8px;" data-cinc="${i}">+</button>
+              <button type="button" class="btn btn-red btn-sm" style="padding:3px 8px;" data-cdel="${i}">×</button>
+            </div>
+          </div>`).join('')}
+        <div style="border-top:1px dashed #475569;margin-top:8px;padding-top:8px;font-size:12px;">
+          <div style="display:flex;justify-content:space-between;"><span>Total Belanja:</span><b style="color:#86efac;font-size:14px;">${rupiah(cartTot)}</b></div>
+          ${activeRole === 'owner' ? `<div style="display:flex;justify-content:space-between;color:#fde68a;"><span>Estimasi Laba:</span><b>${rupiah(cartProf)}</b></div>` : ''}
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div><label>Uang Bayar (Rp)</label><input id="ksPaid" type="number" placeholder="${cartTot || 50000}" value="${cartTot || ''}"></div>
+          <div><label>Nama Pelanggan (Opsional)</label><input id="ksCust" placeholder="Umum"></div>
+        </div>
+        <div id="ksChangeTxt" style="font-size:12px;color:#7dd3fc;font-weight:700;margin:4px 0 8px;">Kembalian: Rp 0</div>
+        <div class="row">
+          <button type="button" class="btn btn-gold" id="ksCheckout">✅ Proses Transaksi</button>
+          <button type="button" class="btn btn-outline" id="ksClearCart">🗑️ Kosongkan</button>
+        </div>
+      </div>
+      <div id="ksReceiptBox" class="hidden" style="margin-top:10px;background:#0f172a;border:1.5px solid #22c55e;border-radius:12px;padding:10px;font-size:12px;"></div>
+    `;
+
+    const updChange = () => {
+      const paid = Number(document.getElementById('ksPaid')?.value || 0);
+      const ch = paid - cartTot;
+      const el = document.getElementById('ksChangeTxt');
+      if (el) el.textContent = ch >= 0 ? `Kembalian: ${rupiah(ch)}` : `Kurang: ${rupiah(Math.abs(ch))}`;
+    };
+    const pInp = document.getElementById('ksPaid');
+    if (pInp) pInp.oninput = updChange;
+    updChange();
+
+    box.querySelectorAll('[data-addpos]').forEach(btn => {
+      btn.onclick = () => {
+        const it = state.items.find(x => x.id === btn.dataset.addpos);
+        if (!it) return;
+        if (Number(it.stock || 0) <= 0) return toast(`Stok ${it.name} habis!`, true);
+        const ex = cart.find(c => c.id === it.id);
+        if (ex) {
+          if (ex.qty >= Number(it.stock)) return toast(`Stok ${it.name} tersisa ${it.stock}!`, true);
+          ex.qty++;
+        } else {
+          cart.push({ id:it.id, name:it.name, qty:1, modal:Number(it.modal||0), price:Number(it.price||0) });
+        }
+        renderPos(box);
+      };
+    });
+    box.querySelectorAll('[data-cinc]').forEach(b => b.onclick = () => {
+      const c = cart[+b.dataset.cinc];
+      const it = state.items.find(x => x.id === c.id);
+      if (it && c.qty >= Number(it.stock)) return toast('Melebihi stok tersedia!', true);
+      c.qty++; renderPos(box);
+    });
+    box.querySelectorAll('[data-cdec]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.cdec;
+      if (cart[i].qty > 1) cart[i].qty--; else cart.splice(i,1);
+      renderPos(box);
+    });
+    box.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { cart.splice(+b.dataset.cdel,1); renderPos(box); });
+    document.getElementById('ksClearCart').onclick = () => { cart = []; renderPos(box); };
+    document.getElementById('ksCheckout').onclick = () => {
+      if (cart.length === 0) return toast('Keranjang masih kosong!', true);
+      const paid = Number(document.getElementById('ksPaid').value || 0);
+      if (paid < cartTot) return toast('Uang bayar kurang dari total belanja!', true);
+      const cust = (document.getElementById('ksCust').value || 'Umum').trim();
+      cart.forEach(c => {
+        const it = state.items.find(x => x.id === c.id);
+        if (it) it.stock = Math.max(0, Number(it.stock || 0) - c.qty);
+      });
+      const rec = {
+        id: 'TRX-' + Date.now().toString().slice(-6),
+        date: new Date().toLocaleString('id-ID'),
+        cashier: activeStaffName,
+        cust,
+        items: cart.map(c => ({ name:c.name, qty:c.qty, price:c.price, modal:c.modal })),
+        total: cartTot,
+        modalTotal: cartMod,
+        profit: cartProf,
+        paid,
+        change: paid - cartTot
+      };
+      state.sales.unshift(rec);
+      cart = [];
+      save(); renderKpi(); renderPos(box);
+      const rb = document.getElementById('ksReceiptBox');
+      const waTxt = `*STRUK ${rec.id}*\nTgl: ${rec.date}\nKasir: ${rec.cashier}\nPelanggan: ${rec.cust}\n\n` +
+        rec.items.map(x => `• ${x.name} x${x.qty} = ${rupiah(x.price*x.qty)}`).join('\n') +
+        `\n\nTotal: *${rupiah(rec.total)}*\nBayar: ${rupiah(rec.paid)}\nKembali: ${rupiah(rec.change)}\nTerima kasih!`;
+      if (rb) {
+        rb.classList.remove('hidden');
+        rb.innerHTML = `<div style="font-weight:800;color:#86efac;margin-bottom:4px;">✅ Transaksi ${rec.id} Berhasil!</div>
+          <div>${rec.items.map(x=>`${esc(x.name)} x${x.qty} — ${rupiah(x.price*x.qty)}`).join('<br>')}</div>
+          <div style="margin-top:4px;"><b>Total: ${rupiah(rec.total)}</b> • Bayar: ${rupiah(rec.paid)} • Kembali: <b>${rupiah(rec.change)}</b></div>
+          <div style="display:flex;gap:6px;margin-top:8px;">
+            <a class="btn btn-green btn-sm" style="text-decoration:none;flex:1;text-align:center;" target="_blank" href="https://wa.me/?text=${encodeURIComponent(waTxt)}">📲 Kirim Struk WA</a>
+            <button type="button" class="btn btn-cyan btn-sm" onclick="printArea()">🖨️ Cetak</button>
+          </div>`;
+      }
+      toast('✅ Transaksi tersimpan & stok diperbarui!');
+    };
+  }
+
+  function renderStok(box){
+    const canEdit = (activeRole === 'owner');
+    const editing = state.items.find(x => x.id === editItemId) || null;
+    box.innerHTML = `
+      ${canEdit ? `<div style="background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">${editing ? '✏️ Edit Barang: '+esc(editing.name) : '➕ Tambah Barang & Stok Baru'}</div>
+        <div class="row">
+          <div><label>Nama Barang</label><input id="ksItName" value="${editing?esc(editing.name):''}" placeholder="Contoh: Kopi Bubuk 250g"></div>
+          <div><label>Kategori</label><input id="ksItCat" value="${editing?esc(editing.cat||''):'Umum'}" placeholder="Makanan / Minuman / Sembako"></div>
+        </div>
+        <div class="row">
+          <div><label>Stok (pcs)</label><input id="ksItStock" type="number" value="${editing?editing.stock:10}"></div>
+          <div><label>Harga Modal (Rp)</label><input id="ksItModal" type="number" value="${editing?editing.modal:''}" placeholder="10000"></div>
+          <div><label>Harga Jual (Rp)</label><input id="ksItPrice" type="number" value="${editing?editing.price:''}" placeholder="15000"></div>
+        </div>
+        <div id="ksItProfitPreview" style="font-size:11.5px;color:#86efac;font-weight:700;margin:4px 0 8px;">Laba per pcs: Rp 0</div>
+        <div class="row">
+          <button type="button" class="btn btn-gold" id="ksItSave">${editing ? '💾 Simpan Perubahan' : '➕ Tambah ke Stok'}</button>
+          ${editing ? '<button type="button" class="btn btn-outline" id="ksItCancel">Batal Edit</button>' : ''}
+        </div>
+      </div>` : '<div style="font-size:11.5px;color:#fde68a;margin-bottom:8px;">ℹ️ Mode Karyawan: dapat melihat stok &amp; harga jual. Edit modal/hapus barang khusus Owner.</div>'}
+      <div class="item-list">
+        ${state.items.length === 0 ? '<p style="font-size:12px;color:#94a3b8;text-align:center;">Belum ada barang.</p>' :
+          state.items.map(it => {
+            const lb = Number(it.price||0) - Number(it.modal||0);
+            return `<div class="item-row">
+              <div>
+                <b>${esc(it.name)}</b> <span style="font-size:10px;color:#38bdf8;">${esc(it.cat||'Umum')}</span>
+                <div style="font-size:11px;color:#cbd5e1;">Stok: <b style="color:${Number(it.stock)<=3?'#fca5a5':'#86efac'};">${Number(it.stock||0)}</b> • Jual: <b>${rupiah(it.price)}</b>${canEdit ? ` • Modal: ${rupiah(it.modal)} • Laba: <b style="color:#fde047;">${rupiah(lb)}</b>` : ''}</div>
+              </div>
+              ${canEdit ? `<div style="display:flex;gap:4px;">
+                <button type="button" class="btn btn-cyan btn-sm" data-editit="${esc(it.id)}">Edit</button>
+                <button type="button" class="btn btn-red btn-sm" data-delit="${esc(it.id)}">×</button>
+              </div>` : ''}
+            </div>`;
+          }).join('')}
+      </div>
+    `;
+    if (canEdit) {
+      const updPrev = () => {
+        const m = Number(document.getElementById('ksItModal')?.value || 0);
+        const p = Number(document.getElementById('ksItPrice')?.value || 0);
+        const lb = p - m;
+        const pct = m > 0 ? Math.round((lb / m) * 100) : 0;
+        const el = document.getElementById('ksItProfitPreview');
+        if (el) el.textContent = `Laba per pcs: ${rupiah(lb)} (${pct}% dari modal)`;
+      };
+      document.getElementById('ksItModal').oninput = updPrev;
+      document.getElementById('ksItPrice').oninput = updPrev;
+      updPrev();
+      document.getElementById('ksItSave').onclick = () => {
+        const name = document.getElementById('ksItName').value.trim();
+        const cat = document.getElementById('ksItCat').value.trim() || 'Umum';
+        const stock = Number(document.getElementById('ksItStock').value || 0);
+        const modal = Number(document.getElementById('ksItModal').value || 0);
+        const price = Number(document.getElementById('ksItPrice').value || 0);
+        if (!name || price <= 0) return toast('Isi nama barang & harga jual!', true);
+        if (editing) {
+          Object.assign(editing, { name, cat, stock, modal, price });
+          editItemId = '';
+          toast('✅ Barang diperbarui!');
+        } else {
+          state.items.unshift({ id:'it'+Date.now(), name, cat, stock, modal, price });
+          toast('✅ Barang ditambahkan!');
+        }
+        save(); renderAll();
+      };
+      if (editing) document.getElementById('ksItCancel').onclick = () => { editItemId = ''; renderStok(box); };
+      box.querySelectorAll('[data-editit]').forEach(b => b.onclick = () => { editItemId = b.dataset.editit; renderStok(box); });
+      box.querySelectorAll('[data-delit]').forEach(b => b.onclick = () => {
+        state.items = state.items.filter(x => x.id !== b.dataset.delit);
+        save(); renderAll();
+      });
+    }
+  }
+
+  function renderRekap(box){
+    const stockVal = state.items.reduce((s,i)=>s + Number(i.stock||0)*Number(i.modal||0), 0);
+    box.innerHTML = `
+      <div style="background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">➕ Catat Kas Manual / Pengeluaran / Kasbon</div>
+        <div class="row">
+          <div><label>Jenis</label><select id="ksType"><option value="in">💵 Pemasukan Lain</option><option value="out">📤 Pengeluaran / Belanja</option><option value="kasbon">📒 Kasbon (Belum Lunas)</option></select></div>
+          <div><label>Nominal (Rp)</label><input id="ksAmt" type="number" placeholder="50000"></div>
+        </div>
+        <label>Keterangan / Nama Pelanggan</label><input id="ksNote" placeholder="Contoh: Belanja plastik / Bayar listrik">
+        <div class="row" style="margin-top:8px;">
+          <button type="button" class="btn btn-gold" id="ksAdd">💾 Simpan Catatan</button>
+          <button type="button" class="btn btn-green" id="ksCsv">📥 Ekspor CSV</button>
+          <button type="button" class="btn btn-cyan" onclick="printArea()">🖨️ Cetak PDF</button>
+        </div>
+      </div>
+      ${activeRole==='owner' ? `<div style="font-size:11.5px;color:#fde68a;margin-bottom:8px;">Nilai Aset Stok (berdasarkan harga modal): <b>${rupiah(stockVal)}</b></div>` : ''}
+      <h3 style="margin:6px 0;">Riwayat Penjualan Kasir (${state.sales.length})</h3>
+      <div class="item-list" style="margin-bottom:10px;">
+        ${state.sales.length === 0 ? '<p style="font-size:12px;color:#94a3b8;">Belum ada transaksi kasir.</p>' :
+          state.sales.slice(0,30).map((r,i) => `<div class="item-row">
+            <div>
+              <b>${esc(r.id)} • ${esc(r.cust||'Umum')}</b> <span style="font-size:10px;color:#7dd3fc;">(${esc(r.cashier||'Owner')})</span>
+              <div style="font-size:10.5px;color:#94a3b8;">${esc(r.date)} • ${r.items.map(x=>`${esc(x.name)}×${x.qty}`).join(', ')}</div>
+              <div style="font-size:11px;color:#86efac;">Total: <b>${rupiah(r.total)}</b>${activeRole==='owner'?` • Modal: ${rupiah(r.modalTotal)} • Laba: <b style="color:#fde047;">${rupiah(r.profit)}</b>`:''}</div>
+            </div>
+            ${activeRole==='owner' ? `<button type="button" class="btn btn-red btn-sm" data-delsale="${i}">×</button>` : ''}
+          </div>`).join('')}
+      </div>
+      <h3 style="margin:6px 0;">Catatan Kas Manual (${state.txs.length})</h3>
+      <div class="item-list">
+        ${state.txs.length === 0 ? '<p style="font-size:12px;color:#94a3b8;">Belum ada catatan manual.</p>' :
+          state.txs.map((t,i) => `<div class="item-row">
+            <div><b>${t.type==='in'?'💵':(t.type==='out'?'📤':'📒')} ${esc(t.note)}</b><div style="font-size:10px;color:#94a3b8;">${esc(t.date)} • ${rupiah(t.amt)}</div></div>
+            <div style="display:flex;gap:4px;">
+              ${t.type==='kasbon'?`<button type="button" class="btn btn-green btn-sm" data-paykb="${i}">Lunas</button>`:''}
+              ${activeRole==='owner'?`<button type="button" class="btn btn-red btn-sm" data-deltx="${i}">×</button>`:''}
+            </div>
+          </div>`).join('')}
+      </div>
+    `;
+    document.getElementById('ksAdd').onclick = () => {
+      const amt = Number(document.getElementById('ksAmt').value||0);
+      const note = document.getElementById('ksNote').value.trim();
+      if (amt<=0 || !note) return toast('Isi nominal & keterangan!', true);
+      state.txs.unshift({ type:document.getElementById('ksType').value, amt, note, by:activeStaffName, date:new Date().toLocaleString('id-ID') });
+      save(); renderAll();
+      toast('✅ Tercatat!');
+    };
+    document.getElementById('ksCsv').onclick = () => {
+      if (!ensureOwnedForExport()) return;
+      const rows = ['Tanggal,Sumber,Keterangan,Modal,Omzet/Nominal,Laba,Petugas'];
+      state.sales.forEach(r => rows.push(`"${r.date}","KASIR","${r.id} - ${String(r.cust||'').replace(/"/g,'""')}",${r.modalTotal||0},${r.total||0},${r.profit||0},"${r.cashier||'Owner'}"`));
+      state.txs.forEach(t => rows.push(`"${t.date}","${t.type.toUpperCase()}","${String(t.note||'').replace(/"/g,'""')}",0,${t.amt||0},${t.type==='out'?-(t.amt||0):(t.type==='in'?(t.amt||0):0)},"${t.by||'Owner'}"`));
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([rows.join('\n')], {type:'text/csv'}));
+      a.download = 'rekap-kasir-pembukuan.csv'; a.click();
+    };
+    box.querySelectorAll('[data-paykb]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.paykb;
+      state.txs[i].type = 'in'; state.txs[i].note += ' (Lunas)';
+      save(); renderAll(); toast('Kasbon dipindahkan ke pemasukan!');
+    });
+    box.querySelectorAll('[data-deltx]').forEach(b => b.onclick = () => { state.txs.splice(+b.dataset.deltx, 1); save(); renderAll(); });
+    box.querySelectorAll('[data-delsale]').forEach(b => b.onclick = () => { state.sales.splice(+b.dataset.delsale, 1); save(); renderAll(); });
+  }
+
+  function renderStaff(box){
+    const ed = state.staff.find(x => x.id === editStaffId) || null;
+    box.innerHTML = `
+      <div style="background:rgba(15,23,42,0.85);border:1px solid #f59e0b;border-radius:12px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">👑 Kode Akses Owner</div>
+        <div style="display:flex;gap:6px;">
+          <input id="ksOwnerCodeInp" value="${esc(state.ownerCode||'1234')}" placeholder="Kode Owner" style="margin:0;flex:1;">
+          <button type="button" class="btn btn-gold btn-sm" id="ksOwnerCodeSave" style="width:auto;">Simpan</button>
+        </div>
+      </div>
+      <div style="background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:12px;padding:10px;margin-bottom:10px;">
+        <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">${ed ? '✏️ Edit Karyawan: '+esc(ed.name) : '➕ Tambah Karyawan & Buat Kode Akses'}</div>
+        <div class="row">
+          <div><label>Nama Karyawan</label><input id="ksStName" value="${ed?esc(ed.name):''}" placeholder="Contoh: Rina"></div>
+          <div><label>Jabatan</label><input id="ksStRole" value="${ed?esc(ed.role||'Kasir'):'Kasir'}" placeholder="Kasir / Gudang"></div>
+          <div><label>Kode Akses Karyawan</label><input id="ksStCode" value="${ed?esc(ed.code):''}" placeholder="Contoh: KSR01"></div>
+        </div>
+        <div class="row" style="margin-top:6px;">
+          <button type="button" class="btn btn-green" id="ksStSave">${ed ? '💾 Simpan' : '➕ Tambah Karyawan'}</button>
+          ${ed ? '<button type="button" class="btn btn-outline" id="ksStCancel">Batal</button>' : ''}
+        </div>
+      </div>
+      <div class="item-list">
+        ${state.staff.length === 0 ? '<p style="font-size:12px;color:#94a3b8;text-align:center;">Belum ada karyawan terdaftar.</p>' :
+          state.staff.map(s => `<div class="item-row">
+            <div>
+              <b>👤 ${esc(s.name)}</b> <span style="font-size:10px;color:#38bdf8;">(${esc(s.role||'Kasir')})</span>
+              <div style="font-size:11px;color:#fde68a;">Kode Akses: <b>${esc(s.code)}</b></div>
+            </div>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn btn-cyan btn-sm" data-editst="${esc(s.id)}">Edit</button>
+              <button type="button" class="btn btn-red btn-sm" data-delst="${esc(s.id)}">×</button>
+            </div>
+          </div>`).join('')}
+      </div>
+    `;
+    document.getElementById('ksOwnerCodeSave').onclick = () => {
+      const nc = document.getElementById('ksOwnerCodeInp').value.trim();
+      if (!nc) return toast('Kode tidak boleh kosong!', true);
+      state.ownerCode = nc; save(); toast('✅ Kode akses Owner diperbarui!');
+    };
+    document.getElementById('ksStSave').onclick = () => {
+      const name = document.getElementById('ksStName').value.trim();
+      const role = document.getElementById('ksStRole').value.trim() || 'Kasir';
+      const code = document.getElementById('ksStCode').value.trim();
+      if (!name || !code) return toast('Isi nama & kode akses karyawan!', true);
+      if (ed) { Object.assign(ed, { name, role, code }); editStaffId = ''; toast('✅ Data karyawan diperbarui!'); }
+      else { state.staff.push({ id:'st'+Date.now(), name, role, code }); toast('✅ Karyawan ditambahkan!'); }
+      save(); renderStaff(box);
+    };
+    if (ed) document.getElementById('ksStCancel').onclick = () => { editStaffId = ''; renderStaff(box); };
+    box.querySelectorAll('[data-editst]').forEach(b => b.onclick = () => { editStaffId = b.dataset.editst; renderStaff(box); });
+    box.querySelectorAll('[data-delst]').forEach(b => b.onclick = () => { state.staff = state.staff.filter(x => x.id !== b.dataset.delst); save(); renderStaff(box); });
+  }
+
+  function renderAll(){
+    if (!document.getElementById('ksBody')) return;
+    renderKpi();
+    renderTabs();
+    const box = document.getElementById('ksBody');
+    if (activeTab === 'pos') renderPos(box);
+    else if (activeTab === 'stok') renderStok(box);
+    else if (activeTab === 'rekap') renderRekap(box);
+    else if (activeTab === 'staff' && activeRole === 'owner') renderStaff(box);
+    else { activeTab = 'pos'; renderPos(box); }
+  }
+
+  document.getElementById('ksSwitchBtn').onclick = () => {
+    document.getElementById('ksAuthBox').classList.toggle('hidden');
   };
-  document.getElementById('ksCsv').onclick = () => {
-    if (!ensureOwnedForExport()) return;
-    const csv = ['Tanggal,Jenis,Keterangan,Nominal'].concat(txs.map(t=>`"${t.date}","${t.type}","${t.note.replace(/"/g,'""')}",${t.amt}`)).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
-    a.download = 'pembukuan-harian.csv'; a.click();
+  document.getElementById('ksAccessCancel').onclick = () => {
+    document.getElementById('ksAuthBox').classList.add('hidden');
   };
-  render();
+  document.getElementById('ksAccessSubmit').onclick = () => {
+    const code = (document.getElementById('ksAccessInput').value || '').trim();
+    if (!code) return toast('Masukkan kode akses!', true);
+    if (code === String(state.ownerCode || '1234')) {
+      activeRole = 'owner'; activeStaffName = 'Owner';
+      document.getElementById('ksAuthBox').classList.add('hidden');
+      document.getElementById('ksAccessInput').value = '';
+      renderAll(); toast('👑 Masuk sebagai Owner');
+      return;
+    }
+    const st = state.staff.find(x => String(x.code) === code);
+    if (st) {
+      activeRole = 'staff'; activeStaffName = st.name;
+      if (activeTab === 'staff') activeTab = 'pos';
+      document.getElementById('ksAuthBox').classList.add('hidden');
+      document.getElementById('ksAccessInput').value = '';
+      renderAll(); toast(`👤 Masuk sebagai Karyawan: ${st.name}`);
+      return;
+    }
+    toast('Kode akses tidak valid!', true);
+  };
+
+  renderAll();
 }
 
 // ============================================================
@@ -2644,15 +3071,54 @@ const DOA_LIST = [
 
 function mountDoaHarian(host){
   let bgImg=null, audioFile=null;
+  const DH_THEMES = [
+    { id:'emerald',  n:'Emerald Gold',     bg1:'#022c22', bg2:'#065f46', b:'#fde68a', a:'#fde68a', t:'#ffffff', s:'#d1fae5', wm:'rgba(253,230,138,0.09)' },
+    { id:'kabah',    n:'Midnight Ka\'bah', bg1:'#09090b', bg2:'#1c1917', b:'#f59e0b', a:'#fbbf24', t:'#ffffff', s:'#e7e5e4', wm:'rgba(251,191,36,0.10)' },
+    { id:'mushaf',   n:'Cream Mushaf',     bg1:'#fffbeb', bg2:'#fef3c7', b:'#92400e', a:'#78350f', t:'#1c1917', s:'#451a03', wm:'rgba(146,64,14,0.08)' },
+    { id:'madinah',  n:'Rose Madinah',     bg1:'#4c0519', bg2:'#881337', b:'#fbcfe8', a:'#fde68a', t:'#ffffff', s:'#fce7f3', wm:'rgba(251,207,232,0.10)' },
+    { id:'sapphire', n:'Sapphire Night',   bg1:'#060c1f', bg2:'#1e3a8a', b:'#f59e0b', a:'#fde047', t:'#ffffff', s:'#dbeafe', wm:'rgba(253,224,71,0.09)' },
+    { id:'sage',     n:'Sage Olive',       bg1:'#1a2e22', bg2:'#365341', b:'#d9f99d', a:'#fef08a', t:'#ffffff', s:'#ecfccb', wm:'rgba(217,249,157,0.10)' },
+    { id:'white',    n:'Putih Kaligrafi',  bg1:'#ffffff', bg2:'#f1f5f9', b:'#b45309', a:'#0f172a', t:'#0f172a', s:'#334155', wm:'rgba(180,83,9,0.07)' },
+    { id:'zamzam',   n:'Teal Zamzam',      bg1:'#042f2e', bg2:'#0f766e', b:'#99f6e4', a:'#fde68a', t:'#ffffff', s:'#ccfbf1', wm:'rgba(153,246,228,0.10)' },
+    { id:'senja',    n:'Lavender Senja',   bg1:'#2e1065', bg2:'#6d28d9', b:'#e9d5ff', a:'#fde047', t:'#ffffff', s:'#f3e8ff', wm:'rgba(233,213,255,0.10)' },
+    { id:'teak',     n:'Teak Klasik',      bg1:'#291808', bg2:'#573518', b:'#fbbf24', a:'#fde68a', t:'#fef3c7', s:'#fde68a', wm:'rgba(251,191,36,0.09)' },
+    { id:'maroon',   n:'Marun Velvet',     bg1:'#3b0714', bg2:'#7f1d1d', b:'#fcd34d', a:'#fef08a', t:'#ffffff', s:'#fee2e2', wm:'rgba(252,211,77,0.09)' },
+    { id:'subuh',    n:'Sky Subuh',        bg1:'#082f49', bg2:'#0284c7', b:'#bae6fd', a:'#fef08a', t:'#ffffff', s:'#e0f2fe', wm:'rgba(186,230,253,0.11)' }
+  ];
+  let themeIdx = 0;
+
   host.innerHTML = `<div class="panel">
-    <h2>🤲 Studio Poster &amp; Video Doa Harian (18 Template)</h2>
+    <h2>🤲 Studio Poster &amp; Video Doa Harian (18 Doa • 12 Kertas)</h2>
     <label>Pilih Doa / Dzikir</label>
     <select id="dhSel">${DOA_LIST.map((d,i)=>`<option value="${i}">${d.t}</option>`).join('')}</select>
+    <label style="margin-top:8px;">Pilih Template Kertas / Warna Latar (12 Pilihan)</label>
+    <div class="chip-row" id="dhThemes">${DH_THEMES.map((th,i)=>`<button type="button" class="pill-btn ${i===0?'active':''}" data-ti="${i}">${th.n}</button>`).join('')}</div>
+    <div class="row" style="margin-top:6px;">
+      <div>
+        <label>Watermark Latar (Sesuai Materi)</label>
+        <select id="dhWm">
+          <option value="auto">✨ Otomatis Sesuai Materi Doa</option>
+          <option value="mosque">🕌 Kubah &amp; Menara Masjid</option>
+          <option value="star">۞ Bintang Islami (Rub el Hizb)</option>
+          <option value="moon">🌙 Bulan Sabit &amp; Bintang</option>
+          <option value="rays">🌟 Cahaya &amp; Garis Geometris</option>
+          <option value="none">Tanpa Watermark</option>
+        </select>
+      </div>
+      <div>
+        <label>Ukuran / Rasio Kertas</label>
+        <select id="dhRatio">
+          <option value="9:16">9:16 Story / Reels (1080×1920)</option>
+          <option value="1:1">1:1 Feed Kotak (1080×1080)</option>
+          <option value="4:5">4:5 Portrait IG/FB (1080×1350)</option>
+        </select>
+      </div>
+    </div>
     <div class="row">
       <div><label>Foto Latar (Opsional)</label><input type="file" id="dhImg" accept="image/*"></div>
       <div><label>Musik Ambient (MP3 opsional)</label><input type="file" id="dhAudio" accept="audio/*"></div>
     </div>
-    <label>Nama Pengirim / Watermark</label><input id="dhSign" value="Pengingat Harian">
+    <label>Nama Pengirim / Watermark Teks</label><input id="dhSign" value="Pengingat Harian">
     <div class="canvas-box"><canvas id="dhCanvas" width="1080" height="1920"></canvas></div>
     <div id="dhStatus" style="font-size:12px;color:#fde68a;margin-bottom:8px;"></div>
     <div class="row">
@@ -2661,38 +3127,145 @@ function mountDoaHarian(host){
     </div>
   </div>`;
 
+  function pickAutoWm(title){
+    const s = String(title||'').toLowerCase();
+    if (/masjid|sholat|shalat|ibadah/.test(s)) return 'mosque';
+    if (/malam|tidur|subuh|pagi|petang|sore|bangun/.test(s)) return 'moon';
+    if (/rezeki|ilmu|kebaikan|orang tua|keluarga|syukur/.test(s)) return 'star';
+    return 'rays';
+  }
+
+  function drawWatermark(ctx, W, H, wmType, color){
+    if (wmType === 'none') return;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    if (wmType === 'star') {
+      // Islamic 8-point star (Rub el Hizb) watermark centered
+      const drawStar = (cx, cy, r) => {
+        ctx.save(); ctx.translate(cx, cy);
+        ctx.lineWidth = Math.max(4, r * 0.03);
+        ctx.strokeRect(-r*0.7, -r*0.7, r*1.4, r*1.4);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeRect(-r*0.7, -r*0.7, r*1.4, r*1.4);
+        ctx.beginPath(); ctx.arc(0, 0, r*0.42, 0, Math.PI*2); ctx.stroke();
+        ctx.restore();
+      };
+      drawStar(W/2, H*0.44, Math.min(W,H)*0.34);
+      drawStar(W*0.18, H*0.18, 95);
+      drawStar(W*0.82, H*0.82, 95);
+    } else if (wmType === 'mosque') {
+      const cx = W/2, base = H*0.86;
+      ctx.beginPath();
+      ctx.arc(cx, base - 210, 220, Math.PI, 0, false);
+      ctx.lineTo(cx + 220, base); ctx.lineTo(cx - 220, base); ctx.closePath(); ctx.fill();
+      ctx.fillRect(cx - 330, base - 360, 48, 360);
+      ctx.fillRect(cx + 282, base - 360, 48, 360);
+      ctx.beginPath(); ctx.moveTo(cx - 340, base - 360); ctx.lineTo(cx - 306, base - 450); ctx.lineTo(cx - 272, base - 360); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx + 272, base - 360); ctx.lineTo(cx + 306, base - 450); ctx.lineTo(cx + 340, base - 360); ctx.closePath(); ctx.fill();
+    } else if (wmType === 'moon') {
+      ctx.beginPath(); ctx.arc(W*0.52, H*0.36, 210, 0, Math.PI*2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      ctx.beginPath(); ctx.arc(W*0.52, H*0.36, 270, 0, Math.PI*2); ctx.stroke();
+      ctx.restore();
+      ctx.font = '82px serif'; ctx.textAlign = 'center';
+      ctx.fillText('✦', W*0.24, H*0.24);
+      ctx.fillText('✦', W*0.76, H*0.28);
+      ctx.fillText('✧', W*0.28, H*0.72);
+      ctx.fillText('✦', W*0.74, H*0.76);
+    } else {
+      // Soft radiating geometric rays
+      const cx = W/2, cy = H*0.38;
+      for (let i = 0; i < 16; i++){
+        ctx.save(); ctx.translate(cx, cy); ctx.rotate(i * Math.PI / 8);
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(120, 0); ctx.lineTo(Math.max(W,H)*0.65, 0); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, 260, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 380, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function getDhDims(){
+    const r = document.getElementById('dhRatio').value;
+    if (r === '1:1') return { W:1080, H:1080 };
+    if (r === '4:5') return { W:1080, H:1350 };
+    return { W:1080, H:1920 };
+  }
+
   function draw(target, t=0){
     const c = target.getContext ? target : null;
     const ctx = c ? c.getContext('2d') : target;
-    const W=1080, H=1920;
+    const { W, H } = getDhDims();
     if(c){ c.width=W; c.height=H; }
     const d = DOA_LIST[+document.getElementById('dhSel').value];
+    const th = DH_THEMES[themeIdx] || DH_THEMES[0];
+
     if (bgImg){
       drawCoverImage(ctx, bgImg, 0, 0, W, H, 1 + 0.04*(t/12));
-      ctx.fillStyle='rgba(2,44,34,0.68)'; ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='rgba(2,44,34,0.62)'; ctx.fillRect(0,0,W,H);
     } else {
       const g = ctx.createLinearGradient(0,0,W,H);
-      g.addColorStop(0,'#022c22'); g.addColorStop(1,'#064e3b');
+      g.addColorStop(0, th.bg1); g.addColorStop(1, th.bg2);
       ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     }
-    ctx.strokeStyle='#fde68a'; ctx.lineWidth=8; ctx.strokeRect(54,54,W-108,H-108);
-    ctx.fillStyle='#fde68a'; ctx.textAlign='center';
-    ctx.font='bold 42px sans-serif'; ctx.fillText('🤲 ' + d.t.toUpperCase(), W/2, 260);
-    ctx.fillStyle='#ffffff'; ctx.font='bold 78px serif';
-    wrapText(ctx, d.a, W/2, 620, W-180, 120);
-    ctx.fillStyle='#fde68a'; ctx.font='italic 40px serif';
-    wrapText(ctx, d.l, W/2, 1080, W-200, 56);
-    ctx.fillStyle='#e2e8f0'; ctx.font='38px sans-serif';
-    wrapText(ctx, '"' + d.m + '"', W/2, 1300, W-200, 54);
-    ctx.fillStyle='#fde68a'; ctx.font='bold 34px sans-serif';
-    ctx.fillText('— ' + document.getElementById('dhSign').value + ' —', W/2, 1730);
+
+    const wmSel = document.getElementById('dhWm').value;
+    const wmType = wmSel === 'auto' ? pickAutoWm(d.t) : wmSel;
+    drawWatermark(ctx, W, H, wmType, th.wm);
+
+    // Double luxury frame + corner diamonds
+    ctx.strokeStyle = th.b; ctx.lineWidth = 8; ctx.strokeRect(48,48,W-96,H-96);
+    ctx.lineWidth = 2.5; ctx.strokeRect(66,66,W-132,H-132);
+    [[48,48],[W-48,48],[48,H-48],[W-48,H-48]].forEach(([x,y])=>{
+      ctx.fillStyle = th.a;
+      ctx.beginPath(); ctx.moveTo(x,y-14); ctx.lineTo(x+14,y); ctx.lineTo(x,y+14); ctx.lineTo(x-14,y); ctx.closePath(); ctx.fill();
+    });
+
+    const isShort = H <= 1150;
+    ctx.textAlign='center';
+    ctx.fillStyle = th.a;
+    ctx.font = `bold ${isShort?34:42}px sans-serif`;
+    ctx.fillText('🤲 ' + d.t.toUpperCase(), W/2, isShort?150:250);
+
+    ctx.fillStyle = th.t;
+    ctx.font = `bold ${isShort?56:76}px serif`;
+    wrapText(ctx, d.a, W/2, isShort?340:580, W-180, isShort?90:118);
+
+    ctx.fillStyle = th.a;
+    ctx.font = `italic ${isShort?30:40}px serif`;
+    wrapText(ctx, d.l, W/2, isShort?640:1040, W-200, isShort?42:56);
+
+    ctx.fillStyle = th.s;
+    ctx.font = `${isShort?28:38}px sans-serif`;
+    wrapText(ctx, '"' + d.m + '"', W/2, isShort?780:1280, W-200, isShort?40:54);
+
+    ctx.fillStyle = th.a;
+    ctx.font = `bold ${isShort?26:34}px sans-serif`;
+    ctx.fillText('— ' + document.getElementById('dhSign').value + ' —', W/2, H - (isShort?95:165));
   }
-  document.getElementById('dhSel').onchange=()=>draw(document.getElementById('dhCanvas'),0);
-  document.getElementById('dhSign').oninput=()=>draw(document.getElementById('dhCanvas'),0);
+
+  host.querySelectorAll('#dhThemes [data-ti]').forEach(btn => {
+    btn.onclick = () => {
+      themeIdx = +btn.dataset.ti;
+      host.querySelectorAll('#dhThemes [data-ti]').forEach(b=>b.classList.toggle('active', +b.dataset.ti===themeIdx));
+      draw(document.getElementById('dhCanvas'), 0);
+    };
+  });
+  ['dhSel','dhWm','dhRatio'].forEach(id => document.getElementById(id).onchange = () => draw(document.getElementById('dhCanvas'),0));
+  document.getElementById('dhSign').oninput = () => draw(document.getElementById('dhCanvas'),0);
   document.getElementById('dhImg').onchange = e => loadImgFile(e.target, i=>{ bgImg=i; draw(document.getElementById('dhCanvas'),0); });
   document.getElementById('dhAudio').onchange = e => { audioFile = e.target.files[0]||null; };
   document.getElementById('dhDl').onclick = () => downloadCanvasPNG(document.getElementById('dhCanvas'), 'doa-harian.png');
-  document.getElementById('dhVid').onclick = () => recordCanvasVideo((ctx,W,H,p,t)=>draw(ctx,t), 1080, 1920, 12, audioFile, document.getElementById('dhStatus'), 'video-doa-harian');
+  document.getElementById('dhVid').onclick = () => {
+    const { W, H } = getDhDims();
+    recordCanvasVideo((ctx,w,h,p,t)=>draw(ctx,t), W, H, 12, audioFile, document.getElementById('dhStatus'), 'video-doa-harian', { previewCanvas: document.getElementById('dhCanvas') });
+  };
   draw(document.getElementById('dhCanvas'),0);
 }
 
@@ -5171,10 +5744,10 @@ function mountPabrikAplikasi(host){
   let selected = ORIG_APP_BUILDERS[0];
 
   host.innerHTML = `
-    ${_previewBannerHtml('Pilih & buat aplikasi hanya tersedia setelah produk ini dibeli.')}
+    ${_previewBannerHtml('Pilih & buat aplikasi installable (PWA) hanya tersedia setelah produk ini dibeli.')}
     <div class="panel">
-      <h2>🏭 Pabrik Aplikasi Online (32 Generator Asli)</h2>
-      <p style="font-size:12px;color:#cbd5e1;margin:0 0 8px;">Pilih 1 dari <strong>${ORIG_APP_BUILDERS.length} template aplikasi bisnis asli</strong>, sesuaikan nama usaha & warna, lalu unduh file HTML siap upload ke GitHub / Vercel.</p>
+      <h2>🏭 Pabrik Aplikasi Online (Generator PWA Siap Install)</h2>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 8px;">Pilih 1 dari <strong>${ORIG_APP_BUILDERS.length} template bisnis</strong>. Setiap aplikasi langsung jadi <b>aplikasi kerja nyata siap pakai &amp; bisa di-install di HP</b> (punya tab Transaksi/Kasir/Booking, Katalog Data, Rekap Laba, Ekspor CSV, Kirim WA &amp; tombol Install PWA).</p>
       <input id="paSearch" placeholder="Cari aplikasi (mis: Kasir, Laundry, Barbershop, Kos, Bengkel...)" />
       <div class="pill-row" id="paCats"></div>
     </div>
@@ -5189,13 +5762,303 @@ function mountPabrikAplikasi(host){
         <div><label>Warna Tema Utama</label><input id="paColor" type="color" value="#059669" style="height:40px;padding:3px;" /></div>
         <div><label>Alamat Singkat</label><input id="paAddr" value="Medan & Sekitarnya" /></div>
       </div>
-      <button class="btn btn-gold btn-block" id="paBuildBtn" style="margin-top:10px;">⚡ Generate & Unduh Aplikasi HTML</button>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-gold" id="paBuildBtn">⚡ Generate &amp; Unduh Aplikasi</button>
+        <button class="btn btn-cyan" id="paPreviewBtn">📱 Buka &amp; Uji Aplikasi Langsung</button>
+      </div>
     </div>
     <div class="panel">
-      <h3>Daftar ${ORIG_APP_BUILDERS.length} Aplikasi Bisnis</h3>
+      <h3>Daftar ${ORIG_APP_BUILDERS.length} Aplikasi Bisnis (Ketuk Langsung Jadi)</h3>
       <div id="paGrid" class="grid-tools" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));"></div>
     </div>
+    <div id="paLiveModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.95);display:flex;flex-direction:column;padding:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <b id="paLiveTitle" style="color:#fde68a;font-size:14px;">📱 Preview Aplikasi Hidup</b>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-gold btn-sm" id="paLiveDl">💾 Unduh HTML</button>
+          <button type="button" class="btn btn-red btn-sm" id="paLiveClose">✕ Tutup</button>
+        </div>
+      </div>
+      <iframe id="paLiveFrame" style="flex:1;width:100%;border:1.5px solid #f59e0b;border-radius:14px;background:#0f172a;"></iframe>
+    </div>
   `;
+
+  function buildFullAppHtml(b, nm, wa, col, addr){
+    const safeNm = String(nm || b.title || 'Aplikasi Usaha').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    const safeCat = String(b.category || 'Usaha').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    const safeAddr = String(addr || 'Indonesia').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    const safeTitle = String(b.title || safeNm).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    const safeId = String(b.id || 'app').replace(/[^a-zA-Z0-9_-]/g, '');
+    const initial = (safeNm[0] || 'A').toUpperCase();
+    const isJasa = /jasa|reservasi|salon|barber|laundry|bengkel|servis|klinik|cuci|doorsmeer/i.test(b.category + ' ' + b.title);
+    const isSdm = /sdm|operasional|absen|karyawan|sekolah|guru/i.test(b.category + ' ' + b.title);
+    const isFin = /keuangan|properti|kos|arisan|hutang|kasbon|sewa/i.test(b.category + ' ' + b.title);
+    const appMode = isJasa ? 'jasa' : (isSdm ? 'sdm' : (isFin ? 'fin' : 'pos'));
+
+    const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="${col}"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="96" font-weight="900" font-family="sans-serif">${initial}</text></svg>`;
+    const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
+    const manifestObj = {
+      name: nm || b.title,
+      short_name: (nm || b.title).slice(0, 14),
+      start_url: '.',
+      display: 'standalone',
+      background_color: '#0b1220',
+      theme_color: col,
+      icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+    };
+    const manifestUrl = 'data:application/manifest+json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(manifestObj))));
+
+    return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="${col}">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="${safeNm}">
+<link rel="icon" href="${iconUrl}">
+<link rel="apple-touch-icon" href="${iconUrl}">
+<link rel="manifest" href="${manifestUrl}">
+<title>${safeNm}</title>
+<style>
+  :root{--c:${col};--bg:#0b1220;--card:#111c33;--line:#263554;--txt:#f8fafc;--mut:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:78px;}
+  header{background:linear-gradient(135deg,var(--c),#0f172a);padding:14px 16px;position:sticky;top:0;z-index:20;box-shadow:0 4px 18px rgba(0,0,0,.35);}
+  header .top{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  header h1{margin:0;font-size:18px;font-weight:900;}
+  header p{margin:2px 0 0;font-size:11.5px;opacity:.9;}
+  .inst-btn{background:#fff;color:#0f172a;border:none;border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;}
+  main{max-width:740px;margin:12px auto;padding:0 12px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:11px;}
+  .card h3{margin:0 0 8px;font-size:14px;color:#fde68a;}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px;}
+  .kpi{background:rgba(15,23,42,.85);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;}
+  .kpi .v{font-size:16px;font-weight:900;color:#86efac;}
+  .kpi .l{font-size:10.5px;color:var(--mut);margin-top:2px;}
+  input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid #334155;background:#0b1220;color:#fff;font-size:13px;margin:4px 0 8px;}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .btn{width:100%;border:none;border-radius:10px;padding:11px 14px;font-weight:800;font-size:13px;cursor:pointer;background:var(--c);color:#fff;text-decoration:none;display:inline-block;text-align:center;}
+  .btn-ok{background:#059669;}.btn-warn{background:#d97706;}.btn-err{background:#dc2626;}.btn-out{background:#1e293b;border:1px solid #475569;}
+  .btn-sm{width:auto;padding:6px 10px;font-size:11.5px;border-radius:8px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;}
+  .prod{background:#0b1220;border:1px solid var(--line);border-radius:11px;padding:9px;cursor:pointer;}
+  .prod:active{transform:scale(.98);}
+  .prod b{font-size:12.5px;display:block;color:#fef3c7;}
+  .prod span{font-size:11.5px;color:#86efac;font-weight:700;}
+  .prod small{display:block;font-size:10px;color:var(--mut);}
+  .li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed #263554;font-size:12px;}
+  .li:last-child{border-bottom:none;}
+  nav{position:fixed;bottom:0;left:0;right:0;background:#091120;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 4px;z-index:30;}
+  nav button{background:none;border:none;color:var(--mut);font-size:10.5px;font-weight:700;padding:6px 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;}
+  nav button.act{color:#fde68a;}
+  .hide{display:none!important;}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div>
+      <h1 id="hName">${safeNm}</h1>
+      <p id="hSub">${safeTitle} • ${safeAddr}</p>
+    </div>
+    <button type="button" class="inst-btn" id="btnInstall">📲 Install App</button>
+  </div>
+</header>
+<main id="appMain"></main>
+<nav>
+  <button type="button" class="act" data-t="home"><span style="font-size:17px;">${appMode==='jasa'?'📅':appMode==='sdm'?'✅':appMode==='fin'?'💵':'💳'}</span><span>${appMode==='jasa'?'Booking':appMode==='sdm'?'Absensi':appMode==='fin'?'Catat':'Kasir'}</span></button>
+  <button type="button" data-t="data"><span style="font-size:17px;">📦</span><span>${appMode==='sdm'?'Karyawan':'Katalog'}</span></button>
+  <button type="button" data-t="rekap"><span style="font-size:17px;">📊</span><span>Rekap</span></button>
+  <button type="button" data-t="set"><span style="font-size:17px;">⚙️</span><span>Atur</span></button>
+</nav>
+<script>
+const APP_ID = 'pwa_${safeId}_v1';
+const MODE = '${appMode}';
+let cfg = { name:${JSON.stringify(nm||b.title)}, wa:${JSON.stringify(wa)}, addr:${JSON.stringify(addr)} };
+let db = {
+  items: MODE==='jasa'
+    ? [{id:'1',name:'Layanan Reguler',price:25000,cost:8000,stock:99},{id:'2',name:'Layanan Express',price:45000,cost:12000,stock:99}]
+    : MODE==='sdm'
+    ? [{id:'1',name:'Karyawan 1',price:0,cost:0,stock:0},{id:'2',name:'Karyawan 2',price:0,cost:0,stock:0}]
+    : [{id:'1',name:'Produk Unggulan',price:20000,cost:12000,stock:25},{id:'2',name:'Paket Hemat',price:35000,cost:22000,stock:15}],
+  logs: []
+};
+let cart = [];
+let tab = 'home';
+try {
+  const s = JSON.parse(localStorage.getItem(APP_ID) || 'null');
+  if (s) { if (s.cfg) cfg = Object.assign(cfg, s.cfg); if (s.db) db = Object.assign(db, s.db); }
+} catch(e){}
+function save(){ try { localStorage.setItem(APP_ID, JSON.stringify({cfg, db})); } catch(e){} }
+function rp(n){ return 'Rp ' + Number(n||0).toLocaleString('id-ID'); }
+function esc(s){ return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
+document.getElementById('btnInstall').onclick = async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  } else {
+    alert('Cara Install di HP:\\n1. Buka file ini lewat Google Chrome (atau upload ke Vercel/GitHub).\\n2. Ketuk titik tiga (⋮) di kanan atas.\\n3. Pilih "Tambahkan ke layar utama" / "Install app".');
+  }
+};
+
+function render(){
+  document.getElementById('hName').textContent = cfg.name;
+  document.getElementById('hSub').textContent = '${safeTitle} • ' + cfg.addr;
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('act', b.dataset.t === tab));
+  const m = document.getElementById('appMain');
+  const omzet = db.logs.filter(x=>x.type==='in').reduce((s,x)=>s+Number(x.total||0),0);
+  const modal = db.logs.reduce((s,x)=>s+Number(x.cost||0),0);
+  const out = db.logs.filter(x=>x.type==='out').reduce((s,x)=>s+Number(x.total||0),0);
+  const profit = omzet - modal - out;
+
+  if (tab === 'home') {
+    if (MODE === 'pos') {
+      const cTot = cart.reduce((s,c)=>s+c.price*c.qty,0);
+      m.innerHTML = '<div class="kpis"><div class="kpi"><div class="v">'+rp(omzet)+'</div><div class="l">Omzet</div></div><div class="kpi"><div class="v" style="color:#fde047;">'+rp(profit)+'</div><div class="l">Laba Bersih</div></div></div>'
+        + '<div class="card"><h3>🛍️ Ketuk Produk untuk Transaksi</h3><div class="grid">'
+        + db.items.map(it=>'<div class="prod" onclick="addCart(\\''+it.id+'\\')"><b>'+esc(it.name)+'</b><span>'+rp(it.price)+'</span><small>Stok: '+it.stock+'</small></div>').join('')
+        + '</div></div>'
+        + '<div class="card"><h3>🛒 Keranjang ('+cart.reduce((s,c)=>s+c.qty,0)+')</h3>'
+        + (cart.length?cart.map((c,i)=>'<div class="li"><span><b>'+esc(c.name)+'</b> x'+c.qty+'</span><span>'+rp(c.price*c.qty)+' <button class="btn btn-err btn-sm" onclick="cart.splice('+i+',1);render()">×</button></span></div>').join(''):'<p style="font-size:12px;color:#94a3b8;margin:4px 0;">Belum ada item dipilih.</p>')
+        + '<div style="font-weight:900;font-size:15px;margin:8px 0;color:#86efac;">Total: '+rp(cTot)+'</div>'
+        + '<input id="cCust" placeholder="Nama Pelanggan (opsional)">'
+        + '<div class="row"><button class="btn btn-ok" onclick="checkout()">✅ Simpan &amp; Bayar</button><button class="btn btn-out" onclick="cart=[];render()">Kosongkan</button></div></div>';
+    } else if (MODE === 'jasa') {
+      m.innerHTML = '<div class="card"><h3>📅 Buat Booking / Pesanan Baru</h3>'
+        + '<input id="jName" placeholder="Nama Pelanggan"><input id="jPhone" placeholder="No. WA Pelanggan">'
+        + '<select id="jSvc">'+db.items.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' — '+rp(i.price)+'</option>').join('')+'</select>'
+        + '<input id="jDate" type="date"><input id="jNote" placeholder="Catatan layanan">'
+        + '<button class="btn btn-ok" onclick="addBooking()">✅ Simpan Booking</button></div>'
+        + '<div class="card"><h3>Antrean Aktif ('+db.logs.length+')</h3>'
+        + (db.logs.slice(0,15).map((l,i)=>'<div class="li"><div><b>'+esc(l.title)+'</b><br><small style="color:#94a3b8;">'+esc(l.date)+' • '+rp(l.total)+'</small></div><button class="btn btn-err btn-sm" onclick="db.logs.splice('+i+',1);save();render()">×</button></div>').join('')||'<p style="font-size:12px;color:#94a3b8;">Belum ada antrean.</p>')+'</div>';
+    } else if (MODE === 'sdm') {
+      m.innerHTML = '<div class="card"><h3>✅ Catat Absensi / Checklist</h3>'
+        + '<select id="sName">'+db.items.map(i=>'<option>'+esc(i.name)+'</option>').join('')+'</select>'
+        + '<select id="sStat"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpha</option></select>'
+        + '<input id="sNote" placeholder="Catatan shift / tugas">'
+        + '<button class="btn btn-ok" onclick="addAbsen()">💾 Simpan Absensi</button></div>'
+        + '<div class="card"><h3>Rekap Hari Ini</h3>'
+        + (db.logs.slice(0,20).map((l,i)=>'<div class="li"><span><b>'+esc(l.title)+'</b><br><small style="color:#94a3b8;">'+esc(l.date)+'</small></span><button class="btn btn-err btn-sm" onclick="db.logs.splice('+i+',1);save();render()">×</button></div>').join('')||'<p style="font-size:12px;color:#94a3b8;">Belum ada absensi.</p>')+'</div>';
+    } else {
+      m.innerHTML = '<div class="kpis"><div class="kpi"><div class="v">'+rp(omzet)+'</div><div class="l">Masuk</div></div><div class="kpi"><div class="v" style="color:#fca5a5;">'+rp(out)+'</div><div class="l">Keluar</div></div></div>'
+        + '<div class="card"><h3>💵 Catat Transaksi Keuangan</h3>'
+        + '<select id="fType"><option value="in">💵 Pemasukan / Sewa / Bayar</option><option value="out">📤 Pengeluaran / Biaya</option></select>'
+        + '<input id="fTitle" placeholder="Keterangan / Nama Penyewa"><input id="fAmt" type="number" placeholder="Nominal (Rp)">'
+        + '<button class="btn btn-ok" onclick="addFin()">💾 Simpan</button></div>';
+    }
+  } else if (tab === 'data') {
+    m.innerHTML = '<div class="card"><h3>➕ Tambah Data Baru</h3>'
+      + '<input id="iName" placeholder="Nama item / layanan / karyawan">'
+      + (MODE!=='sdm'?'<div class="row"><input id="iPrice" type="number" placeholder="Harga Jual (Rp)"><input id="iCost" type="number" placeholder="Modal (Rp)"></div><input id="iStock" type="number" value="10" placeholder="Stok">':'')
+      + '<button class="btn" onclick="addItem()">➕ Simpan Data</button></div>'
+      + '<div class="card"><h3>Daftar Data ('+db.items.length+')</h3>'
+      + db.items.map((it,i)=>'<div class="li"><div><b>'+esc(it.name)+'</b>'+(MODE!=='sdm'?'<br><small style="color:#86efac;">Jual '+rp(it.price)+' • Modal '+rp(it.cost)+' • Stok '+it.stock+'</small>':'')+'</div><button class="btn btn-err btn-sm" onclick="db.items.splice('+i+',1);save();render()">Hapus</button></div>').join('')+'</div>';
+  } else if (tab === 'rekap') {
+    const waRekap = 'REKAP ' + cfg.name + '\\nOmzet/Masuk: ' + rp(omzet) + '\\nModal: ' + rp(modal) + '\\nKeluar: ' + rp(out) + '\\nLaba/Saldo: ' + rp(profit) + '\\nTotal Catatan: ' + db.logs.length;
+    m.innerHTML = '<div class="kpis"><div class="kpi"><div class="v">'+rp(omzet)+'</div><div class="l">Omzet / Masuk</div></div><div class="kpi"><div class="v" style="color:#fde047;">'+rp(profit)+'</div><div class="l">Laba / Saldo</div></div></div>'
+      + '<div class="card"><div class="row"><button class="btn btn-ok" onclick="exportCsv()">📥 Ekspor CSV</button><button class="btn btn-warn" onclick="window.print()">🖨️ Cetak</button></div>'
+      + '<a class="btn" style="margin-top:8px;background:#16a34a;" target="_blank" href="https://wa.me/'+cfg.wa+'?text='+encodeURIComponent(waRekap)+'">📲 Kirim Rekap ke WA</a></div>'
+      + '<div class="card"><h3>Riwayat ('+db.logs.length+')</h3>'
+      + (db.logs.slice(0,40).map((l,i)=>'<div class="li"><div><b>'+esc(l.title)+'</b><br><small style="color:#94a3b8;">'+esc(l.date)+'</small></div><span><b>'+rp(l.total)+'</b> <button class="btn btn-err btn-sm" onclick="db.logs.splice('+i+',1);save();render()">×</button></span></div>').join('')||'<p style="font-size:12px;color:#94a3b8;">Belum ada riwayat.</p>')+'</div>';
+  } else {
+    m.innerHTML = '<div class="card"><h3>⚙️ Pengaturan Aplikasi</h3>'
+      + '<input id="sNm" value="'+esc(cfg.name)+'" placeholder="Nama Usaha"><input id="sWa" value="'+esc(cfg.wa)+'" placeholder="No. WA Admin (628...)"><input id="sAd" value="'+esc(cfg.addr)+'" placeholder="Alamat">'
+      + '<button class="btn btn-ok" onclick="cfg.name=sNm.value;cfg.wa=sWa.value;cfg.addr=sAd.value;save();render();alert(\\'Tersimpan!\\')">💾 Simpan Pengaturan</button>'
+      + '<button class="btn btn-err" style="margin-top:10px;" onclick="if(confirm(\\'Reset semua data transaksi?\\')){db.logs=[];save();render();}">🗑️ Reset Riwayat</button></div>';
+  }
+}
+
+function addCart(id){
+  const it = db.items.find(x=>x.id===id); if(!it) return;
+  const ex = cart.find(c=>c.id===id);
+  if(ex) ex.qty++; else cart.push({id:it.id,name:it.name,price:Number(it.price||0),cost:Number(it.cost||0),qty:1});
+  render();
+}
+function checkout(){
+  if(!cart.length) return alert('Keranjang kosong!');
+  const tot = cart.reduce((s,c)=>s+c.price*c.qty,0);
+  const cst = cart.reduce((s,c)=>s+c.cost*c.qty,0);
+  cart.forEach(c=>{const it=db.items.find(x=>x.id===c.id); if(it) it.stock=Math.max(0,Number(it.stock||0)-c.qty);});
+  const nm = document.getElementById('cCust').value || 'Umum';
+  db.logs.unshift({type:'in',title:nm+': '+cart.map(c=>c.name+'×'+c.qty).join(', '),total:tot,cost:cst,date:new Date().toLocaleString('id-ID')});
+  cart=[]; save(); render();
+}
+function addBooking(){
+  const nm = document.getElementById('jName').value.trim(); if(!nm) return alert('Isi nama pelanggan!');
+  const it = db.items.find(x=>x.id===document.getElementById('jSvc').value) || db.items[0] || {name:'Layanan',price:0,cost:0};
+  db.logs.unshift({type:'in',title:nm+' — '+it.name+' ('+(document.getElementById('jDate').value||'Hari ini')+')',total:Number(it.price||0),cost:Number(it.cost||0),date:new Date().toLocaleString('id-ID')});
+  save(); render();
+}
+function addAbsen(){
+  const nm = document.getElementById('sName').value;
+  const st = document.getElementById('sStat').value;
+  const nt = document.getElementById('sNote').value;
+  db.logs.unshift({type:'info',title:nm+' • '+st+(nt?' ('+nt+')':''),total:0,cost:0,date:new Date().toLocaleString('id-ID')});
+  save(); render();
+}
+function addFin(){
+  const t = document.getElementById('fType').value;
+  const nm = document.getElementById('fTitle').value.trim();
+  const amt = Number(document.getElementById('fAmt').value||0);
+  if(!nm || amt<=0) return alert('Isi keterangan & nominal!');
+  db.logs.unshift({type:t,title:nm,total:amt,cost:0,date:new Date().toLocaleString('id-ID')});
+  save(); render();
+}
+function addItem(){
+  const nm = document.getElementById('iName').value.trim(); if(!nm) return alert('Isi nama!');
+  const price = MODE==='sdm'?0:Number(document.getElementById('iPrice').value||0);
+  const cost = MODE==='sdm'?0:Number(document.getElementById('iCost').value||0);
+  const stock = MODE==='sdm'?0:Number(document.getElementById('iStock').value||0);
+  db.items.unshift({id:'i'+Date.now(),name:nm,price,cost,stock});
+  save(); render();
+}
+function exportCsv(){
+  const rows = ['Tanggal,Jenis,Keterangan,Modal,Nominal'].concat(db.logs.map(l=>'"'+l.date+'","'+l.type+'","'+String(l.title).replace(/"/g,'""')+'",'+Number(l.cost||0)+','+Number(l.total||0)));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.join('\\n')],{type:'text/csv'})); a.download = 'rekap-${safeId}.csv'; a.click();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();});
+render();
+<\/script>
+</body>
+</html>`;
+  }
+
+  function currentHtml(){
+    if (!selected) return '';
+    const nm = host.querySelector('#paAppName').value.trim() || selected.title;
+    const wa = host.querySelector('#paAppWa').value.replace(/[^0-9]/g,'') || '6281234567890';
+    const col = host.querySelector('#paColor').value || '#059669';
+    const addr = host.querySelector('#paAddr').value.trim() || 'Medan';
+    return buildFullAppHtml(selected, nm, wa, col, addr);
+  }
+
+  function downloadCurrentApp(){
+    if (!selected) return;
+    const html = currentHtml();
+    const blob = new Blob([html], {type:'text/html'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (selected.id || 'aplikasi') + '.html';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(()=>a.remove(), 1000);
+    toast('✅ Aplikasi PWA ' + a.download + ' siap di-upload & install!');
+  }
+
+  function openLivePreview(){
+    if (!selected) return;
+    const modal = host.querySelector('#paLiveModal');
+    const frame = host.querySelector('#paLiveFrame');
+    host.querySelector('#paLiveTitle').textContent = '📱 ' + (host.querySelector('#paAppName').value.trim() || selected.title) + ' (Aplikasi Aktif)';
+    frame.srcdoc = currentHtml();
+    modal.classList.remove('hidden');
+  }
 
   function renderCats(){
     const cEl = host.querySelector('#paCats');
@@ -5220,32 +6083,26 @@ function mountPabrikAplikasi(host){
         <div style="font-size:10px;color:#38bdf8;font-weight:800;">${_esc(b.category)} ${b.badge ? '• '+_esc(b.badge) : ''}</div>
         <div style="font-size:13px;font-weight:800;color:#fef3c7;margin:4px 0;">${_esc(b.title)}</div>
         <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:8px;">${_esc(b.desc)}</div>
-        <button type="button" class="btn btn-cyan btn-sm btn-block" data-pick="${_esc(b.id)}">Pilih Template</button>
+        <button type="button" class="btn btn-cyan btn-sm btn-block" data-pick="${_esc(b.id)}">⚡ Pilih &amp; Buka Aplikasi</button>
       </div>
     `).join('') || '<p style="font-size:12px;color:#94a3b8;">Tidak ada template yang cocok.</p>';
     host.querySelectorAll('[data-pick]').forEach(btn => {
       btn.onclick = () => {
         selected = ORIG_APP_BUILDERS.find(x => x.id === btn.dataset.pick);
+        if (selected && !host.querySelector('#paAppName').value.trim()) host.querySelector('#paAppName').value = selected.title;
         renderEditor();
         renderGrid();
-        host.querySelector('#paEditor').scrollIntoView({behavior:'smooth'});
+        openLivePreview();
       };
     });
   }
   host.querySelector('#paSearch').oninput = e => { kw = e.target.value; renderGrid(); };
-  host.querySelector('#paBuildBtn').onclick = () => {
-    if (!selected) return;
-    const nm = host.querySelector('#paAppName').value.trim() || selected.title;
-    const wa = host.querySelector('#paAppWa').value.replace(/[^0-9]/g,'') || '6281234567890';
-    const col = host.querySelector('#paColor').value || '#059669';
-    const addr = host.querySelector('#paAddr').value.trim() || 'Medan';
-    const html = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${_esc(nm)}</title><style>body{font-family:sans-serif;margin:0;background:#f8fafc;color:#0f172a;}header{background:${col};color:#fff;padding:18px;text-align:center;}main{max-width:720px;margin:16px auto;padding:0 14px;}.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 4px 16px rgba(0,0,0,.08);margin-bottom:14px;}.btn{display:inline-block;background:${col};color:#fff;text-decoration:none;padding:11px 16px;border-radius:10px;font-weight:700;}</style></head><body><header><h1>${_esc(nm)}</h1><p>${_esc(selected.title)} • ${_esc(addr)}</p></header><main><div class="card"><h3>Tentang Layanan</h3><p>${_esc(selected.desc)}</p><p><strong>Kategori:</strong> ${_esc(selected.category)}</p><a class="btn" href="https://wa.me/${wa}?text=Halo%20${encodeURIComponent(nm)}%2C%20saya%20ingin%20memesan%20layanan">Hubungi WhatsApp</a></div><div class="card"><h3>Catatan Transaksi Cepat</h3><input id="item" placeholder="Nama produk / layanan" style="width:100%;padding:10px;margin-bottom:8px;box-sizing:border-box;"><input id="hrg" type="number" placeholder="Harga (Rp)" style="width:100%;padding:10px;margin-bottom:8px;box-sizing:border-box;"><button class="btn" onclick="addRow()">Tambah</button><ul id="list"></ul><strong id="tot">Total: Rp 0</strong></div></main><script>let t=0;function addRow(){const n=document.getElementById('item').value||'Item',h=Number(document.getElementById('hrg').value||0);t+=h;const li=document.createElement('li');li.textContent=n+' — Rp '+h.toLocaleString('id-ID');document.getElementById('list').appendChild(li);document.getElementById('tot').textContent='Total: Rp '+t.toLocaleString('id-ID');}<\/script></body></html>`;
-    const blob = new Blob([html], {type:'text/html'});
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = (selected.id || 'aplikasi') + '.html';
-    a.click();
-    toast('✅ File ' + a.download + ' berhasil dibuat!');
+  host.querySelector('#paBuildBtn').onclick = downloadCurrentApp;
+  host.querySelector('#paPreviewBtn').onclick = openLivePreview;
+  host.querySelector('#paLiveDl').onclick = downloadCurrentApp;
+  host.querySelector('#paLiveClose').onclick = () => {
+    host.querySelector('#paLiveModal').classList.add('hidden');
+    host.querySelector('#paLiveFrame').srcdoc = '';
   };
   renderCats(); renderEditor(); renderGrid();
 }
@@ -5624,49 +6481,63 @@ function mountMagnetUang(host){
 function mountResepMinuman(host){
   const owned = isToolOwned(currentToolId);
   const RESEP = [
-    { name:'Es Kopi Susu Gula Aren', modal:5500, jual:15000, bahan:'1 shot kopi robusta/arabika, 30ml gula aren cair, 120ml susu UHT full cream, es batu', cara:'Tuang gula aren cair di dasar cup, masukkan es batu penuh, tuang susu UHT, terakhir siram kopi perlahan agar membentuk layer.' },
-    { name:'Es Teh Tarik Segar', modal:3500, jual:10000, bahan:'2 kantong teh hitam, 150ml air panas, 40g kental manis, 30ml susu evaporasi, es batu', cara:'Seduh teh kental lalu saring. Campur kental manis & evaporasi, kocok/tarik hingga berbusa, tuang di atas es batu.' },
-    { name:'Thai Tea Original', modal:5000, jual:13000, bahan:'2 sdm bubuk thai tea, 180ml air panas, 45g kental manis, 30ml evaporasi, es batu', cara:'Seduh thai tea 5 menit, saring, campur kental manis & evaporasi, aduk rata lalu sajikan dingin.' },
-    { name:'Es Cokelat Lumut', modal:4500, jual:12000, bahan:'1 bungkus jeli cokelat, es batu besar, 150ml susu cair, 2 sdm kental manis', cara:'Masak jeli lalu siram di atas es batu sambil dikocok cepat hingga berbentuk lumut. Campur susu & kental manis.' },
-    { name:'Mango Milk Cheese', modal:6500, jual:15000, bahan:'100g mangga potong, 150ml susu UHT, jeli mangga, 2 sdm cream cheese/keju oles', cara:'Blender sebagian mangga dengan susu. Tata potongan mangga & jeli di cup, tuang jus susu, beri topping cream cheese.' },
-    { name:'Cappuccino Cincau', modal:4000, jual:10000, bahan:'1 sachet cappuccino, 50g cincau serut, 30g kental manis, es batu', cara:'Seduh cappuccino dengan sedikit air panas, blender/kocok dengan es, tuang di atas cincau serut.' },
-    { name:'Es Matcha Latte', modal:6000, jual:15000, bahan:'15g bubuk matcha, 40ml air hangat, 130ml susu UHT, 20ml gula cair, es batu', cara:'Larutkan matcha dengan air hangat. Tuang gula & es batu, masukkan susu, siram larutan matcha di atasnya.' },
-    { name:'Red Velvet Milk', modal:5500, jual:14000, bahan:'25g bubuk red velvet, 50ml air panas, 130ml susu UHT, es batu', cara:'Larutkan red velvet, tambahkan es batu lalu tuang susu UHT dingin. Aduk rata sebelum disajikan.' },
-    { name:'Es Jeruk Nipis Madu', modal:3000, jual:8000, bahan:'2 buah jeruk nipis, 2 sdm madu, 200ml air dingin, es batu, biji selasih', cara:'Peras jeruk nipis, campur madu & air dingin, tambahkan selasih dan es batu.' },
-    { name:'Lemon Tea Mint', modal:3000, jual:10000, bahan:'1 kantong teh celup, 3 iris lemon, 4 lembar daun mint, 25ml gula cair, es batu', cara:'Seduh teh & gula cair, tekan lembut daun mint & lemon, tuang di atas es batu.' },
-    { name:'Es Buah Segar Premium', modal:5000, jual:12000, bahan:'Melon, semangka, alpukat, nata de coco, sirup cocopandan, susu kental manis, es serut', cara:'Tata buah & nata de coco di cup, siram air es, kental manis, dan sirup sesuai selera.' },
-    { name:'Es Cendol Dawet Gula Merah', modal:4000, jual:10000, bahan:'60g cendol hijau, 40ml santan matang gurih, 35ml sirup gula merah pandan, es batu', cara:'Tuang sirup gula merah, es batu, cendol hijau, terakhir siram santan matang.' }
+    { name:'Es Kopi Susu Gula Aren', size:'16 oz', modal:5500, jual:15000, rincian:'Kopi espresso Rp 1.800 • Gula aren 30ml Rp 900 • Susu UHT 120ml Rp 2.000 • Cup/es/sedotan Rp 800', bahan:'1 shot (30ml) kopi robusta/arabika pekat, 30ml gula aren cair kental, 120ml susu UHT full cream dingin, 1 cup penuh es batu', cara:'1) Tuang gula aren cair di dasar cup agar tidak cepat tenggelam. 2) Isi es batu sampai penuh. 3) Tuang susu UHT perlahan lewat dinding cup. 4) Terakhir siram espresso hangat/dingin di atas es untuk efek 3 layer cantik.', tips:'Gunakan gula aren murni yang direbus bersama daun pandan 1 lembar agar wangi. Simpan base kopi maksimal 2 hari di kulkas.', topping:'Cincau serut (+Rp 2.000) / Extra shot (+Rp 4.000)' },
+    { name:'Es Teh Tarik Segar', size:'16 oz', modal:3500, jual:10000, rincian:'Teh hitam Rp 600 • Kental manis Rp 1.000 • Evaporasi Rp 1.100 • Cup/es Rp 800', bahan:'2 kantong (6g) teh hitam/celup tubruk, 150ml air panas mendidih, 40g kental manis putih, 30ml susu evaporasi, es batu secukupnya', cara:'1) Seduh teh hitam selama 4–5 menit hingga pekat lalu saring bersih. 2) Campurkan kental manis & susu evaporasi selagi teh masih hangat. 3) Tuang bolak-balik (tarik) atau kocok dalam shaker 15 detik hingga berbusa tebal. 4) Tuang di atas es batu.', tips:'Jangan peras kantong teh agar tidak pahit sepat. Pakai teh campuran wangi untuk aroma khas warung kopi.', topping:'Boba cokelat (+Rp 3.000) / Cincau (+Rp 2.000)' },
+    { name:'Thai Tea Original', size:'16 oz', modal:5000, jual:13000, rincian:'Bubuk Thai tea Rp 1.600 • Kental manis Rp 1.200 • Evaporasi Rp 1.400 • Cup/es Rp 800', bahan:'2 sdm (15g) bubuk Thai tea asli, 180ml air panas 90°C, 45g kental manis, 30ml susu evaporasi, es batu penuh', cara:'1) Seduh bubuk Thai tea 5 menit, lalu saring memakai saringan kain agar bebas ampas. 2) Masukkan kental manis dan aduk rata. 3) Tuang es batu penuh ke cup, siram larutan Thai tea. 4) Akhiri dengan susu evaporasi di permukaan.', tips:'Biang teh bisa dimasak 1 liter sekaligus di pagi hari dan disimpan dalam botol tertutup di kulkas agar layanan cepat saat ramai.', topping:'Cheese cream (+Rp 3.000) / Jelly mangga (+Rp 2.000)' },
+    { name:'Es Cokelat Lumut', size:'16 oz', modal:4500, jual:12000, rincian:'Jeli cokelat Rp 1.200 • Susu cair Rp 1.700 • Kental manis Rp 800 • Cup/es Rp 800', bahan:'1/3 bungkus jeli cokelat instan, 150ml susu UHT full cream, 2 sdm (30g) kental manis cokelat, 1 sdm gula pasir, bongkahan es batu', cara:'1) Masak jeli cokelat sesuai takaran lalu biarkan hangat sebentar. 2) Siapkan wadah berisi es batu besar, tuang cairan jeli sambil dikocok cepat dengan whisk hingga pecah berbentuk serpihan lumut. 3) Tambahkan susu cair dan kental manis, aduk rata dan kemas.', tips:'Gunakan es batu ukuran besar agar tekstur lumut halus dan tidak cepat mencair.', topping:'Keju parut (+Rp 2.000) / Oreo crumble (+Rp 2.500)' },
+    { name:'Mango Milk Cheese', size:'16 oz', modal:6500, jual:15000, rincian:'Mangga harum manis Rp 2.500 • Susu UHT Rp 1.800 • Keju oles Rp 1.400 • Cup/es Rp 800', bahan:'100g mangga matang manis potong dadu, 150ml susu UHT dingin, 40g jeli mangga, 2 sdm cream cheese/keju oles kocok lembut, es batu', cara:'1) Blender 60g mangga bersama 100ml susu hingga halus. 2) Tata sisa potongan mangga & jeli di dinding/dasar cup. 3) Masukkan es batu dan tuang jus mangga susu. 4) Beri topping cream cheese kocok di atasnya.', tips:'Pilih mangga matang pohon warna oranye pekat agar tidak perlu banyak gula tambahan.', topping:'Potongan mangga ekstra (+Rp 3.000)' },
+    { name:'Cappuccino Cincau', size:'16 oz', modal:4000, jual:10000, rincian:'Sachet cappuccino Rp 1.400 • Cincau Rp 900 • Kental manis Rp 900 • Cup/es Rp 800', bahan:'1 sachet (25g) cappuccino instan, 50g cincau hitam serut memanjang, 30g kental manis, 50ml air panas, 100ml air dingin, es batu', cara:'1) Larutkan bubuk cappuccino dengan air panas. 2) Masukkan ke shaker bersama air dingin, kental manis, dan es batu lalu kocok 10 detik. 3) Masukkan cincau serut ke cup, tuang cappuccino berbusa di atasnya.', tips:'Taburkan cokelat granula bawaan sachet di bagian atas sebagai garnish agar tampak lebih mewah.', topping:'Bubble boba (+Rp 3.000) / Cincau dobel (+Rp 1.500)' },
+    { name:'Es Matcha Latte', size:'16 oz', modal:6000, jual:15000, rincian:'Bubuk matcha Rp 2.400 • Susu UHT Rp 2.100 • Gula cair Rp 700 • Cup/es Rp 800', bahan:'15g bubuk matcha grade kuliner, 40ml air hangat (70°C), 130ml susu UHT full cream dingin, 20ml gula cair/simple syrup, es batu', cara:'1) Ayak bubuk matcha lalu larutkan dengan air hangat menggunakan pengocok hingga tidak menggumpal. 2) Tuang gula cair dan es batu ke cup. 3) Tuang susu UHT dingin. 4) Siram larutan matcha perlahan di bagian atas.', tips:'Jangan pakai air mendidih agar rasa matcha tetap harum dan tidak pahit.', topping:'Red bean / kacang merah (+Rp 3.000) / Boba (+Rp 3.000)' },
+    { name:'Red Velvet Milk', size:'16 oz', modal:5500, jual:14000, rincian:'Bubuk red velvet Rp 2.000 • Susu UHT Rp 2.000 • Gula cair Rp 700 • Cup/es Rp 800', bahan:'25g bubuk minuman red velvet, 50ml air panas, 130ml susu UHT full cream dingin, 15ml gula cair, es batu', cara:'1) Seduh bubuk red velvet dengan air panas sampai licin tanpa gumpalan. 2) Masukkan es batu & susu UHT ke dalam cup. 3) Tuang larutan red velvet di atas susu agar terbentuk gradasi merah-putih cantik.', tips:'Tambahkan sejumput garam sangat tipis untuk mengangkat aroma cokelat khas red velvet.', topping:'Cheese foam (+Rp 3.000) / Remah biskuit (+Rp 2.000)' },
+    { name:'Es Jeruk Nipis Madu', size:'16 oz', modal:3000, jual:8000, rincian:'Jeruk nipis Rp 1.000 • Madu Rp 1.000 • Selasih Rp 200 • Cup/es Rp 800', bahan:'2 buah jeruk nipis segar, 2 sdm (25ml) madu murni, 1 sdt biji selasih rendam air hangat, 200ml air dingin matang, es batu', cara:'1) Rendam selasih sampai mengembang. 2) Peras jeruk nipis langsung (buang bijinya agar tidak pahit). 3) Campur madu & air dingin sampai larut sempurna. 4) Masukkan es batu dan biji selasih.', tips:'Sangat cocok jadi menu sehat pendamping gorengan/makanan pedas; margin tinggi dan pembuatan cepat.', topping:'Irisan lemon (+Rp 1.500)' },
+    { name:'Lemon Tea Mint', size:'16 oz', modal:3000, jual:10000, rincian:'Teh celup Rp 500 • Lemon Rp 1.000 • Mint & gula Rp 700 • Cup/es Rp 800', bahan:'1 kantong teh hitam/melati, 3 iris lemon segar, 4 lembar daun mint, 25ml gula cair, 180ml air dingin, es batu', cara:'1) Seduh teh dengan 60ml air panas lalu dinginkan. 2) Muddle/tekan lembut daun mint dan 1 iris lemon di dasar cup. 3) Tambahkan gula cair, es batu, dan air teh.', tips:'Sisa irisan lemon simpan di wadah kedap udara dalam kulkas agar tidak cepat kering.', topping:'Biji selasih (+Rp 1.000) / Nata de coco (+Rp 2.000)' },
+    { name:'Es Buah Segar Premium', size:'16 oz', modal:5000, jual:12000, rincian:'Campuran buah Rp 2.400 • Nata/susu Rp 1.800 • Cup/es Rp 800', bahan:'40g melon, 40g semangka, 35g alpukat, 30g nata de coco, 2 sdm sirup cocopandan, 2 sdm kental manis, es batu serut', cara:'1) Potong dadu semua buah seragam agar tampil rapi. 2) Susun nata de coco & buah di cup. 3) Siram air dingin matang + sirup cocopandan + kental manis. 4) Tutup dengan es batu di bagian atas.', tips:'Tutup buah potong dengan plastic wrap terpisah agar selalu segar dan tidak berair.', topping:'Keju parut (+Rp 2.000) / Jelly warna (+Rp 1.500)' },
+    { name:'Es Cendol Dawet Gula Merah', size:'16 oz', modal:4000, jual:10000, rincian:'Cendol Rp 1.200 • Santan Rp 1.100 • Gula merah Rp 900 • Cup/es Rp 800', bahan:'60g cendol hijau lembut, 40ml santan matang gurih (rebus + sedikit garam & pandan), 35ml sirup gula merah pandan, es batu', cara:'1) Tuang sirup gula merah di dasar cup. 2) Isi es batu setengah penuh lalu masukkan cendol hijau. 3) Tambahkan es lagi dan siram santan matang di atasnya.', tips:'Rebus santan sambil diaduk perlahan agar tidak pecah dan lebih tahan lama hingga 8 jam.', topping:'Potongan nangka matang (+Rp 2.000)' },
+    { name:'Es Kopi Klepon', size:'16 oz', modal:6000, jual:16000, rincian:'Espresso Rp 1.800 • Sirup pandan Rp 1.000 • Gula aren Rp 900 • Susu/cup Rp 2.300', bahan:'1 shot espresso, 15ml sirup pandan wangi, 20ml gula aren cair, 120ml susu UHT dingin, es batu, kelapa kering panggang', cara:'1) Campur gula aren dan sirup pandan di dasar cup. 2) Isi es batu dan susu UHT dingin. 3) Tuang espresso di atasnya. 4) Taburi sedikit kelapa kering sangrai sebagai aroma klepon.', tips:'Aroma pandan + gula aren jadi pembeda kuat dibanding kopi susu biasa.', topping:'Crumble biskuit kelapa (+Rp 2.000)' },
+    { name:'Avocado Coffee Float', size:'16 oz', modal:7000, jual:18000, rincian:'Alpukat Rp 3.000 • Espresso Rp 1.800 • Susu/eskrim Rp 1.400 • Cup/es Rp 800', bahan:'100g alpukat mentega matang, 100ml susu UHT, 2 sdm kental manis, 1 shot espresso, 1 scoop es krim vanila/cokelat', cara:'1) Blender alpukat, susu, kental manis, dan sedikit es batu hingga kental lembut. 2) Tuang ke cup. 3) Siram espresso dingin di atasnya lalu tambahkan 1 scoop es krim.', tips:'Olesi dinding dalam cup dengan cokelat kental manis agar tampilan jauh lebih menggoda.', topping:'Extra scoop es krim (+Rp 4.000)' },
+    { name:'Es Susu Kurma Madu', size:'16 oz', modal:6500, jual:15000, rincian:'Kurma Rp 2.400 • Susu UHT Rp 2.300 • Madu Rp 1.000 • Cup/es Rp 800', bahan:'4 butir kurma sukari/ajwa tanpa biji, 160ml susu UHT full cream dingin, 1 sdm madu, es batu', cara:'1) Rendam kurma dengan 40ml air hangat 10 menit agar empuk. 2) Blender kurma bersama susu UHT & madu hingga benar-benar halus. 3) Sajikan dingin bersama es batu.', tips:'Menu laris tinggi saat bulan Ramadhan dan favorit konsumen hidup sehat.', topping:'Irisan kurma / Chia seed (+Rp 2.000)' },
+    { name:'Es Teler Creamy', size:'16 oz', modal:6500, jual:15000, rincian:'Alpukat & nangka Rp 3.000 • Kelapa/jelly Rp 1.500 • Kuah creamy Rp 1.200 • Cup/es Rp 800', bahan:'40g alpukat, 30g nangka potong, 35g kelapa muda KW/asli, 40ml susu evaporasi, 30g kental manis, es batu', cara:'1) Campur evaporasi & kental manis hingga membentuk kuah creamy. 2) Susun alpukat, nangka, dan kelapa di cup. 3) Tambahkan es batu penuh lalu siram kuah creamy.', tips:'Tahan segar seharian dengan memisahkan bahan isian dan kuah di dalam cooler box.', topping:'Keju parut melimpah (+Rp 2.500)' },
+    { name:'Yakult Leci Segar', size:'16 oz', modal:5000, jual:13000, rincian:'Yakult Rp 2.000 • Sirup & buah leci Rp 2.200 • Cup/es Rp 800', bahan:'1 botol Yakult dingin, 25ml sirup leci, 2 buah leci kaleng, 100ml air soda/sprite/air dingin, es batu, daun mint', cara:'1) Tuang sirup leci dan 2 buah leci di dasar cup. 2) Masukkan es batu penuh & air dingin/soda. 3) Terakhir tuang Yakult perlahan untuk efek gradasi.', tips:'Gunakan air dingin untuk versi manis lembut atau soda bening untuk rasa segar bersoda.', topping:'Jelly leci (+Rp 2.000) / Selasih (+Rp 1.000)' },
+    { name:'Es Pandan Latte', size:'16 oz', modal:4500, jual:12000, rincian:'Sirup pandan Rp 1.000 • Susu UHT Rp 2.000 • Santan/cup Rp 1.500', bahan:'25ml sirup pandan kental, 130ml susu UHT dingin, 15ml santan matang gurih, es batu penuh', cara:'1) Tuang sirup pandan di dasar cup. 2) Tambahkan es batu sampai penuh. 3) Campur susu UHT & santan lalu tuang perlahan di atasnya.', tips:'Tambahkan 15ml gula aren cair bila pelanggan suka rasa lebih manis & legit.', topping:'Cendol hijau (+Rp 2.000) / Boba (+Rp 3.000)' }
   ];
   host.innerHTML = `
-    ${_previewBannerHtml('Takaran bahan & cara membuat disembunyikan di Mode Pratinjau. Beli untuk membuka seluruh 12+ resep lengkap siap jual!')}
+    ${_previewBannerHtml('Takaran presisi, rincian modal, tips anti-gagal & cara membuat disembunyikan di Mode Pratinjau. Beli untuk membuka seluruh 18 resep lengkap siap jual!')}
     <div class="panel">
-      <h2>🧋 Aneka Resep Minuman Untuk Dijual</h2>
-      <input id="rmSearch" placeholder="🔍 Cari resep minuman..." style="margin-bottom:10px;">
+      <h2>🧋 Aneka Resep Minuman Untuk Dijual (${RESEP.length} Resep Lengkap)</h2>
+      <p style="font-size:11.5px;color:#cbd5e1;margin:0 0 8px;">Dilengkapi takaran presisi cup 16 oz, rincian modal per bahan, langkah detail, tips anti-gagal, dan ide topping upsell.</p>
+      <input id="rmSearch" placeholder="🔍 Cari resep minuman (kopi, matcha, kurma, leci...)" style="margin-bottom:10px;">
       <div id="rmList"></div>
     </div>`;
   const render = () => {
     const q = (document.getElementById('rmSearch').value||'').toLowerCase().trim();
-    const list = RESEP.filter(r => !q || (owned ? (r.name+' '+r.bahan) : r.name).toLowerCase().includes(q));
+    const list = RESEP.filter(r => !q || (owned ? (r.name+' '+r.bahan+' '+r.topping) : r.name).toLowerCase().includes(q));
     document.getElementById('rmList').innerHTML = list.map(r => {
       const untung = (r.jual || 0) - (r.modal || 0);
+      const pct = r.modal > 0 ? Math.round((untung / r.modal) * 100) : 0;
       return owned ? `
-      <div style="background:rgba(15,23,42,0.8);border:1px solid #334155;border-radius:10px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.45;">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-          <b style="color:#fde68a;font-size:13.5px;">🧋 ${r.name}</b>
-          <span style="font-size:10.5px;color:#6ee7b7;font-weight:700;">Modal ~${rupiah(r.modal)} • Jual ${rupiah(r.jual)}</span>
+      <div style="background:rgba(15,23,42,0.88);border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px;font-size:12px;line-height:1.5;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+          <b style="color:#fde68a;font-size:14px;">🧋 ${r.name} <span style="font-size:10px;color:#93c5fd;">(${r.size})</span></b>
+          <span style="font-size:11px;color:#6ee7b7;font-weight:800;">Modal ~${rupiah(r.modal)} • Jual ${rupiah(r.jual)}</span>
         </div>
-        <div style="margin-top:4px;"><b>Bahan:</b> ${r.bahan}</div>
-        <div style="margin-top:3px;"><b>Cara buat:</b> ${r.cara}</div>
+        <div style="font-size:11px;color:#fde047;font-weight:700;margin-bottom:6px;">💰 Estimasi Laba: ~${rupiah(untung)} / cup (${pct}% dari modal)</div>
+        <div style="background:rgba(2,6,23,0.55);border-radius:8px;padding:7px 9px;margin-bottom:6px;font-size:11px;color:#cbd5e1;">
+          <b>📊 Rincian Modal:</b> ${r.rincian}
+        </div>
+        <div style="margin-top:4px;"><b>📝 Bahan Presisi:</b> ${r.bahan}</div>
+        <div style="margin-top:4px;"><b>👨‍🍳 Langkah Buat:</b> ${r.cara}</div>
+        <div style="margin-top:4px;color:#93c5fd;"><b>💡 Tips Anti-Gagal:</b> ${r.tips}</div>
+        <div style="margin-top:4px;color:#86efac;"><b>➕ Upsell Topping:</b> ${r.topping}</div>
       </div>` : `
       <div style="background:rgba(15,23,42,0.88);border:1px solid rgba(245,158,11,0.35);border-radius:12px;padding:11px;margin-bottom:9px;font-size:12px;line-height:1.45;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
           <b style="color:#fde68a;font-size:13.5px;">🧋 ${r.name}</b>
           <span style="font-size:10.5px;color:#6ee7b7;font-weight:700;">Modal ~${rupiah(r.modal)} • Jual ${rupiah(r.jual)}</span>
         </div>
-        <div style="font-size:11px;color:#38bdf8;font-weight:700;margin:3px 0 8px;">💰 Potensi untung: ~${rupiah(untung)} / cup</div>
+        <div style="font-size:11px;color:#38bdf8;font-weight:700;margin:3px 0 8px;">💰 Potensi untung: ~${rupiah(untung)} / cup (${pct}%)</div>
         <div style="background:rgba(2,6,23,0.65);border:1px dashed rgba(245,158,11,0.45);border-radius:9px;padding:10px;text-align:center;">
-          <div style="font-size:11.5px;color:#cbd5e1;filter:blur(4px);user-select:none;pointer-events:none;margin-bottom:4px;">Bahan rahasia: ████████, ██ml ████████, ███gr • Cara racik: ██████████</div>
-          <button type="button" class="btn btn-gold btn-sm" data-lockable="1">🔒 Buka Takaran & Cara Buat</button>
+          <div style="font-size:11.5px;color:#cbd5e1;filter:blur(4px);user-select:none;pointer-events:none;margin-bottom:4px;">Rincian modal: ██████ • Bahan: █████ • Langkah: ████████ • Tips: ██████</div>
+          <button type="button" class="btn btn-gold btn-sm" data-lockable="1">🔒 Buka Resep &amp; Rincian Modal</button>
         </div>
       </div>`;
     }).join('') || '<p style="color:#94a3b8;font-size:12px;">Resep tidak ditemukan.</p>';
@@ -5674,7 +6545,6 @@ function mountResepMinuman(host){
   document.getElementById('rmSearch').oninput = render;
   render();
 }
-
 
 // 7. 24 RESEP ANEKA JAJANAN & KUE UNTUK DIJUAL (Exact RECIPES_DATA)
 function mountResepKue(host){
