@@ -164,6 +164,28 @@
   }
   .pcard-media{position:relative;width:100%;height:140px;background:#081629;cursor:zoom-in;overflow:hidden;}
   .pcard-media img,.pcard-media video{width:100%;height:100%;object-fit:cover;display:block;}
+  .free-ship-badge{
+    position:absolute;top:6px;left:6px;
+    background:rgba(16,185,129,0.92);color:#042f2e;
+    border-radius:999px;padding:2px 7px;font-size:10px;font-weight:900;
+  }
+  .photo-cnt-badge{
+    position:absolute;bottom:6px;right:6px;
+    background:rgba(6,18,36,0.85);color:#fde68a;border:1px solid rgba(245,158,11,0.5);
+    border-radius:999px;padding:1px 7px;font-size:10px;font-weight:800;
+  }
+  .photo-preview-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .photo-thumb{position:relative;width:68px;height:68px;border-radius:10px;overflow:hidden;border:1px solid var(--gold);}
+  .photo-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .photo-thumb button{
+    position:absolute;top:2px;right:2px;width:20px;height:20px;border:none;border-radius:999px;
+    background:rgba(220,38,38,0.92);color:#fff;font-size:11px;font-weight:900;cursor:pointer;line-height:1;padding:0;
+  }
+  .lb-nav-row{display:flex;align-items:center;gap:14px;}
+  .lb-nav-btn{
+    background:#102749;color:#fde68a;border:1px solid rgba(245,158,11,0.6);
+    border-radius:999px;width:38px;height:38px;font-size:20px;font-weight:900;cursor:pointer;
+  }
   .vid-badge{
     position:absolute;top:6px;right:6px;
     background:rgba(6,18,36,0.85);color:#fde68a;border:1px solid rgba(245,158,11,0.7);
@@ -328,6 +350,8 @@
           <div><label>Luar Provinsi (Rp / kg)</label><input id="cfgZone3" type="number" value="30000"></div>
           <div><label>No. WA Admin (Notifikasi Fonnte)</label><input id="cfgAdminWa" placeholder="0812xxxxxxxx"></div>
         </div>
+        <label>Minimal Belanja Gratis Ongkir (Rp, isi 0 jika nonaktif)</label>
+        <input id="cfgFreeShipMin" type="number" value="0" placeholder="Contoh: 100000">
         <div style="margin-top:10px;"><button class="btn btn-gold" onclick="saveWarungConfig()">💾 Simpan Tarif &amp; WA Admin</button></div>
       </div>
 
@@ -363,9 +387,15 @@
           <div><label>Stok (pcs)</label><input id="admItemStock" type="number" value="20"></div>
         </div>
         <div id="admMarginPreview" class="note-info" style="margin-top:8px;">Laba Toko Modern: Rp 0 • Komisi Pendaftar (10%): Rp 0 • Komisi Chain (1%/chain, maks 7): Rp 0</div>
-        <label>Foto Produk (Upload dari Galeri)</label>
-        <input type="file" id="admItemPhotoFile" accept="image/*">
-        <div style="font-size:11px;color:#94a3b8;margin-top:2px;">Atau tempel URL gambar:</div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.4);padding:8px 10px;border-radius:10px;color:#86efac;">
+          <input type="checkbox" id="admItemFreeShip" style="width:auto;margin:0;">
+          🚚 Aktifkan <b>FREE ONGKIR (Gratis Ongkir)</b> untuk produk ini
+        </label>
+        <label style="margin-top:10px;">Foto Produk (Bisa pilih beberapa gambar sekaligus)</label>
+        <input type="file" id="admItemPhotoFile" accept="image/*" multiple>
+        <div id="admPhotoUploadStatus" style="font-size:11.5px;color:#fde68a;margin-top:4px;"></div>
+        <div id="admPhotoPreviewStrip" class="photo-preview-strip"></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:4px;">Atau tempel URL gambar (pisahkan dengan koma jika lebih dari 1):</div>
         <input id="admItemPhotoUrl" placeholder="https://...">
         <label style="margin-top:10px;">Video Produk dari Galeri / URL (Opsional)</label>
         <input type="file" id="admItemVideoFile" accept="video/*">
@@ -456,6 +486,11 @@
   <video id="imgLightboxVid" controls playsinline class="hidden"></video>
   <iframe id="imgLightboxIframe" frameborder="0" allowfullscreen class="hidden"></iframe>
   <div id="imgLightboxCap" class="lightbox-cap"></div>
+  <div id="lbNavRow" class="lb-nav-row hidden">
+    <button type="button" class="lb-nav-btn" onclick="stepLightbox(-1)">‹</button>
+    <span id="lbCounter" style="color:#fde68a;font-size:12.5px;font-weight:800;">1 / 1</span>
+    <button type="button" class="lb-nav-btn" onclick="stepLightbox(1)">›</button>
+  </div>
   <button type="button" class="lightbox-close" onclick="closeImgLightbox()">✕ Tutup</button>
 </div>
 
@@ -521,9 +556,13 @@ let warungConfig = {
   zone1: 10000, zone2: 18000, zone3: 30000,
   adminWa: '081346657177'
 };
-let pendingPhotoData = '';
+let pendingPhotoUrls = [];
+let isPhotoUploading = false;
 let pendingVideoUrl = '';
 let isVideoUploading = false;
+let lbMediaList = [];
+let lbMediaIdx = 0;
+let lbTitle = '';
 let highlightOrderCode = '';
 let highlightProductId = '';
 let highlightChatId = '';
@@ -650,6 +689,8 @@ async function bootApp(){
     document.getElementById('cfgZone2').value = warungConfig.zone2 || 18000;
     document.getElementById('cfgZone3').value = warungConfig.zone3 || 30000;
     document.getElementById('cfgAdminWa').value = warungConfig.adminWa || '';
+    const fsm = document.getElementById('cfgFreeShipMin');
+    if (fsm) fsm.value = Number(warungConfig.freeShippingMinOrder || 0);
     const bannedEl = document.getElementById('cfgChatBanned');
     if (bannedEl) bannedEl.value = getActiveBannedWords().join(', ');
     updateZoneSelect();
@@ -745,14 +786,17 @@ function renderShop(){
   grid.innerHTML = list.map(p => {
     const qty = cart[p.id] || 0;
     const stock = Number(p.stock || 0);
-    const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="24" font-family="sans-serif">☕</text></svg>`);
+    const photos = getProductPhotos(p);
+    const img = photos[0] || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="24" font-family="sans-serif">☕</text></svg>`);
     const hlP = (highlightProductId && p.id === highlightProductId) ? "highlight-prod" : "";
     return `<div class="pcard ${hlP}" data-prod-id="${esc(p.id)}">
       <div class="pcard-media" title="Ketuk untuk melihat penuh" onclick="openImgLightboxById('${p.id}')">
         ${p.videoUrl && !p.photoUrl
           ? `<video src="${esc(p.videoUrl)}" muted playsinline preload="metadata"></video>`
           : `<img src="${esc(img)}" alt="${esc(p.name)}">`}
+        ${p.freeShipping ? '<span class="free-ship-badge">🚚 Free Ongkir</span>' : ''}
         ${p.videoUrl ? '<span class="vid-badge">▶ Video</span>' : ''}
+        ${photos.length > 1 ? `<span class="photo-cnt-badge">📷 ${photos.length}</span>` : ''}
       </div>
       <div class="pcard-body">
         <div class="pcard-name">${esc(p.name)}</div>
@@ -811,14 +855,18 @@ function getCartDetails(){
     const mp = Number(p.modalPrice || 0);
     const sp = Number(p.sellPrice || 0);
     const wg = Number(p.weightGram || 250);
-    items.push({ productId: p.id, name: p.name, qty, modalPrice: mp, sellPrice: sp, weightGram: wg });
+    items.push({ productId: p.id, name: p.name, qty, modalPrice: mp, sellPrice: sp, weightGram: wg, freeShipping: !!p.freeShipping });
     totalQty += qty;
     sellTotal += sp * qty;
     modalTotal += mp * qty;
     totalWeightGram += wg * qty;
   });
   const totalWeightKg = Math.max(1, Math.ceil(totalWeightGram / 1000));
-  return { items, totalQty, sellTotal, modalTotal, totalWeightGram, totalWeightKg, produsenUserId, produsenTokoName };
+  const minFree = Number(warungConfig.freeShippingMinOrder || 0);
+  const allFreeShip = items.length > 0 && items.every(it => !!it.freeShipping);
+  const meetsMinFree = minFree > 0 && sellTotal >= minFree;
+  const freeShippingApplied = allFreeShip || meetsMinFree;
+  return { items, totalQty, sellTotal, modalTotal, totalWeightGram, totalWeightKg, produsenUserId, produsenTokoName, freeShippingApplied };
 }
 
 function updateCartBar(){
@@ -859,13 +907,14 @@ function updateCheckoutSummary(){
   const d = getCartDetails();
   const zKey = document.getElementById('coZone').value || 'zone1';
   const rate = Number(warungConfig[zKey] || 10000);
-  const shippingFee = rate * d.totalWeightKg;
+  const baseShipping = rate * d.totalWeightKg;
+  const shippingFee = d.freeShippingApplied ? 0 : baseShipping;
   const totalBayar = d.sellTotal + shippingFee;
   const saldo = Number(currentUser?.saldoUtama || 0);
   document.getElementById('coSummary').innerHTML = `
     <div class="sumrow"><span>Subtotal Produk (${d.totalQty} pcs)</span><span>${rp(d.sellTotal)}</span></div>
     <div class="sumrow"><span>Perkiraan Berat</span><span>${d.totalWeightGram}g (hitung ${d.totalWeightKg} kg)</span></div>
-    <div class="sumrow"><span>Ongkir Kurir</span><span>${rp(shippingFee)}</span></div>
+    <div class="sumrow"><span>Ongkir Kurir</span><span>${d.freeShippingApplied ? '<b style="color:#86efac;">🎉 FREE ONGKIR (Rp 0)</b>' : rp(shippingFee)}</span></div>
     <div class="sumrow total"><span>Total Bayar (Saldo Utama)</span><span>${rp(totalBayar)}</span></div>
     <div class="sumrow" style="font-size:11.5px;color:${saldo>=totalBayar?'#86efac':'#fca5a5'};"><span>Saldo Utama Anda</span><span>${rp(saldo)}</span></div>
   `;
@@ -919,7 +968,7 @@ async function placeWarungOrder(){
   if (!buyerName || !buyerPhone || !buyerAddress) return toast('Lengkapi nama, no. HP, dan alamat penerima.');
 
   const rate = Number(warungConfig[zKey] || 10000);
-  const shippingFee = rate * d.totalWeightKg;
+  const shippingFee = d.freeShippingApplied ? 0 : (rate * d.totalWeightKg);
   const totalBayar = d.sellTotal + shippingFee;
   const labaTokoModern = Math.max(0, d.sellTotal - d.modalTotal);
 
@@ -945,6 +994,7 @@ async function placeWarungOrder(){
       shippingZoneKey: zKey,
       shippingZoneLabel: zLabel,
       shippingFee,
+      freeShippingApplied: !!d.freeShippingApplied,
       modalTotal: d.modalTotal,
       sellTotal: d.sellTotal,
       totalBayar,
@@ -1238,6 +1288,7 @@ async function saveWarungConfig(){
     zone2: Number(document.getElementById('cfgZone2').value || 18000),
     zone3: Number(document.getElementById('cfgZone3').value || 30000),
     adminWa: (document.getElementById('cfgAdminWa').value || '').trim(),
+    freeShippingMinOrder: Number(document.getElementById('cfgFreeShipMin')?.value || 0),
     updatedAt: Date.now()
   }, { merge: true });
   toast('✅ Tarif ongkir & WA Admin tersimpan.');
@@ -1292,24 +1343,50 @@ function previewMargin(){
     `Laba Toko Modern: ${rp(laba)} • Komisi Pendaftar (10%): ${rp(Math.floor(laba*0.10))} • Komisi Chain (1%/chain, maks 7): ${rp(Math.floor(laba*0.01))}`;
 }
 
-document.getElementById('admItemPhotoFile').addEventListener('change', (e) => {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      const maxW = 540;
-      const scale = Math.min(1, maxW / img.width);
-      c.width = img.width * scale; c.height = img.height * scale;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      pendingPhotoData = c.toDataURL('image/jpeg', 0.78);
-      toast('📷 Foto produk siap disimpan.');
-    };
-    img.src = reader.result;
-  };
-  reader.readAsDataURL(file);
+function getProductPhotos(p){
+  if (!p) return [];
+  if (Array.isArray(p.photoUrls) && p.photoUrls.length > 0) return p.photoUrls.filter(Boolean);
+  if (p.photoUrl) return [p.photoUrl];
+  return [];
+}
+
+function renderAdminPhotoPreviews(){
+  const strip = document.getElementById('admPhotoPreviewStrip');
+  if (!strip) return;
+  strip.innerHTML = pendingPhotoUrls.map((u, idx) =>
+    `<div class="photo-thumb"><img src="${esc(u)}" alt=""><button type="button" onclick="removePendingPhoto(${idx})">✕</button></div>`
+  ).join('');
+}
+
+function removePendingPhoto(idx){
+  pendingPhotoUrls.splice(idx, 1);
+  renderAdminPhotoPreviews();
+}
+
+document.getElementById('admItemPhotoFile').addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  const st = document.getElementById('admPhotoUploadStatus');
+  if (files.length === 0) return;
+  isPhotoUploading = true;
+  let okCount = 0;
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    st.textContent = `⏳ Mengunggah foto ${i + 1}/${files.length}...`;
+    try {
+      const url = await uploadToCloudinary(file, 'image', (pct) => {
+        st.textContent = `⏳ Mengunggah foto ${i + 1}/${files.length} (${pct}%)...`;
+      });
+      pendingPhotoUrls.push(url);
+      okCount++;
+      renderAdminPhotoPreviews();
+    } catch (err) {
+      console.warn('Cloudinary photo error:', err);
+      toast(`❌ Gagal unggah foto ke-${i + 1}: ` + (err && err.message ? err.message : err));
+    }
+  }
+  isPhotoUploading = false;
+  e.target.value = '';
+  st.textContent = okCount > 0 ? `✅ ${okCount} foto berhasil diunggah (total ${pendingPhotoUrls.length} foto).` : '❌ Tidak ada foto yang berhasil diunggah.';
 });
 
 document.getElementById('admItemVideoFile').addEventListener('change', async (e) => {
@@ -1344,9 +1421,12 @@ async function saveWarungProduct(){
   const sellPrice = Number(document.getElementById('admItemSell').value || 0);
   const weightGram = Number(document.getElementById('admItemWeight').value || 250);
   const stock = Number(document.getElementById('admItemStock').value || 0);
-  if (isVideoUploading) return toast('Tunggu video selesai diunggah dulu ya.');
-  const photoUrl = pendingPhotoData || (document.getElementById('admItemPhotoUrl').value || '').trim();
+  if (isPhotoUploading || isVideoUploading) return toast('Tunggu proses unggah foto/video selesai dulu ya.');
+  const manualUrls = (document.getElementById('admItemPhotoUrl').value || '').split(',').map(x => x.trim()).filter(Boolean);
+  const photoUrls = pendingPhotoUrls.length > 0 ? [...pendingPhotoUrls] : manualUrls;
+  const photoUrl = photoUrls[0] || '';
   const videoUrl = pendingVideoUrl || (document.getElementById('admItemVideoUrl').value || '').trim();
+  const freeShipping = !!document.getElementById('admItemFreeShip')?.checked;
 
   if (!name || !prodUid || modalPrice <= 0 || sellPrice < modalPrice) {
     return toast('Isi nama, produsen, modal, dan harga jual (>= modal).');
@@ -1357,7 +1437,7 @@ async function saveWarungProduct(){
     produsenTokoName: prodObj ? prodObj.tokoName : 'Mitra Warung',
     originCity: prodObj ? (prodObj.originCity || 'Medan') : 'Medan',
     modalPrice, sellPrice, weightGram, stock,
-    photoUrl, videoUrl, active: true, updatedAt: Date.now()
+    photoUrl, photoUrls, videoUrl, freeShipping, active: true, updatedAt: Date.now()
   };
   if (editId) {
     await db.collection('warungProducts').doc(editId).update(payload);
@@ -1380,10 +1460,14 @@ function editWarungProduct(id){
   document.getElementById('admItemSell').value = p.sellPrice || 0;
   document.getElementById('admItemWeight').value = p.weightGram || 250;
   document.getElementById('admItemStock').value = p.stock || 0;
-  document.getElementById('admItemPhotoUrl').value = p.photoUrl || '';
+  const existingPhotos = getProductPhotos(p);
+  pendingPhotoUrls = [...existingPhotos];
+  renderAdminPhotoPreviews();
+  document.getElementById('admItemPhotoUrl').value = existingPhotos.join(', ');
+  document.getElementById('admPhotoUploadStatus').textContent = existingPhotos.length ? `📷 ${existingPhotos.length} foto tersimpan.` : '';
   document.getElementById('admItemVideoUrl').value = p.videoUrl || '';
   document.getElementById('admVideoUploadStatus').textContent = p.videoUrl ? '🎬 Produk ini memiliki video.' : '';
-  pendingPhotoData = '';
+  if (document.getElementById('admItemFreeShip')) document.getElementById('admItemFreeShip').checked = !!p.freeShipping;
   pendingVideoUrl = '';
   previewMargin();
 }
@@ -1400,8 +1484,11 @@ function resetProductForm(){
   document.getElementById('admItemStock').value = 20;
   document.getElementById('admItemPhotoFile').value = '';
   document.getElementById('admItemVideoFile').value = '';
+  document.getElementById('admPhotoUploadStatus').textContent = '';
   document.getElementById('admVideoUploadStatus').textContent = '';
-  pendingPhotoData = '';
+  if (document.getElementById('admItemFreeShip')) document.getElementById('admItemFreeShip').checked = false;
+  pendingPhotoUrls = [];
+  renderAdminPhotoPreviews();
   pendingVideoUrl = '';
   previewMargin();
 }
@@ -1412,7 +1499,7 @@ function renderAdminProducts(){
   if (products.length === 0) { el.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Belum ada produk.</p>'; return; }
   el.innerHTML = products.map(p => `<div class="small-list-item">
     <div style="font-size:12px;">
-      <b>${esc(p.name)}</b> ${p.videoUrl ? '🎬' : ''} (${esc(p.produsenTokoName)})<br>
+      <b>${esc(p.name)}</b> ${p.videoUrl ? '🎬' : ''} ${p.freeShipping ? '<span class="badge b-done">Free Ongkir</span>' : ''} (${esc(p.produsenTokoName)})<br>
       Modal ${rp(p.modalPrice)} • Jual ${rp(p.sellPrice)} • Laba <b>${rp(Math.max(0,(p.sellPrice||0)-(p.modalPrice||0)))}</b> • Stok ${p.stock}
     </div>
     <div style="display:flex;gap:6px;">
@@ -1448,34 +1535,47 @@ function getYoutubeEmbed(url){
   const m = s.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
   return m ? `https://www.youtube.com/embed/${m[1]}?autoplay=1&rel=0` : '';
 }
-function openImgLightboxById(pid){
-  const p = products.find(x => x.id === pid);
-  if (!p) return;
+function renderLightboxMedia(){
   const imgEl = document.getElementById('imgLightboxSrc');
   const vidEl = document.getElementById('imgLightboxVid');
   const ifrEl = document.getElementById('imgLightboxIframe');
-  imgEl.classList.add('hidden');
-  vidEl.classList.add('hidden');
-  ifrEl.classList.add('hidden');
-  vidEl.pause(); vidEl.src = '';
-  ifrEl.src = '';
+  const navRow = document.getElementById('lbNavRow');
+  imgEl.classList.add('hidden'); vidEl.classList.add('hidden'); ifrEl.classList.add('hidden');
+  vidEl.pause(); vidEl.src = ''; ifrEl.src = '';
 
-  if (p.videoUrl) {
-    const yt = getYoutubeEmbed(p.videoUrl);
-    if (yt) {
-      ifrEl.src = yt;
-      ifrEl.classList.remove('hidden');
-    } else {
-      vidEl.src = p.videoUrl;
-      vidEl.classList.remove('hidden');
-      vidEl.play().catch(()=>{});
-    }
+  const item = lbMediaList[lbMediaIdx];
+  if (!item) return;
+  if (item.type === 'video') {
+    const yt = getYoutubeEmbed(item.url);
+    if (yt) { ifrEl.src = yt; ifrEl.classList.remove('hidden'); }
+    else { vidEl.src = item.url; vidEl.classList.remove('hidden'); vidEl.play().catch(()=>{}); }
   } else {
-    const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="64" font-family="sans-serif">☕</text></svg>`);
-    imgEl.src = img;
+    imgEl.src = item.url;
     imgEl.classList.remove('hidden');
   }
-  document.getElementById('imgLightboxCap').textContent = `${p.name || 'Produk'} — ${rp(p.sellPrice || 0)}`;
+  document.getElementById('imgLightboxCap').textContent = lbTitle + (item.type === 'video' ? ' (Video)' : '');
+  navRow.classList.toggle('hidden', lbMediaList.length <= 1);
+  document.getElementById('lbCounter').textContent = `${lbMediaIdx + 1} / ${lbMediaList.length}`;
+}
+
+function stepLightbox(delta){
+  if (lbMediaList.length <= 1) return;
+  lbMediaIdx = (lbMediaIdx + delta + lbMediaList.length) % lbMediaList.length;
+  renderLightboxMedia();
+}
+
+function openImgLightboxById(pid){
+  const p = products.find(x => x.id === pid);
+  if (!p) return;
+  lbMediaList = [];
+  if (p.videoUrl) lbMediaList.push({ type: 'video', url: p.videoUrl });
+  getProductPhotos(p).forEach(u => lbMediaList.push({ type: 'image', url: u }));
+  if (lbMediaList.length === 0) {
+    lbMediaList.push({ type: 'image', url: 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="64" font-family="sans-serif">☕</text></svg>`) });
+  }
+  lbMediaIdx = 0;
+  lbTitle = `${p.name || 'Produk'} — ${rp(p.sellPrice || 0)}`;
+  renderLightboxMedia();
   document.getElementById('imgLightbox').classList.remove('hidden');
 }
 function closeImgLightbox(){
