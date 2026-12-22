@@ -126,6 +126,19 @@ export default async function handler(req, res) {
           `Lihat riwayat: ${buyerLink}`;
         results.buyer = await sendFonnte(token, payload.buyerWa, msgCancel);
       }
+    } else if (eventType === 'chat_message') {
+      const chat = payload.chat || {};
+      const chatId = String(chat.chatId || '');
+      const chatLink = `${baseUrl}/warung-online.html?tab=produsen&chat=${encodeURIComponent(chatId)}`;
+      if (payload.producerWa) {
+        const msgChat =
+          `*💬 CHAT BARU — WARUNG ONLINE*\n` +
+          `Dari: *${chat.senderName || 'Pembeli'}*\n` +
+          `Produk: *${chat.productName || 'Diskusi Warung Online'}*\n` +
+          `Pesan: _"${chat.text || '-'}"_\n\n` +
+          `Balas langsung di dalam Warung Online:\n${chatLink}`;
+        results.producer = await sendFonnte(token, payload.producerWa, msgChat);
+      }
     } else if (eventType === 'completed') {
       if (payload.producerWa) {
         const msgDone =
