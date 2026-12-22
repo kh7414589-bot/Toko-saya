@@ -89,6 +89,16 @@
   .pcard-shop{font-size:11px;color:#93c5fd;}
   .pcard-price{font-weight:900;font-size:15px;color:var(--gold2);margin-top:2px;}
   .pcard-meta{font-size:11px;color:var(--muted);}
+  .pcard.highlight-prod{border:2px solid var(--gold);box-shadow:0 0 0 3px rgba(245,158,11,0.28);}
+  .pcard-share-row{display:flex;gap:5px;margin-top:6px;}
+  .btn-wa{
+    flex:1;background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;
+    border:none;border-radius:9px;padding:6px 8px;font-size:11.5px;font-weight:800;cursor:pointer;
+  }
+  .btn-copy-link{
+    background:#071529;color:var(--gold2);border:1px solid var(--border);
+    border-radius:9px;padding:6px 9px;font-size:11.5px;font-weight:800;cursor:pointer;
+  }
   .qtybar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:auto;padding-top:8px;}
   .qtybtn{
     width:32px;height:32px;border-radius:9px;border:1px solid var(--border);
@@ -225,6 +235,10 @@
       <div class="panel">
         <div class="note-info">💳 Pembayaran khusus <b>Saldo Utama</b> (tanpa COD). Ongkir otomatis dihitung dari berat total &amp; zona alamat Anda.</div>
         <input id="shopSearch" placeholder="🔍 Cari kopi atau produk titipan..." oninput="renderShop()">
+        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+          <button type="button" class="btn-wa" style="padding:9px 12px;font-size:12.5px;" onclick="shareAllProductsWA()">📲 Share Semua Produk via WA</button>
+          <button type="button" class="btn-copy-link" style="padding:9px 12px;font-size:12px;" onclick="copyAllProductsLinks()">🔗 Salin Semua Link</button>
+        </div>
       </div>
       <div id="shopGrid" class="grid-prod"></div>
       <p id="shopEmpty" class="hidden" style="text-align:center;color:var(--muted);padding:20px;">Belum ada produk tersedia.</p>
@@ -424,6 +438,7 @@ let pendingPhotoData = '';
 let pendingVideoUrl = '';
 let isVideoUploading = false;
 let highlightOrderCode = '';
+let highlightProductId = '';
 
 function rp(n){ return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
 function q(name){ return new URLSearchParams(window.location.search).get(name) || ''; }
@@ -458,6 +473,7 @@ async function ensureAuth(){
 async function initSession(){
   await ensureAuth();
   highlightOrderCode = q('order');
+  highlightProductId = q('produk') || q('product');
   const qUid = q('uid');
 
   let saved = null;
@@ -552,6 +568,12 @@ async function bootApp(){
     products = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
     renderShop();
     if (isAdmin) renderAdminProducts();
+    if (highlightProductId) {
+      setTimeout(() => {
+        const el = document.querySelector(`[data-prod-id="${highlightProductId}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 250);
+    }
   });
 
   // Live orders
@@ -621,7 +643,8 @@ function renderShop(){
     const qty = cart[p.id] || 0;
     const stock = Number(p.stock || 0);
     const img = p.photoUrl || 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#0d213d"/><text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="24" font-family="sans-serif">☕</text></svg>`);
-    return `<div class="pcard">
+    const hlP = (highlightProductId && p.id === highlightProductId) ? "highlight-prod" : "";
+    return `<div class="pcard ${hlP}" data-prod-id="${esc(p.id)}">
       <div class="pcard-media" title="Ketuk untuk melihat penuh" onclick="openImgLightboxById('${p.id}')">
         ${p.videoUrl && !p.photoUrl
           ? `<video src="${esc(p.videoUrl)}" muted playsinline preload="metadata"></video>`
@@ -637,6 +660,10 @@ function renderShop(){
           <button class="qtybtn" onclick="changeCart('${p.id}', -1)">−</button>
           <span class="qtynum">${qty}</span>
           <button class="qtybtn" onclick="changeCart('${p.id}', 1)">+</button>
+        </div>
+        <div class="pcard-share-row">
+          <button type="button" class="btn-wa" onclick="shareProductWA('${p.id}')">📲 Share WA</button>
+          <button type="button" class="btn-copy-link" title="Salin link produk" onclick="copyProductLink('${p.id}')">🔗</button>
         </div>
       </div>
     </div>`;
@@ -1283,6 +1310,7 @@ function renderAdminProducts(){
       Modal ${rp(p.modalPrice)} • Jual ${rp(p.sellPrice)} • Laba <b>${rp(Math.max(0,(p.sellPrice||0)-(p.modalPrice||0)))}</b> • Stok ${p.stock}
     </div>
     <div style="display:flex;gap:6px;">
+      <button class="btn btn-green btn-sm" onclick="shareProductWA('${p.id}')">📲 WA</button>
       <button class="btn btn-blue btn-sm" onclick="editWarungProduct('${p.id}')">Edit</button>
       <button class="btn btn-red btn-sm" onclick="deleteWarungProduct('${p.id}')">Hapus</button>
     </div>
@@ -1353,6 +1381,70 @@ function closeImgLightbox(){
   ifrEl.src = '';
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeImgLightbox(); });
+
+function getProductUrl(pid){
+  const base = window.location.origin + window.location.pathname;
+  return `${base}?produk=${encodeURIComponent(pid)}`;
+}
+
+function buildProductShareText(p){
+  const link = getProductUrl(p.id);
+  const toko = p.produsenTokoName || 'Warung Online Toko Modern';
+  const kota = p.originCity || 'Medan';
+  const vidLine = p.videoUrl ? '\n🎬 Lengkap video produk!' : '';
+  return `🛒 *${p.name}*\n` +
+    `🏪 ${toko} (${kota})\n` +
+    `💰 Harga: *${rp(p.sellPrice)}*\n` +
+    `⚖️ Berat: ${Number(p.weightGram || 250)}g / pcs` + vidLine +
+    `\n\nPesan langsung (bayar Saldo Utama, aman & praktis):\n${link}`;
+}
+
+function shareProductWA(pid){
+  const p = products.find(x => x.id === pid);
+  if (!p) return toast('Produk tidak ditemukan.');
+  const txt = buildProductShareText(p);
+  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+}
+
+function copyProductLink(pid){
+  const p = products.find(x => x.id === pid);
+  if (!p) return;
+  const link = getProductUrl(pid);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(() => toast('🔗 Link produk disalin!')).catch(() => prompt('Salin link produk:', link));
+  } else {
+    prompt('Salin link produk:', link);
+  }
+}
+
+function buildAllProductsShareText(){
+  const list = products.filter(p => p.active !== false);
+  if (list.length === 0) return '';
+  const base = window.location.origin + window.location.pathname;
+  const lines = list.map((p, idx) =>
+    `${idx + 1}. *${p.name}* — *${rp(p.sellPrice)}* (${Number(p.weightGram||250)}g)\n   ${getProductUrl(p.id)}`
+  ).join('\n\n');
+  return `🛒 *KATALOG WARUNG ONLINE — TOKO MODERN*\n` +
+    `Pesan langsung pakai Saldo Utama (aman & tanpa COD):\n\n` +
+    lines +
+    `\n\nLihat semua produk:\n${base}`;
+}
+
+function shareAllProductsWA(){
+  const txt = buildAllProductsShareText();
+  if (!txt) return toast('Belum ada produk aktif untuk dibagikan.');
+  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+}
+
+function copyAllProductsLinks(){
+  const txt = buildAllProductsShareText();
+  if (!txt) return toast('Belum ada produk aktif.');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => toast('🔗 Semua link & daftar produk disalin!')).catch(() => prompt('Salin katalog:', txt));
+  } else {
+    prompt('Salin katalog:', txt);
+  }
+}
 
 initSession();
 </script>
