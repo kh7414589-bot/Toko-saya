@@ -17234,6 +17234,28 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
 })();
 </script>
 
+<script>
+(function(){
+  function injectAdminStudioBtn(){
+    if (document.getElementById('tmOpenStudioAdminBtn')) return;
+    var els = document.querySelectorAll('h1,h2,h3,h4,div,p,span');
+    for (var i = 0; i < els.length; i++){
+      var el = els[i];
+      if (el.children.length === 0 && (el.textContent || '').indexOf('Kelola Tampil / Sembunyikan / Hapus Studio Digital') !== -1){
+        var a = document.createElement('a');
+        a.id = 'tmOpenStudioAdminBtn';
+        a.href = './studio-digital.html?admin=1';
+        a.textContent = '🚀 Buka Studio Digital (Admin — Gratis)';
+        a.style.cssText = 'display:block;width:100%;box-sizing:border-box;text-align:center;margin:10px 0;padding:12px 14px;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:14px;text-decoration:none;box-shadow:0 4px 12px rgba(245,158,11,0.35);';
+        el.insertAdjacentElement('afterend', a);
+        return;
+      }
+    }
+  }
+  document.addEventListener('DOMContentLoaded', injectAdminStudioBtn);
+  setInterval(injectAdminStudioBtn, 1500);
+})();
+</script>
 
 </body>
 </html>
