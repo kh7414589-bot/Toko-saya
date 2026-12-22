@@ -175,6 +175,52 @@
   }
   .lightbox-bg iframe{height:52vw;max-height:70vh;}
   .pcard img{cursor:zoom-in;}
+  .btn-chat{
+    background:linear-gradient(135deg,#0ea5e9,#0284c7);color:#fff;
+    border:none;border-radius:9px;padding:6px 8px;font-size:11.5px;font-weight:800;cursor:pointer;
+  }
+  .chat-modal-box{
+    width:100%;max-width:560px;height:82vh;max-height:700px;
+    background:var(--panel);border:1px solid var(--gold);border-radius:18px;
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  .chat-header{
+    padding:12px 14px;background:#071529;border-bottom:1px solid var(--border);
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+  }
+  .chat-rules{
+    padding:7px 12px;background:rgba(245,158,11,0.12);border-bottom:1px solid rgba(245,158,11,0.35);
+    color:#fde68a;font-size:11px;line-height:1.35;
+  }
+  .chat-body{
+    flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;
+    background:linear-gradient(180deg,#061326 0%,#0a1e38 100%);
+  }
+  .msg-row{display:flex;flex-direction:column;max-width:82%;}
+  .msg-row.me{align-self:flex-end;align-items:flex-end;}
+  .msg-row.other{align-self:flex-start;align-items:flex-start;}
+  .msg-bubble{
+    padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.4;
+    word-break:break-word;white-space:pre-wrap;
+  }
+  .msg-row.me .msg-bubble{background:linear-gradient(135deg,#f59e0b,#d97706);color:#061224;font-weight:600;border-bottom-right-radius:4px;}
+  .msg-row.other .msg-bubble{background:#122b4d;color:#f1f5f9;border:1px solid var(--border);border-bottom-left-radius:4px;}
+  .msg-meta{font-size:10px;color:#94a3b8;margin-top:3px;padding:0 4px;}
+  .chat-err{
+    padding:7px 12px;background:rgba(239,68,68,0.18);border-top:1px solid rgba(239,68,68,0.5);
+    color:#fecaca;font-size:12px;font-weight:700;
+  }
+  .chat-foot{
+    padding:10px;background:#071529;border-top:1px solid var(--border);
+    display:flex;gap:8px;align-items:center;
+  }
+  .chat-foot input{flex:1;margin:0;padding:10px 12px;font-size:13.5px;}
+  .chat-thread{
+    background:#071529;border:1px solid var(--border);border-radius:12px;
+    padding:10px 12px;margin-bottom:8px;cursor:pointer;display:flex;
+    justify-content:space-between;align-items:center;gap:8px;
+  }
+  .chat-thread:hover{border-color:var(--gold);}
   .toast{
     position:fixed;top:66px;left:50%;transform:translateX(-50%);z-index:80;
     background:#0f172a;color:#fde68a;border:1px solid var(--gold);
@@ -250,6 +296,10 @@
         <h2>📦 Riwayat &amp; Status Pesanan Saya</h2>
         <div id="buyerOrdersList"></div>
       </div>
+      <div class="panel">
+        <h2>💬 Chat Saya dengan Penjual</h2>
+        <div id="buyerChatThreads"></div>
+      </div>
     </div>
 
     <!-- TAB: WARUNG SAYA (PRODUSEN) -->
@@ -258,6 +308,11 @@
         <h2>🏪 Card Warung Online — Pesanan Masuk</h2>
         <div class="note-warn">Saat ada pesanan masuk, klik <b>Proses Pesanan</b>, siapkan paket, lalu isi nama kurir/resi saat klik <b>Tandai Dikirim</b>. Dana (Modal + Ongkir) cair ke Saldo Utama setelah pesanan dikonfirmasi selesai.</div>
         <div id="producerOrdersList"></div>
+      </div>
+      <div class="panel">
+        <h2>💬 Chat Masuk dari Pembeli</h2>
+        <div class="note-info" style="font-size:11.5px;">Nomor HP, alamat, link, &amp; ajakan transaksi di luar aplikasi otomatis diblokir sistem.</div>
+        <div id="producerChatThreads"></div>
       </div>
     </div>
 
@@ -326,8 +381,20 @@
       </div>
 
       <div class="panel">
+        <h2>🚫 Kata Larangan Chat (Anti-Bypass)</h2>
+        <p style="font-size:12px;color:#94a3b8;margin:0 0 6px;">Pisahkan dengan koma (<code>,</code>). Nomor HP (7+ digit berurutan, termasuk yang dipisah spasi/titik/huruf), email, dan link otomatis diblokir permanen.</p>
+        <textarea id="cfgChatBanned" style="min-height:92px;" placeholder="wa, whatsapp, nomor, alamat, jalan, ..."></textarea>
+        <div style="margin-top:8px;"><button class="btn btn-gold" onclick="saveChatBannedWords()">💾 Simpan Kata Larangan Chat</button></div>
+      </div>
+
+      <div class="panel">
         <h2>📊 Monitoring Escrow &amp; Semua Pesanan</h2>
         <div id="adminOrdersList"></div>
+      </div>
+
+      <div class="panel">
+        <h2>🕵️ Pantau Chat Pembeli ↔ Penjual</h2>
+        <div id="adminChatThreads"></div>
       </div>
     </div>
   </div>
@@ -360,6 +427,26 @@
     <div id="coSummary" class="sumbox"></div>
     <div class="note-warn" style="font-size:11.5px;">Pembayaran langsung memotong <b>Saldo Utama</b> &amp; ditahan sementara (escrow) sampai barang diterima. <b>Tanpa COD.</b></div>
     <button class="btn btn-green" id="btnPlaceOrder" onclick="placeWarungOrder()">✅ Pesan Sekarang (Saldo Utama)</button>
+  </div>
+</div>
+
+<!-- CHAT MODAL (SHOPEE-STYLE ANTI-BYPASS) -->
+<div id="chatModal" class="modal-bg hidden" style="align-items:center;" onclick="if(event.target===this) closeChatModal()">
+  <div class="chat-modal-box">
+    <div class="chat-header">
+      <div style="min-width:0;">
+        <div id="chatTitle" style="font-weight:900;font-size:14.5px;color:var(--gold2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">💬 Chat Warung Online</div>
+        <div id="chatSub" style="font-size:11px;color:#93c5fd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+      </div>
+      <button type="button" class="btn-back" onclick="closeChatModal()">✕</button>
+    </div>
+    <div class="chat-rules">🛡️ <b>Aturan Keamanan:</b> Dilarang mengirim <b>no. HP/WA, alamat, link, email, rekening, medsos,</b> atau ajakan transaksi di luar Toko Modern. Pesan terlarang otomatis ditolak.</div>
+    <div id="chatBody" class="chat-body"></div>
+    <div id="chatErr" class="chat-err hidden"></div>
+    <div class="chat-foot">
+      <input id="chatInput" placeholder="Tulis pesan seputar produk..." maxlength="400" onkeydown="if(event.key==='Enter') sendChatMessage()">
+      <button type="button" class="btn btn-gold btn-sm" id="btnChatSend" onclick="sendChatMessage()">Kirim</button>
+    </div>
   </div>
 </div>
 
@@ -439,6 +526,8 @@ let pendingVideoUrl = '';
 let isVideoUploading = false;
 let highlightOrderCode = '';
 let highlightProductId = '';
+let highlightChatId = '';
+const _lastChatWaNotifyAt = {};
 
 function rp(n){ return 'Rp ' + Number(n || 0).toLocaleString('id-ID'); }
 function q(name){ return new URLSearchParams(window.location.search).get(name) || ''; }
@@ -474,6 +563,7 @@ async function initSession(){
   await ensureAuth();
   highlightOrderCode = q('order');
   highlightProductId = q('produk') || q('product');
+  highlightChatId = q('chat');
   const qUid = q('uid');
 
   let saved = null;
@@ -560,6 +650,8 @@ async function bootApp(){
     document.getElementById('cfgZone2').value = warungConfig.zone2 || 18000;
     document.getElementById('cfgZone3').value = warungConfig.zone3 || 30000;
     document.getElementById('cfgAdminWa').value = warungConfig.adminWa || '';
+    const bannedEl = document.getElementById('cfgChatBanned');
+    if (bannedEl) bannedEl.value = getActiveBannedWords().join(', ');
     updateZoneSelect();
   });
 
@@ -587,6 +679,17 @@ async function bootApp(){
         const el = document.querySelector(`[data-order-code="${highlightOrderCode}"]`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 250);
+    }
+  });
+
+  // Live Chat threads listener
+  db.collection('warungChats').onSnapshot(snap => {
+    chatThreads = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.lastAt||0) - (a.lastAt||0));
+    renderChatThreadLists();
+    if (highlightChatId) {
+      const targetId = highlightChatId;
+      highlightChatId = '';
+      setTimeout(() => openChatById(targetId), 200);
     }
   });
 
@@ -662,7 +765,8 @@ function renderShop(){
           <button class="qtybtn" onclick="changeCart('${p.id}', 1)">+</button>
         </div>
         <div class="pcard-share-row">
-          <button type="button" class="btn-wa" onclick="shareProductWA('${p.id}')">📲 Share WA</button>
+          <button type="button" class="btn-chat" title="Chat Penjual" onclick="openChatFromProduct('${p.id}')">💬 Chat</button>
+          <button type="button" class="btn-wa" onclick="shareProductWA('${p.id}')">📲 WA</button>
           <button type="button" class="btn-copy-link" title="Salin link produk" onclick="copyProductLink('${p.id}')">🔗</button>
         </div>
       </div>
@@ -915,6 +1019,7 @@ function renderBuyerOrders(){
       ${o.courierInfo ? `<div style="font-size:12px;color:#86efac;margin-top:4px;">🚚 Kurir / Resi: <b>${esc(o.courierInfo)}</b></div>` : ''}
       ${o.status === 'DIKIRIM' ? `<div style="margin-top:8px;"><button class="btn btn-green btn-sm" onclick="completeAndSettleOrder('${o.orderCode}')">✅ Pesanan Diterima</button></div>` : ''}
       ${o.status === 'MENUNGGU_DIPROSES' ? `<div style="font-size:11.5px;color:#fde68a;margin-top:6px;">Auto-reply: Pesanan Anda sedang diproses.</div>` : ''}
+      <div style="margin-top:8px;"><button type="button" class="btn-chat" onclick="openChatFromOrder('${o.orderCode}')">💬 Chat Penjual</button></div>
     </div>`;
   }).join('');
 }
@@ -954,6 +1059,7 @@ function renderProducerOrders(){
           </div>
         </div>` : ''}
       ${o.courierInfo ? `<div style="font-size:12px;color:#cbd5e1;margin-top:4px;">Resi: <b>${esc(o.courierInfo)}</b></div>` : ''}
+      <div style="margin-top:8px;"><button type="button" class="btn-chat" onclick="openChatFromOrder('${o.orderCode}')">💬 Chat Pembeli</button></div>
     </div>`;
   }).join('');
 }
@@ -1443,6 +1549,291 @@ function copyAllProductsLinks(){
     navigator.clipboard.writeText(txt).then(() => toast('🔗 Semua link & daftar produk disalin!')).catch(() => prompt('Salin katalog:', txt));
   } else {
     prompt('Salin katalog:', txt);
+  }
+}
+
+// ============================================================
+// IN-APP CHAT (SHOPEE-STYLE ANTI-BYPASS FILTER)
+// ============================================================
+const DEFAULT_CHAT_BANNED_WORDS = [
+  'wa','whatsapp','whatsap','wasap','w.a','japri','dm','inbox','chat luar','hubungi','kontak',
+  'nomor','nomer','no hp','nohp','hp','telp','telepon','tlp','call','vc',
+  'telegram','tele','line','ig','instagram','fb','facebook','tiktok','tt','email','gmail','yahoo',
+  'alamat','jalan','jl','jl.','gang','gg','gg.','rt','rw','kelurahan','kecamatan','kabupaten',
+  'kodepos','kode pos','rumah','komplek','perumahan','patokan','maps','gmaps','shareloc','share loc','lokasi','gps','koordinat',
+  'tf langsung','transfer langsung','bayar langsung','bypass','luar aplikasi','diluar','di luar',
+  'cod','cash','ketemuan','rekening','rek','no rek','bca','bri','bni','mandiri','bsi','dana','ovo','gopay','shopeepay','linkaja','qris luar'
+];
+
+let chatThreads = [];
+let activeChatId = '';
+let activeChatMeta = null;
+let activeChatUnsub = null;
+
+function getActiveBannedWords(){
+  if (Array.isArray(warungConfig.chatBannedWords) && warungConfig.chatBannedWords.length > 0) {
+    return warungConfig.chatBannedWords;
+  }
+  return DEFAULT_CHAT_BANNED_WORDS;
+}
+
+async function saveChatBannedWords(){
+  const raw = document.getElementById('cfgChatBanned').value || '';
+  const list = raw.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+  await db.collection('settings').doc('warungConfig').set({
+    chatBannedWords: list.length > 0 ? list : DEFAULT_CHAT_BANNED_WORDS,
+    updatedAt: Date.now()
+  }, { merge: true });
+  toast(`✅ ${list.length} kata larangan chat disimpan.`);
+}
+
+function checkChatMessageAllowed(rawText){
+  const text = String(rawText || '').trim();
+  if (!text) return { ok: false, reason: 'Pesan tidak boleh kosong.' };
+
+  // 1. Block emails & URLs / domains
+  if (/@[a-z0-9.-]+/i.test(text) || /\b(https?:\/\/|www\.|wa\.me|t\.me|bit\.ly|linktr\.ee)\b/i.test(text) || /\b[a-z0-9-]+\.(com|id|net|org|co\.id|xyz|site|app|me)\b/i.test(text)) {
+    return { ok: false, reason: 'Dilarang mengirim email, tautan (link), atau media sosial.' };
+  }
+
+  // 2. Block phone numbers / WA (including obfuscated spaces, dots, dashes, slashes)
+  const onlyDigits = text.replace(/[\s.\-_/()]+/g, '');
+  if (/\+?\d{7,}/.test(onlyDigits)) {
+    return { ok: false, reason: 'Dilarang mengirim nomor HP, WhatsApp, atau nomor rekening (terdeteksi 7+ angka).' };
+  }
+
+  // 3. Block spelled-out phone numbers (5+ digit words like "kosong delapan satu dua...")
+  const numWords = text.toLowerCase().match(/\b(kosong|nol|satu|dua|tiga|empat|lima|enam|tujuh|delapan|lapan|sembilan|zero|one|two|three|four|five|six|seven|eight|nine)\b/g);
+  if (numWords && numWords.length >= 5) {
+    return { ok: false, reason: 'Dilarang menuliskan nomor HP/kontak menggunakan huruf.' };
+  }
+
+  // 4. Block configured banned words/phrases (word-boundary safe)
+  const lower = text.toLowerCase();
+  const normalized = lower.replace(/[^a-z0-9\s.]/g, ' ').replace(/\s+/g, ' ');
+  const banned = getActiveBannedWords();
+  for (const w of banned) {
+    const kw = String(w || '').trim().toLowerCase();
+    if (!kw) continue;
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(?:^|\\s)${escaped}(?:$|\\s)`, 'i');
+    if (re.test(normalized) || (kw.length >= 5 && lower.includes(kw))) {
+      return { ok: false, reason: `Pesan mengandung kata terlarang: "${kw}". Transaksi & kontak wajib tetap di dalam Toko Modern.` };
+    }
+  }
+
+  return { ok: true };
+}
+
+function renderChatThreadLists(){
+  if (!currentUser) return;
+  const renderList = (elId, list, mode) => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    if (list.length === 0) {
+      el.innerHTML = '<p style="color:#94a3b8;font-size:12.5px;">Belum ada percakapan.</p>';
+      return;
+    }
+    el.innerHTML = list.map(t => {
+      const title = mode === 'buyer'
+        ? `🏪 ${esc(t.produsenTokoName || 'Penjual')}`
+        : (mode === 'producer' ? `👤 ${esc(t.buyerName || 'Pembeli')}` : `👤 ${esc(t.buyerName)} ↔ 🏪 ${esc(t.produsenTokoName)}`);
+      return `<div class="chat-thread" onclick="openChatById('${esc(t.id)}')">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:800;font-size:13px;color:var(--gold2);">${title}</div>
+          <div style="font-size:11px;color:#93c5fd;">${esc(t.productName || 'Diskusi Warung Online')}</div>
+          <div style="font-size:11.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(t.lastMessage || '-')}</div>
+        </div>
+        <span style="font-size:11px;color:#fde68a;font-weight:800;">Buka →</span>
+      </div>`;
+    }).join('');
+  };
+
+  renderList('buyerChatThreads', chatThreads.filter(t => t.buyerId === currentUser.id), 'buyer');
+  renderList('producerChatThreads', isAdmin ? chatThreads : chatThreads.filter(t => t.produsenUserId === currentUser.id), 'producer');
+  if (isAdmin) renderList('adminChatThreads', chatThreads, 'admin');
+}
+
+async function openChatSession(meta){
+  if (!currentUser) return toast('Silakan login terlebih dahulu.');
+  const chatId = meta.chatId;
+  activeChatId = chatId;
+  activeChatMeta = meta;
+
+  document.getElementById('chatTitle').textContent = meta.title || '💬 Chat Warung Online';
+  document.getElementById('chatSub').textContent = meta.sub || '';
+  document.getElementById('chatErr').classList.add('hidden');
+  document.getElementById('chatInput').value = '';
+  document.getElementById('chatModal').classList.remove('hidden');
+
+  if (activeChatUnsub) activeChatUnsub();
+  const body = document.getElementById('chatBody');
+  body.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12px;">Memuat percakapan...</div>';
+
+  activeChatUnsub = db.collection('warungChats').doc(chatId).collection('messages')
+    .orderBy('createdAt', 'asc')
+    .onSnapshot(snap => {
+      const msgs = snap.docs.map(d => d.data());
+      if (msgs.length === 0) {
+        body.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:12.5px;margin-top:20px;">Mulai obrolan seputar stok, rasa, atau pengiriman.</div>';
+        return;
+      }
+      body.innerHTML = msgs.map(m => {
+        const isMe = (m.senderId === currentUser.id);
+        const time = m.createdAt ? new Date(m.createdAt).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' }) : '';
+        return `<div class="msg-row ${isMe ? 'me' : 'other'}">
+          <div class="msg-bubble">${esc(m.text)}</div>
+          <div class="msg-meta">${esc(m.senderName || '')} • ${time}</div>
+        </div>`;
+      }).join('');
+      body.scrollTop = body.scrollHeight;
+    });
+}
+
+function openChatFromProduct(pid){
+  const p = products.find(x => x.id === pid);
+  if (!p) return;
+  if (p.produsenUserId === currentUser.id) return toast('Ini adalah produk milik Anda sendiri.');
+  const chatId = `${currentUser.id}__${p.produsenUserId}__${p.id}`;
+  openChatSession({
+    chatId,
+    buyerId: currentUser.id,
+    buyerName: currentUser.name || currentUser.id,
+    produsenUserId: p.produsenUserId,
+    produsenTokoName: p.produsenTokoName || 'Mitra Warung',
+    productId: p.id,
+    productName: p.name,
+    title: `🏪 ${p.produsenTokoName || 'Penjual'}`,
+    sub: `Produk: ${p.name}`
+  });
+}
+
+function openChatFromOrder(orderCode){
+  const o = orders.find(x => x.orderCode === orderCode);
+  if (!o) return;
+  const chatId = `${o.buyerId}__${o.produsenUserId}__order_${o.orderCode}`;
+  const isBuyer = (currentUser.id === o.buyerId);
+  openChatSession({
+    chatId,
+    buyerId: o.buyerId,
+    buyerName: o.buyerName || 'Pembeli',
+    produsenUserId: o.produsenUserId,
+    produsenTokoName: o.produsenTokoName || 'Mitra Warung',
+    productId: '',
+    productName: `Order ${o.orderCode}`,
+    title: isBuyer ? `🏪 ${o.produsenTokoName || 'Penjual'}` : `👤 ${o.buyerName || 'Pembeli'}`,
+    sub: `Pesanan: ${o.orderCode}`
+  });
+}
+
+function openChatById(chatId){
+  const t = chatThreads.find(x => x.id === chatId);
+  if (!t) return;
+  const isBuyer = (currentUser.id === t.buyerId);
+  openChatSession({
+    chatId: t.id,
+    buyerId: t.buyerId,
+    buyerName: t.buyerName,
+    produsenUserId: t.produsenUserId,
+    produsenTokoName: t.produsenTokoName,
+    productId: t.productId || '',
+    productName: t.productName || '',
+    title: isAdmin ? `🕵️ ${t.buyerName} ↔ ${t.produsenTokoName}` : (isBuyer ? `🏪 ${t.produsenTokoName}` : `👤 ${t.buyerName}`),
+    sub: t.productName || 'Diskusi Warung Online'
+  });
+}
+
+async function notifySellerNewChat(chatId, meta, text){
+  try {
+    let fonnteToken = '';
+    try {
+      const gw = await db.collection('settings').doc('waGateway').get();
+      if (gw.exists) fonnteToken = (gw.data().fonnteToken || '').trim();
+    } catch(e){}
+    let producerWa = '';
+    try {
+      const pd = await db.collection('warungProducers').doc(meta.produsenUserId).get();
+      if (pd.exists) producerWa = (pd.data().produsenWa || '').trim();
+    } catch(e){}
+    if (!producerWa) return;
+    await fetch('/api/warung-notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        event: 'chat_message',
+        baseUrl: window.location.origin,
+        fonnteToken,
+        producerWa,
+        chat: {
+          chatId,
+          senderName: currentUser.name || currentUser.id,
+          productName: meta.productName || 'Diskusi Warung Online',
+          text: String(text || '').slice(0, 160)
+        }
+      })
+    });
+  } catch(e){
+    console.warn('notifySellerNewChat:', e);
+  }
+}
+
+function closeChatModal(){
+  document.getElementById('chatModal').classList.add('hidden');
+  if (activeChatUnsub) { activeChatUnsub(); activeChatUnsub = null; }
+  activeChatId = ''; activeChatMeta = null;
+}
+
+async function sendChatMessage(){
+  const input = document.getElementById('chatInput');
+  const errEl = document.getElementById('chatErr');
+  const btn = document.getElementById('btnChatSend');
+  if (!activeChatId || !activeChatMeta || !currentUser) return;
+
+  const text = (input.value || '').trim();
+  const check = checkChatMessageAllowed(text);
+  if (!check.ok) {
+    errEl.textContent = '🚫 ' + check.reason;
+    errEl.classList.remove('hidden');
+    return;
+  }
+  errEl.classList.add('hidden');
+  btn.disabled = true;
+  try {
+    const now = Date.now();
+    const senderRole = isAdmin ? 'admin' : (currentUser.id === activeChatMeta.produsenUserId ? 'produsen' : 'pembeli');
+    const chatRef = db.collection('warungChats').doc(activeChatId);
+    await chatRef.set({
+      buyerId: activeChatMeta.buyerId,
+      buyerName: activeChatMeta.buyerName || 'Pembeli',
+      produsenUserId: activeChatMeta.produsenUserId,
+      produsenTokoName: activeChatMeta.produsenTokoName || 'Mitra Warung',
+      productId: activeChatMeta.productId || '',
+      productName: activeChatMeta.productName || '',
+      lastMessage: text,
+      lastSenderId: currentUser.id,
+      lastAt: now
+    }, { merge: true });
+    await chatRef.collection('messages').add({
+      senderId: currentUser.id,
+      senderName: isAdmin ? 'Admin Pusat' : (currentUser.name || currentUser.id),
+      senderRole,
+      text,
+      createdAt: now
+    });
+    input.value = '';
+    // Notify seller via Fonnte WA even when outside the store (30s cooldown per chat)
+    if (senderRole === 'pembeli' && activeChatMeta.produsenUserId) {
+      const lastTs = _lastChatWaNotifyAt[activeChatId] || 0;
+      if (now - lastTs > 30000) {
+        _lastChatWaNotifyAt[activeChatId] = now;
+        notifySellerNewChat(activeChatId, activeChatMeta, text);
+      }
+    }
+  } catch (e) {
+    errEl.textContent = '❌ Gagal mengirim: ' + (e && e.message ? e.message : e);
+    errEl.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
   }
 }
 
