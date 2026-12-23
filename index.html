@@ -17256,6 +17256,17 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   setInterval(injectAdminStudioBtn, 1500);
 })();
 </script>
+<script>
+(function(){
+  if (document.getElementById('tmToolkitBtn')) return;
+  var a = document.createElement('a');
+  a.id = 'tmToolkitBtn';
+  a.href = './toolkit-afiliator-toko-modern.html';
+  a.textContent = '📘 Toolkit';
+  a.style.cssText = 'position:fixed;left:12px;bottom:18px;z-index:9998;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1.5px solid #f59e0b;border-radius:999px;padding:10px 14px;font:800 12.5px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,0.4);';
+  document.body.appendChild(a);
+})();
+</script>
 
 </body>
 </html>
