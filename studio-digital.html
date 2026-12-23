@@ -7806,23 +7806,18 @@ function openTool(id){
       if (qAdmin === '1') params.set('admin', '1');
       const startUrl = './studio-digital.html?' + params.toString();
 
-      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0f172a"/><rect x="12" y="12" width="168" height="168" rx="34" fill="none" stroke="#f59e0b" stroke-width="10"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-size="96">${emoji}</text></svg>`;
-      const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
-      const manifest = {
-        id: 'tm-tool-' + tool.id,
-        name: tool.name,
-        short_name: shortName,
-        start_url: startUrl,
-        scope: './',
-        display: 'standalone',
-        background_color: '#060c1f',
-        theme_color: '#0f172a',
-        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
-      };
+      const mp = new URLSearchParams();
+      mp.set('tool', tool.id);
+      mp.set('name', tool.name || 'Aplikasi');
+      mp.set('ico', emoji);
+      if (qUid) mp.set('uid', qUid);
+      if (qAdmin === '1') mp.set('admin', '1');
+      const iconUrl = '/api/tool-manifest?tool=' + encodeURIComponent(tool.id) + '&ico=' + encodeURIComponent(emoji) + '&icon=1';
+
       const lnk = document.createElement('link');
       lnk.id = 'dynManifest';
       lnk.rel = 'manifest';
-      lnk.href = 'data:application/manifest+json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(manifest))));
+      lnk.href = '/api/tool-manifest?' + mp.toString();
       document.head.appendChild(lnk);
 
       const fav = document.createElement('link');
@@ -7914,7 +7909,8 @@ function openTool(id){
           ` : `
           <div style="font-size:12px;color:#e2e8f0;line-height:1.45;margin-bottom:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(251,191,36,0.3);border-radius:12px;padding:10px 12px;">
             <b>Pasang ke Layar Utama HP (1x saja):</b><br>
-            Ketuk ikon <b>⋮</b> di pojok kanan atas → pilih <b>"Tambahkan ke layar utama"</b> / <b>"Install app"</b>.
+            1. Jika menu <b>⋮</b> tidak ada pilihan Install, ketuk <b>"Buka dengan..." → Chrome</b> dulu.<br>
+            2. Di Chrome, ketuk <b>⋮</b> → pilih <b>"Tambahkan ke layar utama"</b> / <b>"Install app"</b>.
           </div>
           `}
           <div style="display:flex;flex-direction:column;gap:8px;">
