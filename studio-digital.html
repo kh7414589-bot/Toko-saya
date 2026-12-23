@@ -1826,6 +1826,14 @@ function mountKolase(host){
     </div>
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0 8px;">
       <button type="button" class="btn btn-outline" id="klShuffle" style="width:auto;padding:7px 12px;">🎲 Acak Posisi</button>
+      <select id="klDurMode" style="width:auto;min-width:190px;margin:0;padding:7px 10px;font-size:12px;">
+        <option value="auto">⏱️ Otomatis FULL (sesuai video asli)</option>
+        <option value="15">⏱️ 15 Detik</option>
+        <option value="30">⏱️ 30 Detik</option>
+        <option value="60">⏱️ 60 Detik (1 Menit)</option>
+        <option value="custom">⏱️ Kustom (detik)</option>
+      </select>
+      <input id="klDurCustom" type="number" min="3" max="300" value="30" class="hidden" style="width:82px;margin:0;padding:7px 8px;font-size:12px;" placeholder="Detik">
       <span id="klCountInfo" style="font-size:12px;color:#fde68a;font-weight:700;">Belum ada file dipilih</span>
     </div>
     <div class="canvas-box"><canvas id="klCanvas" width="1080" height="1080"></canvas></div>
@@ -2096,11 +2104,32 @@ function mountKolase(host){
     return /\.(mp4|webm|mov|m4v|3gp|mkv)$/i.test(f.name || '');
   }
 
+  function getSegmentDurations(){
+    if (media.length === 0) return [];
+    const dm = document.getElementById('klDurMode')?.value || 'auto';
+    if (dm === 'auto') {
+      return media.map(m => {
+        if (m.type === 'video' && m.el && isFinite(m.el.duration) && m.el.duration > 0.5) {
+          return Math.min(300, m.el.duration);
+        }
+        return m.type === 'video' ? 15 : 4;
+      });
+    }
+    const total = dm === 'custom'
+      ? Math.max(3, Math.min(300, Number(document.getElementById('klDurCustom')?.value || 30)))
+      : Number(dm || 30);
+    const per = total / media.length;
+    return media.map(() => per);
+  }
+
   function updateKlCountInfo(){
     const vids = media.filter(x => x && x.type === 'video').length;
     const imgs = media.filter(x => x && x.type === 'image').length;
+    const tot = getSegmentDurations().reduce((s, d) => s + d, 0);
     const el = document.getElementById('klCountInfo');
-    if (el) el.textContent = (imgs + vids) > 0 ? `📁 ${imgs} foto, ${vids} video masuk` : 'Belum ada file dipilih';
+    if (el) el.textContent = (imgs + vids) > 0
+      ? `📁 ${imgs} foto, ${vids} video • Durasi FULL: ~${Math.round(tot)} dtk`
+      : 'Belum ada file dipilih';
   }
 
   function loadKlFiles(fileList, append){
@@ -2173,6 +2202,11 @@ function mountKolase(host){
   document.getElementById('klFrame').onchange = drawGrid;
   document.getElementById('klTheme').onchange = drawGrid;
   document.getElementById('klRatio').onchange = drawGrid;
+  document.getElementById('klDurMode').onchange = () => {
+    document.getElementById('klDurCustom').classList.toggle('hidden', document.getElementById('klDurMode').value !== 'custom');
+    updateKlCountInfo();
+  };
+  document.getElementById('klDurCustom').oninput = updateKlCountInfo;
   document.getElementById('klShuffle').onclick = () => {
     randSeed++;
     const f = document.getElementById('klFrame');
@@ -2187,20 +2221,42 @@ function mountKolase(host){
     const mode = document.getElementById('klVidMode').value;
     const theme = THEMES[document.getElementById('klTheme').value] || THEMES.sapphire;
     const title = document.getElementById('klTitle').value;
-    const dur = Math.max(8, media.length * 3.5);
+    const segDurs = getSegmentDurations();
+    const starts = [];
+    let acc = 0;
+    for (let i = 0; i < segDurs.length; i++) { starts.push(acc); acc += segDurs[i]; }
+    const dur = Math.max(3, acc);
     const canvas = document.getElementById('klCanvas');
-    // Start playing any video items silently so frames animate during recording
-    media.forEach(m => { if (m.type === 'video') { try { m.el.currentTime = 0; m.el.play().catch(()=>{}); } catch(_){} } });
+    let lastActiveIdx = -1;
+    // Prepare video items cleanly from 0s (only play active segment so full duration runs accurately)
+    media.forEach(m => { if (m.type === 'video') { try { m.el.loop = false; m.el.pause(); m.el.currentTime = 0; } catch(_){} } });
 
     document.getElementById('klVideoOut').classList.add('hidden');
     recordCanvasVideo((ctx, w, h, p, t) => {
       paintBg(ctx, w, h, theme);
-      const per = dur / media.length;
-      const idx = Math.min(media.length - 1, Math.floor(t / per));
+      let idx = media.length - 1;
+      for (let i = 0; i < starts.length; i++) {
+        if (t >= starts[i] && t < starts[i] + segDurs[i]) { idx = i; break; }
+      }
       const nextIdx = (idx + 1) % media.length;
-      const local = (t % per) / per;
+      const localT = Math.max(0, t - starts[idx]);
+      const local = Math.min(1, localT / Math.max(0.1, segDurs[idx]));
       const cur = media[idx];
       const nxt = media[nextIdx];
+
+      if (idx !== lastActiveIdx) {
+        media.forEach((m, mi) => {
+          if (m.type === 'video') {
+            try {
+              if (mi === idx) { m.el.currentTime = 0; m.el.play().catch(()=>{}); }
+              else { m.el.pause(); }
+            } catch(_){}
+          }
+        });
+        lastActiveIdx = idx;
+      } else if (cur && cur.type === 'video' && cur.el.paused && !cur.el.ended) {
+        cur.el.play().catch(()=>{});
+      }
 
       if (mode === 'slide'){
         const trans = local > 0.78 ? (local - 0.78) / 0.22 : 0;
@@ -2275,6 +2331,7 @@ function mountKolase(host){
         const dl = document.getElementById('klManualDl');
         if (rv) { rv.src = blobUrl; rv.load(); }
         if (dl) { dl.href = blobUrl; dl.download = outName; }
+        media.forEach(m => { if (m.type === 'video') { try { m.el.pause(); } catch(_){} } });
         document.getElementById('klVideoOut').classList.remove('hidden');
         drawGrid();
       }
