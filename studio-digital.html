@@ -195,15 +195,15 @@
 
 <div class="topbar no-print">
   <div style="display:flex;align-items:center;gap:8px;">
-    <button class="btn btn-sm" onclick="goBack()">← Kembali</button>
+    <button id="topBackBtn" class="btn btn-sm" onclick="goBack()">← Kembali</button>
     <div>
       <div class="title" id="topTitle">🧰 Studio Produk Digital</div>
       <div class="sub"><span id="accessBadge" class="badge badge-preview">⏳ Memeriksa akses...</span></div>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;">
-    <button type="button" class="btn btn-sm btn-green" id="pwaInstallBtn" title="Install ke layar utama HP">📲 Install</button>
-    <button class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (31)</button>
+    <button type="button" class="btn btn-sm btn-green hidden" id="pwaInstallBtn" title="Install tool ini saja ke layar utama HP">📲 Install Tool</button>
+    <button id="topHubBtn" class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (31)</button>
   </div>
 </div>
 
@@ -485,6 +485,7 @@ function showHub(){
   document.getElementById('toolHost').innerHTML = '';
   renderHub();
   updateAccessUI();
+  if (window._setInstallForTool) window._setInstallForTool(null);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
@@ -7723,54 +7724,116 @@ function openTool(id){
   host.innerHTML = '';
   MOUNTERS[id](host);
   updateAccessUI();
+  if (window._setInstallForTool) window._setInstallForTool(isToolOwned(id) ? t : null);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
 (async function init(){
   await verifyAccess();
   const qTool = getQuery('tool');
+  const isSolo = getQuery('solo') === '1';
+  if (isSolo && qTool && MOUNTERS[qTool]) {
+    document.getElementById('topHubBtn')?.classList.add('hidden');
+    document.getElementById('topBackBtn')?.classList.add('hidden');
+  }
   if (qTool && MOUNTERS[qTool]) openTool(qTool);
   else showHub();
 })();
 </script>
 <script>
 (function(){
-  // === 1. PWA MANIFEST & INSTALL ===
-  try {
-    const iconSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0f172a"/><rect x="14" y="14" width="164" height="164" rx="34" fill="none" stroke="#f59e0b" stroke-width="10"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#fde68a" font-size="88" font-weight="900" font-family="sans-serif">SD</text></svg>';
-    const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
-    const manifest = {
-      name: 'Studio Produk Digital — Toko Modern',
-      short_name: 'Studio Digital',
-      start_url: './studio-digital.html',
-      display: 'standalone',
-      background_color: '#060c1f',
-      theme_color: '#0f172a',
-      icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
-    };
-    const lnk = document.createElement('link');
-    lnk.rel = 'manifest';
-    lnk.href = 'data:application/manifest+json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(manifest))));
-    document.head.appendChild(lnk);
-    const fav = document.createElement('link');
-    fav.rel = 'icon'; fav.href = iconUrl;
-    document.head.appendChild(fav);
-  } catch(e){}
-
+  // === 1. PER-TOOL STANDALONE PWA INSTALL (ONLY 1 SELECTED TOOL) ===
+  let _activeInstallTool = null;
   let _deferredInstall = null;
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     _deferredInstall = e;
   });
+
+  function applyToolManifest(tool){
+    const oldM = document.getElementById('dynManifest');
+    if (oldM) oldM.remove();
+    const oldI = document.getElementById('dynFavicon');
+    if (oldI) oldI.remove();
+    const oldApple = document.getElementById('dynAppleTitle');
+    if (oldApple) oldApple.remove();
+    if (!tool) {
+      document.title = 'Studio Produk Digital — Toko Modern';
+      return;
+    }
+    try {
+      const emoji = (tool.ico || '🧰').trim();
+      const shortName = String(tool.name || 'Aplikasi').slice(0, 14);
+      const qUid = new URLSearchParams(window.location.search).get('uid') || '';
+      const qAdmin = new URLSearchParams(window.location.search).get('admin') || '';
+      const params = new URLSearchParams();
+      params.set('tool', tool.id);
+      params.set('solo', '1');
+      if (qUid) params.set('uid', qUid);
+      if (qAdmin === '1') params.set('admin', '1');
+      const startUrl = './studio-digital.html?' + params.toString();
+
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#0f172a"/><rect x="12" y="12" width="168" height="168" rx="34" fill="none" stroke="#f59e0b" stroke-width="10"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" font-size="96">${emoji}</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
+      const manifest = {
+        id: 'tm-tool-' + tool.id,
+        name: tool.name,
+        short_name: shortName,
+        start_url: startUrl,
+        scope: './',
+        display: 'standalone',
+        background_color: '#060c1f',
+        theme_color: '#0f172a',
+        icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+      };
+      const lnk = document.createElement('link');
+      lnk.id = 'dynManifest';
+      lnk.rel = 'manifest';
+      lnk.href = 'data:application/manifest+json;base64,' + btoa(unescape(encodeURIComponent(JSON.stringify(manifest))));
+      document.head.appendChild(lnk);
+
+      const fav = document.createElement('link');
+      fav.id = 'dynFavicon'; fav.rel = 'icon'; fav.href = iconUrl;
+      document.head.appendChild(fav);
+
+      const metaT = document.createElement('meta');
+      metaT.id = 'dynAppleTitle'; metaT.name = 'apple-mobile-web-app-title'; metaT.content = shortName;
+      document.head.appendChild(metaT);
+
+      document.title = tool.name;
+    } catch(e){}
+  }
+
+  window._setInstallForTool = function(tool){
+    _activeInstallTool = tool || null;
+    const btn = document.getElementById('pwaInstallBtn');
+    if (btn) btn.classList.toggle('hidden', !_activeInstallTool);
+    applyToolManifest(_activeInstallTool);
+  };
+
   const instBtn = document.getElementById('pwaInstallBtn');
   if (instBtn) {
     instBtn.onclick = async () => {
+      if (!_activeInstallTool) return;
+      const t = _activeInstallTool;
+      // Ensure address bar points strictly to THIS single tool in solo mode
+      try {
+        const cur = new URLSearchParams(window.location.search);
+        const np = new URLSearchParams();
+        np.set('tool', t.id);
+        np.set('solo', '1');
+        if (cur.get('uid')) np.set('uid', cur.get('uid'));
+        if (cur.get('admin') === '1') np.set('admin', '1');
+        history.replaceState(null, '', window.location.pathname + '?' + np.toString());
+      } catch(e){}
+      applyToolManifest(t);
+
       if (_deferredInstall) {
         _deferredInstall.prompt();
         await _deferredInstall.userChoice.catch(()=>{});
         _deferredInstall = null;
       } else {
-        alert('📲 Cara Install Studio Digital di HP:\n\n1. Buka halaman ini di Google Chrome.\n2. Ketuk menu titik tiga (⋮) di kanan atas.\n3. Pilih "Tambahkan ke layar utama" / "Install app".\n\nSemua 31 produk Studio Digital langsung terpasang sebagai aplikasi!');
+        alert('📲 Cara Install "' + t.name + '" saja di HP:\n\n1. Pastikan halaman ini dibuka di Google Chrome.\n2. Ketuk menu titik tiga (⋮) di kanan atas.\n3. Pilih "Tambahkan ke layar utama" / "Install app".\n\nHanya fitur "' + t.name + '" ini yang akan terpasang sebagai aplikasi mandiri di HP Anda (bukan seluruh studio).');
       }
     };
   }
