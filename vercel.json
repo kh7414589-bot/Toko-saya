@@ -15,6 +15,7 @@
     { "src": "/api/ppob-fonnte-webhook", "dest": "/api/ppob-fonnte-webhook.js" },
     { "src": "/api/qris-mutasi-webhook", "dest": "/api/qris-mutasi-webhook.js" },
     { "src": "/api/warung-notify", "dest": "/api/warung-notify.js" },
+    { "src": "/api/tool-manifest", "dest": "/api/tool-manifest.js" },
     { "src": "/", "dest": "/index.html" },
     { "src": "/(.*)", "dest": "/$1" }
   ]
