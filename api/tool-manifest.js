@@ -1,0 +1,58 @@
+// Vercel Serverless Function: api/tool-manifest.js
+// Serves a real HTTPS manifest.json & SVG icon for installing 1 specific Studio Digital tool as a standalone PWA.
+
+module.exports = async (req, res) => {
+  try {
+    const q = req.query || {};
+    const toolId = String(q.tool || 'studio').replace(/[^a-zA-Z0-9_-]/g, '') || 'studio';
+    const name = String(q.name || 'Studio Digital').slice(0, 60);
+    const shortName = name.slice(0, 14).trim() || 'Aplikasi';
+    const ico = String(q.ico || '🧰').slice(0, 6);
+    const uid = String(q.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const admin = q.admin === '1' ? '1' : '';
+
+    // Serve real HTTP(S) SVG icon when ?icon=1 is requested
+    if (q.icon === '1') {
+      const safeIco = ico.replace(/[<>&"']/g, '');
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="108" fill="#0f172a"/><rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#f59e0b" stroke-width="24"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="240">${safeIco}</text></svg>`;
+      res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.status(200).send(svg);
+    }
+
+    const params = new URLSearchParams();
+    params.set('tool', toolId);
+    params.set('solo', '1');
+    if (uid) params.set('uid', uid);
+    if (admin) params.set('admin', '1');
+
+    const iconParams = new URLSearchParams();
+    iconParams.set('tool', toolId);
+    iconParams.set('ico', ico);
+    iconParams.set('icon', '1');
+    const iconUrl = '/api/tool-manifest?' + iconParams.toString();
+
+    const manifest = {
+      id: '/studio-digital.html?tool=' + toolId + '&solo=1',
+      name,
+      short_name: shortName,
+      description: name + ' — Aplikasi mandiri Toko Modern',
+      start_url: '/studio-digital.html?' + params.toString(),
+      scope: '/',
+      display: 'standalone',
+      orientation: 'portrait',
+      background_color: '#060c1f',
+      theme_color: '#0f172a',
+      icons: [
+        { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
+        { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+      ]
+    };
+
+    res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    return res.status(200).send(JSON.stringify(manifest));
+  } catch (err) {
+    return res.status(500).json({ error: String(err && err.message ? err.message : err) });
+  }
+};
