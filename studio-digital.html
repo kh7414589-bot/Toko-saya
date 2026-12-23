@@ -7161,10 +7161,13 @@ function mountCatatanUangHarian(host){
   const ORG_KEY = 'tm_uang_harian_org_v1';
   const today = new Date().toISOString().slice(0,10);
   const thisMonth = today.slice(0,7);
+  const ORG_SUB_KEY = 'tm_uang_harian_orgsub_v1';
   let rows = [];
   let savedOrg = '';
+  let savedOrgSub = '';
   try { const s = JSON.parse(localStorage.getItem(KEY)||'[]'); if(Array.isArray(s)) rows = s; } catch(e){}
   try { savedOrg = localStorage.getItem(ORG_KEY) || ''; } catch(e){}
+  try { savedOrgSub = localStorage.getItem(ORG_SUB_KEY) || ''; } catch(e){}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch(e){} };
 
   const KAT_IN = ['Penjualan','Donasi / Infaq / Sedekah','Zakat / Wakaf','Iuran / Kas Anggota','Sponsor / Hibah','Gaji / Upah','Komisi / Fee','Modal Masuk','Piutang Dibayar','Lainnya'];
@@ -7176,6 +7179,8 @@ function mountCatatanUangHarian(host){
       <h2>📒 Catatan Keluar Masuk Uang Harian</h2>
       <label>Nama / Organisasi / Yayasan</label>
       <input id="cuOrg" value="${_esc(savedOrg)}" placeholder="Contoh: Yayasan Peduli Sesama / Warung Berkah / Pribadi" style="margin-bottom:8px;" />
+      <label>Judul Lain / Alamat (Opsional)</label>
+      <input id="cuOrgSub" value="${_esc(savedOrgSub)}" placeholder="Contoh: Jl. Merdeka No. 10 Medan / Laporan Kas Bulanan" style="margin-bottom:8px;" />
       <div class="row">
         <div>
           <label>Jenis Transaksi</label>
@@ -7202,6 +7207,7 @@ function mountCatatanUangHarian(host){
         <h3 style="margin:0;">📊 Ringkasan Otomatis</h3>
         <input id="cuFilterBulan" type="month" value="${thisMonth}" style="width:auto;padding:5px 8px;font-size:12px;" />
       </div>
+      <div id="cuOrgHeader" style="margin-bottom:8px;display:none;padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.65);border:1px solid rgba(251,191,36,0.35);"></div>
       <div id="cuSummary" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;"></div>
       <div id="cuTodaySum" style="font-size:12px;color:#fde68a;margin-top:8px;font-weight:700;"></div>
       <div class="row" style="margin-top:10px;">
@@ -7221,8 +7227,21 @@ function mountCatatanUangHarian(host){
     host.querySelector('#cuKat').innerHTML = arr.map(k=>`<option>${k}</option>`).join('');
   };
   host.querySelector('#cuJenis').onchange = syncKat;
+  const syncOrgHeader = () => {
+    const orgV = (host.querySelector('#cuOrg')?.value || '').trim();
+    const subV = (host.querySelector('#cuOrgSub')?.value || '').trim();
+    try { localStorage.setItem(ORG_KEY, orgV); localStorage.setItem(ORG_SUB_KEY, subV); } catch(e){}
+    const hdr = host.querySelector('#cuOrgHeader');
+    if (!hdr) return;
+    if (!orgV && !subV) { hdr.style.display = 'none'; hdr.innerHTML = ''; return; }
+    hdr.style.display = 'block';
+    hdr.innerHTML = `${orgV ? `<div style="font-size:13.5px;font-weight:900;color:#fde68a;">🏛️ ${_esc(orgV)}</div>` : ''}${subV ? `<div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">${_esc(subV)}</div>` : ''}`;
+  };
+  host.querySelector('#cuOrg')?.addEventListener('input', syncOrgHeader);
+  host.querySelector('#cuOrgSub')?.addEventListener('input', syncOrgHeader);
 
   function render(){
+    syncOrgHeader();
     const bln = host.querySelector('#cuFilterBulan').value || thisMonth;
     const blnRows = rows.filter(r => (r.tgl||'').startsWith(bln));
     const tglRows = rows.filter(r => r.tgl === today);
@@ -7253,7 +7272,7 @@ function mountCatatanUangHarian(host){
       <div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <div style="min-width:0;flex:1;">
           <div style="font-size:12.5px;font-weight:800;color:#f8fafc;">${r.jenis==='in'?'➕':'➖'} ${_esc(r.kat)} — ${_esc(r.ket||'-')}</div>
-          <div style="font-size:10.5px;color:#94a3b8;">${r.org ? '🏛️ '+_esc(r.org)+' • ' : ''}${_esc(r.tgl)} • ${_esc(r.met||'Tunai')}</div>
+          <div style="font-size:10.5px;color:#94a3b8;">${r.org ? '🏛️ '+_esc(r.org)+' • ' : ''}${_esc(r.tgl)} • ${_esc(r.met||'Tunai')}</div>${r.orgSub ? `<div style="font-size:10px;color:#cbd5e1;margin-top:1px;">${_esc(r.orgSub)}</div>` : ''}
         </div>
         <div style="text-align:right;flex-shrink:0;">
           <div style="font-size:12.5px;font-weight:900;color:${r.jenis==='in'?'#34d399':'#f87171'};">${r.jenis==='in'?'+':'-'}${rupiah(r.nom)}</div>
@@ -7272,10 +7291,12 @@ function mountCatatanUangHarian(host){
     const nom = Number(host.querySelector('#cuNom').value || 0);
     if (!nom || nom <= 0) return toast('Masukkan nominal uang lebih dari 0.', true);
     const org = (host.querySelector('#cuOrg')?.value || '').trim();
-    try { localStorage.setItem(ORG_KEY, org); } catch(e){}
+    const orgSub = (host.querySelector('#cuOrgSub')?.value || '').trim();
+    try { localStorage.setItem(ORG_KEY, org); localStorage.setItem(ORG_SUB_KEY, orgSub); } catch(e){}
     rows.push({
       id: Date.now() + Math.floor(Math.random()*999),
       org,
+      orgSub,
       jenis: host.querySelector('#cuJenis').value,
       tgl: host.querySelector('#cuTgl').value || today,
       nom,
@@ -7292,8 +7313,8 @@ function mountCatatanUangHarian(host){
 
   host.querySelector('#cuCsv').onclick = () => {
     const bln = host.querySelector('#cuFilterBulan').value || thisMonth;
-    const csv = ['Tanggal,Nama/Organisasi/Yayasan,Jenis,Kategori,Keterangan/Kegiatan,Metode,Nominal'].concat(
-      rows.filter(r=>(r.tgl||'').startsWith(bln)).map(r => `${r.tgl},"${(r.org||'').replace(/"/g,'""')}",${r.jenis==='in'?'Masuk':'Keluar'},"${r.kat}","${(r.ket||'').replace(/"/g,'""')}",${r.met},${r.nom}`)
+    const csv = ['Tanggal,Nama/Organisasi/Yayasan,Judul Lain/Alamat,Jenis,Kategori,Keterangan/Kegiatan,Metode,Nominal'].concat(
+      rows.filter(r=>(r.tgl||'').startsWith(bln)).map(r => `${r.tgl},"${(r.org||'').replace(/"/g,'""')}","${(r.orgSub||'').replace(/"/g,'""')}",${r.jenis==='in'?'Masuk':'Keluar'},"${r.kat}","${(r.ket||'').replace(/"/g,'""')}",${r.met},${r.nom}`)
     ).join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
@@ -7308,8 +7329,10 @@ function mountCatatanUangHarian(host){
     const bIn = blnRows.filter(r=>r.jenis==='in').reduce((s,r)=>s+Number(r.nom||0),0);
     const bOut = blnRows.filter(r=>r.jenis==='out').reduce((s,r)=>s+Number(r.nom||0),0);
     const orgName = (host.querySelector('#cuOrg')?.value || '').trim();
+    const orgSub = (host.querySelector('#cuOrgSub')?.value || '').trim();
     const header = orgName ? `REKAP UANG — ${orgName} (${bln})` : `REKAP UANG (${bln})`;
-    const txt = `${header}\nPemasukan: ${rupiah(bIn)}\nPengeluaran: ${rupiah(bOut)}\nSaldo/Selisih: ${rupiah(bIn-bOut)}\nTotal catatan: ${blnRows.length} transaksi`;
+    const subLine = orgSub ? `${orgSub}\n` : '';
+    const txt = `${header}\n${subLine}Pemasukan: ${rupiah(bIn)}\nPengeluaran: ${rupiah(bOut)}\nSaldo/Selisih: ${rupiah(bIn-bOut)}\nTotal catatan: ${blnRows.length} transaksi`;
     window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
   render();
@@ -7745,9 +7768,18 @@ function openTool(id){
   // === 1. PER-TOOL STANDALONE PWA INSTALL (ONLY 1 SELECTED TOOL) ===
   let _activeInstallTool = null;
   let _deferredInstall = null;
+  if ('serviceWorker' in navigator) {
+    try { navigator.serviceWorker.register('./sw.js').catch(()=>{}); } catch(e){}
+  }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     _deferredInstall = e;
+  });
+  window.addEventListener('appinstalled', () => {
+    _deferredInstall = null;
+    const m = document.getElementById('pwaInstallModal');
+    if (m) m.remove();
+    if (typeof toast === 'function') toast('✅ Aplikasi berhasil dipasang di HP Anda!');
   });
 
   function applyToolManifest(tool){
@@ -7828,13 +7860,71 @@ function openTool(id){
       } catch(e){}
       applyToolManifest(t);
 
+      // 1. If native 1-tap Android install prompt is ready, trigger it immediately
       if (_deferredInstall) {
-        _deferredInstall.prompt();
-        await _deferredInstall.userChoice.catch(()=>{});
+        try {
+          _deferredInstall.prompt();
+          const ch = await _deferredInstall.userChoice;
+          if (ch && ch.outcome === 'accepted') {
+            _deferredInstall = null;
+            if (typeof toast === 'function') toast('✅ Sedang memasang "' + t.name + '"...');
+            return;
+          }
+        } catch(e){}
         _deferredInstall = null;
-      } else {
-        alert('📲 Cara Install "' + t.name + '" saja di HP:\n\n1. Pastikan halaman ini dibuka di Google Chrome.\n2. Ketuk menu titik tiga (⋮) di kanan atas.\n3. Pilih "Tambahkan ke layar utama" / "Install app".\n\nHanya fitur "' + t.name + '" ini yang akan terpasang sebagai aplikasi mandiri di HP Anda (bukan seluruh studio).');
       }
+
+      // 2. Otherwise show a clean, non-technical 1-tap install card (no manual Chrome menu alert)
+      const soloUrl = window.location.origin + window.location.pathname + '?' + (new URLSearchParams(window.location.search)).toString();
+      const oldModal = document.getElementById('pwaInstallModal');
+      if (oldModal) oldModal.remove();
+      const modal = document.createElement('div');
+      modal.id = 'pwaInstallModal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,0.82);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+      const ua = navigator.userAgent || '';
+      const isAndroid = /Android/i.test(ua);
+      const isInApp = /(FBAN|FBAV|Instagram|WhatsApp|Line|TikTok|wv\))/i.test(ua);
+      const intentUrl = 'intent://' + soloUrl.replace(/^https?:\/\//,'') + '#Intent;scheme=https;package=com.android.chrome;end';
+
+      modal.innerHTML = `
+        <div style="width:100%;max-width:360px;background:linear-gradient(160deg,#0f172a,#1e293b);border:1.5px solid #f59e0b;border-radius:18px;padding:18px;color:#f8fafc;box-shadow:0 16px 40px rgba(0,0,0,0.55);font-family:system-ui,-apple-system,sans-serif;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
+            <div style="width:46px;height:46px;border-radius:12px;background:#0b1224;border:1.5px solid #f59e0b;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">${t.ico || '📲'}</div>
+            <div style="min-width:0;">
+              <div style="font-size:14.5px;font-weight:900;color:#fde68a;line-height:1.25;">Pasang "${_esc(t.name)}"</div>
+              <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">Hanya 1 fitur ini saja • Bukan semua 31 studio</div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:#e2e8f0;line-height:1.45;margin-bottom:14px;">
+            ${isAndroid && isInApp
+              ? 'Tekan tombol di bawah untuk langsung membuka tombol <b>Install</b> otomatis di HP Anda:'
+              : 'Tekan tombol di bawah agar aplikasi ini langsung tersimpan & mudah dibuka dari HP Anda tanpa ribet:'}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${isAndroid ? `<a href="${intentUrl}" style="display:block;text-align:center;text-decoration:none;background:linear-gradient(135deg,#10b981,#059669);color:#ecfdf5;font-weight:900;font-size:13.5px;padding:12px 14px;border-radius:12px;">📲 Install Otomatis Sekarang</a>` : ''}
+            <button type="button" id="pwaSaveShortcutBtn" style="border:none;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13px;padding:11px 14px;border-radius:12px;">💾 Simpan Aplikasi Mandiri (.html)</button>
+            <button type="button" id="pwaCopySoloUrlBtn" style="border:1px solid #475569;cursor:pointer;background:#0f172a;color:#e2e8f0;font-weight:700;font-size:12px;padding:9px 12px;border-radius:10px;">📋 Salin Link Aplikasi</button>
+            <button type="button" id="pwaCloseModalBtn" style="border:none;cursor:pointer;background:transparent;color:#94a3b8;font-weight:700;font-size:12px;padding:6px;margin-top:2px;">Tutup</button>
+          </div>
+          <div style="font-size:10px;color:#94a3b8;text-align:center;margin-top:8px;line-height:1.35;">Saat pop-up sistem muncul, cukup ketuk <b>Install / Tambahkan</b> sekali.</div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      modal.onclick = (ev) => { if (ev.target === modal) modal.remove(); };
+      modal.querySelector('#pwaCloseModalBtn').onclick = () => modal.remove();
+      modal.querySelector('#pwaCopySoloUrlBtn').onclick = async () => {
+        try { await navigator.clipboard.writeText(soloUrl); if (typeof toast === 'function') toast('📋 Link aplikasi tersalin!'); } catch(e){}
+      };
+      modal.querySelector('#pwaSaveShortcutBtn').onclick = () => {
+        const safeName = String(t.name || 'aplikasi').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'aplikasi';
+        const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${_esc(t.name)}</title><meta http-equiv="refresh" content="0;url=${soloUrl}"><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060c1f;color:#fde68a;font-family:system-ui,sans-serif;text-align:center;padding:24px;}a{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:900;text-decoration:none;}</style></head><body><div><div style="font-size:48px;">${t.ico||'📲'}</div><h2>${_esc(t.name)}</h2><p>Membuka aplikasi...</p><a href="${soloUrl}">Buka Sekarang</a></div></body></html>`;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+        a.download = safeName + '.html';
+        a.click();
+        if (typeof toast === 'function') toast('✅ File aplikasi "' + t.name + '" diunduh!');
+        modal.remove();
+      };
     };
   }
 
