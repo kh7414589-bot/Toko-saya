@@ -7755,7 +7755,8 @@ function openTool(id){
   await verifyAccess();
   const qTool = getQuery('tool');
   const isSolo = getQuery('solo') === '1';
-  if (isSolo && qTool && MOUNTERS[qTool]) {
+  const isStandaloneApp = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+  if (isSolo && isStandaloneApp && qTool && MOUNTERS[qTool]) {
     document.getElementById('topHubBtn')?.classList.add('hidden');
     document.getElementById('topBackBtn')?.classList.add('hidden');
   }
@@ -7836,12 +7837,22 @@ function openTool(id){
     } catch(e){}
   }
 
+  const _isAlreadyInstalled = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   window._setInstallForTool = function(tool){
     _activeInstallTool = tool || null;
     const btn = document.getElementById('pwaInstallBtn');
-    if (btn) btn.classList.toggle('hidden', !_activeInstallTool);
+    if (btn) btn.classList.toggle('hidden', !_activeInstallTool || _isAlreadyInstalled());
     applyToolManifest(_activeInstallTool);
   };
+  // Safety: if openTool already finished before this script loaded, sync install button now
+  setTimeout(() => {
+    try {
+      if (typeof currentToolId !== 'undefined' && currentToolId && typeof TOOLS !== 'undefined' && typeof isToolOwned === 'function' && isToolOwned(currentToolId)) {
+        const curT = TOOLS.find(x => x.id === currentToolId);
+        if (curT) window._setInstallForTool(curT);
+      }
+    } catch(e){}
+  }, 50);
 
   const instBtn = document.getElementById('pwaInstallBtn');
   if (instBtn) {
@@ -7895,18 +7906,23 @@ function openTool(id){
               <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">Hanya 1 fitur ini saja • Bukan semua 31 studio</div>
             </div>
           </div>
-          <div style="font-size:12px;color:#e2e8f0;line-height:1.45;margin-bottom:14px;">
-            ${isAndroid && isInApp
-              ? 'Tekan tombol di bawah untuk langsung membuka tombol <b>Install</b> otomatis di HP Anda:'
-              : 'Tekan tombol di bawah agar aplikasi ini langsung tersimpan & mudah dibuka dari HP Anda tanpa ribet:'}
+          ${isAndroid && isInApp ? `
+          <div style="font-size:12px;color:#e2e8f0;line-height:1.45;margin-bottom:12px;">
+            Halaman ini dibuka dari browser dalam aplikasi (WA/FB). Tekan tombol hijau untuk membukanya di Chrome agar bisa dipasang ke layar utama HP:
           </div>
+          <a href="${intentUrl}" style="display:block;text-align:center;text-decoration:none;background:linear-gradient(135deg,#10b981,#059669);color:#ecfdf5;font-weight:900;font-size:13.5px;padding:12px 14px;border-radius:12px;margin-bottom:8px;">🌐 Buka di Chrome</a>
+          ` : `
+          <div style="font-size:12px;color:#e2e8f0;line-height:1.45;margin-bottom:12px;background:rgba(15,23,42,0.7);border:1px solid rgba(251,191,36,0.3);border-radius:12px;padding:10px 12px;">
+            <b>Pasang ke Layar Utama HP (1x saja):</b><br>
+            Ketuk ikon <b>⋮</b> di pojok kanan atas → pilih <b>"Tambahkan ke layar utama"</b> / <b>"Install app"</b>.
+          </div>
+          `}
           <div style="display:flex;flex-direction:column;gap:8px;">
-            ${isAndroid ? `<a href="${intentUrl}" style="display:block;text-align:center;text-decoration:none;background:linear-gradient(135deg,#10b981,#059669);color:#ecfdf5;font-weight:900;font-size:13.5px;padding:12px 14px;border-radius:12px;">📲 Install Otomatis Sekarang</a>` : ''}
-            <button type="button" id="pwaSaveShortcutBtn" style="border:none;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13px;padding:11px 14px;border-radius:12px;">💾 Simpan Aplikasi Mandiri (.html)</button>
-            <button type="button" id="pwaCopySoloUrlBtn" style="border:1px solid #475569;cursor:pointer;background:#0f172a;color:#e2e8f0;font-weight:700;font-size:12px;padding:9px 12px;border-radius:10px;">📋 Salin Link Aplikasi</button>
+            <button type="button" id="pwaSaveShortcutBtn" style="border:none;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13px;padding:11px 14px;border-radius:12px;">💾 Simpan File Pintasan (.html)</button>
+            <button type="button" id="pwaCopySoloUrlBtn" style="border:1px solid #475569;cursor:pointer;background:#0f172a;color:#e2e8f0;font-weight:700;font-size:12px;padding:9px 12px;border-radius:10px;">📋 Salin Link Khusus Fitur Ini</button>
             <button type="button" id="pwaCloseModalBtn" style="border:none;cursor:pointer;background:transparent;color:#94a3b8;font-weight:700;font-size:12px;padding:6px;margin-top:2px;">Tutup</button>
           </div>
-          <div style="font-size:10px;color:#94a3b8;text-align:center;margin-top:8px;line-height:1.35;">Saat pop-up sistem muncul, cukup ketuk <b>Install / Tambahkan</b> sekali.</div>
+          <div style="font-size:10px;color:#94a3b8;text-align:center;margin-top:8px;line-height:1.35;">Browser Android mewajibkan 1 ketukan konfirmasi pengguna untuk keamanan HP.</div>
         </div>
       `;
       document.body.appendChild(modal);
