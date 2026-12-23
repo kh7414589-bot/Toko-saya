@@ -1,5 +1,6 @@
 // Vercel Serverless Function: api/tool-manifest.js
-// Serves a real HTTPS manifest.json & SVG icon for installing 1 specific Studio Digital tool as a standalone PWA.
+// Serves a real HTTPS manifest.json with PNG icons (192x192 & 512x512)
+// so Android Chrome recognizes 1 selected Studio Digital tool as an installable standalone app.
 
 module.exports = async (req, res) => {
   try {
@@ -11,7 +12,7 @@ module.exports = async (req, res) => {
     const uid = String(q.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
     const admin = q.admin === '1' ? '1' : '';
 
-    // Serve real HTTP(S) SVG icon when ?icon=1 is requested
+    // Optional SVG icon endpoint (kept for favicon/backward compatibility)
     if (q.icon === '1') {
       const safeIco = ico.replace(/[<>&"']/g, '');
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="108" fill="#0f172a"/><rect x="28" y="28" width="456" height="456" rx="88" fill="none" stroke="#f59e0b" stroke-width="24"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-size="240">${safeIco}</text></svg>`;
@@ -26,12 +27,6 @@ module.exports = async (req, res) => {
     if (uid) params.set('uid', uid);
     if (admin) params.set('admin', '1');
 
-    const iconParams = new URLSearchParams();
-    iconParams.set('tool', toolId);
-    iconParams.set('ico', ico);
-    iconParams.set('icon', '1');
-    const iconUrl = '/api/tool-manifest?' + iconParams.toString();
-
     const manifest = {
       id: '/studio-digital.html?tool=' + toolId + '&solo=1',
       name,
@@ -44,8 +39,10 @@ module.exports = async (req, res) => {
       background_color: '#060c1f',
       theme_color: '#0f172a',
       icons: [
-        { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any' },
-        { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
       ]
     };
 
