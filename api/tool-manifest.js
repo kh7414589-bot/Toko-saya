@@ -9,8 +9,7 @@ module.exports = async (req, res) => {
     const name = String(q.name || 'Studio Digital').slice(0, 60);
     const shortName = name.slice(0, 14).trim() || 'Aplikasi';
     const ico = String(q.ico || '🧰').slice(0, 6);
-    const uid = String(q.uid || '').replace(/[^a-zA-Z0-9_-]/g, '');
-    const admin = q.admin === '1' ? '1' : '';
+
 
     // Optional SVG icon endpoint (kept for favicon/backward compatibility)
     if (q.icon === '1') {
@@ -24,8 +23,7 @@ module.exports = async (req, res) => {
     const params = new URLSearchParams();
     params.set('tool', toolId);
     params.set('solo', '1');
-    if (uid) params.set('uid', uid);
-    if (admin) params.set('admin', '1');
+
 
     const manifest = {
       id: '/studio-digital.html?tool=' + toolId + '&solo=1',
