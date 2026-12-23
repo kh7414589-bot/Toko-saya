@@ -452,11 +452,9 @@ async function verifyAccess(){
       }
     }
   } catch(e){}
-  const qUid = String(getQuery('uid') || '').trim();
-  const qRole = String(getQuery('role') || '').trim().toUpperCase();
-  if (qUid.toUpperCase() === ADMIN_ID || getQuery('admin') === '1' || qRole === 'ADMIN') isAdmin = true;
-  const lookupId = qUid || (currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) || '';
-  if (!isAdmin && db && lookupId && String(lookupId).toUpperCase() !== ADMIN_ID) {
+  // Admin & akses produk diverifikasi ketat dari sesi login / Firestore (bukan dari URL)
+  const lookupId = (currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) || '';
+  if (!isAdmin && db && lookupId) {
     try {
       const doc = await db.collection('users').doc(lookupId).get();
       if (doc.exists) {
@@ -7797,21 +7795,15 @@ function openTool(id){
     try {
       const emoji = (tool.ico || '🧰').trim();
       const shortName = String(tool.name || 'Aplikasi').slice(0, 14);
-      const qUid = new URLSearchParams(window.location.search).get('uid') || '';
-      const qAdmin = new URLSearchParams(window.location.search).get('admin') || '';
       const params = new URLSearchParams();
       params.set('tool', tool.id);
       params.set('solo', '1');
-      if (qUid) params.set('uid', qUid);
-      if (qAdmin === '1') params.set('admin', '1');
       const startUrl = './studio-digital.html?' + params.toString();
 
       const mp = new URLSearchParams();
       mp.set('tool', tool.id);
       mp.set('name', tool.name || 'Aplikasi');
       mp.set('ico', emoji);
-      if (qUid) mp.set('uid', qUid);
-      if (qAdmin === '1') mp.set('admin', '1');
       const iconUrl = '/api/tool-manifest?tool=' + encodeURIComponent(tool.id) + '&ico=' + encodeURIComponent(emoji) + '&icon=1';
 
       const lnk = document.createElement('link');
@@ -7856,12 +7848,9 @@ function openTool(id){
       const t = _activeInstallTool;
       // Ensure address bar points strictly to THIS single tool in solo mode
       try {
-        const cur = new URLSearchParams(window.location.search);
         const np = new URLSearchParams();
         np.set('tool', t.id);
         np.set('solo', '1');
-        if (cur.get('uid')) np.set('uid', cur.get('uid'));
-        if (cur.get('admin') === '1') np.set('admin', '1');
         history.replaceState(null, '', window.location.pathname + '?' + np.toString());
       } catch(e){}
       applyToolManifest(t);
