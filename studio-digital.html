@@ -202,7 +202,7 @@
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;">
-    <button type="button" class="btn btn-sm btn-green hidden" id="pwaInstallBtn" title="Install tool ini saja ke layar utama HP">📲 Install Tool</button>
+    <button type="button" class="btn btn-sm btn-green hidden" id="pwaInstallBtn" title="Install tool ini saja ke layar utama HP">📲 Install</button>
     <button id="topHubBtn" class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (31)</button>
   </div>
 </div>
@@ -7841,7 +7841,7 @@ function openTool(id){
   window._setInstallForTool = function(tool){
     _activeInstallTool = tool || null;
     const btn = document.getElementById('pwaInstallBtn');
-    if (btn) btn.classList.toggle('hidden', !_activeInstallTool || _isAlreadyInstalled());
+    if (btn) btn.classList.toggle('hidden', !_activeInstallTool);
     applyToolManifest(_activeInstallTool);
   };
   // Safety: if openTool already finished before this script loaded, sync install button now
