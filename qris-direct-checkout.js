@@ -729,7 +729,7 @@
           '<br><br>Anda tetap bisa langsung menyelesaikan pembayaran melalui <b>QRIS</b> atau <b>Transfer Bank SeaBank</b>.' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:8px;">' +
-          '<a href="./index.html" style="display:block;width:100%;box-sizing:border-box;background:#10b981;color:#052e16;text-decoration:none;border-radius:10px;padding:11px;font-weight:900;font-size:13px;">➕ Isi Ulang Saldo Utama</a>' +
+          '<a href="./index.html?open=topup_qris" style="display:block;width:100%;box-sizing:border-box;background:#10b981;color:#052e16;text-decoration:none;border-radius:10px;padding:11px;font-weight:900;font-size:13px;">➕ Isi Ulang Saldo Utama</a>' +
           '<button type="button" id="tmInsuffBankBtn" style="width:100%;background:#0284c7;color:#fff;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">🏦 Transfer Bank (SeaBank)</button>' +
           '<button type="button" id="tmInsuffQrisBtn" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">💳 Bayar Langsung pakai QRIS</button>' +
           '<button type="button" id="tmInsuffCloseBtn" style="width:100%;background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:10px;padding:9px;font-weight:700;font-size:12px;cursor:pointer;">Tutup</button>' +
@@ -857,7 +857,7 @@
           `<div style="font-weight:900;font-size:12.5px;color:#fde68a;margin-bottom:4px;">⚠️ Saldo Utama tidak mencukupi (kurang ${fmtRp(kurang)})</div>` +
           `<div style="font-size:11.5px;color:#cbd5e1;margin-bottom:9px;line-height:1.4;">Silakan pilih salah satu cara untuk menyelesaikan pesanan ini:</div>` +
           `<div style="display:flex;flex-direction:column;gap:7px;">` +
-            `<a href="./index.html" style="display:block;width:100%;box-sizing:border-box;text-align:center;background:#10b981;color:#052e16;text-decoration:none;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;">➕ Isi Ulang Saldo Utama</a>` +
+            `<a href="./index.html?open=topup_qris" style="display:block;width:100%;box-sizing:border-box;text-align:center;background:#10b981;color:#052e16;text-decoration:none;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;">➕ Isi Ulang Saldo Utama</a>` +
             `<button type="button" id="tmInlineBankBtn" style="width:100%;background:#0284c7;color:#fff;border:0;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;cursor:pointer;">🏦 Transfer Bank (SeaBank)</button>` +
             `<button type="button" id="tmInlineQrisBtn" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;cursor:pointer;">💳 Bayar Langsung pakai QRIS</button>` +
           `</div>`;
