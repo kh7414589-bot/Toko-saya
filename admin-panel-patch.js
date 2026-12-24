@@ -1821,6 +1821,137 @@
     setTimeout(startUnifiedRunningText, 1200);
   }
 
+  // =========================================================================
+  // RAPIKAN TOMBOL HEADER ADMIN (GRID 2 KOLOM) + SIAGA SUARA BACKGROUND PERSISTEN
+  // =========================================================================
+  const BG_PREF_KEY = 'tm_bg_keepalive_pref';
+
+  function injectAdminHeaderPolishCSS() {
+    if (document.getElementById('tmAdminHeaderPolishCSS')) return;
+    const style = document.createElement('style');
+    style.id = 'tmAdminHeaderPolishCSS';
+    style.textContent = `
+      #pageAdmin > .card.flex {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 10px !important;
+        padding: 14px !important;
+      }
+      #pageAdmin > .card.flex > div {
+        width: 100% !important;
+      }
+      #pageAdmin .admin-sound-bar {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+        width: 100% !important;
+        margin-top: 10px !important;
+        align-items: stretch !important;
+      }
+      #pageAdmin .admin-sound-bar > button {
+        width: 100% !important;
+        min-height: 40px !important;
+        margin: 0 !important;
+        padding: 8px 9px !important;
+        border-radius: 10px !important;
+        font-size: 11.5px !important;
+        font-weight: 800 !important;
+        line-height: 1.25 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08) !important;
+      }
+      #pageAdmin #adminAudioUnlockStatus {
+        grid-column: 1 / -1 !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        text-align: center !important;
+        padding: 7px 10px !important;
+        border-radius: 10px !important;
+        font-size: 11.5px !important;
+        font-weight: 800 !important;
+        margin: 0 !important;
+      }
+      #pageAdmin > .card.flex > button.danger {
+        width: 100% !important;
+        min-height: 40px !important;
+        border-radius: 10px !important;
+        font-size: 12.5px !important;
+        font-weight: 800 !important;
+        margin: 0 !important;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function isBgKeepAliveDesired() {
+    try {
+      const v = localStorage.getItem(BG_PREF_KEY);
+      if (v === null || v === undefined || v === '') {
+        localStorage.setItem(BG_PREF_KEY, '1'); // Default selalu ON
+        return true;
+      }
+      return v === '1';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  function bindBgKeepAlivePref() {
+    const btn = document.getElementById('btnAdminBgKeepAlive');
+    if (!btn || btn.dataset.tmBgBound === '1') return;
+    btn.dataset.tmBgBound = '1';
+    btn.addEventListener('click', () => {
+      // Catat niat manual user sesaat setelah toggle asli berjalan
+      setTimeout(() => {
+        const txt = (btn.textContent || '').toUpperCase();
+        try {
+          if (txt.includes('ON')) localStorage.setItem(BG_PREF_KEY, '1');
+          else if (txt.includes('OFF')) localStorage.setItem(BG_PREF_KEY, '0');
+        } catch (_) {}
+      }, 250);
+    });
+  }
+
+  function ensureBgKeepAliveOn() {
+    if (!isAdminUser()) return;
+    if (!isBgKeepAliveDesired()) return;
+    const btn = document.getElementById('btnAdminBgKeepAlive');
+    if (!btn) return;
+    const txt = (btn.textContent || '').toUpperCase();
+    if (txt.includes('OFF') && typeof window.toggleBgAudioKeepAlive === 'function') {
+      try {
+        window.toggleBgAudioKeepAlive();
+      } catch (_) {}
+    }
+  }
+
+  function initAdminHeaderPolish() {
+    injectAdminHeaderPolishCSS();
+    bindBgKeepAlivePref();
+    ensureBgKeepAliveOn();
+  }
+
+  // Jalankan berkala agar tetap rapi & selalu ON setelah login/logout/refresh
+  setInterval(initAdminHeaderPolish, 1800);
+  // Pastikan aktif ulang pada sentuhan pertama (syarat autoplay browser Android) & saat kembali ke tab
+  ['pointerdown', 'touchstart', 'click'].forEach(evName => {
+    document.addEventListener(evName, () => {
+      setTimeout(ensureBgKeepAliveOn, 120);
+    }, { passive: true });
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) setTimeout(ensureBgKeepAliveOn, 250);
+  });
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(initAdminHeaderPolish, 500));
+  } else {
+    setTimeout(initAdminHeaderPolish, 500);
+  }
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
