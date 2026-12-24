@@ -959,6 +959,280 @@
     boot();
   }
 
+  // ============================================================
+  // RIWAYAT KOMISI KLIK-LANGSUNG (ADMIN & USER)
+  // ============================================================
+  function getActiveUserObj() {
+    try {
+      if (window.currentUser && typeof window.currentUser === 'object') return window.currentUser;
+      const raw = localStorage.getItem('tm_user') || localStorage.getItem('currentUser') || '';
+      if (raw) {
+        const u = JSON.parse(raw);
+        if (u && typeof u === 'object') return u;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  function classifyKomisiRecord(rec) {
+    const t = String(rec.type || rec.kategori || '').toLowerCase();
+    const k = String(rec.ket || rec.note || rec.description || '').toLowerCase();
+    const blob = t + ' ' + k;
+    if (blob.includes('chain') || blob.includes('1%')) return 'chain';
+    if (blob.includes('bersih admin') || blob.includes('net admin') || blob.includes('laba bersih')) return 'admin';
+    if (blob.includes('komisi 10') || blob.includes('10%') || blob.includes('pendaftar') || blob.includes('afiliasi') || blob.includes('referral')) return 'comm10';
+    if (blob.includes('komisi') || blob.includes('omzet') || blob.includes('reward') || blob.includes('ksd')) return 'other';
+    return '';
+  }
+
+  function ensureKomisiModal() {
+    let m = document.getElementById('tmKomisiHistoryModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'tmKomisiHistoryModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:100005;background:rgba(2,6,23,0.88);display:none;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;';
+    m.innerHTML = `
+      <div style="width:100%;max-width:500px;max-height:90vh;display:flex;flex-direction:column;background:#0f172a;color:#f8fafc;border:2px solid #f59e0b;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.68);">
+        <div style="padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div id="tmKhTitle" style="font-size:15px;font-weight:900;color:#fde68a;">📊 Riwayat Komisi</div>
+            <div id="tmKhSub" style="font-size:11px;color:#cbd5e1;">Rincian sumber komisi Anda</div>
+          </div>
+          <button type="button" id="tmKhClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:5px 11px;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+        <div id="tmKhTabs" style="display:flex;gap:6px;padding:9px 12px;background:#0b1224;border-bottom:1px solid #1e293b;overflow-x:auto;"></div>
+        <div id="tmKhTotalBar" style="padding:8px 14px;background:#111c36;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+          <span style="color:#cbd5e1;">Total ditampilkan</span>
+          <b id="tmKhTotalVal" style="color:#6ee7b7;font-size:13.5px;">Rp 0</b>
+        </div>
+        <div id="tmKhBody" style="padding:12px;overflow-y:auto;flex:1;"></div>
+      </div>
+    `;
+    document.body.appendChild(m);
+    m.querySelector('#tmKhClose').onclick = () => { m.style.display = 'none'; };
+    m.addEventListener('click', (ev) => { if (ev.target === m) m.style.display = 'none'; });
+    return m;
+  }
+
+  let khEntriesCache = [];
+  let khCurrentFilter = 'all';
+
+  function renderKomisiList() {
+    const m = ensureKomisiModal();
+    const isAdmin = isAdminUser();
+    const body = m.querySelector('#tmKhBody');
+    const totalEl = m.querySelector('#tmKhTotalVal');
+    const tabsEl = m.querySelector('#tmKhTabs');
+
+    const tabs = [
+      { key: 'all', label: 'Semua', col: '#3b82f6' },
+      { key: 'comm10', label: 'Komisi 10%', col: '#f59e0b' },
+      { key: 'chain', label: 'Komisi Chain', col: '#a855f7' }
+    ];
+    if (isAdmin) {
+      tabs.push({ key: 'admin', label: 'Bersih Admin', col: '#10b981' });
+    }
+    tabs.push({ key: 'other', label: 'Lainnya', col: '#0ea5e9' });
+
+    tabsEl.innerHTML = tabs.map(t => {
+      const active = khCurrentFilter === t.key;
+      const cnt = t.key === 'all' ? khEntriesCache.length : khEntriesCache.filter(e => e.kind === t.key).length;
+      return `<button type="button" data-kh-tab="${t.key}" style="white-space:nowrap;border-radius:99px;padding:6px 11px;font-size:11px;font-weight:800;cursor:pointer;border:${active ? '0' : '1px solid #475569'};background:${active ? t.col : '#1e293b'};color:${active ? '#0f172a' : '#e2e8f0'};">${t.label} (${cnt})</button>`;
+    }).join('');
+    tabsEl.querySelectorAll('[data-kh-tab]').forEach(btn => {
+      btn.onclick = () => {
+        khCurrentFilter = btn.getAttribute('data-kh-tab') || 'all';
+        renderKomisiList();
+      };
+    });
+
+    const filtered = khCurrentFilter === 'all'
+      ? khEntriesCache
+      : khEntriesCache.filter(e => e.kind === khCurrentFilter);
+
+    const sum = filtered.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
+    totalEl.textContent = `${fmtRp(sum)} (${filtered.length} tx)`;
+
+    if (!filtered.length) {
+      body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:28px 14px;font-size:12.5px;">Belum ada riwayat komisi untuk kategori ini.</div>';
+      return;
+    }
+
+    body.innerHTML = filtered.map(e => {
+      const badgeMap = {
+        comm10: { txt: 'Komisi 10%', bg: '#f59e0b', fg: '#0f172a' },
+        chain: { txt: 'Komisi Chain', bg: '#a855f7', fg: '#ffffff' },
+        admin: { txt: 'Bersih Admin', bg: '#10b981', fg: '#052e16' },
+        other: { txt: 'Komisi Lain', bg: '#0ea5e9', fg: '#0f172a' }
+      };
+      const b = badgeMap[e.kind] || badgeMap.other;
+      return `
+        <div style="background:#0b1224;border:1px solid #334155;border-radius:11px;padding:10px 11px;margin-bottom:8px;font-size:12px;line-height:1.45;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+            <span style="background:${b.bg};color:${b.fg};font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${b.txt}</span>
+            <b style="color:#6ee7b7;font-size:13px;">+ ${fmtRp(e.amount)}</b>
+          </div>
+          <div style="color:#f8fafc;font-weight:700;margin-bottom:2px;">${esc(e.title || 'Komisi')}</div>
+          ${e.detail ? `<div style="color:#cbd5e1;font-size:11.5px;margin-bottom:2px;">${esc(e.detail)}</div>` : ''}
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:#94a3b8;margin-top:3px;">
+            <span>${isAdmin && e.recipient ? 'Penerima: ' + esc(e.recipient) : esc(e.source || '')}</span>
+            <span style="white-space:nowrap;">${fmtTime(e.createdAt)}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function openKomisiHistoryModal(filterKey) {
+    const m = ensureKomisiModal();
+    const isAdmin = isAdminUser();
+    const user = getActiveUserObj();
+    const myId = user ? String(user.id || '').trim() : '';
+    const myName = user ? String(user.name || '').trim().toLowerCase() : '';
+
+    khCurrentFilter = (filterKey && (filterKey !== 'admin' || isAdmin)) ? filterKey : 'all';
+    m.querySelector('#tmKhTitle').textContent = isAdmin ? '📊 Riwayat Komisi (Admin)' : '📊 Riwayat Komisi Saya';
+    m.querySelector('#tmKhSub').textContent = isAdmin
+      ? 'Sumber komisi 10%, komisi chain & bersih Admin'
+      : 'Rincian dari mana saja komisi Anda berasal';
+    m.querySelector('#tmKhBody').innerHTML = '<div style="text-align:center;color:#fde68a;padding:28px 14px;font-size:12.5px;">⏳ Memuat riwayat komisi...</div>';
+    m.style.display = 'flex';
+
+    const db = getDb();
+    if (!db) {
+      m.querySelector('#tmKhBody').innerHTML = '<div style="text-align:center;color:#fca5a5;padding:24px;font-size:12px;">Database belum siap. Coba lagi sebentar.</div>';
+      return;
+    }
+
+    const entries = [];
+    const seenKeys = new Set();
+    const pushEntry = (key, item) => {
+      if (key && seenKeys.has(key)) return;
+      if (key) seenKeys.add(key);
+      if ((Number(item.amount) || 0) <= 0) return;
+      entries.push(item);
+    };
+
+    try {
+      const trSnap = await db.collection('transfers').get();
+      trSnap.docs.forEach(doc => {
+        const d = doc.data() || {};
+        const kind = classifyKomisiRecord(d);
+        if (!kind) return;
+        const toId = String(d.toUserId || d.userId || d.receiverId || '').trim();
+        const toName = String(d.toUserName || d.userName || '').trim();
+        if (!isAdmin) {
+          if (kind === 'admin') return;
+          const matchId = myId && toId && toId === myId;
+          const matchName = !toId && myName && toName.toLowerCase() === myName;
+          if (!matchId && !matchName) return;
+        }
+        pushEntry('tr_' + doc.id, {
+          kind,
+          amount: Number(d.amount || 0),
+          title: d.type || 'Komisi',
+          detail: d.ket || d.note || '',
+          recipient: toName || toId || (kind === 'admin' ? 'ADMIN' : '-'),
+          source: d.fromUserName ? ('Dari: ' + d.fromUserName) : '',
+          createdAt: d.createdAt || d.timestamp || 0
+        });
+      });
+    } catch (_) {}
+
+    // Tambahan dari pesanan Warung Online yang sudah selesai
+    try {
+      const woSnap = await db.collection('warungOrders').get();
+      woSnap.docs.forEach(doc => {
+        const o = doc.data() || {};
+        if (o.status !== 'SELESAI') return;
+        const prodList = Array.isArray(o.items) && o.items.length
+          ? o.items.map(i => `${i.name || 'Produk'} × ${i.qty || 1}`).join(', ')
+          : (o.orderCode || doc.id);
+        const ts = o.completedAt || o.createdAt || 0;
+        if (isAdmin && Number(o.netAdminProfit || 0) > 0) {
+          pushEntry('wo_adm_' + doc.id, {
+            kind: 'admin',
+            amount: Number(o.netAdminProfit || 0),
+            title: `Laba Bersih Warung (${o.orderCode || doc.id})`,
+            detail: `${prodList} • Pembeli: ${o.buyerName || '-'}`,
+            recipient: 'ADMIN',
+            source: 'Warung Online',
+            createdAt: ts
+          });
+        }
+        if (Number(o.regCommPaid || 0) > 0) {
+          const rid = String(o.registrarUserId || '');
+          if (isAdmin || (myId && rid === myId)) {
+            pushEntry('wo_reg_' + doc.id, {
+              kind: 'comm10',
+              amount: Number(o.regCommPaid || 0),
+              title: `Komisi 10% Warung (${o.orderCode || doc.id})`,
+              detail: `${prodList} • Pembeli: ${o.buyerName || '-'}`,
+              recipient: o.registrarName || rid || '-',
+              source: 'Warung Online',
+              createdAt: ts
+            });
+          }
+        }
+      });
+    } catch (_) {}
+
+    entries.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    khEntriesCache = entries;
+    renderKomisiList();
+  }
+
+  function detectKomisiCardFilter(el) {
+    if (!el || el.dataset.tmKomisiBound === '1') return '';
+    if (el.closest('#tmKomisiHistoryModal') || el.closest('#tmAdminPanelModal')) return '';
+    if (el.children.length > 6) return '';
+    const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    if (!txt || txt.length > 75 || !txt.includes('RP')) return '';
+    if (txt.includes('KOMISI 10%')) return 'comm10';
+    if (txt.includes('KOMISI CHAIN')) return 'chain';
+    if (txt.includes('BERSIH ADMIN') && isAdminUser()) return 'admin';
+    if (txt.includes('KOMISI AFILIASI') || txt.includes('KOMISI REFERRAL')) return 'comm10';
+    if (txt.includes('KOMISI OMZET') || txt.includes('TOTAL KOMISI') || txt.includes('REKAP KOMISI')) return 'all';
+    return '';
+  }
+
+  function bindKomisiCards() {
+    try {
+      const candidates = document.querySelectorAll('div, button, section, a');
+      candidates.forEach(el => {
+        const key = detectKomisiCardFilter(el);
+        if (!key) return;
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden') return;
+        // Hindari membungkus induk yang terlalu besar jika anaknya sudah cocok
+        if (el.querySelector('[data-tm-komisi-bound="1"]')) return;
+        el.dataset.tmKomisiBound = '1';
+        el.style.cursor = 'pointer';
+        el.title = 'Ketuk untuk lihat riwayat komisi';
+        if (!el.querySelector('.tm-kh-hint')) {
+          const hint = document.createElement('div');
+          hint.className = 'tm-kh-hint';
+          hint.style.cssText = 'font-size:9.5px;color:#93c5fd;margin-top:2px;opacity:0.9;font-weight:700;';
+          hint.textContent = '👆 Lihat riwayat';
+          el.appendChild(hint);
+        }
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openKomisiHistoryModal(key);
+        });
+      });
+    } catch (_) {}
+  }
+
+  setInterval(bindKomisiCards, 1200);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(bindKomisiCards, 600));
+  } else {
+    setTimeout(bindKomisiCards, 600);
+  }
+
+  global.TMKomisiHistory = { open: openKomisiHistoryModal };
+
   global.TMAdminPanel = {
     open: () => {
       const m = ensureModal();
