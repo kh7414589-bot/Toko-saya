@@ -418,58 +418,87 @@
   function checkAutoOpenTopupQris() {
     try {
       const qs = new URLSearchParams(window.location.search);
-      if (qs.get('open') !== 'topup_qris') return;
+      if (qs.get('open') === 'topup_qris') {
+        try { sessionStorage.setItem('tm_auto_open_topup', '1'); } catch (_) {}
+      }
+      const shouldOpen = (() => {
+        try { return sessionStorage.getItem('tm_auto_open_topup') === '1'; } catch (_) { return qs.get('open') === 'topup_qris'; }
+      })();
+      if (!shouldOpen) return;
+
       let attempts = 0;
       const timer = setInterval(() => {
         attempts++;
-        // Jangan jalankan dulu selama masih di halaman login
+        const bodyTxt = (document.body && document.body.innerText) || '';
+        // Tunggu sampai loading "Memeriksa sesi Anda..." selesai & dashboard sudah tampil
+        if (bodyTxt.includes('Memeriksa sesi Anda') || !bodyTxt.includes('Saldo Utama')) {
+          if (attempts >= 40) clearInterval(timer);
+          return;
+        }
         const loginEl = document.getElementById('pageLogin');
-        if (loginEl && window.getComputedStyle(loginEl).display !== 'none' && attempts < 20) return;
+        if (loginEl && window.getComputedStyle(loginEl).display !== 'none') {
+          if (attempts >= 40) clearInterval(timer);
+          return;
+        }
 
         let opened = false;
-        const fnNames = ['openTopupQris', 'openTopUpQris', 'bukaTopupQris', 'openTopupModal', 'openTopUpModal', 'showTopupModal', 'bukaTopup', 'openIsiSaldo'];
+        const fnNames = [
+          'openTopupQris', 'openTopUpQris', 'bukaTopupQris', 'showTopupQris',
+          'openTopupModal', 'openTopUpModal', 'showTopupModal', 'bukaTopup',
+          'openIsiSaldo', 'bukaIsiSaldo', 'openDepositModal', 'goToTopup',
+          'showPageTopup', 'openTopupPage'
+        ];
         for (const name of fnNames) {
           if (typeof window[name] === 'function') {
             try { window[name](); opened = true; break; } catch (_) {}
           }
         }
+
+        const clickCandidates = Array.from(document.querySelectorAll('button, a, div[onclick], span[onclick]'));
+        // Prioritas 1: onclick/id mengandung topup/isisaldo/deposit + qris
         if (!opened) {
-          const btns = document.querySelectorAll('button, a, div[onclick]');
-          for (let i = 0; i < btns.length; i++) {
-            const el = btns[i];
-            const st = window.getComputedStyle(el);
-            if (st.display === 'none' || st.visibility === 'hidden') continue;
-            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-            if ((txt.includes('top up') || txt.includes('topup') || txt.includes('isi saldo')) && txt.includes('qris') && txt.length < 40) {
-              el.click();
-              opened = true;
-              break;
-            }
+          const hit = clickCandidates.find(el => {
+            const meta = ((el.id || '') + ' ' + (el.getAttribute('onclick') || '') + ' ' + (el.textContent || '')).toLowerCase();
+            return (meta.includes('topup') || meta.includes('top up') || meta.includes('isi saldo') || meta.includes('isisaldo') || meta.includes('isi ulang')) && meta.includes('qris') && meta.length < 180;
+          });
+          if (hit) {
+            try { hit.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+            hit.click();
+            opened = true;
           }
         }
+        // Prioritas 2: onclick/id/text mengandung topup / isi saldo / deposit (walaupun di bawah layar)
         if (!opened) {
-          const btns = document.querySelectorAll('button, a, div[onclick]');
-          for (let i = 0; i < btns.length; i++) {
-            const el = btns[i];
-            const st = window.getComputedStyle(el);
-            if (st.display === 'none' || st.visibility === 'hidden') continue;
-            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-            if ((txt === 'top up' || txt === 'isi saldo' || txt === 'topup saldo' || txt === 'isi saldo utama' || txt.includes('top up saldo')) && txt.length < 32) {
-              el.click();
-              opened = true;
-              break;
-            }
+          const hit2 = clickCandidates.find(el => {
+            const oc = (el.getAttribute('onclick') || '').toLowerCase();
+            const id = (el.id || '').toLowerCase();
+            const tx = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            const isTopup =
+              oc.includes('topup') || oc.includes('isisaldo') || oc.includes('deposit') ||
+              id.includes('topup') || id.includes('isisaldo') ||
+              ((tx.includes('top up') || tx.includes('topup') || tx.includes('isi saldo') || tx.includes('isi ulang saldo')) && tx.length < 40);
+            if (!isTopup) return false;
+            // Jangan klik tombol verifikasi admin
+            if (tx.includes('riwayat') || tx.includes('cek') || tx.includes('verifikasi') || tx.includes('tolak') || tx.includes('approve')) return false;
+            return true;
+          });
+          if (hit2) {
+            try { hit2.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
+            hit2.click();
+            opened = true;
           }
         }
-        if (opened || attempts >= 16) {
+
+        if (opened || attempts >= 40) {
           clearInterval(timer);
+          try { sessionStorage.removeItem('tm_auto_open_topup'); } catch (_) {}
           try {
             qs.delete('open');
             const newUrl = window.location.pathname + (qs.toString() ? '?' + qs.toString() : '') + window.location.hash;
             window.history.replaceState({}, '', newUrl);
           } catch (_) {}
         }
-      }, 450);
+      }, 500);
     } catch (_) {}
   }
 
