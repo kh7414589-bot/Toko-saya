@@ -87,6 +87,37 @@
     return `[TOKO MODERN] Halo ${nama}, terima kasih! Transfer Anda untuk pesanan *${productName || 'produk'}* sudah kami terima dan terverifikasi. Pesanan segera kami siapkan. 😊`;
   }
 
+  function copyTextSafe(text, doneMsg) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).then(() => {
+        alert(doneMsg || 'Teks berhasil disalin.');
+      }).catch(() => {
+        prompt('Salin teks berikut:', text);
+      });
+    } else {
+      prompt('Salin teks berikut:', text);
+    }
+  }
+
+  function makeDropshipClipboardText(item) {
+    return [
+      '=== DATA DROPSHIP SHOPEE ===',
+      `Produk: ${item.productName || '-'}`,
+      `Nama Penerima: ${item.userName || '-'}`,
+      `No. HP Penerima: ${item.userPhone || '-'}`,
+      `Alamat Lengkap: ${item.userAddress || '-'}`,
+      '',
+      'Catatan untuk Penjual Shopee:',
+      'Pesanan DROPSHIP — mohon tidak menyelipkan nota harga, label harga, maupun brosur toko di dalam paket. Pastikan varian & jumlah sesuai pesanan. Terima kasih.'
+    ].join('\n');
+  }
+
+  function makeShippedUnboxingReply(item, courier, resi) {
+    const nama = item.userName ? `Kak ${item.userName}` : 'Kak';
+    const expTxt = courier ? ` melalui *${courier}*` : '';
+    return `[TOKO MODERN] Halo ${nama}, pesanan *${item.productName || 'produk'}* sudah kami kirim${expTxt}! 🚚\n\nNo. Resi: *${resi}*\n\n*Penting — Ketentuan Penerimaan Paket:*\nMohon rekam *video unboxing tanpa jeda* mulai dari paket masih tersegel rapat (terlihat jelas label pengiriman) hingga seluruh isi diperiksa. Apabila ada kendala, kirimkan video tersebut ke Admin maksimal *1×24 jam setelah paket diterima* agar segera kami bantu solusinya. Terima kasih! 🙏`;
+  }
+
   function ensureModal() {
     let m = document.getElementById('tmAdminPanelModal');
     if (m) return m;
@@ -174,7 +205,10 @@
     }
     wrap.innerHTML = bankOrdersCache.map(item => {
       const pending = item.status === 'Sedang Diproses' || item.status === 'Menunggu Verifikasi';
-      const badgeCol = pending ? '#f59e0b' : (item.status === 'Lunas' ? '#10b981' : '#ef4444');
+      const isShipped = item.status === 'Dikirim' || item.status === 'Selesai';
+      const isOrdered = item.status === 'Sudah Dipesan di Shopee';
+      const isPaid = item.status === 'Lunas' || isOrdered || isShipped;
+      const badgeCol = pending ? '#f59e0b' : (isShipped ? '#38bdf8' : (isOrdered ? '#a78bfa' : (item.status === 'Lunas' ? '#10b981' : '#ef4444')));
       const waDigits = String(item.userPhone || '').replace(/[^0-9]/g, '');
       const waLink = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
       return `
@@ -186,12 +220,27 @@
           <div>Pembeli: <b>${esc(item.userName || '-')}</b> · WA: <a href="https://wa.me/${esc(waLink)}" target="_blank" style="color:#7dd3fc;">${esc(item.userPhone || '-')}</a></div>
           ${item.baseAmount ? `<div>Nominal: <b style="color:#6ee7b7;">${fmtRp(item.baseAmount)}</b></div>` : ''}
           ${item.userAddress ? `<div style="color:#cbd5e1;">Alamat: ${esc(item.userAddress)}</div>` : ''}
-          <div style="color:#94a3b8;font-size:11px;margin-bottom:6px;">Waktu: ${fmtTime(item.createdAt)}</div>
+          <div style="color:#94a3b8;font-size:11px;margin-bottom:4px;">Waktu: ${fmtTime(item.createdAt)}</div>
+          ${item.shopeeOrderNo ? `<div style="font-size:11px;color:#ddd6fe;margin-bottom:2px;">No. Order Shopee: <b>${esc(item.shopeeOrderNo)}</b></div>` : ''}
+          ${item.trackingNumber ? `<div style="font-size:11px;color:#7dd3fc;margin-bottom:4px;">Resi: <b>${esc(item.courier ? item.courier + ' — ' : '')}${esc(item.trackingNumber)}</b></div>` : ''}
           ${item.proofImageDataUrl ? `<div style="margin-bottom:8px;"><img src="${esc(item.proofImageDataUrl)}" data-proof="${esc(item.id)}" class="tm-adm-proof-img" style="width:100%;max-height:160px;object-fit:cover;border-radius:8px;border:1px solid #475569;cursor:pointer;" title="Klik untuk memperbesar"></div>` : '<div style="color:#fca5a5;font-size:11px;margin-bottom:6px;">(Tidak ada gambar bukti)</div>'}
           ${pending ? `
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:6px;">
               <button type="button" class="tm-adm-approve-bank" data-id="${esc(item.id)}" style="background:#10b981;color:#052e16;border:0;border-radius:8px;padding:9px 6px;font-size:11.5px;font-weight:900;cursor:pointer;">✅ Sudah Masuk</button>
               <button type="button" class="tm-adm-cancel-bank" data-id="${esc(item.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:9px 6px;font-size:11.5px;font-weight:900;cursor:pointer;">❌ Batalkan</button>
+            </div>
+          ` : ''}
+          ${isPaid ? `
+            <div style="margin-top:6px;padding-top:7px;border-top:1px dashed #334155;">
+              <div style="font-size:10.5px;font-weight:800;color:#fde68a;margin-bottom:5px;">Jembatan Dropship Shopee (Khusus Admin)</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+                <button type="button" class="tm-adm-copy-ds" data-id="${esc(item.id)}" style="background:#334155;color:#f8fafc;border:1px solid #64748b;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">📋 Salin Data Dropship</button>
+                <button type="button" class="tm-adm-open-shopee" data-id="${esc(item.id)}" style="background:#ea580c;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">${item.supplierUrl ? '🛒 Buka Link Shopee' : '🔗 Atur Link Shopee'}</button>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button type="button" class="tm-adm-set-order" data-id="${esc(item.id)}" style="background:#6d28d9;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">📝 No. Order Shopee</button>
+                <button type="button" class="tm-adm-send-resi" data-id="${esc(item.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">🚚 Input Resi & WA</button>
+              </div>
             </div>
           ` : ''}
         </div>
@@ -206,6 +255,77 @@
     });
     wrap.querySelectorAll('.tm-adm-cancel-bank').forEach(btn => {
       btn.onclick = () => handleVerifyBank(btn.dataset.id, false, btn);
+    });
+    wrap.querySelectorAll('.tm-adm-copy-ds').forEach(btn => {
+      btn.onclick = () => {
+        const it = bankOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!it) return;
+        copyTextSafe(makeDropshipClipboardText(it), 'Data dropship & catatan tanpa nota berhasil disalin. Siap tempel di Shopee!');
+      };
+    });
+    wrap.querySelectorAll('.tm-adm-open-shopee').forEach(btn => {
+      btn.onclick = async () => {
+        const it = bankOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!it) return;
+        if (it.supplierUrl) {
+          window.open(it.supplierUrl, '_blank');
+          return;
+        }
+        const url = prompt('Tempel Link Produk Supplier Shopee (rahasia Admin, tidak terlihat pembeli):', '');
+        if (!url || !url.trim()) return;
+        const clean = url.trim();
+        const db = getDb();
+        if (!db) { alert('Database belum siap.'); return; }
+        await db.collection('directBankOrders').doc(it.id).update({ supplierUrl: clean }).catch(() => {});
+        if (it.productId) {
+          await db.collection('warungProducts').doc(it.productId).update({ supplierUrl: clean }).catch(() => {});
+        }
+        alert('Link supplier Shopee tersimpan.');
+      };
+    });
+    wrap.querySelectorAll('.tm-adm-set-order').forEach(btn => {
+      btn.onclick = async () => {
+        const it = bankOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!it) return;
+        const no = prompt('Masukkan No. Pesanan Shopee (anti order ganda):', it.shopeeOrderNo || '');
+        if (!no || !no.trim()) return;
+        const db = getDb();
+        if (!db) { alert('Database belum siap.'); return; }
+        await db.collection('directBankOrders').doc(it.id).update({
+          shopeeOrderNo: no.trim(),
+          status: 'Sudah Dipesan di Shopee',
+          orderedAt: Date.now()
+        });
+      };
+    });
+    wrap.querySelectorAll('.tm-adm-send-resi').forEach(btn => {
+      btn.onclick = async () => {
+        const it = bankOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!it) return;
+        const courier = prompt('Nama Ekspedisi (cth: J&T / Shopee Express / SiCepat):', it.courier || '') || '';
+        const resi = prompt('Masukkan Nomor Resi Pengiriman:', it.trackingNumber || '');
+        if (!resi || !resi.trim()) return;
+        const db = getDb();
+        if (!db) { alert('Database belum siap.'); return; }
+        const msg = makeShippedUnboxingReply(it, courier.trim(), resi.trim());
+        await db.collection('directBankOrders').doc(it.id).update({
+          courier: courier.trim(),
+          trackingNumber: resi.trim(),
+          status: 'Dikirim',
+          shippedAt: Date.now(),
+          shippedMessage: msg
+        });
+        if (typeof window.sendViaFonnte === 'function' && it.userPhone) {
+          window.sendViaFonnte(it.userPhone, msg).catch(() => {});
+          alert('Resi tersimpan & pesan WA + aturan unboxing otomatis dikirim.');
+        } else if (it.userPhone) {
+          const waDigits = String(it.userPhone).replace(/[^0-9]/g, '');
+          const waTarget = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
+          if (confirm('Resi tersimpan.\nKirim No. Resi & aturan video unboxing ke WhatsApp pembeli sekarang?')) {
+            window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`, '_blank');
+          }
+        }
+      };
     });
   }
 
@@ -291,6 +411,10 @@
                 <input type="number" id="tmAdmSell_${esc(sub.id)}" placeholder="cth: 50000" style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
               </div>
             </div>
+            <div style="margin-bottom:8px;">
+              <label style="font-size:10.5px;color:#fde68a;">Link Supplier Shopee (Opsional, Rahasia Admin)</label>
+              <input type="url" id="tmAdmSup_${esc(sub.id)}" placeholder="https://shopee.co.id/..." style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:11.5px;">
+            </div>
             <div style="display:grid;grid-template-columns:2fr 1fr;gap:7px;">
               <button type="button" class="tm-adm-acc-prod" data-id="${esc(sub.id)}" style="background:#10b981;color:#052e16;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">✅ ACC & Tayangkan</button>
               <button type="button" class="tm-adm-rej-prod" data-id="${esc(sub.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">❌ Tolak</button>
@@ -332,6 +456,7 @@
         videos: Array.isArray(sub.videoUrls) ? sub.videoUrls : [],
         modalPrice: mp,
         sellPrice: sp,
+        supplierUrl: ((document.getElementById('tmAdmSup_' + subId) || {}).value || '').trim(),
         stock: 10,
         active: true,
         approvedAt: Date.now(),
