@@ -412,6 +412,139 @@
     modal.style.display = 'flex';
   }
 
+
+  // =====================================================================
+  // AUTO-WIRE SHARE LINK (?ref=) & TOMBOL BELI QRIS DI KEDUA HALAMAN
+  // =====================================================================
+  function getCurrentSenderRef() {
+    try {
+      if (window.currentUser && window.currentUser.id) return window.currentUser.id;
+      const saved = localStorage.getItem('tm_session_user') || localStorage.getItem('currentUser');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.id) return parsed.id;
+      }
+    } catch (_) {}
+    return getLockedRef();
+  }
+
+  function getPageKind() {
+    const path = (window.location.pathname || '').toLowerCase();
+    if (path.includes('warung-online')) return 'warung';
+    if (path.includes('studio-digital')) return 'digital';
+    return '';
+  }
+
+  function shareCurrentProductLink() {
+    const kind = getPageKind();
+    const qs = new URLSearchParams(window.location.search);
+    const refId = getCurrentSenderRef();
+    let shareUrl = '';
+    let label = 'Produk Toko Modern';
+
+    if (kind === 'warung') {
+      const itemId = qs.get('item') || '';
+      shareUrl = buildProductShareLink('/warung-online.html', itemId ? { item: itemId } : {}, refId);
+      label = 'Warung Online Toko Modern';
+    } else if (kind === 'digital') {
+      const toolId = qs.get('tool') || '';
+      const params = { preview: '1' };
+      if (toolId) params.tool = toolId;
+      shareUrl = buildProductShareLink('/studio-digital.html', params, refId);
+      label = toolId ? `Studio Digital (${toolId.replace(/_/g, ' ')})` : 'Studio Digital Toko Modern';
+    } else {
+      shareUrl = window.location.href;
+    }
+
+    const msg = `Lihat ${label} di sini (bisa langsung coba/pesan, kode unik QRIS 100% kembali ke Saldo Utama):
+${shareUrl}`;
+    if (navigator.share) {
+      navigator.share({ title: label, text: msg, url: shareUrl }).catch(() => {
+        window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+      });
+    } else {
+      try { navigator.clipboard && navigator.clipboard.writeText(shareUrl); } catch (_) {}
+      window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+    }
+  }
+
+  function mountAutoShareAndPreviewUI() {
+    const kind = getPageKind();
+    if (!kind) return;
+    const qs = new URLSearchParams(window.location.search);
+
+    // 1. Tombol melayang Bagikan Link Produk (untuk affiliator & pembeli)
+    if (!document.getElementById('tmShareProductPill')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'tmShareProductPill';
+      btn.style.cssText =
+        'position:fixed;left:12px;bottom:14px;z-index:9990;background:#0f172a;color:#fde68a;border:1.5px solid #f59e0b;border-radius:999px;padding:9px 14px;font-size:12px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,0.35);cursor:pointer;';
+      btn.textContent = kind === 'digital' ? '🔗 Share Produk' : '🔗 Share Warung';
+      btn.onclick = shareCurrentProductLink;
+      document.body.appendChild(btn);
+    }
+
+    // 2. Jika mode pratinjau (?preview=1) pada Studio Digital, tampilkan banner + tombol Beli QRIS
+    if (kind === 'digital' && qs.get('preview') === '1' && !document.getElementById('tmPreviewBanner')) {
+      const toolId = qs.get('tool') || '';
+      const bar = document.createElement('div');
+      bar.id = 'tmPreviewBanner';
+      bar.style.cssText =
+        'position:fixed;top:0;left:0;right:0;z-index:9992;background:linear-gradient(90deg,#0f172a,#1e3a8a);color:#f8fafc;border-bottom:2px solid #f59e0b;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;box-shadow:0 4px 14px rgba(0,0,0,0.35);';
+      bar.innerHTML =
+        `<div style="line-height:1.3;">` +
+        `<b style="color:#fde68a;">Mode Pratinjau</b> • Daftar/Beli langsung via QRIS<br>` +
+        `<span style="color:#a7f3d0;">Kode unik 3 digit 100% kembali ke Saldo Utama</span></div>` +
+        `<button type="button" id="tmPreviewBuyBtn" style="flex-shrink:0;background:#f59e0b;color:#0f172a;border:0;border-radius:8px;padding:7px 11px;font-weight:900;font-size:11.5px;cursor:pointer;">💳 Beli QRIS</button>`;
+      document.body.appendChild(bar);
+      document.getElementById('tmPreviewBuyBtn').onclick = () => {
+        if (!window.db) {
+          alert('Koneksi database sedang memuat, coba beberapa detik lagi.');
+          return;
+        }
+        openCheckout({
+          db: window.db,
+          type: 'digital',
+          productId: toolId || 'studio_digital',
+          productName: toolId ? `Studio Digital: ${toolId.replace(/_/g, ' ')}` : 'Produk Studio Digital',
+          baseAmount: 25000
+        });
+      };
+    }
+
+    // 3. Tombol cepat Simpan WA / Beli QRIS bagi tamu di Warung Online
+    if (kind === 'warung' && !document.getElementById('tmQuickQrisBuyBtn')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'tmQuickQrisBuyBtn';
+      btn.style.cssText =
+        'position:fixed;right:12px;bottom:14px;z-index:9990;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:999px;padding:9px 14px;font-size:12px;font-weight:900;box-shadow:0 8px 20px rgba(0,0,0,0.35);cursor:pointer;';
+      btn.textContent = '💳 Bayar QRIS';
+      btn.onclick = () => {
+        if (!window.db) {
+          alert('Koneksi database sedang memuat, coba beberapa detik lagi.');
+          return;
+        }
+        const itemId = qs.get('item') || '';
+        openCheckout({
+          db: window.db,
+          type: 'warung',
+          productId: itemId || 'warung_item',
+          productName: itemId ? `Pesanan Warung Online (${itemId})` : 'Pesanan Warung Online',
+          baseAmount: 0
+        });
+      };
+      document.body.appendChild(btn);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountAutoShareAndPreviewUI);
+  } else {
+    mountAutoShareAndPreviewUI();
+  }
+
   captureRefFromUrl();
 
   global.TMDirectCheckout = {
