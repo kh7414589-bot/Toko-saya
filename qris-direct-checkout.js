@@ -577,6 +577,277 @@ ${shareUrl}`;
 
   captureRefFromUrl();
 
+
+  // =====================================================================
+  // FITUR TAMBAHAN 1: TRANSFER BANK MANUAL (SEABANK 901195465653) + UPLOAD BUKTI
+  // =====================================================================
+  const SEABANK_ACC = '901195465653';
+  const MSG_BANK_CHECKING =
+    'Terima kasih, bukti transfer Anda sudah kami terima. Admin sedang melakukan pengecekan mutasi SeaBank. Mohon menunggu sebentar dan jangan melakukan transfer ulang.';
+
+  function compressImageToDataUrl(file, maxWidth, quality) {
+    return new Promise((resolve, reject) => {
+      if (!file) return reject(new Error('File gambar tidak ditemukan.'));
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          const mw = maxWidth || 900;
+          const scale = img.width > mw ? mw / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality || 0.72));
+        };
+        img.onerror = () => reject(new Error('Gagal membaca gambar bukti transfer.'));
+        img.src = ev.target.result;
+      };
+      reader.onerror = () => reject(new Error('Gagal membuka file.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function injectSeaBankOptionIntoModal() {
+    const modal = document.getElementById('tmDirectQrisModal');
+    if (!modal || document.getElementById('tmBankMethodWrap')) return;
+    const btnPay = modal.querySelector('#tmDqBtnPay');
+    if (!btnPay) return;
+
+    const wrap = document.createElement('div');
+    wrap.id = 'tmBankMethodWrap';
+    wrap.style.cssText = 'margin-top:10px;border-top:1px dashed #475569;padding-top:10px;';
+    wrap.innerHTML = `
+      <div style="font-size:11.5px;font-weight:800;color:#7dd3fc;margin-bottom:5px;">Atau Transfer Bank Manual (Non-QRIS)</div>
+      <div style="background:#0b1224;border:1px solid #38bdf8;border-radius:9px;padding:8px 10px;font-size:11.5px;margin-bottom:7px;line-height:1.45;">
+        Bank: <b style="color:#fff;">SeaBank (a.n. Admin Toko Modern)</b><br>
+        No. Rekening: <b id="tmSeaBankNo" style="color:#fde68a;font-size:13px;letter-spacing:0.6px;">${SEABANK_ACC}</b>
+        <button type="button" id="tmCopySeaBank" style="margin-left:6px;background:#0284c7;color:#fff;border:0;border-radius:6px;padding:2px 7px;font-size:10.5px;font-weight:700;cursor:pointer;">Salin</button>
+      </div>
+      <label style="display:block;font-size:11px;font-weight:700;color:#cbd5e1;margin-bottom:3px;">Upload Bukti Transfer (JPG/PNG)</label>
+      <input id="tmBankProofFile" type="file" accept="image/*" style="width:100%;font-size:11px;color:#e2e8f0;margin-bottom:7px;">
+      <div id="tmBankProofMsg" style="font-size:11px;margin-bottom:6px;line-height:1.38;"></div>
+      <button type="button" id="tmBtnSendBankProof" style="width:100%;background:#0284c7;color:#fff;border:0;border-radius:9px;padding:9px;font-weight:800;font-size:12px;cursor:pointer;">📤 Kirim Bukti Transfer SeaBank</button>
+    `;
+    btnPay.parentElement.appendChild(wrap);
+
+    wrap.querySelector('#tmCopySeaBank').onclick = () => {
+      try { navigator.clipboard && navigator.clipboard.writeText(SEABANK_ACC); } catch (_) {}
+      wrap.querySelector('#tmCopySeaBank').textContent = 'Tersalin!';
+      setTimeout(() => { wrap.querySelector('#tmCopySeaBank').textContent = 'Salin'; }, 1500);
+    };
+
+    wrap.querySelector('#tmBtnSendBankProof').onclick = async () => {
+      const msgEl = wrap.querySelector('#tmBankProofMsg');
+      msgEl.style.color = '#fca5a5';
+      const phone = modal.querySelector('#tmDqPhone').value.trim();
+      const name = modal.querySelector('#tmDqName').value.trim();
+      const addr = modal.querySelector('#tmDqAddr').value.trim();
+      const fileInput = wrap.querySelector('#tmBankProofFile');
+      const file = fileInput && fileInput.files && fileInput.files[0];
+
+      if (!phone || normPhone(phone).length < 9) {
+        msgEl.textContent = 'Isi No. WhatsApp dulu di kolom atas.';
+        return;
+      }
+      if (!file) {
+        msgEl.textContent = 'Pilih / upload foto bukti transfer terlebih dahulu.';
+        return;
+      }
+      const btn = wrap.querySelector('#tmBtnSendBankProof');
+      btn.disabled = true;
+      btn.textContent = '⏳ Mengunggah bukti...';
+      try {
+        const buyer = await ensureProspectUser(window.db, { phoneRaw: phone, name, address: addr });
+        const proofDataUrl = await compressImageToDataUrl(file, 850, 0.7);
+        const prodTitle = (modal.querySelector('#tmDqProductBox b')?.textContent || 'Produk Toko Modern').trim();
+        await window.db.collection('directBankOrders').add({
+          userId: buyer.id,
+          userName: buyer.name,
+          userPhone: buyer.phone,
+          userAddress: addr,
+          sponsorId: buyer.registeredBy || DEFAULT_ADMIN_ID,
+          productName: prodTitle,
+          bankName: 'SeaBank',
+          bankAccount: SEABANK_ACC,
+          proofImageDataUrl: proofDataUrl,
+          status: 'Menunggu Verifikasi',
+          replyMessage: MSG_BANK_CHECKING,
+          createdAt: Date.now()
+        });
+        if (typeof window.sendViaFonnte === 'function' && buyer.phone) {
+          window.sendViaFonnte(buyer.phone, `[TOKO MODERN] ${MSG_BANK_CHECKING}`).catch(() => {});
+        }
+        msgEl.style.color = '#6ee7b7';
+        msgEl.innerHTML = `✅ <b>${MSG_BANK_CHECKING}</b>`;
+        fileInput.value = '';
+      } catch (e) {
+        msgEl.textContent = e.message || String(e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📤 Kirim Bukti Transfer SeaBank';
+      }
+    };
+  }
+
+  // =====================================================================
+  // FITUR TAMBAHAN 2: PEMILIK WARUNG AJUKAN PRODUK (TANPA HARGA MODAL/JUAL)
+  //                   + PANEL ADMIN SET HARGA & ACC
+  // =====================================================================
+  function openWarungSubmitModal() {
+    let m = document.getElementById('tmWarungSubmitModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'tmWarungSubmitModal';
+      m.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.84);z-index:99998;display:flex;align-items:center;justify-content:center;padding:14px;';
+      m.innerHTML = `
+        <div style="width:100%;max-width:430px;background:#0f172a;color:#f8fafc;border:2px solid #10b981;border-radius:16px;padding:16px;max-height:92vh;overflow-y:auto;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <h3 style="margin:0;font-size:15px;font-weight:900;color:#6ee7b7;">🏪 Ajukan Produk Warung Sendiri</h3>
+            <button type="button" id="tmWsClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;">✕</button>
+          </div>
+          <p style="font-size:11.5px;color:#cbd5e1;margin:0 0 10px;line-height:1.4;">Pemilik warung hanya mengisi <b>Nama, Foto, Video, dan Deskripsi</b>. Harga Modal &amp; Harga Jual akan ditentukan &amp; di-ACC oleh Admin sebelum tayang.</p>
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#fde68a;margin-bottom:3px;">Nama Produk</label>
+          <input id="tmWsName" type="text" placeholder="Contoh: Keripik Balado Asli 250g" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0b1224;color:#fff;font-size:12.5px;margin-bottom:8px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#fde68a;margin-bottom:3px;">Deskripsi Produk</label>
+          <textarea id="tmWsDesc" rows="3" placeholder="Jelaskan bahan, ukuran, berat, dan keunggulan produk..." style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0b1224;color:#fff;font-size:12px;margin-bottom:8px;font-family:inherit;"></textarea>
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#cbd5e1;margin-bottom:3px;">Upload Foto Produk (JPG/PNG)</label>
+          <input id="tmWsPhoto" type="file" accept="image/*" style="width:100%;font-size:11px;color:#e2e8f0;margin-bottom:8px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#cbd5e1;margin-bottom:3px;">Link Video Produk (Opsional — URL MP4 / YouTube / Drive)</label>
+          <input id="tmWsVideoUrl" type="url" placeholder="https://..." style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0b1224;color:#fff;font-size:12px;margin-bottom:8px;">
+          <div id="tmWsMsg" style="font-size:11.5px;font-weight:700;margin-bottom:8px;"></div>
+          <button type="button" id="tmWsSubmit" style="width:100%;background:#10b981;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:900;font-size:13px;cursor:pointer;">📤 Kirim Pengajuan ke Admin</button>
+        </div>
+      `;
+      document.body.appendChild(m);
+      m.querySelector('#tmWsClose').onclick = () => { m.style.display = 'none'; };
+    }
+    m.style.display = 'flex';
+    m.querySelector('#tmWsMsg').textContent = '';
+
+    m.querySelector('#tmWsSubmit').onclick = async () => {
+      const msg = m.querySelector('#tmWsMsg');
+      msg.style.color = '#fca5a5';
+      const ownerId = getCurrentSenderRef();
+      const name = m.querySelector('#tmWsName').value.trim();
+      const desc = m.querySelector('#tmWsDesc').value.trim();
+      const videoUrl = m.querySelector('#tmWsVideoUrl').value.trim();
+      const photoFile = m.querySelector('#tmWsPhoto').files?.[0];
+      if (!name || !desc) {
+        msg.textContent = 'Nama produk dan deskripsi wajib diisi.';
+        return;
+      }
+      if (!photoFile) {
+        msg.textContent = 'Mohon unggah minimal 1 foto produk.';
+        return;
+      }
+      const btn = m.querySelector('#tmWsSubmit');
+      btn.disabled = true;
+      btn.textContent = '⏳ Mengirim ke Admin...';
+      try {
+        const photoDataUrl = await compressImageToDataUrl(photoFile, 900, 0.72);
+        await window.db.collection('warungProductSubmissions').add({
+          ownerId: ownerId || DEFAULT_ADMIN_ID,
+          ownerName: (window.currentUser && window.currentUser.name) || 'Pemilik Warung',
+          ownerPhone: (window.currentUser && window.currentUser.phone) || '',
+          name,
+          description: desc,
+          photoUrl: photoDataUrl,
+          videoUrls: videoUrl ? [videoUrl] : [],
+          status: 'Menunggu ACC Admin',
+          modalPrice: null,
+          sellPrice: null,
+          createdAt: Date.now()
+        });
+        msg.style.color = '#6ee7b7';
+        msg.textContent = '✅ Produk berhasil diajukan! Admin akan menentukan harga modal & harga jual lalu meng-ACC agar tayang.';
+        m.querySelector('#tmWsName').value = '';
+        m.querySelector('#tmWsDesc').value = '';
+        m.querySelector('#tmWsVideoUrl').value = '';
+        m.querySelector('#tmWsPhoto').value = '';
+      } catch (e) {
+        msg.textContent = e.message || String(e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📤 Kirim Pengajuan ke Admin';
+      }
+    };
+  }
+
+  function mountWarungOwnerAndBankHooks() {
+    if (getPageKind() === 'warung' && !document.getElementById('tmOwnerSubmitBtn')) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'tmOwnerSubmitBtn';
+      btn.style.cssText =
+        'position:fixed;left:12px;bottom:14px;z-index:9990;background:#059669;color:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:9px 13px;font-size:11.5px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,0.35);cursor:pointer;';
+      btn.textContent = '➕ Ajukan Produk';
+      btn.onclick = openWarungSubmitModal;
+      document.body.appendChild(btn);
+    }
+    // Pastikan opsi SeaBank otomatis muncul setiap modal QRIS dibuka
+    injectSeaBankOptionIntoModal();
+  }
+
+  // Expose helper admin ACC produk warung & verifikasi transfer SeaBank
+  function attachAdminHelpers() {
+    if (!global.TMDirectCheckout) return;
+    global.TMDirectCheckout.openWarungSubmitModal = openWarungSubmitModal;
+    global.TMDirectCheckout.approveWarungSubmission = async function (subId, modalPrice, sellPrice) {
+      if (!window.db) throw new Error('Firestore db belum siap.');
+      const mp = Math.round(Number(modalPrice) || 0);
+      const sp = Math.round(Number(sellPrice) || 0);
+      if (mp <= 0 || sp <= mp) throw new Error('Harga jual harus lebih besar dari harga modal.');
+      const ref = window.db.collection('warungProductSubmissions').doc(subId);
+      const snap = await ref.get();
+      if (!snap.exists) throw new Error('Pengajuan tidak ditemukan.');
+      const d = snap.data() || {};
+      await window.db.collection('warungProducts').add({
+        ownerId: d.ownerId || '',
+        produsenTokoName: d.ownerName || 'Mitra Warung',
+        name: d.name || '',
+        description: d.description || '',
+        imageUrl: d.photoUrl || '',
+        photos: d.photoUrl ? [d.photoUrl] : [],
+        videos: Array.isArray(d.videoUrls) ? d.videoUrls : [],
+        modalPrice: mp,
+        sellPrice: sp,
+        stock: 10,
+        active: true,
+        approvedAt: Date.now(),
+        createdAt: Date.now()
+      });
+      await ref.update({ status: 'Disetujui', modalPrice: mp, sellPrice: sp, approvedAt: Date.now() });
+    };
+    global.TMDirectCheckout.verifyBankOrder = async function (orderId, isApproved, note) {
+      if (!window.db) throw new Error('Firestore db belum siap.');
+      const ref = window.db.collection('directBankOrders').doc(orderId);
+      const snap = await ref.get();
+      if (!snap.exists) throw new Error('Pesanan bank tidak ditemukan.');
+      const x = snap.data() || {};
+      const status = isApproved ? 'Lunas' : 'Ditolak / Belum Masuk';
+      const reply = isApproved
+        ? `[TOKO MODERN] ✅ Transfer SeaBank Anda untuk ${x.productName} sudah DITERIMA & terverifikasi. Pesanan sedang diproses.`
+        : `[TOKO MODERN] ❌ Transfer SeaBank Anda untuk ${x.productName} belum terdeteksi masuk.${note ? ' Catatan: ' + note : ''} Silakan cek kembali atau hubungi Admin.`;
+      await ref.update({ status, replyMessage: reply, verifiedAt: Date.now() });
+      if (isApproved && x.userId) {
+        await window.db.collection('users').doc(x.userId).update({
+          accountStatus: 'aktif',
+          lastShoppedAt: Date.now()
+        }).catch(() => {});
+      }
+      if (typeof window.sendViaFonnte === 'function' && x.userPhone) {
+        window.sendViaFonnte(x.userPhone, reply).catch(() => {});
+      }
+    };
+  }
+
+  setInterval(() => {
+    mountWarungOwnerAndBankHooks();
+    attachAdminHelpers();
+  }, 900);
+
   global.TMDirectCheckout = {
     captureRefFromUrl,
     getLockedRef,
