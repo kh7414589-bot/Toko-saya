@@ -1340,7 +1340,7 @@
               amount: cChainTotal > 0 ? cChainTotal : cChainAdmin,
               title: `Komisi Chain — ${prodName}`,
               detail: desc + (cChainPer > 0 ? ` • Per chain: ${fmtRp(cChainPer)}` : '') + (cChainAdmin > 0 ? ` • Admin: ${fmtRp(cChainAdmin)}` : ''),
-              recipient: recParts.length ? recParts.join(', ') : (cChainTotal > 0 ? 'Rantai Mitra (maks 7)' : 'ADMIN'),
+              recipient: recParts.length ? recParts.join(', ') : (cChainTotal > 0 ? 'Rantai Afiliator (maks 7)' : 'ADMIN'),
               source: `Order: ${fmtRp(o.total || 0)}`,
               createdAt: ts
             });
@@ -1524,7 +1524,7 @@
             amount: woChainPer * woChainLvls,
             title: `Komisi Chain Laba Warung (${o.orderCode || doc.id})`,
             detail: `${prodList} • ${woChainLvls} chain × ${fmtRp(woChainPer)} (1% laba ${fmtRp(laba)})`,
-            recipient: `Rantai Mitra (${woChainLvls} chain)`,
+            recipient: `Rantai Afiliator (${woChainLvls} chain)`,
             source: 'Warung Online (1% laba)',
             createdAt: ts
           });
@@ -1622,9 +1622,9 @@
 
   function rtUserLabel(uid, fallback) {
     const key = String(uid || '').trim();
-    if (!key) return fallback || 'Mitra';
+    if (!key) return fallback || 'Afiliator';
     if (key.toUpperCase() === 'ADMIN') return 'ADMIN';
-    return rtUserNameMap[key] || fallback || 'Mitra';
+    return rtUserNameMap[key] || fallback || 'Afiliator';
   }
 
   function rtRebuildExtra() {
@@ -1679,7 +1679,7 @@
       db.collection('users').get().then(snap => {
         snap.docs.forEach(doc => {
           const u = doc.data() || {};
-          rtUserNameMap[doc.id] = u.name || u.nama || u.tokoName || 'Mitra';
+          rtUserNameMap[doc.id] = u.name || u.nama || u.tokoName || 'Afiliator';
         });
       }).catch(() => {});
     } catch (_) {}
@@ -1695,7 +1695,7 @@
         const out = [];
         list.forEach(o => {
           const ts = Number(o.createdAt) || 0;
-          const buyer = o.userName || rtUserLabel(o.userId, 'Mitra');
+          const buyer = o.userName || rtUserLabel(o.userId, 'Afiliator');
           const itemsArr = Array.isArray(o.items) ? o.items : [];
           const prod = itemsArr.length
             ? itemsArr.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ')
@@ -1747,7 +1747,7 @@
           }
           if (o.status === 'SELESAI_CAIR' || o.status === 'SELESAI') {
             if (Number(o.regCommPaid || 0) > 0) {
-              const rName = o.registrarName || rtUserLabel(o.registrarUserId || o.registrarId, 'Mitra');
+              const rName = o.registrarName || rtUserLabel(o.registrarUserId || o.registrarId, 'Afiliator');
               out.push({ ts: ts - 1, text: `💰 ${rName} dapat Komisi Warung Online ${fmtRp(o.regCommPaid)}` });
             }
             const chAmt = Number(o.chainPerLevelPaid || 0) * Number(o.chainLevelsPaid || 0);
@@ -1778,11 +1778,11 @@
           const toName = t.toUserName || rtUserLabel(t.toUserId, '');
           const fromName = t.fromUserName || rtUserLabel(t.fromUserId, '');
           if (tLow.includes('top up') || tLow.includes('topup')) {
-            out.push({ ts, text: `🏦 ${toName || fromName || 'Mitra'} Top Up Saldo ${fmtRp(t.amount)}` });
+            out.push({ ts, text: `🏦 ${toName || fromName || 'Afiliator'} Top Up Saldo ${fmtRp(t.amount)}` });
           } else if (tLow.includes('pencairan warung')) {
             out.push({ ts, text: `💸 Pencairan Warung Online ${fmtRp(t.amount)} ke ${toName || 'Produsen'}` });
           } else if (tLow.includes('transfer') || tLow.includes('qris sesama')) {
-            out.push({ ts, text: `💸 ${fromName || 'Mitra'} → ${toName || 'Mitra'} (${fmtRp(t.amount)})` });
+            out.push({ ts, text: `💸 ${fromName || 'Afiliator'} → ${toName || 'Afiliator'} (${fmtRp(t.amount)})` });
           }
         });
         rtTransferItems = out.slice(0, 12);
@@ -1800,7 +1800,7 @@
           .slice(0, 8);
         rtEwalletItems = list.map(e => ({
           ts: Number(e.completedAt || e.createdAt) || 0,
-          text: `📲 ${e.userName || 'Mitra'} transaksi ${e.productName || 'e-Wallet'} (${fmtRp(e.harga || e.amount || 0)})`
+          text: `📲 ${e.userName || 'Afiliator'} transaksi ${e.productName || 'e-Wallet'} (${fmtRp(e.harga || e.amount || 0)})`
         }));
         rtRebuildExtra();
       }, () => {});
