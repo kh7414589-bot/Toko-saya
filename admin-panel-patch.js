@@ -56,14 +56,14 @@
   // Hanya tampil untuk akun Admin
   function isAdminUser() {
     try {
-      const u = window.currentUser || null;
+      const u = (typeof currentUser !== 'undefined' && currentUser) ? currentUser : (window.currentUser || null);
       if (u) {
         const role = String(u.role || '').toLowerCase();
         const id = String(u.id || '').toUpperCase();
         if (u.isAdmin === true || role === 'admin' || id === 'ADMIN') return true;
       }
-      // Fallback cek localStorage jika halaman tidak menyimpan ke window.currentUser
-      const raw = localStorage.getItem('tm_user') || localStorage.getItem('currentUser') || '';
+      // Fallback cek localStorage (index.html menyimpan ke key 'session')
+      const raw = localStorage.getItem('session') || localStorage.getItem('tm_user') || localStorage.getItem('currentUser') || '';
       if (raw) {
         const p = JSON.parse(raw);
         if (p && (p.isAdmin === true || String(p.role || '').toLowerCase() === 'admin' || String(p.id || '').toUpperCase() === 'ADMIN')) {
@@ -964,11 +964,18 @@
   // ============================================================
   function getActiveUserObj() {
     try {
-      if (window.currentUser && typeof window.currentUser === 'object') return window.currentUser;
-      const raw = localStorage.getItem('tm_user') || localStorage.getItem('currentUser') || '';
-      if (raw) {
+      if (typeof currentUser !== 'undefined' && currentUser && typeof currentUser === 'object' && (currentUser.id || currentUser.phone || currentUser.name)) {
+        return currentUser;
+      }
+      if (window.currentUser && typeof window.currentUser === 'object' && (window.currentUser.id || window.currentUser.phone || window.currentUser.name)) {
+        return window.currentUser;
+      }
+      const keys = ['session', 'tm_user', 'currentUser', 'warung_user', 'toko_user'];
+      for (const k of keys) {
+        const raw = localStorage.getItem(k);
+        if (!raw) continue;
         const u = JSON.parse(raw);
-        if (u && typeof u === 'object') return u;
+        if (u && typeof u === 'object' && (u.id || u.phone || u.name)) return u;
       }
     } catch (_) {}
     return null;
@@ -1142,6 +1149,21 @@
         userMap[doc.id] = doc.data() || {};
       });
     } catch (_) {}
+    // Fallback resolusi user aktif berdasarkan nomor HP di header (#userMeta) bila id belum terbaca
+    const phoneMeta = (document.getElementById('userMeta')?.textContent || '').replace(/\D/g, '');
+    const userPhone = user ? String(user.phone || '').replace(/\D/g, '') : phoneMeta;
+    let resolvedMyId = myId;
+    let resolvedMyName = myName;
+    if (!resolvedMyId && userPhone) {
+      const hitUid = Object.keys(userMap).find(k => {
+        const p = String(userMap[k].phone || '').replace(/\D/g, '');
+        return p && (p === userPhone || p.endsWith(userPhone.slice(-9)) || userPhone.endsWith(p.slice(-9)));
+      });
+      if (hitUid) {
+        resolvedMyId = hitUid;
+        if (!resolvedMyName && userMap[hitUid].name) resolvedMyName = String(userMap[hitUid].name).trim().toLowerCase();
+      }
+    }
     const userLabel = (uid) => {
       if (!uid) return '-';
       const key = String(uid).trim();
@@ -1150,7 +1172,7 @@
       return (u && (u.name || u.nama || u.tokoName)) ? String(u.name || u.nama || u.tokoName) : key;
     };
     const isMyDownline = (buyerUid, maxDepth) => {
-      if (!myId || !buyerUid) return 0;
+      if (!resolvedMyId || !buyerUid) return 0;
       let cur = String(buyerUid).trim();
       const seen = new Set();
       for (let depth = 1; depth <= (maxDepth || 7); depth++) {
@@ -1160,7 +1182,7 @@
         if (!u) return 0;
         const parent = String(u.parentId || u.sponsorId || u.registrarId || u.uplineId || '').trim();
         if (!parent) return 0;
-        if (parent === myId) return depth;
+        if (parent === resolvedMyId) return depth;
         cur = parent;
       }
       return 0;
@@ -1189,8 +1211,8 @@
           if (komisiKind) {
             if (!isAdmin) {
               if (komisiKind === 'admin') return;
-              const matchId = myId && toId && toId === myId;
-              const matchName = myName && toName && toName.toLowerCase() === myName;
+              const matchId = resolvedMyId && toId && toId === resolvedMyId;
+              const matchName = resolvedMyName && toName && toName.toLowerCase() === resolvedMyName;
               if (!matchId && !matchName) return;
             }
             pushEntry(colName + '_' + doc.id, {
@@ -1207,8 +1229,8 @@
           }
 
           // Mutasi Saldo Utama (Top Up QRIS, Transfer Antar Afiliator, QRIS Sesama, Edit Saldo, Pencairan/Belanja Warung)
-          const isToMe = (myId && toId === myId) || (myName && toName && toName.toLowerCase() === myName);
-          const isFromMe = (myId && fromId === myId) || (myName && fromName && fromName.toLowerCase() === myName);
+          const isToMe = (resolvedMyId && toId === resolvedMyId) || (resolvedMyName && toName && toName.toLowerCase() === resolvedMyName);
+          const isFromMe = (resolvedMyId && fromId === resolvedMyId) || (resolvedMyName && fromName && fromName.toLowerCase() === resolvedMyName);
           if (!isAdmin && !isToMe && !isFromMe) return;
 
           let sign = rawAmt < 0 ? '-' : '+';
@@ -1248,7 +1270,7 @@
         const st = String(d.status || '').toLowerCase();
         if (st && st !== 'approved' && st !== 'paid' && st !== 'selesai' && st !== 'berhasil') return;
         const uid = String(d.userId || '').trim();
-        if (!isAdmin && (!myId || uid !== myId)) return;
+        if (!isAdmin && (!resolvedMyId || uid !== resolvedMyId)) return;
         const amt = Number(d.amount || d.nominal || d.total || 0);
         if (amt <= 0) return;
         pushEntry('tp_' + doc.id, {
@@ -1285,7 +1307,7 @@
         const c10Admin = Number(o.adminKomisiAfiliasi || 0);
         const c10Uid = String(o.komisiAfiliasiTarget || o.registrarId || o.afiliasiId || o.sponsorId || '').trim();
         if (c10 > 0) {
-          const isMine10 = myId && (c10Uid === myId || String(o.registrarId || '').trim() === myId);
+          const isMine10 = resolvedMyId && (c10Uid === resolvedMyId || String(o.registrarId || '').trim() === resolvedMyId);
           if (isAdmin || isMine10) {
             pushEntry('ord_c10_' + doc.id, {
               kind: 'comm10',
@@ -1323,7 +1345,7 @@
               createdAt: ts
             });
           } else {
-            const myChainAmt = cChainMap ? Number(cChainMap[myId] || 0) : 0;
+            const myChainAmt = cChainMap ? Number(cChainMap[resolvedMyId] || 0) : 0;
             const depth = isMyDownline(buyerId, 7);
             if (myChainAmt > 0) {
               pushEntry('ord_chu_' + doc.id, {
@@ -1332,7 +1354,7 @@
                 amount: myChainAmt,
                 title: `Komisi Chain${depth > 0 ? ' #' + depth : ''} — ${prodName}`,
                 detail: desc,
-                recipient: userLabel(myId),
+                recipient: userLabel(resolvedMyId),
                 source: depth > 0 ? `Chain ke-${depth}` : `Pembeli: ${buyer}`,
                 createdAt: ts
               });
@@ -1343,7 +1365,7 @@
                 amount: cChainPer * (Number(o.totalQty || 1) || 1),
                 title: `Komisi Chain #${depth} — ${prodName}`,
                 detail: desc,
-                recipient: userLabel(myId),
+                recipient: userLabel(resolvedMyId),
                 source: `Chain ke-${depth}`,
                 createdAt: ts
               });
@@ -1368,7 +1390,7 @@
 
         // 4d. Pengeluaran Saldo Utama pembeli
         const cashReq = Number(o.cashRequired || 0);
-        if (cashReq > 0 && (isAdmin || (myId && buyerId === myId))) {
+        if (cashReq > 0 && (isAdmin || (resolvedMyId && buyerId === resolvedMyId))) {
           pushEntry('ord_spend_' + doc.id, {
             kind: 'saldo',
             sign: '-',
@@ -1383,7 +1405,7 @@
 
         // 4e. Pengeluaran KSD pembeli
         const vUsed = Number(o.voucherUsed || 0);
-        if (vUsed > 0 && (isAdmin || (myId && buyerId === myId))) {
+        if (vUsed > 0 && (isAdmin || (resolvedMyId && buyerId === resolvedMyId))) {
           pushEntry('ord_ksd_' + doc.id, {
             kind: 'ksd',
             sign: '-',
@@ -1404,7 +1426,7 @@
       if (!u || !u.regDigitalRewardPaid) return;
       const sponsorId = String(u.registeredBy && u.registeredBy !== 'mandiri' ? u.registeredBy : (u.parentId || '')).trim();
       if (!sponsorId || sponsorId === 'ADMIN') return;
-      if (!isAdmin && (!myId || sponsorId !== myId)) return;
+      if (!isAdmin && (!resolvedMyId || sponsorId !== resolvedMyId)) return;
       pushEntry('ksd_m1_' + uid, {
         kind: 'ksd',
         sign: '+',
@@ -1423,7 +1445,7 @@
       drSnap.docs.forEach(doc => {
         const d = doc.data() || {};
         const uid = String(d.userId || '').trim();
-        if (!isAdmin && (!myId || uid !== myId)) return;
+        if (!isAdmin && (!resolvedMyId || uid !== resolvedMyId)) return;
         const amt = Number(d.amount || 0);
         if (amt <= 0) return;
         pushEntry('ksd_daily_' + doc.id, {
@@ -1451,7 +1473,7 @@
         const buyerId = String(o.buyerId || '').trim();
 
         // Pengeluaran belanja Warung Online (Saldo Utama)
-        if (o.status !== 'DIBATALKAN_REFUND' && Number(o.totalBayar || 0) > 0 && (isAdmin || (myId && buyerId === myId))) {
+        if (o.status !== 'DIBATALKAN_REFUND' && Number(o.totalBayar || 0) > 0 && (isAdmin || (resolvedMyId && buyerId === resolvedMyId))) {
           pushEntry('wo_buy_' + doc.id, {
             kind: 'saldo',
             sign: '-',
@@ -1480,7 +1502,7 @@
         }
         if (Number(o.regCommPaid || 0) > 0) {
           const rid = String(o.registrarUserId || o.registrarId || '');
-          if (isAdmin || (myId && rid === myId)) {
+          if (isAdmin || (resolvedMyId && rid === resolvedMyId)) {
             pushEntry('wo_reg_' + doc.id, {
               kind: 'comm10',
               sign: '+',
