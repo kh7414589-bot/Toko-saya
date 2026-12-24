@@ -836,6 +836,19 @@ function renderShop(){
         <div class="pcard-name">${esc(p.name)}</div>
         <div class="pcard-shop">🏪 ${esc(p.produsenTokoName || 'Mitra Warung')} • ${esc(p.originCity || 'Medan')}</div>
         <div class="pcard-price">${rp(p.sellPrice)}</div>
+        ${(() => {
+          const isMitra = !!(typeof currentUser !== 'undefined' && currentUser && currentUser.id);
+          const labaUnit = Math.max(0, Number(p.sellPrice || 0) - Number(p.modalPrice || 0));
+          const kJual = Math.floor(labaUnit * 0.10);
+          const kChain = Math.floor(labaUnit * 0.01);
+          if (isMitra && (kJual > 0 || kChain > 0)) {
+            return `<div style="margin:3px 0 4px;padding:4px 7px;border-radius:7px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.38);font-size:10.5px;color:#6ee7b7;font-weight:700;line-height:1.35;">💰 Komisi Jual: ${rp(kJual)}/pcs • Chain: ${rp(kChain)}/pcs</div>`;
+          }
+          if (!isMitra) {
+            return `<a href="./index.html" style="display:inline-block;margin:3px 0 4px;font-size:10.5px;color:#fde68a;text-decoration:none;font-weight:700;opacity:0.9;">✨ Mau jadi Mitra Toko Modern?</a>`;
+          }
+          return '';
+        })()}
         <div class="pcard-meta">${Number(p.weightGram||250)}g / pcs • Stok: ${stock}</div>
         ${p.description ? `<div class="pcard-desc" title="Ketuk untuk baca deskripsi lengkap" onclick="openImgLightboxById('${p.id}')">${esc(p.description)}</div>` : ''}
         <div class="qtybar">
