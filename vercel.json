@@ -9,6 +9,7 @@
     { "src": "warung-online.html", "use": "@vercel/static" },
     { "src": "toolkit-afiliator-toko-modern.html", "use": "@vercel/static" },
     { "src": "ppob-manual-tagihan-patch.js", "use": "@vercel/static" },
+    { "src": "qris-direct-checkout.js", "use": "@vercel/static" },
     { "src": "icon-192.png", "use": "@vercel/static" },
     { "src": "icon-512.png", "use": "@vercel/static" },
     { "src": "gemini_generated_video_8242d39b.mp4", "use": "@vercel/static" },
