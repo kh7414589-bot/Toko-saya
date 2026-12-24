@@ -1216,24 +1216,41 @@
           }
         }
 
-        // 2. Komisi Chain (totalReferralDistributed / referralBonusPerChain)
+        // 2. Komisi Chain (totalReferralDistributed / referralBonusPerChain object map)
         const cChainTotal = Number(o.totalReferralDistributed || o.komisiChain || o.chainComm || o.totalChainComm || 0);
-        const cChainPer = Number(o.referralBonusPerChain || o.komisiChainPerItem || 0);
+        const cChainMap = (o.referralBonusPerChain && typeof o.referralBonusPerChain === 'object' && !Array.isArray(o.referralBonusPerChain))
+          ? o.referralBonusPerChain
+          : null;
+        const cChainPer = Number(o.komisiChainPerItem || (!cChainMap ? (o.referralBonusPerChain || 0) : 0) || 0);
         const cChainAdmin = Number(o.adminKomisiReferral || 0);
-        if (cChainTotal > 0 || (isAdmin && cChainAdmin > 0)) {
+        if (cChainTotal > 0 || (isAdmin && cChainAdmin > 0) || (cChainMap && Object.keys(cChainMap).length > 0)) {
           if (isAdmin) {
+            const recParts = cChainMap
+              ? Object.keys(cChainMap).filter(u => Number(cChainMap[u] || 0) > 0).map(u => `${userLabel(u)}: ${fmtRp(Number(cChainMap[u] || 0))}`)
+              : [];
             pushEntry('ord_ch_' + doc.id, {
               kind: 'chain',
               amount: cChainTotal > 0 ? cChainTotal : cChainAdmin,
               title: `Komisi Chain — ${prodName}`,
               detail: desc + (cChainPer > 0 ? ` • Per chain: ${fmtRp(cChainPer)}` : '') + (cChainAdmin > 0 ? ` • Admin: ${fmtRp(cChainAdmin)}` : ''),
-              recipient: cChainTotal > 0 ? 'Rantai Mitra (maks 7)' : 'ADMIN',
+              recipient: recParts.length ? recParts.join(', ') : (cChainTotal > 0 ? 'Rantai Mitra (maks 7)' : 'ADMIN'),
               source: `Order: ${fmtRp(o.total || 0)}`,
               createdAt: ts
             });
           } else {
+            const myChainAmt = cChainMap ? Number(cChainMap[myId] || 0) : 0;
             const depth = isMyDownline(buyerId, 7);
-            if (depth > 0 && cChainPer > 0) {
+            if (myChainAmt > 0) {
+              pushEntry('ord_chu_' + doc.id, {
+                kind: 'chain',
+                amount: myChainAmt,
+                title: `Komisi Chain${depth > 0 ? ' #' + depth : ''} — ${prodName}`,
+                detail: desc,
+                recipient: userLabel(myId),
+                source: depth > 0 ? `Chain ke-${depth}` : `Order: ${fmtRp(o.total || 0)}`,
+                createdAt: ts
+              });
+            } else if (!cChainMap && depth > 0 && cChainPer > 0) {
               pushEntry('ord_chu_' + doc.id, {
                 kind: 'chain',
                 amount: cChainPer * (Number(o.totalQty || 1) || 1),
@@ -1270,35 +1287,49 @@
       const woSnap = await db.collection('warungOrders').get();
       woSnap.docs.forEach(doc => {
         const o = doc.data() || {};
-        if (o.status !== 'SELESAI') return;
+        if (o.status !== 'SELESAI_CAIR' && o.status !== 'SELESAI') return;
         const prodList = Array.isArray(o.items) && o.items.length
           ? o.items.map(i => `${i.name || 'Produk'} × ${i.qty || 1}`).join(', ')
           : (o.orderCode || doc.id);
         const ts = o.completedAt || o.createdAt || 0;
+        const laba = Math.max(0, Number(o.sellTotal || 0) - Number(o.modalTotal || 0));
         if (isAdmin && Number(o.netAdminProfit || 0) > 0) {
           pushEntry('wo_adm_' + doc.id, {
             kind: 'admin',
             amount: Number(o.netAdminProfit || 0),
             title: `Laba Bersih Warung (${o.orderCode || doc.id})`,
-            detail: `${prodList} • Pembeli: ${o.buyerName || '-'}`,
+            detail: `${prodList} • Pembeli: ${o.buyerName || '-'} • Laba: ${fmtRp(laba)}`,
             recipient: 'ADMIN',
             source: 'Warung Online',
             createdAt: ts
           });
         }
         if (Number(o.regCommPaid || 0) > 0) {
-          const rid = String(o.registrarUserId || '');
+          const rid = String(o.registrarUserId || o.registrarId || '');
           if (isAdmin || (myId && rid === myId)) {
             pushEntry('wo_reg_' + doc.id, {
               kind: 'comm10',
               amount: Number(o.regCommPaid || 0),
-              title: `Komisi 10% Warung (${o.orderCode || doc.id})`,
-              detail: `${prodList} • Pembeli: ${o.buyerName || '-'}`,
-              recipient: o.registrarName || rid || '-',
-              source: 'Warung Online',
+              title: `Komisi 10% Laba Warung (${o.orderCode || doc.id})`,
+              detail: `${prodList} • Pembeli: ${o.buyerName || '-'} • Laba: ${fmtRp(laba)}`,
+              recipient: o.registrarName || (rid ? userLabel(rid) : '-'),
+              source: 'Warung Online (10% laba)',
               createdAt: ts
             });
           }
+        }
+        const woChainPer = Number(o.chainPerLevelPaid || 0);
+        const woChainLvls = Number(o.chainLevelsPaid || 0);
+        if (isAdmin && woChainPer > 0 && woChainLvls > 0) {
+          pushEntry('wo_ch_' + doc.id, {
+            kind: 'chain',
+            amount: woChainPer * woChainLvls,
+            title: `Komisi Chain Laba Warung (${o.orderCode || doc.id})`,
+            detail: `${prodList} • ${woChainLvls} chain × ${fmtRp(woChainPer)} (1% laba ${fmtRp(laba)})`,
+            recipient: `Rantai Mitra (${woChainLvls} chain)`,
+            source: 'Warung Online (1% laba)',
+            createdAt: ts
+          });
         }
       });
     } catch (_) {}
