@@ -211,18 +211,20 @@
   let bankOrdersCache = [];
   let prodSubsCache = [];
   let warungProductsCache = [];
+  let warungOrdersCache = [];
 
   function updateFabBadge() {
     const pendingBank = bankOrdersCache.filter(x => x.status === 'Sedang Diproses' || x.status === 'Menunggu Verifikasi').length;
     const pendingProd = prodSubsCache.filter(x => !x.status || x.status === 'Menunggu ACC').length;
-    const total = pendingBank + pendingProd;
+    const pendingWarung = warungOrdersCache.filter(o => o.status !== 'SELESAI' && o.status !== 'DIBATALKAN_REFUND' && !o.trackingNumber).length;
+    const total = pendingBank + pendingProd + pendingWarung;
 
     const cb = document.getElementById('tmAdmCntBank');
     const cp = document.getElementById('tmAdmCntProd');
     const cd = document.getElementById('tmAdmCntDs');
     if (cb) cb.textContent = String(pendingBank);
     if (cp) cp.textContent = String(pendingProd);
-    if (cd) cd.textContent = String(warungProductsCache.length);
+    if (cd) cd.textContent = String(pendingWarung);
 
     const badge = document.getElementById('tmAdminFabBadge');
     if (badge) {
@@ -528,31 +530,203 @@
     }
   }
 
+  function getSupplierUrlForOrder(o) {
+    if (o.supplierUrl) return o.supplierUrl;
+    const items = Array.isArray(o.items) ? o.items : [];
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it || !it.productId) continue;
+      const prod = warungProductsCache.find(p => p.id === it.productId);
+      if (prod && prod.supplierUrl) return prod.supplierUrl;
+    }
+    return '';
+  }
+
+  function makeWarungDropshipText(o) {
+    const items = Array.isArray(o.items) ? o.items : [];
+    const prodLines = items.length
+      ? items.map(it => `${it.name || 'Produk'} × ${it.qty || 1}`).join(', ')
+      : (o.productName || '-');
+    return [
+      '=== DATA DROPSHIP SHOPEE ===',
+      `Kode Order: ${o.orderCode || o.id || '-'}`,
+      `Produk: ${prodLines}`,
+      `Nama Penerima: ${o.buyerName || '-'}`,
+      `No. HP Penerima: ${o.buyerPhone || '-'}`,
+      `Alamat Lengkap: ${o.buyerAddress || '-'}`,
+      o.note ? `Catatan Pembeli: ${o.note}` : '',
+      '',
+      'Catatan untuk Penjual Shopee:',
+      'Pesanan DROPSHIP — mohon tidak menyelipkan nota harga, label harga, maupun brosur toko di dalam paket. Pastikan varian & jumlah sesuai pesanan. Terima kasih.'
+    ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === '')).join('\n');
+  }
+
   function renderDropshipCatalog() {
     const wrap = document.getElementById('tmAdmListDs');
     if (!wrap) return;
-    if (!warungProductsCache.length) {
-      wrap.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:12.5px;">Belum ada produk di Warung Online.</div>';
-      return;
-    }
-    wrap.innerHTML =
-      '<div style="font-size:11px;color:#cbd5e1;background:#0b1224;border:1px solid #334155;border-radius:9px;padding:8px 10px;margin-bottom:10px;line-height:1.4;">Simpan <b>Link Supplier Shopee</b> tiap produk di sini (rahasia Admin, tidak terlihat pembeli/afiliator).</div>' +
-      warungProductsCache.map(p => {
-        const hasLink = !!p.supplierUrl;
+
+    const ordersHtml = (() => {
+      if (!warungOrdersCache.length) {
+        return '<div style="text-align:center;color:#94a3b8;padding:12px;font-size:12px;background:#0b1224;border:1px solid #334155;border-radius:10px;margin-bottom:12px;">Belum ada pesanan Warung Online (Saldo Utama).</div>';
+      }
+      const sorted = [...warungOrdersCache].sort((a, b) => {
+        const doneA = (a.status === 'SELESAI' || a.status === 'DIBATALKAN_REFUND') ? 1 : 0;
+        const doneB = (b.status === 'SELESAI' || b.status === 'DIBATALKAN_REFUND') ? 1 : 0;
+        if (doneA !== doneB) return doneA - doneB;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+      return sorted.map(o => {
+        const isCancelled = o.status === 'DIBATALKAN_REFUND';
+        const isDone = o.status === 'SELESAI';
+        const isShipped = o.status === 'DIKIRIM' || !!o.trackingNumber;
+        const hasOrderNo = !!o.shopeeOrderNo;
+        const supUrl = getSupplierUrlForOrder(o);
+        const items = Array.isArray(o.items) ? o.items : [];
+        const itemsTxt = items.length
+          ? items.map(it => `• ${esc(it.name || 'Produk')} × ${it.qty || 1}`).join('<br>')
+          : esc(o.productName || 'Pesanan');
+        const waDigits = String(o.buyerPhone || '').replace(/[^0-9]/g, '');
+        const waLink = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
+        const badgeTxt = o.trackingNumber ? 'Dikirim' : (hasOrderNo ? 'Dipesan Shopee' : (o.status || 'Menunggu'));
+        const badgeCol = isCancelled ? '#ef4444' : (isDone ? '#10b981' : (isShipped ? '#38bdf8' : (hasOrderNo ? '#a78bfa' : '#f59e0b')));
         return `
-          <div style="background:#0b1224;border:1px solid ${hasLink ? '#ea580c' : '#334155'};border-radius:11px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.4;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
-              <b style="color:#fde68a;font-size:12.5px;">${esc(p.name || 'Produk')}</b>
-              <span style="background:${hasLink ? '#ea580c' : '#475569'};color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:99px;white-space:nowrap;">${hasLink ? 'Link Siap' : 'Belum Ada Link'}</span>
+          <div style="background:#0b1224;border:1px solid ${isCancelled ? '#475569' : (isShipped ? '#38bdf8' : (hasOrderNo ? '#a78bfa' : '#f59e0b'))};border-radius:12px;padding:11px;margin-bottom:10px;font-size:12px;line-height:1.45;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <b style="color:#fde68a;font-size:12.5px;">${esc(o.orderCode || o.id)}</b>
+              <span style="background:${badgeCol};color:#0f172a;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(badgeTxt)}</span>
             </div>
-            <div style="color:#cbd5e1;font-size:11px;margin-bottom:6px;">Modal: ${fmtRp(p.modalPrice || 0)} · Jual: ${fmtRp(p.sellPrice || 0)}</div>
-            <div style="display:grid;grid-template-columns:${hasLink ? '1fr 1fr' : '1fr'};gap:6px;">
-              <button type="button" class="tm-adm-ds-edit" data-id="${esc(p.id)}" style="background:#334155;color:#f8fafc;border:1px solid #64748b;border-radius:7px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">${hasLink ? '✏️ Ubah Link Shopee' : '🔗 Simpan Link Shopee'}</button>
-              ${hasLink ? `<button type="button" class="tm-adm-ds-go" data-id="${esc(p.id)}" style="background:#ea580c;color:#fff;border:0;border-radius:7px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">🛒 Buka Shopee</button>` : ''}
-            </div>
+            <div style="color:#f8fafc;margin-bottom:3px;">${itemsTxt}</div>
+            <div>Pembeli: <b>${esc(o.buyerName || '-')}</b> · WA: <a href="https://wa.me/${esc(waLink)}" target="_blank" style="color:#7dd3fc;">${esc(o.buyerPhone || '-')}</a></div>
+            <div>Total: <b style="color:#6ee7b7;">${fmtRp(o.totalBayar || o.sellTotal || 0)}</b> ${o.freeShippingApplied || Number(o.shippingFee || 0) === 0 ? '<span style="color:#86efac;font-size:10.5px;">(Free Ongkir)</span>' : `<span style="color:#94a3b8;font-size:10.5px;">(Ongkir ${fmtRp(o.shippingFee)})</span>`}</div>
+            ${o.buyerAddress ? `<div style="color:#cbd5e1;">Alamat: ${esc(o.buyerAddress)}</div>` : ''}
+            ${o.note ? `<div style="color:#fde68a;font-size:11px;">Catatan: ${esc(o.note)}</div>` : ''}
+            <div style="color:#94a3b8;font-size:10.5px;margin-bottom:4px;">Waktu: ${fmtTime(o.createdAt)} · Saldo Utama</div>
+            ${o.shopeeOrderNo ? `<div style="font-size:11px;color:#ddd6fe;margin-bottom:2px;">No. Order Shopee: <b>${esc(o.shopeeOrderNo)}</b></div>` : ''}
+            ${o.trackingNumber ? `<div style="font-size:11px;color:#7dd3fc;margin-bottom:4px;">Resi: <b>${esc(o.courier ? o.courier + ' — ' : '')}${esc(o.trackingNumber)}</b></div>` : ''}
+            ${!isCancelled ? `
+              <div style="margin-top:6px;padding-top:7px;border-top:1px dashed #334155;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+                  <button type="button" class="tm-adm-wo-copy" data-id="${esc(o.id)}" style="background:#334155;color:#f8fafc;border:1px solid #64748b;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">📋 Salin Data Dropship</button>
+                  <button type="button" class="tm-adm-wo-shopee" data-id="${esc(o.id)}" style="background:#ea580c;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">${supUrl ? '🛒 Buka Link Shopee' : '🔗 Atur Link Shopee'}</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <button type="button" class="tm-adm-wo-order" data-id="${esc(o.id)}" style="background:#6d28d9;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">📝 No. Order Shopee</button>
+                  <button type="button" class="tm-adm-wo-resi" data-id="${esc(o.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">🚚 Input Resi & WA</button>
+                </div>
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('');
+    })();
+
+    const catalogHtml = !warungProductsCache.length
+      ? '<div style="text-align:center;color:#94a3b8;padding:14px;font-size:12px;">Belum ada produk di Warung Online.</div>'
+      : warungProductsCache.map(p => {
+          const hasLink = !!p.supplierUrl;
+          return `
+            <div style="background:#0b1224;border:1px solid ${hasLink ? '#ea580c' : '#334155'};border-radius:11px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.4;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+                <b style="color:#fde68a;font-size:12.5px;">${esc(p.name || 'Produk')}</b>
+                <span style="background:${hasLink ? '#ea580c' : '#475569'};color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:99px;white-space:nowrap;">${hasLink ? 'Link Siap' : 'Belum Ada Link'}</span>
+              </div>
+              <div style="color:#cbd5e1;font-size:11px;margin-bottom:6px;">Modal: ${fmtRp(p.modalPrice || 0)} · Jual: ${fmtRp(p.sellPrice || 0)}</div>
+              <div style="display:grid;grid-template-columns:${hasLink ? '1fr 1fr' : '1fr'};gap:6px;">
+                <button type="button" class="tm-adm-ds-edit" data-id="${esc(p.id)}" style="background:#334155;color:#f8fafc;border:1px solid #64748b;border-radius:7px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">${hasLink ? '✏️ Ubah Link Shopee' : '🔗 Simpan Link Shopee'}</button>
+                ${hasLink ? `<button type="button" class="tm-adm-ds-go" data-id="${esc(p.id)}" style="background:#ea580c;color:#fff;border:0;border-radius:7px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">🛒 Buka Shopee</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    wrap.innerHTML =
+      '<div style="font-size:11.5px;font-weight:900;color:#fde68a;margin-bottom:6px;">📦 Pesanan Warung Online (Saldo Utama)</div>' +
+      '<div style="font-size:10.5px;color:#cbd5e1;background:#0b1224;border:1px solid #334155;border-radius:8px;padding:6px 9px;margin-bottom:8px;line-height:1.4;">Pesanan yang dibayar pakai <b>Saldo Utama</b> muncul di sini. Tempel <b>No. Order Shopee</b> & <b>No. Resi</b> langsung di kartu pesanan.</div>' +
+      ordersHtml +
+      '<div style="font-size:11.5px;font-weight:900;color:#fdba74;margin:14px 0 6px;padding-top:10px;border-top:1px dashed #334155;">🔗 Link Supplier Shopee (Per Produk — Rahasia Admin)</div>' +
+      catalogHtml;
+
+    wrap.querySelectorAll('.tm-adm-wo-copy').forEach(btn => {
+      btn.onclick = () => {
+        const o = warungOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!o) return;
+        copyTextSafe(makeWarungDropshipText(o), 'Data dropship & catatan tanpa nota berhasil disalin. Siap tempel di Shopee!');
+      };
+    });
+    wrap.querySelectorAll('.tm-adm-wo-shopee').forEach(btn => {
+      btn.onclick = async () => {
+        const o = warungOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!o) return;
+        const existingUrl = getSupplierUrlForOrder(o);
+        if (existingUrl) {
+          window.open(existingUrl, '_blank');
+          return;
+        }
+        const url = prompt('Tempel Link Produk Supplier Shopee (rahasia Admin, tidak terlihat pembeli):', '');
+        if (!url || !url.trim()) return;
+        const clean = url.trim();
+        const db = getDb();
+        if (!db) { alert('Database belum siap.'); return; }
+        await db.collection('warungOrders').doc(o.id).update({ supplierUrl: clean }).catch(() => {});
+        const firstPid = Array.isArray(o.items) && o.items[0] ? o.items[0].productId : '';
+        if (firstPid) {
+          await db.collection('warungProducts').doc(firstPid).update({ supplierUrl: clean }).catch(() => {});
+        }
+        alert('Link supplier Shopee tersimpan.');
+      };
+    });
+    wrap.querySelectorAll('.tm-adm-wo-order').forEach(btn => {
+      btn.onclick = async () => {
+        const o = warungOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!o) return;
+        const no = prompt('Tempel No. Pesanan Shopee (anti order ganda):', o.shopeeOrderNo || '');
+        if (!no || !no.trim()) return;
+        const db = getDb();
+        if (!db) { alert('Database belum siap.'); return; }
+        await db.collection('warungOrders').doc(o.id).update({
+          shopeeOrderNo: no.trim(),
+          dropshipStatus: 'Sudah Dipesan di Shopee',
+          orderedAt: Date.now()
+        });
+      };
+    });
+    wrap.querySelectorAll('.tm-adm-wo-resi').forEach(btn => {
+      btn.onclick = async () => {
+        const o = warungOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!o) return;
+        const courier = prompt('Nama Ekspedisi (cth: J&T / Shopee Express / SiCepat):', o.courier || '') || '';
+        const resi = prompt('Tempel Nomor Resi Pengiriman:', o.trackingNumber || '');
+        if (!resi || !resi.trim()) return;
+        const db = getDb();
+        if (!db) { alert('Database belum siap.'); return; }
+        const prodName = Array.isArray(o.items) && o.items.length
+          ? o.items.map(it => `${it.name || 'Produk'} × ${it.qty || 1}`).join(', ')
+          : (o.productName || 'produk');
+        const msg = makeShippedUnboxingReply({ userName: o.buyerName, productName: prodName }, courier.trim(), resi.trim());
+        const patch = {
+          courier: courier.trim(),
+          trackingNumber: resi.trim(),
+          courierInfo: (courier.trim() ? courier.trim() + ' — ' : '') + resi.trim(),
+          dropshipStatus: 'Dikirim',
+          shippedAt: Date.now(),
+          shippedMessage: msg
+        };
+        if (o.status === 'MENUNGGU_DIPROSES' || o.status === 'DIPROSES' || !o.status) {
+          patch.status = 'DIKIRIM';
+        }
+        await db.collection('warungOrders').doc(o.id).update(patch);
+        if (typeof window.sendViaFonnte === 'function' && o.buyerPhone) {
+          window.sendViaFonnte(o.buyerPhone, msg).catch(() => {});
+          alert('Resi tersimpan & pesan WA + aturan unboxing otomatis dikirim.');
+        } else if (o.buyerPhone) {
+          const waDigits = String(o.buyerPhone).replace(/[^0-9]/g, '');
+          const waTarget = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
+          if (confirm('Resi tersimpan.\nKirim No. Resi & aturan video unboxing ke WhatsApp pembeli sekarang?')) {
+            window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`, '_blank');
+          }
+        }
+      };
+    });
 
     wrap.querySelectorAll('.tm-adm-ds-edit').forEach(btn => {
       btn.onclick = async () => {
@@ -603,6 +777,14 @@
       updateFabBadge();
       renderDropshipCatalog();
     }, () => {});
+
+    db.collection('warungOrders').onSnapshot(snap => {
+      warungOrdersCache = snap.docs
+        .map(d => ({ id: d.id, ...(d.data() || {}) }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      updateFabBadge();
+      renderDropshipCatalog();
+    }, () => {});
   }
 
   function ensureFab() {
@@ -619,6 +801,7 @@
         startListeners();
         renderBankList();
         renderProdList();
+        renderDropshipCatalog();
       };
       document.body.appendChild(fab);
     }
@@ -734,6 +917,7 @@
       startListeners();
       renderBankList();
       renderProdList();
+      renderDropshipCatalog();
     }
   };
 })(window);
