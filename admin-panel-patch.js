@@ -990,7 +990,7 @@
     if (m) return m;
     m = document.createElement('div');
     m.id = 'tmKomisiHistoryModal';
-    m.style.cssText = 'position:fixed;inset:0;z-index:100005;background:rgba(2,6,23,0.88);display:none;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;';
+    m.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100dvh;box-sizing:border-box;z-index:100005;background:rgba(2,6,23,0.88);display:none;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;';
     m.innerHTML = `
       <div style="width:100%;max-width:500px;max-height:90vh;display:flex;flex-direction:column;background:#0f172a;color:#f8fafc;border:2px solid #f59e0b;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.68);">
         <div style="padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
@@ -1113,29 +1113,116 @@
       entries.push(item);
     };
 
-    try {
-      const trSnap = await db.collection('transfers').get();
-      trSnap.docs.forEach(doc => {
-        const d = doc.data() || {};
-        const kind = classifyKomisiRecord(d);
-        if (!kind) return;
-        const toId = String(d.toUserId || d.userId || d.receiverId || '').trim();
-        const toName = String(d.toUserName || d.userName || '').trim();
-        if (!isAdmin) {
-          if (kind === 'admin') return;
-          const matchId = myId && toId && toId === myId;
-          const matchName = !toId && myName && toName.toLowerCase() === myName;
-          if (!matchId && !matchName) return;
-        }
-        pushEntry('tr_' + doc.id, {
-          kind,
-          amount: Number(d.amount || 0),
-          title: d.type || 'Komisi',
-          detail: d.ket || d.note || '',
-          recipient: toName || toId || (kind === 'admin' ? 'ADMIN' : '-'),
-          source: d.fromUserName ? ('Dari: ' + d.fromUserName) : '',
-          createdAt: d.createdAt || d.timestamp || 0
+    const transferCols = ['transfers', 'transferHistory', 'commissionTransfers'];
+    for (const colName of transferCols) {
+      try {
+        const trSnap = await db.collection(colName).get();
+        trSnap.docs.forEach(doc => {
+          const d = doc.data() || {};
+          const kind = classifyKomisiRecord(d);
+          if (!kind) return;
+          const toId = String(d.toUserId || d.userId || d.receiverId || d.penerimaId || d.toId || '').trim();
+          const toName = String(d.toUserName || d.userName || d.penerimaName || d.toName || '').trim();
+          if (!isAdmin) {
+            if (kind === 'admin') return;
+            const matchId = myId && toId && toId === myId;
+            const matchName = myName && toName && toName.toLowerCase() === myName;
+            if (!matchId && !matchName) return;
+          }
+          pushEntry(colName + '_' + doc.id, {
+            kind,
+            amount: Number(d.amount || d.nominal || d.jumlah || 0),
+            title: d.type || d.kategori || 'Komisi',
+            detail: d.ket || d.note || d.description || d.keterangan || '',
+            recipient: toName || toId || (kind === 'admin' ? 'ADMIN' : '-'),
+            source: d.fromUserName ? ('Dari: ' + d.fromUserName) : (d.fromName ? ('Dari: ' + d.fromName) : ''),
+            createdAt: d.createdAt || d.timestamp || d.date || 0
+          });
         });
+      } catch (_) {}
+    }
+
+    // Baca langsung dari koleksi orders (produk digital / non-PPOB)
+    try {
+      const ordSnap = await db.collection('orders').get();
+      ordSnap.docs.forEach(doc => {
+        const o = doc.data() || {};
+        const prodName = o.productName || o.itemName || o.produk || o.title || 'Produk Digital';
+        const buyer = o.buyerName || o.userName || o.nama || o.pembeli || '-';
+        const method = o.paymentMethod || o.metode || o.payBy || '';
+        const ts = o.createdAt || o.timestamp || o.approvedAt || o.completedAt || 0;
+        const desc = `${prodName} • Pembeli: ${buyer}${method ? ' (' + method + ')' : ''}`;
+
+        // 1. Komisi 10% (pendaftar / afiliasi)
+        const c10 = Number(o.komisiAfiliasi || o.komisi10 || o.comm10 || o.regComm || o.regCommPaid || o.komisiPendaftar || o.komisiReferral || 0);
+        const c10Uid = String(o.afiliasiId || o.sponsorId || o.registrarUserId || o.referrerId || o.pendaftarId || o.parentId || '').trim();
+        const c10Name = String(o.afiliasiName || o.sponsorName || o.registrarName || o.referrerName || o.pendaftarName || c10Uid || '').trim();
+        if (c10 > 0) {
+          if (isAdmin || (myId && c10Uid && c10Uid === myId) || (myName && c10Name.toLowerCase() === myName)) {
+            pushEntry('ord_c10_' + doc.id, {
+              kind: 'comm10',
+              amount: c10,
+              title: `Komisi 10% — ${prodName}`,
+              detail: desc,
+              recipient: c10Name || '-',
+              source: 'Order Digital',
+              createdAt: ts
+            });
+          }
+        }
+
+        // 2. Komisi Chain (array rincian jika ada)
+        const chainArr = Array.isArray(o.chainDetails) ? o.chainDetails
+          : (Array.isArray(o.chainPaid) ? o.chainPaid
+          : (Array.isArray(o.komisiChainList) ? o.komisiChainList
+          : (Array.isArray(o.chainLevels) ? o.chainLevels : [])));
+        if (chainArr.length > 0) {
+          chainArr.forEach((ch, idx) => {
+            if (!ch || typeof ch !== 'object') return;
+            const amt = Number(ch.amount || ch.nominal || ch.komisi || 0);
+            if (amt <= 0) return;
+            const uid = String(ch.userId || ch.uid || ch.id || '').trim();
+            const nm = String(ch.name || ch.userName || uid || '-').trim();
+            if (isAdmin || (myId && uid && uid === myId) || (myName && nm.toLowerCase() === myName)) {
+              pushEntry(`ord_ch_${doc.id}_${idx}`, {
+                kind: 'chain',
+                amount: amt,
+                title: `Komisi Chain #${idx + 1} — ${prodName}`,
+                detail: desc,
+                recipient: nm,
+                source: 'Order Digital',
+                createdAt: ts
+              });
+            }
+          });
+        } else {
+          const cChain = Number(o.komisiChain || o.chainComm || o.totalChainComm || o.chainTotal || 0);
+          if (cChain > 0 && isAdmin) {
+            pushEntry('ord_chtot_' + doc.id, {
+              kind: 'chain',
+              amount: cChain,
+              title: `Total Komisi Chain — ${prodName}`,
+              detail: desc,
+              recipient: 'Chain Mitra',
+              source: 'Order Digital',
+              createdAt: ts
+            });
+          }
+        }
+
+        // 3. Bersih Admin
+        const cAdm = Number(o.netAdminProfit || o.bersihAdmin || o.adminProfit || o.labaBersih || o.profitAdmin || o.adminNet || 0);
+        if (cAdm > 0 && isAdmin) {
+          pushEntry('ord_adm_' + doc.id, {
+            kind: 'admin',
+            amount: cAdm,
+            title: `Bersih Admin — ${prodName}`,
+            detail: desc,
+            recipient: 'ADMIN',
+            source: 'Order Digital',
+            createdAt: ts
+          });
+        }
       });
     } catch (_) {}
 
