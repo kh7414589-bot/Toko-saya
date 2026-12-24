@@ -1040,22 +1040,31 @@ async function placeWarungOrder(){
     };
 
     await db.runTransaction(async (tx) => {
+      // 1. SEMUA READ (tx.get) DIJALANKAN LEBIH DULU
+      let uRef = null;
       if (!isAdmin) {
-        const uRef = db.collection('users').doc(currentUser.id);
+        uRef = db.collection('users').doc(currentUser.id);
         const uDoc = await tx.get(uRef);
         if (!uDoc.exists) throw new Error('Akun pembeli tidak ditemukan.');
         const curSaldo = Number(uDoc.data().saldoUtama || 0);
         if (curSaldo < totalBayar) throw new Error(`Saldo Utama kurang (${rp(curSaldo)}). Silakan top up terlebih dahulu.`);
-        tx.update(uRef, { saldoUtama: firebase.firestore.FieldValue.increment(-totalBayar) });
       }
-      // Verify & decrement stock
+      const stockUpdates = [];
       for (const it of d.items) {
         const pRef = db.collection('warungProducts').doc(it.productId);
         const pDoc = await tx.get(pRef);
         if (!pDoc.exists) throw new Error(`Produk ${it.name} tidak ditemukan.`);
         const curStock = Number(pDoc.data().stock || 0);
         if (curStock < it.qty) throw new Error(`Stok ${it.name} tinggal ${curStock} pcs.`);
-        tx.update(pRef, { stock: firebase.firestore.FieldValue.increment(-it.qty) });
+        stockUpdates.push({ pRef, qty: it.qty });
+      }
+
+      // 2. SEMUA WRITE (tx.update / tx.set) DIJALANKAN SETELAH SEMUA READ SELESAI
+      if (!isAdmin && uRef) {
+        tx.update(uRef, { saldoUtama: firebase.firestore.FieldValue.increment(-totalBayar) });
+      }
+      for (const su of stockUpdates) {
+        tx.update(su.pRef, { stock: firebase.firestore.FieldValue.increment(-su.qty) });
       }
       tx.set(db.collection('warungOrders').doc(orderCode), orderPayload);
       tx.set(db.collection('transfers').doc(), {
@@ -1188,7 +1197,31 @@ async function completeAndSettleOrder(code){
       const regComm = Math.floor(laba * 0.10);
       const chainPerLevel = Math.floor(laba * 0.01);
 
-      // 1. Credit Producer (Modal + Ongkir)
+      // 1. SEMUA READ (tx.get) DIJALANKAN LEBIH DULU
+      let buyerData = null;
+      if (o.buyerId && o.buyerId !== ADMIN_ID) {
+        const bDoc = await tx.get(db.collection('users').doc(o.buyerId));
+        if (bDoc.exists) buyerData = bDoc.data();
+      }
+      const registrarId = (buyerData && buyerData.registeredBy && buyerData.registeredBy !== 'mandiri')
+        ? buyerData.registeredBy : ADMIN_ID;
+
+      const chainRefs = [];
+      let adminGetsChain = false;
+      let curParentId = buyerData ? buyerData.parentId : null;
+      for (let lvl = 1; lvl <= 7; lvl++) {
+        if (!curParentId) break;
+        if (curParentId === ADMIN_ID) {
+          adminGetsChain = true;
+          break;
+        }
+        const pDoc = await tx.get(db.collection('users').doc(curParentId));
+        if (!pDoc.exists) break;
+        chainRefs.push(pDoc.ref);
+        curParentId = pDoc.data().parentId;
+      }
+
+      // 2. SEMUA WRITE (tx.update / tx.set) DIJALANKAN SETELAH SEMUA READ SELESAI
       if (o.produsenUserId && o.produsenUserId !== ADMIN_ID) {
         tx.update(db.collection('users').doc(o.produsenUserId), {
           saldoUtama: firebase.firestore.FieldValue.increment(producerPayout)
@@ -1202,15 +1235,6 @@ async function completeAndSettleOrder(code){
           createdAt: Date.now()
         });
       }
-
-      // 2. Read buyer chain & registrar
-      let buyerData = null;
-      if (o.buyerId && o.buyerId !== ADMIN_ID) {
-        const bDoc = await tx.get(db.collection('users').doc(o.buyerId));
-        if (bDoc.exists) buyerData = bDoc.data();
-      }
-      const registrarId = (buyerData && buyerData.registeredBy && buyerData.registeredBy !== 'mandiri')
-        ? buyerData.registeredBy : ADMIN_ID;
 
       const adminSaldoRef = db.collection('settings').doc('adminSaldo');
       let totalPaidComm = 0;
@@ -1228,26 +1252,18 @@ async function completeAndSettleOrder(code){
       }
 
       // 1% Chain maks 7 chain ke atas (dari Laba Toko Modern)
-      let curParentId = buyerData ? buyerData.parentId : null;
       let chainLevelsPaid = 0;
-      for (let lvl = 1; lvl <= 7; lvl++) {
-        if (!curParentId) break;
-        if (curParentId === ADMIN_ID) {
-          if (chainPerLevel > 0) {
-            tx.set(adminSaldoRef, { komisiReferral: firebase.firestore.FieldValue.increment(chainPerLevel) }, { merge: true });
-            totalPaidComm += chainPerLevel;
-            chainLevelsPaid++;
-          }
-          break;
-        }
-        const pDoc = await tx.get(db.collection('users').doc(curParentId));
-        if (!pDoc.exists) break;
+      for (const pRef of chainRefs) {
         if (chainPerLevel > 0) {
-          tx.update(pDoc.ref, { komisiChain: firebase.firestore.FieldValue.increment(chainPerLevel) });
+          tx.update(pRef, { komisiChain: firebase.firestore.FieldValue.increment(chainPerLevel) });
           totalPaidComm += chainPerLevel;
           chainLevelsPaid++;
         }
-        curParentId = pDoc.data().parentId;
+      }
+      if (adminGetsChain && chainPerLevel > 0) {
+        tx.set(adminSaldoRef, { komisiReferral: firebase.firestore.FieldValue.increment(chainPerLevel) }, { merge: true });
+        totalPaidComm += chainPerLevel;
+        chainLevelsPaid++;
       }
 
       const netAdminProfit = Math.max(0, laba - totalPaidComm);
@@ -2052,4 +2068,3 @@ initSession();
 
 </body>
 </html>
-
