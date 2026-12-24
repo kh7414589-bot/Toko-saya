@@ -580,6 +580,90 @@
     }
   }
 
+  // Hapus banner "Pembayaran khusus Saldo Utama (tanpa COD)" di Warung Online
+  function hideWarungSaldoOnlyBanner() {
+    if (getPageKind() !== 'warung') return;
+    const candidates = document.querySelectorAll('div, p, section');
+    candidates.forEach(el => {
+      if (el.dataset.tmBannerHidden === '1') return;
+      const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      if (
+        txt.includes('pembayaran khusus saldo utama') &&
+        txt.includes('tanpa cod') &&
+        txt.length < 220 &&
+        !el.querySelector('input, button, select, textarea')
+      ) {
+        el.style.display = 'none';
+        el.dataset.tmBannerHidden = '1';
+      }
+    });
+  }
+
+  // Popup alternatif saat saldo afiliator tidak mencukupi saat belanja di Warung Online
+  function showInsufficientSaldoOptions(rawMsg) {
+    const old = document.getElementById('tmInsufficientSaldoModal');
+    if (old) old.remove();
+    const wrap = document.createElement('div');
+    wrap.id = 'tmInsufficientSaldoModal';
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(2,6,23,0.78);display:flex;align-items:center;justify-content:center;padding:16px;';
+    wrap.innerHTML =
+      '<div style="width:100%;max-width:380px;background:#0f172a;color:#f8fafc;border:1.5px solid #f59e0b;border-radius:16px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.6);font-family:system-ui,-apple-system,sans-serif;text-align:center;">' +
+        '<div style="font-size:28px;margin-bottom:6px;">⚠️</div>' +
+        '<div style="font-weight:900;font-size:16px;color:#fde68a;margin-bottom:6px;">Saldo Utama Tidak Mencukupi</div>' +
+        '<div style="font-size:12.5px;color:#cbd5e1;line-height:1.5;margin-bottom:14px;">' +
+          esc(rawMsg || 'Saldo Utama Anda tidak mencukupi untuk pesanan ini.') +
+          '<br><br>Anda tetap bisa langsung menyelesaikan pembayaran melalui <b>QRIS</b> atau <b>Transfer Bank SeaBank</b>.' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:8px;">' +
+          '<button type="button" id="tmInsuffPayBtn" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">💳 Bayar Langsung (QRIS / SeaBank)</button>' +
+          '<button type="button" id="tmInsuffCloseBtn" style="width:100%;background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:10px;padding:9px;font-weight:700;font-size:12px;cursor:pointer;">Tutup</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.getElementById('tmInsuffCloseBtn').onclick = () => wrap.remove();
+    wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
+    document.getElementById('tmInsuffPayBtn').onclick = () => {
+      wrap.remove();
+      const qs = new URLSearchParams(window.location.search);
+      const itemId = qs.get('produk') || qs.get('item') || '';
+      openCheckout({
+        type: 'warung',
+        productId: itemId || 'warung_item',
+        productName: itemId ? `Pesanan Warung Online (${itemId})` : 'Pesanan Warung Online',
+        baseAmount: 0
+      });
+    };
+  }
+
+  function patchInsufficientSaldoAlert() {
+    if (getPageKind() !== 'warung' || window._tmOrigAlertPatched) return;
+    window._tmOrigAlertPatched = true;
+    const origAlert = window.alert;
+    window.alert = function (msg) {
+      const s = String(msg || '');
+      const low = s.toLowerCase();
+      if (
+        (low.includes('saldo') && (low.includes('tidak cukup') || low.includes('tidak mencukupi') || low.includes('kurang')))
+      ) {
+        showInsufficientSaldoOptions(s);
+        return;
+      }
+      return origAlert.apply(window, arguments);
+    };
+  }
+
+  function watchWarungUi() {
+    if (getPageKind() !== 'warung') return;
+    hideWarungSaldoOnlyBanner();
+    patchInsufficientSaldoAlert();
+    if (!window._tmBannerObserver && typeof MutationObserver !== 'undefined') {
+      window._tmBannerObserver = new MutationObserver(() => {
+        hideWarungSaldoOnlyBanner();
+      });
+      window._tmBannerObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   function mountAutoUI() {
     const kind = getPageKind();
     if (!kind) return;
@@ -650,6 +734,7 @@
       }
     }
     patchWarungCardShareFunctions();
+    watchWarungUi();
   }
 
   captureRefFromUrl();
