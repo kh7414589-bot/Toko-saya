@@ -240,12 +240,17 @@
 
   let bankOrdersCache = [];
   let prodSubsCache = [];
+  function isPendingProdSub(sub) {
+    if (!sub || !sub.status) return true;
+    const s = String(sub.status).toLowerCase();
+    return s.includes('menunggu') || s.includes('pending');
+  }
   let warungProductsCache = [];
   let warungOrdersCache = [];
 
   function updateFabBadge() {
     const pendingBank = bankOrdersCache.filter(x => x.status === 'Sedang Diproses' || x.status === 'Menunggu Verifikasi').length;
-    const pendingProd = prodSubsCache.filter(x => !x.status || x.status === 'Menunggu ACC').length;
+    const pendingProd = prodSubsCache.filter(x => isPendingProdSub(x)).length;
     const pendingWarung = warungOrdersCache.filter(o => o.status !== 'SELESAI' && o.status !== 'DIBATALKAN_REFUND' && !o.trackingNumber).length;
     const total = pendingBank + pendingProd + pendingWarung;
 
@@ -450,7 +455,7 @@
       return;
     }
     wrap.innerHTML = prodSubsCache.map(sub => {
-      const pending = !sub.status || sub.status === 'Menunggu ACC';
+      const pending = isPendingProdSub(sub);
       const badgeCol = pending ? '#f59e0b' : (sub.status === 'Disetujui' ? '#10b981' : '#ef4444');
       const vids = Array.isArray(sub.videoUrls) ? sub.videoUrls : [];
       return `
@@ -805,7 +810,10 @@
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       updateFabBadge();
       renderProdList();
-    }, () => {});
+    }, (err) => {
+      const wrap = document.getElementById('tmAdmListProd');
+      if (wrap) wrap.innerHTML = `<div style="text-align:center;color:#fca5a5;padding:18px;font-size:12px;">Gagal memuat pengajuan produk: ${esc((err && err.message) || err)}</div>`;
+    });
 
     db.collection('warungProducts').onSnapshot(snap => {
       warungProductsCache = snap.docs
