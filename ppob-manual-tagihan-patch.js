@@ -728,15 +728,46 @@
     });
   };
 
+
+  // =====================================================================
+  // BAGIAN 3: TOMBOL "LANJUT DI BROWSER (TANPA INSTALL)" DI #installGateOverlay
+  // =====================================================================
+  function injectInstallGateBypass() {
+    const overlay = document.getElementById('installGateOverlay');
+    if (!overlay) return;
+    try {
+      if (sessionStorage.getItem('tm_skip_install_gate') === '1' && !overlay.classList.contains('hidden')) {
+        overlay.classList.add('hidden');
+      }
+    } catch (_) {}
+    if (document.getElementById('tmBtnBypassInstallGate')) return;
+    const primaryBtn = document.getElementById('btnInstallGatePrimary');
+    if (!primaryBtn || !primaryBtn.parentElement) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'tmBtnBypassInstallGate';
+    btn.className = 'small';
+    btn.style.cssText =
+      'margin-top:8px;background:rgba(16,185,129,0.22);color:#6ee7b7;border:1.5px solid #10b981;width:100%;padding:10px;font-weight:800;border-radius:10px;cursor:pointer;font-size:13px;';
+    btn.textContent = '🌐 Lanjut di Browser (Tanpa Install)';
+    btn.onclick = () => {
+      try { sessionStorage.setItem('tm_skip_install_gate', '1'); } catch (_) {}
+      overlay.classList.add('hidden');
+    };
+    primaryBtn.insertAdjacentElement('afterend', btn);
+  }
+
   function boot() {
     patchEwalletManualFlow();
     injectUserTagihanUI();
     injectAdminTagihanUI();
+    injectInstallGateBypass();
     // Hook ringan agar UI tetap muncul saat tab berpindah
     setInterval(() => {
       patchEwalletManualFlow();
       injectUserTagihanUI();
       injectAdminTagihanUI();
+      injectInstallGateBypass();
     }, 1800);
   }
 
