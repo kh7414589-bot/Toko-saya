@@ -1952,6 +1952,53 @@
     setTimeout(initAdminHeaderPolish, 500);
   }
 
+  // =========================================================================
+  // PINDAHKAN KARTU KALENDER 2027 & KARTU UCAPAN SPESIAL KE DALAM STUDIO DIGITAL
+  // =========================================================================
+  function movePromoCardsIntoStudio() {
+    try {
+      const grid = document.getElementById('studioSuiteGrid');
+      if (!grid || !grid.parentElement) return;
+      const box = grid.parentElement;
+
+      // Buat wadah terpisah tepat di atas #studioSuiteGrid agar TIDAK terhapus saat renderStudioSuiteGrid() mengisi innerHTML
+      let wrap = document.getElementById('tmStudioFeaturedWrap');
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'tmStudioFeaturedWrap';
+        wrap.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px;';
+        box.insertBefore(wrap, grid);
+      }
+
+      const kal = document.getElementById('kalender2027PromoCard');
+      const ku = document.getElementById('kartuUcapanPromoCard');
+      if (kal && kal.parentElement !== wrap) {
+        kal.style.borderRadius = '12px';
+        kal.style.padding = '10px';
+        kal.style.marginBottom = '0';
+        wrap.appendChild(kal);
+      }
+      if (ku && ku.parentElement !== wrap) {
+        ku.style.borderRadius = '12px';
+        ku.style.padding = '10px';
+        ku.style.marginBottom = '0';
+        wrap.appendChild(ku);
+      }
+
+      // Sinkronkan tampil/sembunyi mengikuti buka-tutup Studio Digital
+      const isHidden = grid.classList.contains('hidden');
+      wrap.classList.toggle('hidden', isHidden);
+      wrap.style.display = isHidden ? 'none' : 'grid';
+    } catch (_) {}
+  }
+
+  setInterval(movePromoCardsIntoStudio, 600);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(movePromoCardsIntoStudio, 300));
+  } else {
+    setTimeout(movePromoCardsIntoStudio, 300);
+  }
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
