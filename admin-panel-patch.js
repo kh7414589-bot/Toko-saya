@@ -118,6 +118,36 @@
     }
   }
 
+  function formatWaDigits(phone) {
+    const digits = String(phone || '').replace(/[^0-9]/g, '');
+    return digits.startsWith('0') ? '62' + digits.slice(1) : digits;
+  }
+
+  function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || '');
+  }
+
+  function waHref(phone) {
+    const waTarget = formatWaDigits(phone);
+    return isAndroidDevice()
+      ? `whatsapp://send?phone=${waTarget}`
+      : `https://wa.me/${waTarget}`;
+  }
+
+  function openWhatsAppDirect(phone, text) {
+    const waTarget = formatWaDigits(phone);
+    const msg = String(text || '');
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function' && msg) {
+      navigator.clipboard.writeText(msg).catch(() => {});
+    }
+    const encoded = encodeURIComponent(msg);
+    if (isAndroidDevice()) {
+      window.location.href = `whatsapp://send?phone=${waTarget}&text=${encoded}`;
+    } else {
+      window.open(`https://wa.me/${waTarget}?text=${encoded}`, '_blank');
+    }
+  }
+
   function makeDropshipClipboardText(item) {
     return [
       '=== DATA DROPSHIP SHOPEE ===',
@@ -254,7 +284,7 @@
             <b style="color:#fde68a;font-size:13px;">${esc(item.productName || 'Pesanan')}</b>
             <span style="background:${badgeCol};color:#0f172a;font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(item.status || 'Sedang Diproses')}</span>
           </div>
-          <div>Pembeli: <b>${esc(item.userName || '-')}</b> · WA: <a href="https://wa.me/${esc(waLink)}" target="_blank" style="color:#7dd3fc;">${esc(item.userPhone || '-')}</a></div>
+          <div>Pembeli: <b>${esc(item.userName || '-')}</b> · WA: <a href="${esc(waHref(waLink))}" style="color:#7dd3fc;">${esc(item.userPhone || '-')}</a></div>
           ${item.baseAmount ? `<div>Nominal: <b style="color:#6ee7b7;">${fmtRp(item.baseAmount)}</b></div>` : ''}
           ${item.userAddress ? `<div style="color:#cbd5e1;">Alamat: ${esc(item.userAddress)}</div>` : ''}
           <div style="color:#94a3b8;font-size:11px;margin-bottom:4px;">Waktu: ${fmtTime(item.createdAt)}</div>
@@ -356,10 +386,8 @@
           window.sendViaFonnte(it.userPhone, msg).catch(() => {});
           alert('Resi tersimpan & pesan WA + aturan unboxing otomatis dikirim.');
         } else if (it.userPhone) {
-          const waDigits = String(it.userPhone).replace(/[^0-9]/g, '');
-          const waTarget = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
-          if (confirm('Resi tersimpan.\nKirim No. Resi & aturan video unboxing ke WhatsApp pembeli sekarang?')) {
-            window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`, '_blank');
+          if (confirm('Resi tersimpan & pesan sudah disalin.\nBuka WhatsApp untuk kirim ke pembeli sekarang?')) {
+            openWhatsAppDirect(it.userPhone, msg);
           }
         }
       };
@@ -403,10 +431,8 @@
       }
       // Jika tidak ada Fonnte otomatis di halaman ini, tawarkan kirim WA manual
       if (typeof window.sendViaFonnte !== 'function' && item.userPhone) {
-        const waDigits = String(item.userPhone).replace(/[^0-9]/g, '');
-        const waTarget = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
-        if (confirm('Status sudah diperbarui.\nKirim pesan konfirmasi ini ke WhatsApp pembeli sekarang?')) {
-          window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(reply)}`, '_blank');
+        if (confirm('Status sudah diperbarui & pesan sudah disalin.\nBuka WhatsApp untuk kirim ke pembeli sekarang?')) {
+          openWhatsAppDirect(item.userPhone, reply);
         }
       }
     } catch (e) {
@@ -596,7 +622,7 @@
               <span style="background:${badgeCol};color:#0f172a;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(badgeTxt)}</span>
             </div>
             <div style="color:#f8fafc;margin-bottom:3px;">${itemsTxt}</div>
-            <div>Pembeli: <b>${esc(o.buyerName || '-')}</b> · WA: <a href="https://wa.me/${esc(waLink)}" target="_blank" style="color:#7dd3fc;">${esc(o.buyerPhone || '-')}</a></div>
+            <div>Pembeli: <b>${esc(o.buyerName || '-')}</b> · WA: <a href="${esc(waHref(waLink))}" style="color:#7dd3fc;">${esc(o.buyerPhone || '-')}</a></div>
             <div>Total: <b style="color:#6ee7b7;">${fmtRp(o.totalBayar || o.sellTotal || 0)}</b> ${o.freeShippingApplied || Number(o.shippingFee || 0) === 0 ? '<span style="color:#86efac;font-size:10.5px;">(Free Ongkir)</span>' : `<span style="color:#94a3b8;font-size:10.5px;">(Ongkir ${fmtRp(o.shippingFee)})</span>`}</div>
             ${o.buyerAddress ? `<div style="color:#cbd5e1;">Alamat: ${esc(o.buyerAddress)}</div>` : ''}
             ${o.note ? `<div style="color:#fde68a;font-size:11px;">Catatan: ${esc(o.note)}</div>` : ''}
@@ -613,6 +639,7 @@
                   <button type="button" class="tm-adm-wo-order" data-id="${esc(o.id)}" style="background:#6d28d9;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">📝 No. Order Shopee</button>
                   <button type="button" class="tm-adm-wo-resi" data-id="${esc(o.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">🚚 Input Resi & WA</button>
                 </div>
+                ${o.trackingNumber ? `<button type="button" class="tm-adm-wo-resend-wa" data-id="${esc(o.id)}" style="width:100%;margin-top:6px;background:#16a34a;color:#fff;border:0;border-radius:7px;padding:7px 5px;font-size:11px;font-weight:800;cursor:pointer;">📲 Buka WA &amp; Salin Pesan Resi</button>` : ''}
               </div>
             ` : ''}
           </div>
@@ -719,12 +746,22 @@
           window.sendViaFonnte(o.buyerPhone, msg).catch(() => {});
           alert('Resi tersimpan & pesan WA + aturan unboxing otomatis dikirim.');
         } else if (o.buyerPhone) {
-          const waDigits = String(o.buyerPhone).replace(/[^0-9]/g, '');
-          const waTarget = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
-          if (confirm('Resi tersimpan.\nKirim No. Resi & aturan video unboxing ke WhatsApp pembeli sekarang?')) {
-            window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(msg)}`, '_blank');
+          if (confirm('Resi tersimpan & pesan sudah disalin.\nBuka WhatsApp untuk kirim ke pembeli sekarang?')) {
+            openWhatsAppDirect(o.buyerPhone, msg);
           }
         }
+      };
+    });
+
+    wrap.querySelectorAll('.tm-adm-wo-resend-wa').forEach(btn => {
+      btn.onclick = () => {
+        const o = warungOrdersCache.find(x => x.id === btn.dataset.id);
+        if (!o || !o.buyerPhone) { alert('Nomor WA pembeli tidak ditemukan.'); return; }
+        const prodName = Array.isArray(o.items) && o.items.length
+          ? o.items.map(it => `${it.name || 'Produk'} × ${it.qty || 1}`).join(', ')
+          : (o.productName || 'produk');
+        const msg = o.shippedMessage || makeShippedUnboxingReply({ userName: o.buyerName, productName: prodName }, o.courier || '', o.trackingNumber || '');
+        openWhatsAppDirect(o.buyerPhone, msg);
       };
     });
 
