@@ -1875,6 +1875,15 @@
         font-weight: 800 !important;
         margin: 0 !important;
       }
+      #pageAdmin > .card.flex h1 {
+        padding-right: 96px !important;
+        font-size: 20px !important;
+        line-height: 1.25 !important;
+      }
+      #pageAdmin .admin-sound-bar > button[onclick*="openKalender2027Modal"],
+      #pageAdmin .admin-sound-bar > button[onclick*="openKartuUcapanModal"] {
+        display: none !important;
+      }
       #pageAdmin > .card.flex > button.danger {
         width: 100% !important;
         min-height: 40px !important;
