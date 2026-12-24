@@ -1027,8 +1027,10 @@
 
     const tabs = [
       { key: 'all', label: 'Semua', col: '#3b82f6' },
+      { key: 'saldo', label: 'Saldo Utama', col: '#38bdf8' },
       { key: 'comm10', label: 'Komisi 10%', col: '#f59e0b' },
-      { key: 'chain', label: 'Komisi Chain', col: '#a855f7' }
+      { key: 'chain', label: 'Komisi Chain', col: '#a855f7' },
+      { key: 'ksd', label: 'KSD', col: '#eab308' }
     ];
     if (isAdmin) {
       tabs.push({ key: 'admin', label: 'Bersih Admin', col: '#10b981' });
@@ -1051,29 +1053,39 @@
       ? khEntriesCache
       : khEntriesCache.filter(e => e.kind === khCurrentFilter);
 
-    const sum = filtered.reduce((acc, e) => acc + (Number(e.amount) || 0), 0);
-    totalEl.textContent = `${fmtRp(sum)} (${filtered.length} tx)`;
+    const sumIn = filtered.reduce((acc, e) => acc + (e.sign === '-' ? 0 : (Number(e.amount) || 0)), 0);
+    const sumOut = filtered.reduce((acc, e) => acc + (e.sign === '-' ? (Number(e.amount) || 0) : 0), 0);
+    if (sumOut > 0) {
+      totalEl.innerHTML = `<span style="color:#6ee7b7;">+${fmtRp(sumIn)}</span> <span style="color:#94a3b8;font-weight:600;">/</span> <span style="color:#fca5a5;">-${fmtRp(sumOut)}</span> <span style="color:#94a3b8;font-weight:600;font-size:11px;">(${filtered.length})</span>`;
+    } else {
+      totalEl.textContent = `${fmtRp(sumIn)} (${filtered.length} tx)`;
+    }
 
     if (!filtered.length) {
-      body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 14px;font-size:12.5px;">Belum ada riwayat komisi untuk kategori ini.</div>' + (isAdmin && khDiagHtml ? khDiagHtml : '');
+      body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 14px;font-size:12.5px;">Belum ada riwayat untuk kategori ini.</div>' + (isAdmin && khDiagHtml ? khDiagHtml : '');
       return;
     }
 
     body.innerHTML = filtered.map(e => {
       const badgeMap = {
+        saldo: { txt: 'Saldo Utama', bg: '#38bdf8', fg: '#0f172a' },
         comm10: { txt: 'Komisi 10%', bg: '#f59e0b', fg: '#0f172a' },
         chain: { txt: 'Komisi Chain', bg: '#a855f7', fg: '#ffffff' },
+        ksd: { txt: 'KSD (Non-PPOB)', bg: '#eab308', fg: '#0f172a' },
         admin: { txt: 'Bersih Admin', bg: '#10b981', fg: '#052e16' },
-        other: { txt: 'Komisi Lain', bg: '#0ea5e9', fg: '#0f172a' }
+        other: { txt: 'Lainnya', bg: '#0ea5e9', fg: '#0f172a' }
       };
       const b = badgeMap[e.kind] || badgeMap.other;
+      const isOut = e.sign === '-';
+      const amtColor = isOut ? '#fca5a5' : '#6ee7b7';
+      const amtPrefix = isOut ? '− ' : '+ ';
       return `
         <div style="background:#0b1224;border:1px solid #334155;border-radius:11px;padding:10px 11px;margin-bottom:8px;font-size:12px;line-height:1.45;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
             <span style="background:${b.bg};color:${b.fg};font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${b.txt}</span>
-            <b style="color:#6ee7b7;font-size:13px;">+ ${fmtRp(e.amount)}</b>
+            <b style="color:${amtColor};font-size:13px;">${amtPrefix}${fmtRp(e.amount)}</b>
           </div>
-          <div style="color:#f8fafc;font-weight:700;margin-bottom:2px;">${esc(e.title || 'Komisi')}</div>
+          <div style="color:#f8fafc;font-weight:700;margin-bottom:2px;">${esc(e.title || 'Transaksi')}</div>
           ${e.detail ? `<div style="color:#cbd5e1;font-size:11.5px;margin-bottom:2px;">${esc(e.detail)}</div>` : ''}
           <div style="display:flex;justify-content:space-between;gap:8px;font-size:10.5px;color:#94a3b8;margin-top:3px;">
             <span>${isAdmin && e.recipient ? 'Penerima: ' + esc(e.recipient) : esc(e.source || '')}</span>
@@ -1092,11 +1104,19 @@
     const myName = user ? String(user.name || '').trim().toLowerCase() : '';
 
     khCurrentFilter = (filterKey && (filterKey !== 'admin' || isAdmin)) ? filterKey : 'all';
-    m.querySelector('#tmKhTitle').textContent = isAdmin ? '📊 Riwayat Komisi (Admin)' : '📊 Riwayat Komisi Saya';
+    const titleMap = {
+      saldo: isAdmin ? '💰 Riwayat Saldo (Admin)' : '💰 Riwayat Saldo Utama',
+      comm10: isAdmin ? '📊 Riwayat Komisi 10% (Admin)' : '📊 Riwayat Komisi 10%',
+      chain: isAdmin ? '🔗 Riwayat Komisi Chain (Admin)' : '🔗 Riwayat Komisi Chain (7 Chain)',
+      ksd: isAdmin ? '🎫 Riwayat KSD Non-PPOB (Admin)' : '🎫 Riwayat KSD (Non-PPOB)',
+      admin: '🏆 Laba Bersih Admin',
+      all: isAdmin ? '📊 Riwayat Saldo & Komisi (Admin)' : '📊 Riwayat Saldo & Komisi Saya'
+    };
+    m.querySelector('#tmKhTitle').textContent = titleMap[khCurrentFilter] || titleMap.all;
     m.querySelector('#tmKhSub').textContent = isAdmin
-      ? 'Sumber komisi 10%, komisi chain & bersih Admin'
-      : 'Rincian dari mana saja komisi Anda berasal';
-    m.querySelector('#tmKhBody').innerHTML = '<div style="text-align:center;color:#fde68a;padding:28px 14px;font-size:12.5px;">⏳ Memuat riwayat komisi...</div>';
+      ? 'Sumber Saldo Utama, Komisi 10%, Chain, KSD & Bersih Admin'
+      : 'Rincian dari mana saja saldo dan komisi Anda berasal';
+    m.querySelector('#tmKhBody').innerHTML = '<div style="text-align:center;color:#fde68a;padding:28px 14px;font-size:12.5px;">⏳ Memuat riwayat saldo & komisi...</div>';
     m.style.display = 'flex';
 
     const db = getDb();
@@ -1114,47 +1134,12 @@
       entries.push(item);
     };
 
-    const diagCounts = [];
-    const sampleTypes = new Set();
-    const transferCols = ['transfers', 'transferHistory', 'commissionTransfers'];
-    for (const colName of transferCols) {
-      try {
-        const trSnap = await db.collection(colName).get();
-        diagCounts.push(`${colName}: ${trSnap.size}`);
-        trSnap.docs.forEach(doc => {
-          const raw = doc.data() || {};
-          if (raw.type && sampleTypes.size < 12) sampleTypes.add(String(raw.type).slice(0, 32));
-          const d = doc.data() || {};
-          const kind = classifyKomisiRecord(d);
-          if (!kind) return;
-          const toId = String(d.toUserId || d.userId || d.receiverId || d.penerimaId || d.toId || '').trim();
-          const toName = String(d.toUserName || d.userName || d.penerimaName || d.toName || '').trim();
-          if (!isAdmin) {
-            if (kind === 'admin') return;
-            const matchId = myId && toId && toId === myId;
-            const matchName = myName && toName && toName.toLowerCase() === myName;
-            if (!matchId && !matchName) return;
-          }
-          pushEntry(colName + '_' + doc.id, {
-            kind,
-            amount: Number(d.amount || d.nominal || d.jumlah || 0),
-            title: d.type || d.kategori || 'Komisi',
-            detail: d.ket || d.note || d.description || d.keterangan || '',
-            recipient: toName || toId || (kind === 'admin' ? 'ADMIN' : '-'),
-            source: d.fromUserName ? ('Dari: ' + d.fromUserName) : (d.fromName ? ('Dari: ' + d.fromName) : ''),
-            createdAt: d.createdAt || d.timestamp || d.date || 0
-          });
-        });
-      } catch (_) {}
-    }
-
-    // Siapkan peta nama user (untuk menampilkan nama penerima & rantai downline user)
+    // 1. Peta nama user (digunakan untuk rincian penerima, downline, & reward KSD Misi Ke-1)
     const userMap = {};
     try {
       const uSnap = await db.collection('users').get();
       uSnap.docs.forEach(doc => {
-        const u = doc.data() || {};
-        userMap[doc.id] = u;
+        userMap[doc.id] = doc.data() || {};
       });
     } catch (_) {}
     const userLabel = (uid) => {
@@ -1181,7 +1166,105 @@
       return 0;
     };
 
-    // Baca langsung dari koleksi orders (produk digital / non-PPOB)
+    // 2. Transfers / TopUp QRIS / Transfer Antar Afiliator / Edit Saldo Admin / Pencairan Warung
+    const transferCols = ['transfers', 'transferHistory', 'commissionTransfers'];
+    for (const colName of transferCols) {
+      try {
+        const trSnap = await db.collection(colName).get();
+        trSnap.docs.forEach(doc => {
+          const d = doc.data() || {};
+          const rawAmt = Number(d.amount || d.nominal || d.jumlah || 0);
+          if (!rawAmt) return;
+          const absAmt = Math.abs(rawAmt);
+          const tStr = String(d.type || d.kategori || '').trim();
+          const tLow = tStr.toLowerCase();
+          const kStr = String(d.ket || d.note || d.description || d.keterangan || '').trim();
+          const fromId = String(d.fromUserId || d.senderId || d.pengirimId || '').trim();
+          const fromName = String(d.fromUserName || d.fromName || d.senderName || '').trim();
+          const toId = String(d.toUserId || d.userId || d.receiverId || d.penerimaId || d.toId || '').trim();
+          const toName = String(d.toUserName || d.userName || d.penerimaName || d.toName || '').trim();
+          const ts = d.createdAt || d.timestamp || d.date || 0;
+
+          const komisiKind = classifyKomisiRecord(d);
+          if (komisiKind) {
+            if (!isAdmin) {
+              if (komisiKind === 'admin') return;
+              const matchId = myId && toId && toId === myId;
+              const matchName = myName && toName && toName.toLowerCase() === myName;
+              if (!matchId && !matchName) return;
+            }
+            pushEntry(colName + '_' + doc.id, {
+              kind: komisiKind,
+              sign: rawAmt < 0 ? '-' : '+',
+              amount: absAmt,
+              title: tStr || 'Komisi',
+              detail: kStr,
+              recipient: toName || (toId ? userLabel(toId) : (komisiKind === 'admin' ? 'ADMIN' : '-')),
+              source: fromName ? ('Dari: ' + fromName) : (fromId ? ('Dari: ' + userLabel(fromId)) : ''),
+              createdAt: ts
+            });
+            return;
+          }
+
+          // Mutasi Saldo Utama (Top Up QRIS, Transfer Antar Afiliator, QRIS Sesama, Edit Saldo, Pencairan/Belanja Warung)
+          const isToMe = (myId && toId === myId) || (myName && toName && toName.toLowerCase() === myName);
+          const isFromMe = (myId && fromId === myId) || (myName && fromName && fromName.toLowerCase() === myName);
+          if (!isAdmin && !isToMe && !isFromMe) return;
+
+          let sign = rawAmt < 0 ? '-' : '+';
+          if (tLow.includes('belanja') && !toId) sign = '-';
+          if (isFromMe && !isToMe) sign = '-';
+
+          let sourceTxt = '';
+          if (isFromMe && !isToMe) {
+            sourceTxt = 'Ke: ' + (toName || (toId ? userLabel(toId) : 'Toko Modern'));
+          } else if (fromName || fromId) {
+            sourceTxt = 'Dari: ' + (fromName || userLabel(fromId));
+          } else if (tLow.includes('topup') || tLow.includes('top up')) {
+            sourceTxt = 'Top Up Saldo';
+          } else if (tLow.includes('usersaldo') || tLow.includes('editadmin')) {
+            sourceTxt = 'Admin Toko Modern';
+          }
+
+          pushEntry(colName + '_su_' + doc.id, {
+            kind: 'saldo',
+            sign,
+            amount: absAmt,
+            title: tStr === 'userSaldo' ? 'Penambahan / Edit Saldo Admin' : (tStr || 'Mutasi Saldo Utama'),
+            detail: kStr,
+            recipient: toName || (toId ? userLabel(toId) : '-'),
+            source: sourceTxt,
+            createdAt: ts
+          });
+        });
+      } catch (_) {}
+    }
+
+    // 3. Topups manual yang sudah disetujui
+    try {
+      const tpSnap = await db.collection('topups').get();
+      tpSnap.docs.forEach(doc => {
+        const d = doc.data() || {};
+        const st = String(d.status || '').toLowerCase();
+        if (st && st !== 'approved' && st !== 'paid' && st !== 'selesai' && st !== 'berhasil') return;
+        const uid = String(d.userId || '').trim();
+        if (!isAdmin && (!myId || uid !== myId)) return;
+        const amt = Number(d.amount || d.nominal || d.total || 0);
+        if (amt <= 0) return;
+        pushEntry('tp_' + doc.id, {
+          kind: 'saldo',
+          sign: '+',
+          amount: amt,
+          title: 'Top Up Saldo Utama (Disetujui)',
+          detail: d.method || d.note || d.ket || 'Transfer / QRIS',
+          recipient: d.userName || (uid ? userLabel(uid) : '-'),
+          source: 'Top Up Resmi',
+          createdAt: d.approvedAt || d.createdAt || 0
+        });
+      });
+    } catch (_) {}
+
+    // 4. Orders (Produk Digital / PPOB) — Komisi 10%, Komisi Chain, Bersih Admin, Pengeluaran Saldo Utama & KSD
     try {
       const ordSnap = await db.collection('orders').get();
       ordSnap.docs.forEach(doc => {
@@ -1197,7 +1280,7 @@
         const ts = o.createdAt || o.timestamp || o.approvedAt || o.completedAt || 0;
         const desc = `${prodName} • Pembeli: ${buyer}${method ? ' (' + method + ')' : ''}`;
 
-        // 1. Komisi 10% (pendaftar / afiliasi)
+        // 4a. Komisi 10% (pendaftar / afiliasi)
         const c10 = Number(o.komisiAfiliasiTotal || o.komisiAfiliasi || o.komisi10 || o.comm10 || o.regComm || o.regCommPaid || 0);
         const c10Admin = Number(o.adminKomisiAfiliasi || 0);
         const c10Uid = String(o.komisiAfiliasiTarget || o.registrarId || o.afiliasiId || o.sponsorId || '').trim();
@@ -1206,17 +1289,18 @@
           if (isAdmin || isMine10) {
             pushEntry('ord_c10_' + doc.id, {
               kind: 'comm10',
+              sign: '+',
               amount: c10,
               title: `Komisi 10% — ${prodName}`,
               detail: desc + (isAdmin && c10Admin > 0 ? ` • Masuk Admin: ${fmtRp(c10Admin)}` : ''),
               recipient: userLabel(c10Uid || (c10Admin > 0 ? 'ADMIN' : '')),
-              source: `Order: ${fmtRp(o.total || 0)}`,
+              source: `Pembeli: ${buyer}`,
               createdAt: ts
             });
           }
         }
 
-        // 2. Komisi Chain (totalReferralDistributed / referralBonusPerChain object map)
+        // 4b. Komisi Chain (totalReferralDistributed / referralBonusPerChain object map)
         const cChainTotal = Number(o.totalReferralDistributed || o.komisiChain || o.chainComm || o.totalChainComm || 0);
         const cChainMap = (o.referralBonusPerChain && typeof o.referralBonusPerChain === 'object' && !Array.isArray(o.referralBonusPerChain))
           ? o.referralBonusPerChain
@@ -1230,6 +1314,7 @@
               : [];
             pushEntry('ord_ch_' + doc.id, {
               kind: 'chain',
+              sign: '+',
               amount: cChainTotal > 0 ? cChainTotal : cChainAdmin,
               title: `Komisi Chain — ${prodName}`,
               detail: desc + (cChainPer > 0 ? ` • Per chain: ${fmtRp(cChainPer)}` : '') + (cChainAdmin > 0 ? ` • Admin: ${fmtRp(cChainAdmin)}` : ''),
@@ -1243,16 +1328,18 @@
             if (myChainAmt > 0) {
               pushEntry('ord_chu_' + doc.id, {
                 kind: 'chain',
+                sign: '+',
                 amount: myChainAmt,
                 title: `Komisi Chain${depth > 0 ? ' #' + depth : ''} — ${prodName}`,
                 detail: desc,
                 recipient: userLabel(myId),
-                source: depth > 0 ? `Chain ke-${depth}` : `Order: ${fmtRp(o.total || 0)}`,
+                source: depth > 0 ? `Chain ke-${depth}` : `Pembeli: ${buyer}`,
                 createdAt: ts
               });
             } else if (!cChainMap && depth > 0 && cChainPer > 0) {
               pushEntry('ord_chu_' + doc.id, {
                 kind: 'chain',
+                sign: '+',
                 amount: cChainPer * (Number(o.totalQty || 1) || 1),
                 title: `Komisi Chain #${depth} — ${prodName}`,
                 detail: desc,
@@ -1264,11 +1351,12 @@
           }
         }
 
-        // 3. Bersih Admin (adminNetPenjualan)
+        // 4c. Bersih Admin
         const cAdm = Number(o.adminNetPenjualan || o.netAdminProfit || o.bersihAdmin || o.adminProfit || o.labaBersih || 0);
         if (cAdm > 0 && isAdmin) {
           pushEntry('ord_adm_' + doc.id, {
             kind: 'admin',
+            sign: '+',
             amount: cAdm,
             title: `Bersih Admin — ${prodName}`,
             detail: desc,
@@ -1277,25 +1365,111 @@
             createdAt: ts
           });
         }
+
+        // 4d. Pengeluaran Saldo Utama pembeli
+        const cashReq = Number(o.cashRequired || 0);
+        if (cashReq > 0 && (isAdmin || (myId && buyerId === myId))) {
+          pushEntry('ord_spend_' + doc.id, {
+            kind: 'saldo',
+            sign: '-',
+            amount: cashReq,
+            title: `Belanja — ${prodName}`,
+            detail: `Pembeli: ${buyer} • Bayar pakai Saldo Utama`,
+            recipient: buyer,
+            source: 'Pembelian Produk',
+            createdAt: ts
+          });
+        }
+
+        // 4e. Pengeluaran KSD pembeli
+        const vUsed = Number(o.voucherUsed || 0);
+        if (vUsed > 0 && (isAdmin || (myId && buyerId === myId))) {
+          pushEntry('ord_ksd_' + doc.id, {
+            kind: 'ksd',
+            sign: '-',
+            amount: vUsed,
+            title: `Pakai KSD — ${prodName}`,
+            detail: `Pembeli: ${buyer} • Bayar pakai KSD Non-PPOB`,
+            recipient: buyer,
+            source: 'Belanja Non-PPOB',
+            createdAt: ts
+          });
+        }
       });
     } catch (_) {}
 
-    khDiagHtml = '';
+    // 5. Reward KSD Rp 10.000 Misi Ke-1 (dari registrasi + login pertama user baru)
+    Object.keys(userMap).forEach(uid => {
+      const u = userMap[uid];
+      if (!u || !u.regDigitalRewardPaid) return;
+      const sponsorId = String(u.registeredBy && u.registeredBy !== 'mandiri' ? u.registeredBy : (u.parentId || '')).trim();
+      if (!sponsorId || sponsorId === 'ADMIN') return;
+      if (!isAdmin && (!myId || sponsorId !== myId)) return;
+      pushEntry('ksd_m1_' + uid, {
+        kind: 'ksd',
+        sign: '+',
+        amount: 10000,
+        title: `Reward KSD Misi Ke-1`,
+        detail: `User baru daftar & login pertama: ${u.name || uid}`,
+        recipient: userLabel(sponsorId),
+        source: `Dari pendaftaran ${u.name || 'user baru'}`,
+        createdAt: u.regDigitalRewardPaidAt || u.firstLoginAt || u.createdAt || 0
+      });
+    });
 
-    // Tambahan dari pesanan Warung Online yang sudah selesai
+    // 6. Reward KSD Login Harian (dailyDigitalRewards)
+    try {
+      const drSnap = await db.collection('dailyDigitalRewards').get();
+      drSnap.docs.forEach(doc => {
+        const d = doc.data() || {};
+        const uid = String(d.userId || '').trim();
+        if (!isAdmin && (!myId || uid !== myId)) return;
+        const amt = Number(d.amount || 0);
+        if (amt <= 0) return;
+        pushEntry('ksd_daily_' + doc.id, {
+          kind: 'ksd',
+          sign: '+',
+          amount: amt,
+          title: 'Bonus KSD Login Harian',
+          detail: `Hadiah login harian (${d.dateWib || '-'}) • Penerima: ${d.userName || userLabel(uid)}`,
+          recipient: d.userName || userLabel(uid),
+          source: 'Admin Toko Modern',
+          createdAt: d.claimedAt || d.createdAt || 0
+        });
+      });
+    } catch (_) {}
+
+    // 7. Tambahan dari pesanan Warung Online
     try {
       const woSnap = await db.collection('warungOrders').get();
       woSnap.docs.forEach(doc => {
         const o = doc.data() || {};
-        if (o.status !== 'SELESAI_CAIR' && o.status !== 'SELESAI') return;
         const prodList = Array.isArray(o.items) && o.items.length
           ? o.items.map(i => `${i.name || 'Produk'} × ${i.qty || 1}`).join(', ')
           : (o.orderCode || doc.id);
         const ts = o.completedAt || o.createdAt || 0;
+        const buyerId = String(o.buyerId || '').trim();
+
+        // Pengeluaran belanja Warung Online (Saldo Utama)
+        if (o.status !== 'DIBATALKAN_REFUND' && Number(o.totalBayar || 0) > 0 && (isAdmin || (myId && buyerId === myId))) {
+          pushEntry('wo_buy_' + doc.id, {
+            kind: 'saldo',
+            sign: '-',
+            amount: Number(o.totalBayar || 0),
+            title: `Belanja Warung (${o.orderCode || doc.id})`,
+            detail: `${prodList} • Pembeli: ${o.buyerName || '-'}`,
+            recipient: o.buyerName || '-',
+            source: 'Warung Online (Saldo Utama)',
+            createdAt: o.createdAt || ts
+          });
+        }
+
+        if (o.status !== 'SELESAI_CAIR' && o.status !== 'SELESAI') return;
         const laba = Math.max(0, Number(o.sellTotal || 0) - Number(o.modalTotal || 0));
         if (isAdmin && Number(o.netAdminProfit || 0) > 0) {
           pushEntry('wo_adm_' + doc.id, {
             kind: 'admin',
+            sign: '+',
             amount: Number(o.netAdminProfit || 0),
             title: `Laba Bersih Warung (${o.orderCode || doc.id})`,
             detail: `${prodList} • Pembeli: ${o.buyerName || '-'} • Laba: ${fmtRp(laba)}`,
@@ -1309,6 +1483,7 @@
           if (isAdmin || (myId && rid === myId)) {
             pushEntry('wo_reg_' + doc.id, {
               kind: 'comm10',
+              sign: '+',
               amount: Number(o.regCommPaid || 0),
               title: `Komisi 10% Laba Warung (${o.orderCode || doc.id})`,
               detail: `${prodList} • Pembeli: ${o.buyerName || '-'} • Laba: ${fmtRp(laba)}`,
@@ -1323,6 +1498,7 @@
         if (isAdmin && woChainPer > 0 && woChainLvls > 0) {
           pushEntry('wo_ch_' + doc.id, {
             kind: 'chain',
+            sign: '+',
             amount: woChainPer * woChainLvls,
             title: `Komisi Chain Laba Warung (${o.orderCode || doc.id})`,
             detail: `${prodList} • ${woChainLvls} chain × ${fmtRp(woChainPer)} (1% laba ${fmtRp(laba)})`,
@@ -1334,9 +1510,28 @@
       });
     } catch (_) {}
 
+    khDiagHtml = '';
     entries.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
     khEntriesCache = entries;
     renderKomisiList();
+  }
+
+  function attachHistoryCardClick(el, key, hintColor) {
+    if (!el || el.dataset.tmKomisiBound === '1') return;
+    el.dataset.tmKomisiBound = '1';
+    el.style.cursor = 'pointer';
+    el.title = 'Ketuk untuk lihat riwayat saldo & sumbernya';
+    if (!el.querySelector('.tm-kh-hint')) {
+      const hint = document.createElement('div');
+      hint.className = 'tm-kh-hint';
+      hint.style.cssText = `font-size:9.5px;color:${hintColor || 'rgba(255,255,255,0.88)'};margin-top:4px;opacity:0.95;font-weight:700;text-decoration:underline;text-underline-offset:2px;`;
+      hint.textContent = '👆 Lihat riwayat';
+      el.appendChild(hint);
+    }
+    el.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      openKomisiHistoryModal(key);
+    });
   }
 
   function detectKomisiCardFilter(el) {
@@ -1344,7 +1539,7 @@
     if (el.closest('#tmKomisiHistoryModal') || el.closest('#tmAdminPanelModal')) return '';
     if (el.children.length > 6) return '';
     const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toUpperCase();
-    if (!txt || txt.length > 75 || !txt.includes('RP')) return '';
+    if (!txt || txt.length > 90 || !txt.includes('RP')) return '';
     if (txt.includes('KOMISI 10%')) return 'comm10';
     if (txt.includes('KOMISI CHAIN')) return 'chain';
     if (txt.includes('BERSIH ADMIN') && isAdminUser()) return 'admin';
@@ -1355,28 +1550,31 @@
 
   function bindKomisiCards() {
     try {
+      // 1. Bind pasti ke 4+ kartu saldo utama dashboard untuk SEMUA user
+      const directMap = [
+        { id: 'statSaldo', key: 'saldo', col: '#e0f2fe' },
+        { id: 'statKomisiAfiliasi', key: 'comm10', col: '#dcfce7' },
+        { id: 'statKomisiReferral', key: 'chain', col: '#f3e8ff' },
+        { id: 'statSaldoVoucherDigital', key: 'ksd', col: '#fde68a' },
+        { id: 'statKomisiOmzet', key: 'other', col: '#ffedd5' }
+      ];
+      directMap.forEach(item => {
+        const valEl = document.getElementById(item.id);
+        if (!valEl) return;
+        const card = valEl.closest('.stat') || valEl.parentElement;
+        if (!card) return;
+        attachHistoryCardClick(card, item.key, item.col);
+      });
+
+      // 2. Bind otomatis ke kartu monitoring / rekap komisi Admin
       const candidates = document.querySelectorAll('div, button, section, a');
       candidates.forEach(el => {
         const key = detectKomisiCardFilter(el);
         if (!key) return;
         const st = window.getComputedStyle(el);
         if (st.display === 'none' || st.visibility === 'hidden') return;
-        // Hindari membungkus induk yang terlalu besar jika anaknya sudah cocok
         if (el.querySelector('[data-tm-komisi-bound="1"]')) return;
-        el.dataset.tmKomisiBound = '1';
-        el.style.cursor = 'pointer';
-        el.title = 'Ketuk untuk lihat riwayat komisi';
-        if (!el.querySelector('.tm-kh-hint')) {
-          const hint = document.createElement('div');
-          hint.className = 'tm-kh-hint';
-          hint.style.cssText = 'font-size:9.5px;color:#93c5fd;margin-top:2px;opacity:0.9;font-weight:700;';
-          hint.textContent = '👆 Lihat riwayat';
-          el.appendChild(hint);
-        }
-        el.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          openKomisiHistoryModal(key);
-        });
+        attachHistoryCardClick(el, key, '#93c5fd');
       });
     } catch (_) {}
   }
