@@ -1750,11 +1750,16 @@ function buildProductShareText(p){
   const vidLine = _vc > 1 ? `\n🎬 Lengkap ${_vc} video produk!` : (_vc === 1 ? '\n🎬 Lengkap video produk!' : '');
   const rawDesc = String(p.description || '').trim();
   const descLine = rawDesc ? `\n📝 ${rawDesc.length > 160 ? rawDesc.slice(0, 157) + '...' : rawDesc}` : '';
+  const _healthBlob = `${p.name || ''} ${toko} ${rawDesc}`.toLowerCase();
+  const _isHealth = /\b(obat|herbal|pil|kapsul|syaraf|saraf|angkung|ang\s*kung|jamu|kesehatan|terapi|vitamin|suplemen|kolesterol|asam\s*urat|diabetes|maag|lambung|batuk|demam)\b/.test(_healthBlob);
+  const healthNote = _isHealth
+    ? `\n\nℹ️ Catatan: Produk ini bersifat pendamping sesuai informasi pada label dan *bukan pengganti pemeriksaan atau saran dokter*.`
+    : '';
   return `🛒 *${p.name}*\n` +
     `🏪 ${toko} (${kota})\n` +
-    `💰 Harga: *${rp(p.sellPrice)}*\n` +
     `⚖️ Berat: ${Number(p.weightGram || 250)}g / pcs` + vidLine + descLine +
-    `\n\nPesan langsung (bayar Saldo Utama, aman & praktis):\n${link}`;
+    healthNote +
+    `\n\nLihat harga, ketuk *📄 Deskripsi Lengkap* & pesan langsung di:\n${link}`;
 }
 
 function shareProductWA(pid){
