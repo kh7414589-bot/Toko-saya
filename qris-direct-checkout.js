@@ -748,16 +748,41 @@
     };
   }
 
+  // Geser tombol "Ajukan Produk" otomatis ke atas bar keranjang kuning bawaan Warung Online
+  function adjustWarungFloatingOffset() {
+    if (getPageKind() !== 'warung') return;
+    const btn = document.getElementById('tmOwnerSubmitBtn');
+    if (!btn) return;
+    let cartBarHeight = 0;
+    const els = document.querySelectorAll('[id*="cart" i], [id*="Cart"], [class*="cart" i], .fixed, [style*="position:fixed"], [style*="position: fixed"]');
+    els.forEach(el => {
+      if (el.id === 'tmOwnerSubmitBtn' || el.id === 'tmDirectQrisModal' || el.id === 'tmInsufficientSaldoModal' || el.id === 'tmWarungSubmitModal') return;
+      if (el.offsetParent === null) return;
+      const st = window.getComputedStyle(el);
+      if (st.position !== 'fixed' && st.position !== 'sticky') return;
+      if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return;
+      const rect = el.getBoundingClientRect();
+      // Bar keranjang di bagian bawah layar (lebar > 60% layar, tinggi 35..140px, dekat tepi bawah)
+      if (rect.width > window.innerWidth * 0.55 && rect.height >= 35 && rect.height <= 140 && rect.bottom >= window.innerHeight - 24) {
+        cartBarHeight = Math.max(cartBarHeight, Math.ceil(window.innerHeight - rect.top));
+      }
+    });
+    btn.style.bottom = cartBarHeight > 0 ? (cartBarHeight + 12) + 'px' : '14px';
+  }
+
   function watchWarungUi() {
     if (getPageKind() !== 'warung') return;
     hideWarungSaldoOnlyBanner();
     patchInsufficientSaldoAlert();
+    adjustWarungFloatingOffset();
     if (!window._tmBannerObserver && typeof MutationObserver !== 'undefined') {
       window._tmBannerObserver = new MutationObserver(() => {
         hideWarungSaldoOnlyBanner();
+        adjustWarungFloatingOffset();
       });
-      window._tmBannerObserver.observe(document.body, { childList: true, subtree: true });
+      window._tmBannerObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     }
+    window.addEventListener('resize', adjustWarungFloatingOffset);
   }
 
   function mountAutoUI() {
@@ -802,32 +827,24 @@
     }
 
     if (kind === 'warung') {
+      // Hapus tombol floating Checkout ganda jika masih ada dari versi lama
+      const oldDup = document.getElementById('tmQuickQrisBuyBtn');
+      if (oldDup) oldDup.remove();
+
       if (!document.getElementById('tmOwnerSubmitBtn')) {
         const b1 = document.createElement('button');
         b1.type = 'button';
         b1.id = 'tmOwnerSubmitBtn';
-        b1.style.cssText = 'position:fixed;left:12px;bottom:14px;z-index:9990;background:#059669;color:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:9px 13px;font-size:11.5px;font-weight:800;box-shadow:0 8px 20px rgba(0,0,0,0.35);cursor:pointer;';
+        b1.style.cssText = 'position:fixed;left:12px;bottom:14px;z-index:9980;background:#059669;color:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,0.35);cursor:pointer;transition:bottom 0.2s ease;';
         b1.textContent = '➕ Ajukan Produk';
         b1.onclick = openWarungSubmitModal;
         document.body.appendChild(b1);
       }
-      if (!document.getElementById('tmQuickQrisBuyBtn')) {
-        const b2 = document.createElement('button');
-        b2.type = 'button';
-        b2.id = 'tmQuickQrisBuyBtn';
-        b2.style.cssText = 'position:fixed;right:12px;bottom:14px;z-index:9990;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:999px;padding:9px 14px;font-size:11.5px;font-weight:900;box-shadow:0 8px 20px rgba(0,0,0,0.35);cursor:pointer;';
-        b2.textContent = '🛒 Checkout';
-        b2.onclick = () => {
-          const itemId = qs.get('produk') || qs.get('item') || '';
-          openCheckout({
-            type: 'warung',
-            productId: itemId || 'warung_item',
-            productName: itemId ? `Pesanan Warung Online (${itemId})` : 'Pesanan Warung Online',
-            baseAmount: 0
-          });
-        };
-        document.body.appendChild(b2);
-      }
+      // Beri ruang bawah agar produk paling bawah tidak tertutup bar keranjang
+      try {
+        if (document.body) document.body.style.paddingBottom = '96px';
+      } catch (_) {}
+      adjustWarungFloatingOffset();
     }
     patchWarungCardShareFunctions();
     watchWarungUi();
