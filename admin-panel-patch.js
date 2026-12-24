@@ -1608,6 +1608,219 @@
     setTimeout(bindKomisiCards, 600);
   }
 
+  // =========================================================================
+  // RUNNING TEXT TERPADU — Semua transaksi & komisi tampil otomatis real-time
+  // =========================================================================
+  let rtExtraItems = [];
+  let rtUnsubStarted = false;
+  let rtOrdersItems = [];
+  let rtWarungItems = [];
+  let rtTransferItems = [];
+  let rtEwalletItems = [];
+  let rtUserNameMap = {};
+  let rtLastMerged = '';
+
+  function rtUserLabel(uid, fallback) {
+    const key = String(uid || '').trim();
+    if (!key) return fallback || 'Mitra';
+    if (key.toUpperCase() === 'ADMIN') return 'ADMIN';
+    return rtUserNameMap[key] || fallback || 'Mitra';
+  }
+
+  function rtRebuildExtra() {
+    const all = []
+      .concat(rtOrdersItems, rtWarungItems, rtTransferItems, rtEwalletItems)
+      .filter(x => x && x.text)
+      .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0))
+      .slice(0, 30);
+    rtExtraItems = all.map(x => x.text);
+    rtApplyToBanner();
+  }
+
+  function rtApplyToBanner() {
+    try {
+      const el = document.getElementById('runText');
+      if (!el || !rtExtraItems.length) return;
+      const cur = (el.textContent || '').trim();
+      const baseParts = cur
+        ? cur.split(/\s+•\s+/).map(s => s.trim()).filter(s => s && !s.startsWith('🛍️') && !s.startsWith('🛒') && !s.startsWith('💸') && !s.startsWith('💰') && !s.startsWith('🔗') && !s.startsWith('📲') && !s.startsWith('🏦'))
+        : [];
+      const seen = new Set();
+      const merged = [];
+      const pushUnique = (txt) => {
+        const key = txt.replace(/\s+/g, ' ').trim();
+        if (!key || seen.has(key)) return;
+        seen.add(key);
+        merged.push(key);
+      };
+      // Pengumuman selalu di depan, diikuti transaksi & komisi terbaru
+      baseParts.filter(s => s.includes('PENGUMUMAN')).forEach(pushUnique);
+      rtExtraItems.forEach(pushUnique);
+      baseParts.filter(s => !s.includes('PENGUMUMAN')).forEach(pushUnique);
+      if (!merged.length) return;
+      const nextText = merged.slice(0, 45).join('   •   ');
+      if (nextText !== rtLastMerged && el.textContent !== nextText) {
+        rtLastMerged = nextText;
+        el.textContent = nextText;
+        const dur = Math.max(40, Math.round(nextText.length * 0.16));
+        el.style.animationDuration = `${dur}s`;
+      }
+    } catch (_) {}
+  }
+
+  function startUnifiedRunningText() {
+    if (rtUnsubStarted) return;
+    const db = getDb();
+    if (!db) return;
+    rtUnsubStarted = true;
+
+    // Peta nama user
+    try {
+      db.collection('users').get().then(snap => {
+        snap.docs.forEach(doc => {
+          const u = doc.data() || {};
+          rtUserNameMap[doc.id] = u.name || u.nama || u.tokoName || 'Mitra';
+        });
+      }).catch(() => {});
+    } catch (_) {}
+
+    // 1. Semua transaksi & komisi dari orders (produk digital / non-PPOB / PPOB)
+    try {
+      db.collection('orders').onSnapshot(snap => {
+        const list = snap.docs
+          .map(d => ({ id: d.id, ...(d.data() || {}) }))
+          .filter(o => !String(o.status || '').toUpperCase().includes('BATAL') && !String(o.status || '').toUpperCase().includes('REJECT'))
+          .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+          .slice(0, 15);
+        const out = [];
+        list.forEach(o => {
+          const ts = Number(o.createdAt) || 0;
+          const buyer = o.userName || rtUserLabel(o.userId, 'Mitra');
+          const itemsArr = Array.isArray(o.items) ? o.items : [];
+          const prod = itemsArr.length
+            ? itemsArr.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ')
+            : 'Produk Digital';
+          if (Number(o.total || 0) > 0) {
+            out.push({ ts, text: `🛍️ ${buyer} transaksi ${prod} (${fmtRp(o.total)})` });
+          }
+          const c10 = Number(o.komisiAfiliasiTotal || 0);
+          const c10Uid = String(o.komisiAfiliasiTarget || o.registrarId || '').trim();
+          if (c10 > 0) {
+            out.push({ ts: ts - 1, text: `💰 ${rtUserLabel(c10Uid)} dapat Komisi 10% ${fmtRp(c10)} (${prod})` });
+          }
+          const chMap = (o.referralBonusPerChain && typeof o.referralBonusPerChain === 'object' && !Array.isArray(o.referralBonusPerChain))
+            ? o.referralBonusPerChain : null;
+          if (chMap) {
+            Object.keys(chMap).forEach(uid => {
+              const amt = Number(chMap[uid] || 0);
+              if (amt > 0) {
+                out.push({ ts: ts - 2, text: `🔗 ${rtUserLabel(uid)} dapat Komisi Chain ${fmtRp(amt)} (${prod})` });
+              }
+            });
+          } else if (Number(o.totalReferralDistributed || 0) > 0) {
+            out.push({ ts: ts - 2, text: `🔗 Komisi Chain terbagi ${fmtRp(o.totalReferralDistributed)} (${prod})` });
+          }
+        });
+        rtOrdersItems = out.slice(0, 20);
+        rtRebuildExtra();
+      }, () => {});
+    } catch (_) {}
+
+    // 2. Semua transaksi & komisi dari Warung Online (warungOrders)
+    try {
+      db.collection('warungOrders').onSnapshot(snap => {
+        const list = snap.docs
+          .map(d => ({ id: d.id, ...(d.data() || {}) }))
+          .filter(o => o.status !== 'DIBATALKAN_REFUND')
+          .sort((a, b) => (Number(b.completedAt || b.shippedAt || b.createdAt) || 0) - (Number(a.completedAt || a.shippedAt || a.createdAt) || 0))
+          .slice(0, 12);
+        const out = [];
+        list.forEach(o => {
+          const ts = Number(o.completedAt || o.shippedAt || o.createdAt) || 0;
+          const buyer = o.buyerName || 'Pembeli';
+          const itemsArr = Array.isArray(o.items) ? o.items : [];
+          const prod = itemsArr.length
+            ? itemsArr.map(i => `${i.name || 'Produk'} ×${i.qty || 1}`).join(', ')
+            : (o.orderCode || 'Warung Online');
+          if (Number(o.totalBayar || 0) > 0) {
+            out.push({ ts, text: `🛒 ${buyer} belanja Warung Online: ${prod} (${fmtRp(o.totalBayar)})` });
+          }
+          if (o.status === 'SELESAI_CAIR' || o.status === 'SELESAI') {
+            if (Number(o.regCommPaid || 0) > 0) {
+              const rName = o.registrarName || rtUserLabel(o.registrarUserId || o.registrarId, 'Mitra');
+              out.push({ ts: ts - 1, text: `💰 ${rName} dapat Komisi 10% Laba Warung ${fmtRp(o.regCommPaid)}` });
+            }
+            const chAmt = Number(o.chainPerLevelPaid || 0) * Number(o.chainLevelsPaid || 0);
+            if (chAmt > 0) {
+              out.push({ ts: ts - 2, text: `🔗 Komisi Chain Laba Warung terbagi ${fmtRp(chAmt)} (${o.chainLevelsPaid} chain)` });
+            }
+          }
+        });
+        rtWarungItems = out.slice(0, 16);
+        rtRebuildExtra();
+      }, () => {});
+    } catch (_) {}
+
+    // 3. Semua mutasi saldo / top up QRIS / transfer sesama dari transfers
+    try {
+      db.collection('transfers').onSnapshot(snap => {
+        const list = snap.docs
+          .map(d => ({ id: d.id, ...(d.data() || {}) }))
+          .filter(t => Number(t.amount || 0) > 0)
+          .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+          .slice(0, 12);
+        const out = [];
+        list.forEach(t => {
+          const ts = Number(t.createdAt) || 0;
+          const tType = String(t.type || '').trim();
+          const tLow = tType.toLowerCase();
+          if (tLow.includes('editadmin')) return;
+          const toName = t.toUserName || rtUserLabel(t.toUserId, '');
+          const fromName = t.fromUserName || rtUserLabel(t.fromUserId, '');
+          if (tLow.includes('top up') || tLow.includes('topup')) {
+            out.push({ ts, text: `🏦 ${toName || fromName || 'Mitra'} Top Up Saldo ${fmtRp(t.amount)}` });
+          } else if (tLow.includes('pencairan warung')) {
+            out.push({ ts, text: `💸 Pencairan Warung Online ${fmtRp(t.amount)} ke ${toName || 'Produsen'}` });
+          } else if (tLow.includes('transfer') || tLow.includes('qris sesama')) {
+            out.push({ ts, text: `💸 ${fromName || 'Mitra'} → ${toName || 'Mitra'} (${fmtRp(t.amount)})` });
+          }
+        });
+        rtTransferItems = out.slice(0, 12);
+        rtRebuildExtra();
+      }, () => {});
+    } catch (_) {}
+
+    // 4. Transaksi e-Wallet (ewalletOrders)
+    try {
+      db.collection('ewalletOrders').onSnapshot(snap => {
+        const list = snap.docs
+          .map(d => ({ id: d.id, ...(d.data() || {}) }))
+          .filter(e => String(e.status || '').toLowerCase().includes('berhasil') || String(e.status || '').toLowerCase().includes('selesai'))
+          .sort((a, b) => (Number(b.completedAt || b.createdAt) || 0) - (Number(a.completedAt || a.createdAt) || 0))
+          .slice(0, 8);
+        rtEwalletItems = list.map(e => ({
+          ts: Number(e.completedAt || e.createdAt) || 0,
+          text: `📲 ${e.userName || 'Mitra'} transaksi ${e.productName || 'e-Wallet'} (${fmtRp(e.harga || e.amount || 0)})`
+        }));
+        rtRebuildExtra();
+      }, () => {});
+    } catch (_) {}
+
+    // Pastikan tetap tergabung saat renderRunningTextBanner asli jalan ulang
+    setInterval(rtApplyToBanner, 2500);
+  }
+
+  setInterval(() => {
+    if (!rtUnsubStarted && getDb() && document.getElementById('runText')) {
+      startUnifiedRunningText();
+    }
+  }, 1500);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(startUnifiedRunningText, 1200));
+  } else {
+    setTimeout(startUnifiedRunningText, 1200);
+  }
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
