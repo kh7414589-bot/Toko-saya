@@ -1620,7 +1620,7 @@
         </select>
         <label>Stok</label><input id="pStock" type="number" value="0" placeholder="0">
         <label>Komisi Afiliasi per Produk (Rp) <span style="color:#dc2626;">*</span></label>
-        <input id="pRef" type="number" value="1000" placeholder="Default: 1000">
+        <input id="pRef" type="number" value="" placeholder="Kosong = otomatis 1% harga">
         <div class="hint">Komisi ini dibayarkan Rp 1.000/produk (sesuai nilai di atas) hingga chain ke-7 per produk terjual.</div>
         <label>🔑 5 Kode Akses Produk (Otomatis Terkirim 1x ke Pembeli & Terhapus Setelah Terkirim, kecuali Pulsa/Token)</label>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;margin-bottom:8px;">
@@ -7493,7 +7493,8 @@ async function tambahProdukAdmin(){
   const description = document.getElementById('pDesc').value.trim();
   const availability = document.getElementById('pAvailStatus').value || 'ready';
   const stock = parseInt(document.getElementById('pStock').value||'0');
-  const ref = parseInt(document.getElementById('pRef').value||'0');
+  const refRaw = (document.getElementById('pRef').value || '').trim();
+  const ref = refRaw !== '' ? parseInt(refRaw, 10) : Math.floor(price * 0.01);
   const link = document.getElementById('pLink').value.trim();
   if(!name || !price) return log('Nama & harga wajib.', 'prodMsg');
   if(!ref || ref <= 0) return log('Komisi afiliasi wajib (> 0).', 'prodMsg');
@@ -7525,7 +7526,7 @@ async function tambahProdukAdmin(){
   document.getElementById('pDesc').value = '';
   document.getElementById('pAvailStatus').value = 'ready';
   document.getElementById('pStock').value = '0';
-  document.getElementById('pRef').value = '1000';
+  document.getElementById('pRef').value = '';
   document.getElementById('pLink').value = '';
   [1,2,3,4,5].forEach(i => { const el = document.getElementById('pCode'+i); if(el) el.value = ''; });
   document.getElementById('pFile').value = '';
@@ -15980,7 +15981,7 @@ function beliLinkedStudioProduct(id){
     price: Number(p.price || 0),
     flag: 'ownedProd_' + p.id,
     isLinkedProduct: true,
-    komisiChain: p.referralPerProduct != null ? Number(p.referralPerProduct) : Math.floor(Number(p.price || 0) * 0.01),
+    komisiChain: (p.referralPerProduct != null && Number(p.referralPerProduct) !== DEFAULT_REFERRAL) ? Number(p.referralPerProduct) : Math.floor(Number(p.price || 0) * 0.01),
     isOwned: () => isLinkedProdOwned(p.id),
     refresh: renderStudioSuiteGrid,
     open: () => openLinkedStudioProduct(p.id)
