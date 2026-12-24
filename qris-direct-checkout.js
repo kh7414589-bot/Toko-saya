@@ -15,7 +15,7 @@
   const DEFAULT_ADMIN_ID = 'ADMIN';
   const SEABANK_ACC = '901195465653';
   const MSG_BANK_CHECKING =
-    'Terima kasih, bukti transfer Anda sudah kami terima. Admin sedang melakukan pengecekan mutasi SeaBank. Mohon menunggu sebentar dan jangan melakukan transfer ulang.';
+    'Terima kasih, pesanan Anda sudah kami terima dan sedang diproses. Tim kami sedang memverifikasi transfer Anda di rekening SeaBank. Mohon menunggu sebentar dan tidak perlu melakukan transfer ulang.';
 
   function fmtRp(n) {
     return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
@@ -418,7 +418,9 @@
 
     // 1. Handler QRIS
     const btnPay = modal.querySelector('#tmDqBtnPay');
+    let qrisLock = false;
     btnPay.onclick = async () => {
+      if (qrisLock || btnPay.disabled) return;
       const errEl = modal.querySelector('#tmDqErr');
       errEl.textContent = '';
       const phone = modal.querySelector('#tmDqPhone').value.trim();
@@ -428,6 +430,7 @@
       if (!name) { errEl.textContent = 'Isi Nama Lengkap untuk melanjutkan.'; return; }
       if (isWarung && !addr) { errEl.textContent = 'Alamat pengiriman wajib diisi.'; return; }
 
+      qrisLock = true;
       btnPay.disabled = true;
       btnPay.textContent = '⏳ Menyiapkan QRIS...';
       try {
@@ -519,14 +522,15 @@
       } catch (e) {
         errEl.textContent = e.message || String(e);
       } finally {
-        btnPay.disabled = false;
-        btnPay.textContent = '💳 Buat Tagihan QRIS';
+        setTimeout(() => { qrisLock = false; btnPay.disabled = false; btnPay.textContent = '💳 Buat Tagihan QRIS'; }, 1200);
       }
     };
 
     // 2. Handler Transfer Bank SeaBank (901195465653) + Upload Bukti
     const btnBank = modal.querySelector('#tmBtnSendBankProof');
+    let bankLock = false;
     btnBank.onclick = async () => {
+      if (bankLock || btnBank.disabled) return;
       const msgEl = modal.querySelector('#tmBankProofMsg');
       msgEl.style.color = '#fca5a5';
       const phone = modal.querySelector('#tmDqPhone').value.trim();
@@ -540,8 +544,9 @@
       if (isWarung && !addr) { msgEl.textContent = 'Isi Alamat Pengiriman dulu di kolom atas.'; return; }
       if (!file) { msgEl.textContent = 'Pilih foto bukti transfer terlebih dahulu.'; return; }
 
+      bankLock = true;
       btnBank.disabled = true;
-      btnBank.textContent = '⏳ Mengunggah bukti...';
+      btnBank.textContent = '⏳ Mengirim pesanan...';
       try {
         const buyer = await ensureProspectUser(db, { phoneRaw: phone, name, address: addr });
         const proofDataUrl = await compressImageToDataUrl(file, 850, 0.7);
@@ -558,7 +563,7 @@
           bankName: 'SeaBank',
           bankAccount: SEABANK_ACC,
           proofImageDataUrl: proofDataUrl,
-          status: 'Menunggu Verifikasi',
+          status: 'Sedang Diproses',
           replyMessage: MSG_BANK_CHECKING,
           createdAt: Date.now()
         });
@@ -571,8 +576,7 @@
       } catch (e) {
         msgEl.textContent = e.message || String(e);
       } finally {
-        btnBank.disabled = false;
-        btnBank.textContent = '📤 Kirim Bukti Transfer SeaBank';
+        setTimeout(() => { bankLock = false; btnBank.disabled = false; btnBank.textContent = '📤 Kirim Bukti Transfer SeaBank'; }, 2000);
       }
     };
 
@@ -821,6 +825,26 @@
       setTimeout(adjustWarungFloatingOffset, 220);
     }, true);
     // Jaga posisi tetap sinkron setiap 350ms jika bar berubah lewat animasi
+    // Cegah klik ganda pada tombol Checkout / Bayar bawaan Warung Online (anti orderan ganda)
+    if (!window._tmDoubleClickGuardAdded) {
+      window._tmDoubleClickGuardAdded = true;
+      const lastClickMap = new WeakMap();
+      document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+        if (!btn) return;
+        const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (txt === 'checkout' || txt.startsWith('checkout ') || txt.includes('buat pesanan') || txt.includes('bayar sekarang') || txt.includes('kirim pesanan')) {
+          const now = Date.now();
+          const prev = lastClickMap.get(btn) || 0;
+          if (now - prev < 3000) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+          lastClickMap.set(btn, now);
+        }
+      }, true);
+    }
     if (!window._tmOffsetInterval) {
       window._tmOffsetInterval = setInterval(adjustWarungFloatingOffset, 350);
     }
@@ -936,10 +960,11 @@
       const snap = await ref.get();
       if (!snap.exists) throw new Error('Pesanan tidak ditemukan.');
       const x = snap.data() || {};
-      const status = isApproved ? 'Lunas' : 'Ditolak / Belum Masuk';
+      const buyerName = x.userName ? `Kak ${x.userName}` : 'Kak';
+      const status = isApproved ? 'Lunas' : 'Dibatalkan - Transfer Belum Masuk';
       const reply = isApproved
-        ? `[TOKO MODERN] ✅ Transfer SeaBank Anda untuk ${x.productName} sudah DITERIMA. Pesanan sedang diproses.`
-        : `[TOKO MODERN] ❌ Transfer SeaBank Anda untuk ${x.productName} belum terdeteksi masuk.${note ? ' Catatan: ' + note : ''}`;
+        ? `[TOKO MODERN] Halo ${buyerName}, terima kasih! Transfer Anda untuk pesanan *${x.productName}* sudah kami terima dan terverifikasi. Pesanan segera kami siapkan. 😊`
+        : `[TOKO MODERN] Halo ${buyerName}, mohon maaf atas ketidaknyamanannya. Pesanan *${x.productName}* sementara kami batalkan karena sampai saat ini transfer belum terdeteksi masuk di rekening kami.${note ? ' Catatan: ' + note + '.' : ''} Apabila dana sudah terpotong di aplikasi bank Kakak, silakan balas pesan ini dengan tangkapan layar mutasi agar segera kami bantu cek ulang. Terima kasih atas pengertiannya. 🙏`;
       await ref.update({ status, replyMessage: reply, verifiedAt: Date.now() });
       if (isApproved && x.userId) {
         await db.collection('users').doc(x.userId).update({ accountStatus: 'aktif', lastShoppedAt: Date.now() }).catch(() => {});
