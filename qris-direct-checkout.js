@@ -443,7 +443,7 @@
     let label = 'Produk Toko Modern';
 
     if (kind === 'warung') {
-      const itemId = qs.get('item') || '';
+      const itemId = qs.get('produk') || qs.get('item') || '';
       shareUrl = buildProductShareLink('/warung-online.html', itemId ? { item: itemId } : {}, refId);
       label = 'Warung Online Toko Modern';
     } else if (kind === 'digital') {
@@ -473,8 +473,8 @@ ${shareUrl}`;
     if (!kind) return;
     const qs = new URLSearchParams(window.location.search);
 
-    // 1. Tombol melayang Bagikan Link Produk (untuk affiliator & pembeli)
-    if (!document.getElementById('tmShareProductPill')) {
+    // 1. Tombol melayang Share hanya di studio-digital.html (Warung Online pakai tombol WA bawaan per produk)
+    if (kind === 'digital' && !document.getElementById('tmShareProductPill')) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.id = 'tmShareProductPill';
@@ -526,7 +526,7 @@ ${shareUrl}`;
           alert('Koneksi database sedang memuat, coba beberapa detik lagi.');
           return;
         }
-        const itemId = qs.get('item') || '';
+        const itemId = qs.get('produk') || qs.get('item') || '';
         openCheckout({
           db: window.db,
           type: 'warung',
@@ -539,11 +539,41 @@ ${shareUrl}`;
     }
   }
 
+
+  // Override fungsi bawaan Warung Online agar tombol 📲 WA & 🔗 per produk
+  // otomatis menyertakan &ref=<idPengirim> dan narasi QRIS terbaru.
+  function patchWarungCardShareFunctions() {
+    if (getPageKind() !== 'warung') return;
+    if (typeof window.getProductUrl === 'function' && !window._tmOrigGetProductUrl) {
+      window._tmOrigGetProductUrl = window.getProductUrl;
+      window.getProductUrl = function (pid) {
+        const base = window.location.origin + window.location.pathname;
+        const refId = getCurrentSenderRef();
+        const url = `${base}?produk=${encodeURIComponent(pid)}`;
+        return (refId && refId !== DEFAULT_ADMIN_ID)
+          ? `${url}&ref=${encodeURIComponent(refId)}`
+          : url;
+      };
+    }
+    if (typeof window.buildProductShareText === 'function' && !window._tmOrigBuildProductShareText) {
+      window._tmOrigBuildProductShareText = window.buildProductShareText;
+      window.buildProductShareText = function (prod) {
+        const origTxt = window._tmOrigBuildProductShareText(prod);
+        return String(origTxt).replace(
+          'Pesan langsung (bayar Saldo Utama, aman & praktis):',
+          'Pesan langsung (bisa bayar QRIS langsung — kode unik 100% kembali ke Saldo Utama!):'
+        );
+      };
+    }
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountAutoShareAndPreviewUI);
+    document.addEventListener('DOMContentLoaded', () => { mountAutoShareAndPreviewUI(); patchWarungCardShareFunctions(); });
   } else {
     mountAutoShareAndPreviewUI();
+    patchWarungCardShareFunctions();
   }
+  setTimeout(patchWarungCardShareFunctions, 700);
 
   captureRefFromUrl();
 
