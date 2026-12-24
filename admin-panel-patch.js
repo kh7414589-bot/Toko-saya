@@ -414,8 +414,68 @@
     if (admin) startListeners();
   }
 
+  // Auto-buka menu Top Up Saldo Utama via QRIS saat datang dari Warung Online (?open=topup_qris)
+  function checkAutoOpenTopupQris() {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('open') !== 'topup_qris') return;
+      let attempts = 0;
+      const timer = setInterval(() => {
+        attempts++;
+        // Jangan jalankan dulu selama masih di halaman login
+        const loginEl = document.getElementById('pageLogin');
+        if (loginEl && window.getComputedStyle(loginEl).display !== 'none' && attempts < 20) return;
+
+        let opened = false;
+        const fnNames = ['openTopupQris', 'openTopUpQris', 'bukaTopupQris', 'openTopupModal', 'openTopUpModal', 'showTopupModal', 'bukaTopup', 'openIsiSaldo'];
+        for (const name of fnNames) {
+          if (typeof window[name] === 'function') {
+            try { window[name](); opened = true; break; } catch (_) {}
+          }
+        }
+        if (!opened) {
+          const btns = document.querySelectorAll('button, a, div[onclick]');
+          for (let i = 0; i < btns.length; i++) {
+            const el = btns[i];
+            const st = window.getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') continue;
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if ((txt.includes('top up') || txt.includes('topup') || txt.includes('isi saldo')) && txt.includes('qris') && txt.length < 40) {
+              el.click();
+              opened = true;
+              break;
+            }
+          }
+        }
+        if (!opened) {
+          const btns = document.querySelectorAll('button, a, div[onclick]');
+          for (let i = 0; i < btns.length; i++) {
+            const el = btns[i];
+            const st = window.getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden') continue;
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if ((txt === 'top up' || txt === 'isi saldo' || txt === 'topup saldo' || txt === 'isi saldo utama' || txt.includes('top up saldo')) && txt.length < 32) {
+              el.click();
+              opened = true;
+              break;
+            }
+          }
+        }
+        if (opened || attempts >= 16) {
+          clearInterval(timer);
+          try {
+            qs.delete('open');
+            const newUrl = window.location.pathname + (qs.toString() ? '?' + qs.toString() : '') + window.location.hash;
+            window.history.replaceState({}, '', newUrl);
+          } catch (_) {}
+        }
+      }, 450);
+    } catch (_) {}
+  }
+
   function boot() {
     ensureFab();
+    checkAutoOpenTopupQris();
     setInterval(ensureFab, 1500);
   }
 
