@@ -1337,9 +1337,9 @@
             pushEntry('ord_ch_' + doc.id, {
               kind: 'chain',
               sign: '+',
-              amount: cChainTotal > 0 ? cChainTotal : cChainAdmin,
+              amount: cChainAdmin > 0 ? cChainAdmin : cChainTotal,
               title: `Komisi Chain — ${prodName}`,
-              detail: desc + (cChainPer > 0 ? ` • Per chain: ${fmtRp(cChainPer)}` : '') + (cChainAdmin > 0 ? ` • Admin: ${fmtRp(cChainAdmin)}` : ''),
+              detail: desc + (cChainPer > 0 ? ` • Per chain: ${fmtRp(cChainPer)}` : '') + (cChainTotal > cChainAdmin && cChainAdmin > 0 ? ` • Total seluruh chain: ${fmtRp(cChainTotal)}` : ''),
               recipient: recParts.length ? recParts.join(', ') : (cChainTotal > 0 ? 'Rantai Afiliator (maks 7)' : 'ADMIN'),
               source: `Order: ${fmtRp(o.total || 0)}`,
               createdAt: ts
