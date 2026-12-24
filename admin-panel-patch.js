@@ -2068,6 +2068,25 @@
     } catch (_) {}
   }
 
+  // Sembunyikan kartu Komisi Omzet Agen (1% Laba) untuk semua user termasuk role stockist / Agen Warung Modern
+  function hideOmzetCardAllUsers() {
+    try {
+      if (!document.getElementById('tmHideOmzetCardStyle')) {
+        const st = document.createElement('style');
+        st.id = 'tmHideOmzetCardStyle';
+        st.textContent = '#statOmzetCard { display: none !important; }';
+        (document.head || document.documentElement).appendChild(st);
+      }
+      const omzetCard = document.getElementById('statOmzetCard');
+      if (omzetCard) {
+        omzetCard.classList.add('hidden');
+        omzetCard.style.setProperty('display', 'none', 'important');
+      }
+    } catch (_) {}
+  }
+  hideOmzetCardAllUsers();
+  setInterval(hideOmzetCardAllUsers, 500);
+
   setInterval(syncStudioCountAndCopy, 700);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => setTimeout(syncStudioCountAndCopy, 400));
