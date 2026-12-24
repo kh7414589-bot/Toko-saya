@@ -1507,10 +1507,10 @@
               kind: 'comm10',
               sign: '+',
               amount: Number(o.regCommPaid || 0),
-              title: `Komisi 10% Laba Warung (${o.orderCode || doc.id})`,
-              detail: `${prodList} • Pembeli: ${o.buyerName || '-'} • Laba: ${fmtRp(laba)}`,
+              title: isAdmin ? `Komisi 10% Laba Warung (${o.orderCode || doc.id})` : `Komisi Warung Online (${o.orderCode || doc.id})`,
+              detail: `${prodList} • Pembeli: ${o.buyerName || '-'}${isAdmin ? ' • Laba: ' + fmtRp(laba) : ''}`,
               recipient: o.registrarName || (rid ? userLabel(rid) : '-'),
-              source: 'Warung Online (10% laba)',
+              source: isAdmin ? 'Warung Online (10% laba)' : 'Warung Online',
               createdAt: ts
             });
           }
@@ -1748,11 +1748,11 @@
           if (o.status === 'SELESAI_CAIR' || o.status === 'SELESAI') {
             if (Number(o.regCommPaid || 0) > 0) {
               const rName = o.registrarName || rtUserLabel(o.registrarUserId || o.registrarId, 'Mitra');
-              out.push({ ts: ts - 1, text: `💰 ${rName} dapat Komisi 10% Laba Warung ${fmtRp(o.regCommPaid)}` });
+              out.push({ ts: ts - 1, text: `💰 ${rName} dapat Komisi Warung Online ${fmtRp(o.regCommPaid)}` });
             }
             const chAmt = Number(o.chainPerLevelPaid || 0) * Number(o.chainLevelsPaid || 0);
             if (chAmt > 0) {
-              out.push({ ts: ts - 2, text: `🔗 Komisi Chain Laba Warung terbagi ${fmtRp(chAmt)} (${o.chainLevelsPaid} chain)` });
+              out.push({ ts: ts - 2, text: `🔗 Komisi Chain Warung Online terbagi ${fmtRp(chAmt)} (${o.chainLevelsPaid} chain)` });
             }
           }
         });
