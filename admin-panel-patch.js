@@ -1148,76 +1148,107 @@
       } catch (_) {}
     }
 
+    // Siapkan peta nama user (untuk menampilkan nama penerima & rantai downline user)
+    const userMap = {};
+    try {
+      const uSnap = await db.collection('users').get();
+      uSnap.docs.forEach(doc => {
+        const u = doc.data() || {};
+        userMap[doc.id] = u;
+      });
+    } catch (_) {}
+    const userLabel = (uid) => {
+      if (!uid) return '-';
+      const key = String(uid).trim();
+      if (key.toUpperCase() === 'ADMIN') return 'ADMIN';
+      const u = userMap[key];
+      return (u && (u.name || u.nama || u.tokoName)) ? String(u.name || u.nama || u.tokoName) : key;
+    };
+    const isMyDownline = (buyerUid, maxDepth) => {
+      if (!myId || !buyerUid) return 0;
+      let cur = String(buyerUid).trim();
+      const seen = new Set();
+      for (let depth = 1; depth <= (maxDepth || 7); depth++) {
+        if (!cur || seen.has(cur)) return 0;
+        seen.add(cur);
+        const u = userMap[cur];
+        if (!u) return 0;
+        const parent = String(u.parentId || u.sponsorId || u.registrarId || u.uplineId || '').trim();
+        if (!parent) return 0;
+        if (parent === myId) return depth;
+        cur = parent;
+      }
+      return 0;
+    };
+
     // Baca langsung dari koleksi orders (produk digital / non-PPOB)
     try {
       const ordSnap = await db.collection('orders').get();
       ordSnap.docs.forEach(doc => {
         const o = doc.data() || {};
-        const prodName = o.productName || o.itemName || o.produk || o.title || 'Produk Digital';
-        const buyer = o.buyerName || o.userName || o.nama || o.pembeli || '-';
-        const method = o.paymentMethod || o.metode || o.payBy || '';
+        if (String(o.status || '').toUpperCase().includes('BATAL') || String(o.status || '').toUpperCase().includes('REJECT')) return;
+        const itemsArr = Array.isArray(o.items) ? o.items : [];
+        const prodName = itemsArr.length
+          ? itemsArr.map(it => `${it.name || it.title || it.productName || 'Produk'} × ${it.qty || 1}`).join(', ')
+          : (o.productName || o.itemName || o.produk || o.title || 'Produk Digital');
+        const buyerId = String(o.userId || o.buyerId || '').trim();
+        const buyer = o.userName || o.buyerName || o.nama || o.pembeli || userLabel(buyerId);
+        const method = o.payMethod || o.paymentMethod || o.metode || o.payBy || '';
         const ts = o.createdAt || o.timestamp || o.approvedAt || o.completedAt || 0;
         const desc = `${prodName} • Pembeli: ${buyer}${method ? ' (' + method + ')' : ''}`;
 
         // 1. Komisi 10% (pendaftar / afiliasi)
-        const c10 = Number(o.komisiAfiliasi || o.komisi10 || o.comm10 || o.regComm || o.regCommPaid || o.komisiPendaftar || o.komisiReferral || 0);
-        const c10Uid = String(o.afiliasiId || o.sponsorId || o.registrarUserId || o.referrerId || o.pendaftarId || o.parentId || '').trim();
-        const c10Name = String(o.afiliasiName || o.sponsorName || o.registrarName || o.referrerName || o.pendaftarName || c10Uid || '').trim();
+        const c10 = Number(o.komisiAfiliasiTotal || o.komisiAfiliasi || o.komisi10 || o.comm10 || o.regComm || o.regCommPaid || 0);
+        const c10Admin = Number(o.adminKomisiAfiliasi || 0);
+        const c10Uid = String(o.komisiAfiliasiTarget || o.registrarId || o.afiliasiId || o.sponsorId || '').trim();
         if (c10 > 0) {
-          if (isAdmin || (myId && c10Uid && c10Uid === myId) || (myName && c10Name.toLowerCase() === myName)) {
+          const isMine10 = myId && (c10Uid === myId || String(o.registrarId || '').trim() === myId);
+          if (isAdmin || isMine10) {
             pushEntry('ord_c10_' + doc.id, {
               kind: 'comm10',
               amount: c10,
               title: `Komisi 10% — ${prodName}`,
-              detail: desc,
-              recipient: c10Name || '-',
-              source: 'Order Digital',
+              detail: desc + (isAdmin && c10Admin > 0 ? ` • Masuk Admin: ${fmtRp(c10Admin)}` : ''),
+              recipient: userLabel(c10Uid || (c10Admin > 0 ? 'ADMIN' : '')),
+              source: `Order: ${fmtRp(o.total || 0)}`,
               createdAt: ts
             });
           }
         }
 
-        // 2. Komisi Chain (array rincian jika ada)
-        const chainArr = Array.isArray(o.chainDetails) ? o.chainDetails
-          : (Array.isArray(o.chainPaid) ? o.chainPaid
-          : (Array.isArray(o.komisiChainList) ? o.komisiChainList
-          : (Array.isArray(o.chainLevels) ? o.chainLevels : [])));
-        if (chainArr.length > 0) {
-          chainArr.forEach((ch, idx) => {
-            if (!ch || typeof ch !== 'object') return;
-            const amt = Number(ch.amount || ch.nominal || ch.komisi || 0);
-            if (amt <= 0) return;
-            const uid = String(ch.userId || ch.uid || ch.id || '').trim();
-            const nm = String(ch.name || ch.userName || uid || '-').trim();
-            if (isAdmin || (myId && uid && uid === myId) || (myName && nm.toLowerCase() === myName)) {
-              pushEntry(`ord_ch_${doc.id}_${idx}`, {
+        // 2. Komisi Chain (totalReferralDistributed / referralBonusPerChain)
+        const cChainTotal = Number(o.totalReferralDistributed || o.komisiChain || o.chainComm || o.totalChainComm || 0);
+        const cChainPer = Number(o.referralBonusPerChain || o.komisiChainPerItem || 0);
+        const cChainAdmin = Number(o.adminKomisiReferral || 0);
+        if (cChainTotal > 0 || (isAdmin && cChainAdmin > 0)) {
+          if (isAdmin) {
+            pushEntry('ord_ch_' + doc.id, {
+              kind: 'chain',
+              amount: cChainTotal > 0 ? cChainTotal : cChainAdmin,
+              title: `Komisi Chain — ${prodName}`,
+              detail: desc + (cChainPer > 0 ? ` • Per chain: ${fmtRp(cChainPer)}` : '') + (cChainAdmin > 0 ? ` • Admin: ${fmtRp(cChainAdmin)}` : ''),
+              recipient: cChainTotal > 0 ? 'Rantai Mitra (maks 7)' : 'ADMIN',
+              source: `Order: ${fmtRp(o.total || 0)}`,
+              createdAt: ts
+            });
+          } else {
+            const depth = isMyDownline(buyerId, 7);
+            if (depth > 0 && cChainPer > 0) {
+              pushEntry('ord_chu_' + doc.id, {
                 kind: 'chain',
-                amount: amt,
-                title: `Komisi Chain #${idx + 1} — ${prodName}`,
+                amount: cChainPer * (Number(o.totalQty || 1) || 1),
+                title: `Komisi Chain #${depth} — ${prodName}`,
                 detail: desc,
-                recipient: nm,
-                source: 'Order Digital',
+                recipient: userLabel(myId),
+                source: `Chain ke-${depth}`,
                 createdAt: ts
               });
             }
-          });
-        } else {
-          const cChain = Number(o.komisiChain || o.chainComm || o.totalChainComm || o.chainTotal || 0);
-          if (cChain > 0 && isAdmin) {
-            pushEntry('ord_chtot_' + doc.id, {
-              kind: 'chain',
-              amount: cChain,
-              title: `Total Komisi Chain — ${prodName}`,
-              detail: desc,
-              recipient: 'Chain Mitra',
-              source: 'Order Digital',
-              createdAt: ts
-            });
           }
         }
 
-        // 3. Bersih Admin
-        const cAdm = Number(o.netAdminProfit || o.bersihAdmin || o.adminProfit || o.labaBersih || o.profitAdmin || o.adminNet || 0);
+        // 3. Bersih Admin (adminNetPenjualan)
+        const cAdm = Number(o.adminNetPenjualan || o.netAdminProfit || o.bersihAdmin || o.adminProfit || o.labaBersih || 0);
         if (cAdm > 0 && isAdmin) {
           pushEntry('ord_adm_' + doc.id, {
             kind: 'admin',
@@ -1225,24 +1256,14 @@
             title: `Bersih Admin — ${prodName}`,
             detail: desc,
             recipient: 'ADMIN',
-            source: 'Order Digital',
+            source: `Omzet: ${fmtRp(o.total || 0)}`,
             createdAt: ts
           });
         }
       });
     } catch (_) {}
-    let ordDiag = '';
-    try {
-      const os = await db.collection('orders').limit(1).get();
-      if (!os.empty) ordDiag = 'orders keys: ' + Object.keys(os.docs[0].data() || {}).join(', ');
-      else ordDiag = 'orders: 0';
-    } catch (e) { ordDiag = 'orders err: ' + ((e && e.message) || e); }
-    khDiagHtml = `<div style="margin:6px 4px 0;padding:8px 10px;background:#0b1224;border:1px dashed #475569;border-radius:8px;font-size:10.5px;color:#cbd5e1;line-height:1.45;word-break:break-word;">
-      <b style="color:#fde68a;">Info Diagnostik Admin:</b><br>
-      ${esc(diagCounts.join(' • ') || '0 koleksi')}<br>
-      ${sampleTypes.size ? 'Tipe ditemukan: ' + esc([...sampleTypes].join(' | ')) + '<br>' : ''}
-      ${esc(ordDiag)}
-    </div>`;
+
+    khDiagHtml = '';
 
     // Tambahan dari pesanan Warung Online yang sudah selesai
     try {
