@@ -748,11 +748,41 @@
     };
   }
 
-  // Geser tombol "Ajukan Produk" otomatis ke atas bar keranjang kuning bawaan Warung Online
-  function adjustWarungFloatingOffset() {
+  // Tampilkan tombol "Ajukan Produk" HANYA untuk pemilik warung (Produsen Warung)
+  function isWarungOwner() {
+    try {
+      const u = window.currentUser || null;
+      if (u && (u.isProdusenWarung || u.isWarungOwner || u.isWarungProdusen || u.produsenTokoName || u.warungId || String(u.role || '').toLowerCase().includes('produsen') || String(u.role || '').toLowerCase().includes('warung'))) {
+        return true;
+      }
+      const els = document.querySelectorAll('span, div, button, a');
+      for (let i = 0; i < els.length; i++) {
+        const el = els[i];
+        if (el.id === 'tmOwnerSubmitBtn') continue;
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) continue;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt === 'Produsen Warung' || txt === 'Warung Saya' || (el.tagName === 'BUTTON' && txt.includes('Warung Saya') && txt.length < 25)) {
+          return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  function syncOwnerSubmitVisibility() {
     if (getPageKind() !== 'warung') return;
     const btn = document.getElementById('tmOwnerSubmitBtn');
     if (!btn) return;
+    btn.style.display = isWarungOwner() ? 'inline-flex' : 'none';
+  }
+
+  // Geser tombol "Ajukan Produk" otomatis ke atas bar keranjang kuning bawaan Warung Online
+  function adjustWarungFloatingOffset() {
+    if (getPageKind() !== 'warung') return;
+    syncOwnerSubmitVisibility();
+    const btn = document.getElementById('tmOwnerSubmitBtn');
+    if (!btn || btn.style.display === 'none') return;
     let cartBarHeight = 0;
     const vh = window.innerHeight;
     const vw = window.innerWidth;
@@ -846,7 +876,7 @@
         const b1 = document.createElement('button');
         b1.type = 'button';
         b1.id = 'tmOwnerSubmitBtn';
-        b1.style.cssText = 'position:fixed;left:12px;bottom:14px;z-index:9980;background:#059669;color:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,0.35);cursor:pointer;transition:bottom 0.2s ease;';
+        b1.style.cssText = 'display:none;position:fixed;left:12px;bottom:14px;z-index:9980;background:#059669;color:#fff;border:1.5px solid #6ee7b7;border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:800;box-shadow:0 6px 16px rgba(0,0,0,0.35);cursor:pointer;transition:bottom 0.2s ease;';
         b1.textContent = '➕ Ajukan Produk';
         b1.onclick = openWarungSubmitModal;
         document.body.appendChild(b1);
