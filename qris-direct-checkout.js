@@ -215,7 +215,7 @@
     m.innerHTML = `
       <div style="width:100%;max-width:430px;background:#0f172a;color:#f8fafc;border:2px solid #f59e0b;border-radius:16px;padding:16px;max-height:92vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.5);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <h3 id="tmDqTitle" style="margin:0;font-size:15px;font-weight:900;color:#fde68a;">Pembayaran Langsung (QRIS / SeaBank)</h3>
+          <h3 id="tmDqTitle" style="margin:0;font-size:15px;font-weight:900;color:#fde68a;">Checkout Pesanan</h3>
           <button type="button" id="tmDqClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;">✕</button>
         </div>
         <div id="tmDqProductBox" style="background:rgba(255,255,255,0.06);border:1px solid rgba(245,158,11,0.35);border-radius:10px;padding:10px;font-size:12px;margin-bottom:10px;line-height:1.45;"></div>
@@ -233,10 +233,33 @@
             <textarea id="tmDqAddr" rows="2" placeholder="Jl., RT/RW, Desa/Kelurahan, Kecamatan" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:9px;border:1px solid #475569;background:#0b1224;color:#fff;font-size:12.5px;margin-bottom:8px;font-family:inherit;"></textarea>
           </div>
 
-          <!-- Tab pilih metode bayar -->
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 10px;">
-            <button type="button" id="tmTabQris" style="background:#f59e0b;color:#0f172a;border:2px solid #fde68a;border-radius:9px;padding:8px;font-size:12px;font-weight:900;cursor:pointer;">💳 QRIS</button>
-            <button type="button" id="tmTabBank" style="background:#1e293b;color:#e2e8f0;border:2px solid #475569;border-radius:9px;padding:8px;font-size:12px;font-weight:800;cursor:pointer;">🏦 Transfer SeaBank</button>
+          <div id="tmDqFormErr" style="color:#fca5a5;font-size:11.5px;font-weight:700;margin-bottom:8px;"></div>
+          <button type="button" id="tmBtnProceedCheckout" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:10px;padding:12px;font-weight:900;font-size:13.5px;cursor:pointer;">🛒 Checkout</button>
+        </div>
+
+        <!-- Step 1B: Pilihan Metode Pembayaran (muncul SETELAH klik Checkout) -->
+        <div id="tmDqMethodWrap" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div style="font-size:12px;font-weight:800;color:#fde68a;">Pilih Metode Pembayaran</div>
+            <button type="button" id="tmBackToForm" style="background:transparent;color:#93c5fd;border:0;font-size:11.5px;font-weight:700;cursor:pointer;padding:2px 4px;">← Ubah Data</button>
+          </div>
+
+          <!-- Opsi Saldo Utama (HANYA tampil untuk user terdaftar) -->
+          <div id="tmSaldoOptionWrap" style="display:none;margin-bottom:8px;">
+            <button type="button" id="tmTabSaldo" style="width:100%;background:#1e293b;color:#f8fafc;border:2px solid #10b981;border-radius:10px;padding:10px 12px;font-size:12.5px;font-weight:800;cursor:pointer;text-align:left;display:flex;justify-content:space-between;align-items:center;">
+              <span>💰 Saldo Utama</span>
+              <span id="tmSaldoBadgeTxt" style="color:#6ee7b7;font-size:11.5px;"></span>
+            </button>
+            <div id="tmPanelSaldo" style="display:none;background:#0b1224;border:1px solid #10b981;border-radius:9px;padding:10px;margin-top:6px;font-size:12px;line-height:1.45;">
+              <div id="tmSaldoStatusMsg" style="margin-bottom:6px;"></div>
+              <button type="button" id="tmBtnUseSaldo" style="width:100%;background:#10b981;color:#052e16;border:0;border-radius:8px;padding:9px;font-weight:900;font-size:12.5px;cursor:pointer;">Lanjut Bayar dengan Saldo Utama</button>
+            </div>
+          </div>
+
+          <!-- Tab pilih QRIS & Transfer Rekening Bank Admin -->
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 10px;">
+            <button type="button" id="tmTabQris" style="background:#f59e0b;color:#0f172a;border:2px solid #fde68a;border-radius:9px;padding:9px;font-size:12px;font-weight:900;cursor:pointer;">💳 QRIS</button>
+            <button type="button" id="tmTabBank" style="background:#1e293b;color:#e2e8f0;border:2px solid #475569;border-radius:9px;padding:9px;font-size:12px;font-weight:800;cursor:pointer;">🏦 SeaBank Admin</button>
           </div>
 
           <!-- Panel QRIS -->
@@ -276,17 +299,26 @@
 
     const tabQ = m.querySelector('#tmTabQris');
     const tabB = m.querySelector('#tmTabBank');
+    const tabS = m.querySelector('#tmTabSaldo');
     const pnlQ = m.querySelector('#tmPanelQris');
     const pnlB = m.querySelector('#tmPanelBank');
+    const pnlS = m.querySelector('#tmPanelSaldo');
     tabQ.onclick = () => {
-      pnlQ.style.display = 'block'; pnlB.style.display = 'none';
+      pnlQ.style.display = 'block'; pnlB.style.display = 'none'; pnlS.style.display = 'none';
       tabQ.style.background = '#f59e0b'; tabQ.style.color = '#0f172a'; tabQ.style.borderColor = '#fde68a';
       tabB.style.background = '#1e293b'; tabB.style.color = '#e2e8f0'; tabB.style.borderColor = '#475569';
     };
     tabB.onclick = () => {
-      pnlQ.style.display = 'none'; pnlB.style.display = 'block';
+      pnlQ.style.display = 'none'; pnlB.style.display = 'block'; pnlS.style.display = 'none';
       tabB.style.background = '#0284c7'; tabB.style.color = '#ffffff'; tabB.style.borderColor = '#7dd3fc';
       tabQ.style.background = '#1e293b'; tabQ.style.color = '#e2e8f0'; tabQ.style.borderColor = '#475569';
+    };
+    tabS.onclick = () => {
+      pnlS.style.display = 'block'; pnlQ.style.display = 'none'; pnlB.style.display = 'none';
+    };
+    m.querySelector('#tmBackToForm').onclick = () => {
+      m.querySelector('#tmDqMethodWrap').style.display = 'none';
+      m.querySelector('#tmDqStepForm').style.display = 'block';
     };
     m.querySelector('#tmCopySeaBank').onclick = () => {
       try { navigator.clipboard && navigator.clipboard.writeText(SEABANK_ACC); } catch (_) {}
@@ -310,16 +342,79 @@
     const isWarung = opts.type === 'warung';
     const baseAmount = Math.round(Number(opts.baseAmount || 0) + Number(opts.ongkir || 0));
 
-    modal.querySelector('#tmDqTitle').textContent = isWarung ? 'Beli Produk Warung (QRIS / SeaBank)' : 'Beli Produk Digital (QRIS / SeaBank)';
+    modal.querySelector('#tmDqTitle').textContent = isWarung ? 'Checkout Warung Online' : 'Checkout Produk Digital';
     modal.querySelector('#tmDqProductBox').innerHTML =
       `<b>${esc(opts.productName || 'Produk Toko Modern')}</b>` +
       (baseAmount > 0 ? `<br>Total Harga: <b style="color:#fde68a;">${fmtRp(baseAmount)}</b>` : `<br><small style="color:#cbd5e1;">Nominal sesuai harga produk yang Anda pesan</small>`);
 
     modal.querySelector('#tmDqAddrWrap').style.display = isWarung ? 'block' : 'none';
     modal.querySelector('#tmDqStepForm').style.display = 'block';
+    modal.querySelector('#tmDqMethodWrap').style.display = 'none';
     modal.querySelector('#tmDqStepQris').style.display = 'none';
+    modal.querySelector('#tmDqFormErr').textContent = '';
     modal.querySelector('#tmDqErr').textContent = '';
     modal.querySelector('#tmBankProofMsg').textContent = '';
+
+    // Deteksi apakah user sudah terdaftar / login (cek window.currentUser atau badge Saldo di halaman)
+    function detectRegisteredSaldo() {
+      let loggedIn = false;
+      let saldoVal = null;
+      if (window.currentUser && window.currentUser.id) {
+        loggedIn = true;
+        if (window.currentUser.saldoUtama !== undefined) saldoVal = Number(window.currentUser.saldoUtama) || 0;
+      }
+      if (saldoVal === null) {
+        const bodyTxt = document.body ? (document.body.innerText || '') : '';
+        const mSaldo = bodyTxt.match(/Saldo\s*:\s*Rp\s*([0-9.,]+)/i);
+        if (mSaldo) {
+          loggedIn = true;
+          saldoVal = Number(mSaldo[1].replace(/[^0-9]/g, '')) || 0;
+        }
+      }
+      return { loggedIn, saldoVal };
+    }
+
+    const btnProceed = modal.querySelector('#tmBtnProceedCheckout');
+    btnProceed.onclick = () => {
+      const fErr = modal.querySelector('#tmDqFormErr');
+      fErr.textContent = '';
+      const phone = modal.querySelector('#tmDqPhone').value.trim();
+      const name = modal.querySelector('#tmDqName').value.trim();
+      const addr = modal.querySelector('#tmDqAddr').value.trim();
+      if (!phone || normPhone(phone).length < 9) { fErr.textContent = 'No. WhatsApp wajib diisi dengan benar.'; return; }
+      if (!name) { fErr.textContent = 'Isi Nama Lengkap untuk melanjutkan.'; return; }
+      if (isWarung && !addr) { fErr.textContent = 'Alamat pengiriman wajib diisi.'; return; }
+
+      const { loggedIn, saldoVal } = detectRegisteredSaldo();
+      const saldoWrap = modal.querySelector('#tmSaldoOptionWrap');
+      if (loggedIn) {
+        saldoWrap.style.display = 'block';
+        modal.querySelector('#tmSaldoBadgeTxt').textContent = saldoVal !== null ? fmtRp(saldoVal) : 'Tersedia';
+        const statusMsg = modal.querySelector('#tmSaldoStatusMsg');
+        const btnUseSaldo = modal.querySelector('#tmBtnUseSaldo');
+        if (baseAmount > 0 && saldoVal !== null && saldoVal < baseAmount) {
+          statusMsg.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Saldo Utama tidak mencukupi.</span> Silakan bayar langsung via <b>QRIS</b> atau <b>Transfer SeaBank</b> di bawah ini.';
+          btnUseSaldo.style.display = 'none';
+        } else {
+          statusMsg.innerHTML = 'Anda terdaftar sebagai mitra Toko Modern. Anda dapat membayar pesanan ini menggunakan <b>Saldo Utama</b> melalui keranjang belanja.';
+          btnUseSaldo.style.display = 'block';
+          btnUseSaldo.onclick = () => {
+            modal.style.display = 'none';
+            if (typeof window.openCartModal === 'function') {
+              try { window.openCartModal(); } catch (_) {}
+            }
+          };
+        }
+      } else {
+        saldoWrap.style.display = 'none';
+      }
+
+      modal.querySelector('#tmDqStepForm').style.display = 'none';
+      modal.querySelector('#tmDqMethodWrap').style.display = 'block';
+      modal.querySelector('#tmPanelQris').style.display = 'block';
+      modal.querySelector('#tmPanelBank').style.display = 'none';
+      modal.querySelector('#tmPanelSaldo').style.display = 'none';
+    };
 
     // 1. Handler QRIS
     const btnPay = modal.querySelector('#tmDqBtnPay');
@@ -378,6 +473,7 @@
         });
 
         modal.querySelector('#tmDqStepForm').style.display = 'none';
+        modal.querySelector('#tmDqMethodWrap').style.display = 'none';
         modal.querySelector('#tmDqStepQris').style.display = 'block';
         const qImgWrap = modal.querySelector('#tmDqQrisImgWrap');
         qImgWrap.innerHTML = opts.qrisImageUrl
@@ -720,7 +816,7 @@
         b2.type = 'button';
         b2.id = 'tmQuickQrisBuyBtn';
         b2.style.cssText = 'position:fixed;right:12px;bottom:14px;z-index:9990;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:999px;padding:9px 14px;font-size:11.5px;font-weight:900;box-shadow:0 8px 20px rgba(0,0,0,0.35);cursor:pointer;';
-        b2.textContent = '💳 QRIS / Bank';
+        b2.textContent = '🛒 Checkout';
         b2.onclick = () => {
           const itemId = qs.get('produk') || qs.get('item') || '';
           openCheckout({
