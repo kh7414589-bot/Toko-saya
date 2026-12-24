@@ -757,18 +757,51 @@
     primaryBtn.insertAdjacentElement('afterend', btn);
   }
 
+
+  // =====================================================================
+  // BAGIAN 4: SEMBUNYIKAN TOMBOL MELAYANG TOOLKIT & WARUNG ONLINE SAAT DI HALAMAN LOGIN
+  // =====================================================================
+  function syncFloatingButtonsVisibility() {
+    const loginPage = document.getElementById('pageLogin');
+    const installOverlay = document.getElementById('installGateOverlay');
+    const onLogin = loginPage && !loginPage.classList.contains('hidden');
+    const onInstallGate = installOverlay && !installOverlay.classList.contains('hidden');
+    const shouldHide = Boolean(onLogin || onInstallGate);
+
+    const targets = new Set();
+    const tk = document.getElementById('tmToolkitBtn');
+    if (tk) targets.add(tk);
+    document.querySelectorAll('a[href*="toolkit-afiliator"], a[href*="warung-online"]').forEach(el => targets.add(el));
+    // Fallback jika tombol dibuat dengan onclick/button fixed
+    document.querySelectorAll('a, button').forEach(el => {
+      const style = window.getComputedStyle(el);
+      if (style.position === 'fixed') {
+        const txt = (el.textContent || '').trim();
+        if (txt.includes('Toolkit') || txt.includes('Warung Online')) {
+          targets.add(el);
+        }
+      }
+    });
+
+    targets.forEach(el => {
+      el.style.display = shouldHide ? 'none' : '';
+    });
+  }
+
   function boot() {
     patchEwalletManualFlow();
     injectUserTagihanUI();
     injectAdminTagihanUI();
     injectInstallGateBypass();
+    syncFloatingButtonsVisibility();
     // Hook ringan agar UI tetap muncul saat tab berpindah
     setInterval(() => {
       patchEwalletManualFlow();
       injectUserTagihanUI();
       injectAdminTagihanUI();
       injectInstallGateBypass();
-    }, 1800);
+      syncFloatingButtonsVisibility();
+    }, 600);
   }
 
   if (document.readyState === 'loading') {
