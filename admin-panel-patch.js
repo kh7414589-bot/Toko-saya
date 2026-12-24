@@ -129,19 +129,21 @@
         <div style="padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
           <div>
             <div style="font-size:15px;font-weight:900;color:#fde68a;">🛡️ Panel Verifikasi Admin</div>
-            <div style="font-size:11px;color:#cbd5e1;">Transfer SeaBank & Pengajuan Produk Warung</div>
+            <div style="font-size:11px;color:#cbd5e1;">SeaBank, Pengajuan Produk & Dropship Shopee</div>
           </div>
           <button type="button" id="tmAdmClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:5px 11px;font-weight:800;cursor:pointer;">✕</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px;background:#0b1224;border-bottom:1px solid #1e293b;">
-          <button type="button" id="tmAdmTabBank" style="background:#f59e0b;color:#0f172a;border:0;border-radius:9px;padding:9px;font-size:12px;font-weight:900;cursor:pointer;">🏦 Transfer SeaBank (<span id="tmAdmCntBank">0</span>)</button>
-          <button type="button" id="tmAdmTabProd" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:9px;font-size:12px;font-weight:800;cursor:pointer;">📦 Produk Warung (<span id="tmAdmCntProd">0</span>)</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 10px;background:#0b1224;border-bottom:1px solid #1e293b;">
+          <button type="button" id="tmAdmTabBank" style="background:#f59e0b;color:#0f172a;border:0;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:900;cursor:pointer;">🏦 SeaBank (<span id="tmAdmCntBank">0</span>)</button>
+          <button type="button" id="tmAdmTabProd" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">📦 Produk (<span id="tmAdmCntProd">0</span>)</button>
+          <button type="button" id="tmAdmTabDs" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">🛒 Dropship (<span id="tmAdmCntDs">0</span>)</button>
         </div>
 
         <div id="tmAdmBody" style="padding:12px;overflow-y:auto;flex:1;">
           <div id="tmAdmListBank"></div>
           <div id="tmAdmListProd" style="display:none;"></div>
+          <div id="tmAdmListDs" style="display:none;"></div>
         </div>
       </div>
     `;
@@ -150,17 +152,28 @@
 
     const tabB = m.querySelector('#tmAdmTabBank');
     const tabP = m.querySelector('#tmAdmTabProd');
+    const tabD = m.querySelector('#tmAdmTabDs');
     const lstB = m.querySelector('#tmAdmListBank');
     const lstP = m.querySelector('#tmAdmListProd');
+    const lstD = m.querySelector('#tmAdmListDs');
+    const resetTabs = () => {
+      [tabB, tabP, tabD].forEach(t => {
+        t.style.background = '#1e293b'; t.style.color = '#e2e8f0'; t.style.border = '1px solid #475569';
+      });
+      lstB.style.display = 'none'; lstP.style.display = 'none'; lstD.style.display = 'none';
+    };
     tabB.onclick = () => {
-      lstB.style.display = 'block'; lstP.style.display = 'none';
+      resetTabs(); lstB.style.display = 'block';
       tabB.style.background = '#f59e0b'; tabB.style.color = '#0f172a'; tabB.style.border = '0';
-      tabP.style.background = '#1e293b'; tabP.style.color = '#e2e8f0'; tabP.style.border = '1px solid #475569';
     };
     tabP.onclick = () => {
-      lstB.style.display = 'none'; lstP.style.display = 'block';
+      resetTabs(); lstP.style.display = 'block';
       tabP.style.background = '#10b981'; tabP.style.color = '#052e16'; tabP.style.border = '0';
-      tabB.style.background = '#1e293b'; tabB.style.color = '#e2e8f0'; tabB.style.border = '1px solid #475569';
+    };
+    tabD.onclick = () => {
+      resetTabs(); lstD.style.display = 'block';
+      tabD.style.background = '#ea580c'; tabD.style.color = '#ffffff'; tabD.style.border = '0';
+      renderDropshipCatalog();
     };
     return m;
   }
@@ -178,6 +191,7 @@
 
   let bankOrdersCache = [];
   let prodSubsCache = [];
+  let warungProductsCache = [];
 
   function updateFabBadge() {
     const pendingBank = bankOrdersCache.filter(x => x.status === 'Sedang Diproses' || x.status === 'Menunggu Verifikasi').length;
@@ -186,8 +200,10 @@
 
     const cb = document.getElementById('tmAdmCntBank');
     const cp = document.getElementById('tmAdmCntProd');
+    const cd = document.getElementById('tmAdmCntDs');
     if (cb) cb.textContent = String(pendingBank);
     if (cp) cp.textContent = String(pendingProd);
+    if (cd) cd.textContent = String(warungProductsCache.length);
 
     const badge = document.getElementById('tmAdminFabBadge');
     if (badge) {
@@ -493,6 +509,51 @@
     }
   }
 
+  function renderDropshipCatalog() {
+    const wrap = document.getElementById('tmAdmListDs');
+    if (!wrap) return;
+    if (!warungProductsCache.length) {
+      wrap.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:12.5px;">Belum ada produk di Warung Online.</div>';
+      return;
+    }
+    wrap.innerHTML =
+      '<div style="font-size:11px;color:#cbd5e1;background:#0b1224;border:1px solid #334155;border-radius:9px;padding:8px 10px;margin-bottom:10px;line-height:1.4;">Simpan <b>Link Supplier Shopee</b> tiap produk di sini (rahasia Admin, tidak terlihat pembeli/afiliator).</div>' +
+      warungProductsCache.map(p => {
+        const hasLink = !!p.supplierUrl;
+        return `
+          <div style="background:#0b1224;border:1px solid ${hasLink ? '#ea580c' : '#334155'};border-radius:11px;padding:10px;margin-bottom:8px;font-size:12px;line-height:1.4;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+              <b style="color:#fde68a;font-size:12.5px;">${esc(p.name || 'Produk')}</b>
+              <span style="background:${hasLink ? '#ea580c' : '#475569'};color:#fff;font-size:9.5px;font-weight:800;padding:2px 6px;border-radius:99px;white-space:nowrap;">${hasLink ? 'Link Siap' : 'Belum Ada Link'}</span>
+            </div>
+            <div style="color:#cbd5e1;font-size:11px;margin-bottom:6px;">Modal: ${fmtRp(p.modalPrice || 0)} · Jual: ${fmtRp(p.sellPrice || 0)}</div>
+            <div style="display:grid;grid-template-columns:${hasLink ? '1fr 1fr' : '1fr'};gap:6px;">
+              <button type="button" class="tm-adm-ds-edit" data-id="${esc(p.id)}" style="background:#334155;color:#f8fafc;border:1px solid #64748b;border-radius:7px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">${hasLink ? '✏️ Ubah Link Shopee' : '🔗 Simpan Link Shopee'}</button>
+              ${hasLink ? `<button type="button" class="tm-adm-ds-go" data-id="${esc(p.id)}" style="background:#ea580c;color:#fff;border:0;border-radius:7px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">🛒 Buka Shopee</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+    wrap.querySelectorAll('.tm-adm-ds-edit').forEach(btn => {
+      btn.onclick = async () => {
+        const p = warungProductsCache.find(x => x.id === btn.dataset.id);
+        if (!p) return;
+        const url = prompt(`Tempel Link Produk Supplier Shopee untuk "${p.name}" (rahasia Admin):`, p.supplierUrl || '');
+        if (url === null) return;
+        const db = getDb();
+        if (!db) { alert('Database belum siap.'); return; }
+        await db.collection('warungProducts').doc(p.id).update({ supplierUrl: url.trim() });
+      };
+    });
+    wrap.querySelectorAll('.tm-adm-ds-go').forEach(btn => {
+      btn.onclick = () => {
+        const p = warungProductsCache.find(x => x.id === btn.dataset.id);
+        if (p && p.supplierUrl) window.open(p.supplierUrl, '_blank');
+      };
+    });
+  }
+
   let listenersStarted = false;
   function startListeners() {
     if (listenersStarted) return;
@@ -514,6 +575,14 @@
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       updateFabBadge();
       renderProdList();
+    }, () => {});
+
+    db.collection('warungProducts').onSnapshot(snap => {
+      warungProductsCache = snap.docs
+        .map(d => ({ id: d.id, ...(d.data() || {}) }))
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      updateFabBadge();
+      renderDropshipCatalog();
     }, () => {});
   }
 
