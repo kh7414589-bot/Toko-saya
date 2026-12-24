@@ -793,10 +793,35 @@
     return false;
   }
 
+  function isAnyCheckoutModalOpen() {
+    const lowBox = document.getElementById('tmInlineLowSaldoBox');
+    if (lowBox && lowBox.offsetParent !== null) return true;
+    const dq = document.getElementById('tmDirectQrisModal');
+    if (dq && dq.style.display && dq.style.display !== 'none') return true;
+    const btns = document.querySelectorAll('button');
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if (b.dataset.tmOrigCheckoutBtn === '1') {
+        let p = b.parentElement;
+        while (p && p !== document.body) {
+          const st = window.getComputedStyle(p);
+          if (st.display === 'none' || st.visibility === 'hidden') return false;
+          p = p.parentElement;
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
   function syncOwnerSubmitVisibility() {
     if (getPageKind() !== 'warung') return;
     const btn = document.getElementById('tmOwnerSubmitBtn');
     if (!btn) return;
+    if (isAnyCheckoutModalOpen()) {
+      btn.style.display = 'none';
+      return;
+    }
     btn.style.display = isWarungOwner() ? 'inline-flex' : 'none';
   }
 
