@@ -348,9 +348,23 @@
       (baseAmount > 0 ? `<br>Total Harga: <b style="color:#fde68a;">${fmtRp(baseAmount)}</b>` : `<br><small style="color:#cbd5e1;">Nominal sesuai harga produk yang Anda pesan</small>`);
 
     modal.querySelector('#tmDqAddrWrap').style.display = isWarung ? 'block' : 'none';
+    if (opts.prefillPhone) modal.querySelector('#tmDqPhone').value = opts.prefillPhone;
+    if (opts.prefillName) modal.querySelector('#tmDqName').value = opts.prefillName;
+    if (opts.prefillAddr) modal.querySelector('#tmDqAddr').value = opts.prefillAddr;
+
     modal.querySelector('#tmDqStepForm').style.display = 'block';
     modal.querySelector('#tmDqMethodWrap').style.display = 'none';
     modal.querySelector('#tmDqStepQris').style.display = 'none';
+
+    // Jika dibuka langsung dari tombol pilihan saat saldo tidak cukup, loncat ke tab yang dipilih
+    if (opts.initialTab === 'qris' || opts.initialTab === 'bank') {
+      modal.querySelector('#tmDqStepForm').style.display = 'none';
+      modal.querySelector('#tmDqMethodWrap').style.display = 'block';
+      const tabQ = modal.querySelector('#tmTabQris');
+      const tabB = modal.querySelector('#tmTabBank');
+      if (opts.initialTab === 'bank' && tabB) tabB.click();
+      else if (tabQ) tabQ.click();
+    }
     modal.querySelector('#tmDqFormErr').textContent = '';
     modal.querySelector('#tmDqErr').textContent = '';
     modal.querySelector('#tmBankProofMsg').textContent = '';
@@ -715,14 +729,16 @@
           '<br><br>Anda tetap bisa langsung menyelesaikan pembayaran melalui <b>QRIS</b> atau <b>Transfer Bank SeaBank</b>.' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:8px;">' +
-          '<button type="button" id="tmInsuffPayBtn" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">💳 Bayar Langsung (QRIS / SeaBank)</button>' +
+          '<a href="./index.html" style="display:block;width:100%;box-sizing:border-box;background:#10b981;color:#052e16;text-decoration:none;border-radius:10px;padding:11px;font-weight:900;font-size:13px;">➕ Isi Ulang Saldo Utama</a>' +
+          '<button type="button" id="tmInsuffBankBtn" style="width:100%;background:#0284c7;color:#fff;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">🏦 Transfer Bank (SeaBank)</button>' +
+          '<button type="button" id="tmInsuffQrisBtn" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">💳 Bayar Langsung pakai QRIS</button>' +
           '<button type="button" id="tmInsuffCloseBtn" style="width:100%;background:#1e293b;color:#cbd5e1;border:1px solid #334155;border-radius:10px;padding:9px;font-weight:700;font-size:12px;cursor:pointer;">Tutup</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
     document.getElementById('tmInsuffCloseBtn').onclick = () => wrap.remove();
     wrap.addEventListener('click', (e) => { if (e.target === wrap) wrap.remove(); });
-    document.getElementById('tmInsuffPayBtn').onclick = () => {
+    const launch = (tab) => {
       wrap.remove();
       const qs = new URLSearchParams(window.location.search);
       const itemId = qs.get('produk') || qs.get('item') || '';
@@ -730,9 +746,12 @@
         type: 'warung',
         productId: itemId || 'warung_item',
         productName: itemId ? `Pesanan Warung Online (${itemId})` : 'Pesanan Warung Online',
-        baseAmount: 0
+        baseAmount: 0,
+        initialTab: tab
       });
     };
+    document.getElementById('tmInsuffBankBtn').onclick = () => launch('bank');
+    document.getElementById('tmInsuffQrisBtn').onclick = () => launch('qris');
   }
 
   function patchInsufficientSaldoAlert() {
@@ -781,10 +800,124 @@
     btn.style.display = isWarungOwner() ? 'inline-flex' : 'none';
   }
 
+  // Deteksi modal bawaan "Checkout Warung Online": jika Saldo Utama < Total Bayar,
+  // sembunyikan tombol "Pesan Sekarang (Saldo Utama)" & tampilkan 3 opsi:
+  // Isi Ulang Saldo Utama / Transfer Bank (SeaBank) / Bayar Langsung pakai QRIS
+  function patchWarungCheckoutModalLowBalance() {
+    if (getPageKind() !== 'warung') return;
+    const btns = document.querySelectorAll('button');
+    let submitBtn = null;
+    for (let i = 0; i < btns.length; i++) {
+      const b = btns[i];
+      if (b.dataset.tmOrigCheckoutBtn === '1') { submitBtn = b; break; }
+      const txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (txt.includes('Pesan Sekarang') && txt.includes('Saldo Utama')) {
+        b.dataset.tmOrigCheckoutBtn = '1';
+        submitBtn = b;
+        break;
+      }
+    }
+    if (!submitBtn) return;
+
+    // Cari container modal terdekat yang memuat "Total Bayar" dan "Saldo Utama Anda"
+    let modalBox = submitBtn.parentElement;
+    let found = false;
+    for (let depth = 0; depth < 8 && modalBox; depth++) {
+      const t = (modalBox.innerText || modalBox.textContent || '');
+      if (/Total\s*Bayar/i.test(t) && /Saldo\s*Utama\s*Anda/i.test(t)) {
+        found = true;
+        break;
+      }
+      modalBox = modalBox.parentElement;
+    }
+    if (!found || !modalBox) return;
+
+    const fullText = modalBox.innerText || modalBox.textContent || '';
+    const mTotal = fullText.match(/Total\s*Bayar[^0-9]*Rp\s*([0-9.,]+)/i);
+    const mSaldo = fullText.match(/Saldo\s*Utama\s*Anda[^0-9]*Rp\s*([0-9.,]+)/i);
+    if (!mTotal || !mSaldo) return;
+
+    const totalVal = Number(mTotal[1].replace(/[^0-9]/g, '')) || 0;
+    const saldoVal = Number(mSaldo[1].replace(/[^0-9]/g, '')) || 0;
+
+    let box = modalBox.querySelector('#tmInlineLowSaldoBox');
+    if (totalVal > 0 && saldoVal < totalVal) {
+      submitBtn.style.display = 'none';
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'tmInlineLowSaldoBox';
+        box.style.cssText = 'margin-top:10px;background:#1e293b;border:1.5px solid #f59e0b;border-radius:12px;padding:12px;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;';
+        submitBtn.insertAdjacentElement('afterend', box);
+      }
+      const key = `${totalVal}_${saldoVal}`;
+      if (box.dataset.tmState !== key) {
+        box.dataset.tmState = key;
+        const kurang = totalVal - saldoVal;
+        box.innerHTML =
+          `<div style="font-weight:900;font-size:12.5px;color:#fde68a;margin-bottom:4px;">⚠️ Saldo Utama tidak mencukupi (kurang ${fmtRp(kurang)})</div>` +
+          `<div style="font-size:11.5px;color:#cbd5e1;margin-bottom:9px;line-height:1.4;">Silakan pilih salah satu cara untuk menyelesaikan pesanan ini:</div>` +
+          `<div style="display:flex;flex-direction:column;gap:7px;">` +
+            `<a href="./index.html" style="display:block;width:100%;box-sizing:border-box;text-align:center;background:#10b981;color:#052e16;text-decoration:none;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;">➕ Isi Ulang Saldo Utama</a>` +
+            `<button type="button" id="tmInlineBankBtn" style="width:100%;background:#0284c7;color:#fff;border:0;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;cursor:pointer;">🏦 Transfer Bank (SeaBank)</button>` +
+            `<button type="button" id="tmInlineQrisBtn" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border:0;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;cursor:pointer;">💳 Bayar Langsung pakai QRIS</button>` +
+          `</div>`;
+
+        const grabPrefill = () => {
+          const inputs = modalBox.querySelectorAll('input, textarea');
+          let pName = '', pPhone = '', pAddr = '';
+          inputs.forEach(inp => {
+            const ph = (inp.placeholder || '').toLowerCase();
+            const val = (inp.value || '').trim();
+            if (!val) return;
+            if (!pPhone && (inp.type === 'tel' || ph.includes('hp') || ph.includes('wa') || /^08[0-9]{7,}$/.test(val))) pPhone = val;
+            else if (!pAddr && (inp.tagName === 'TEXTAREA' || ph.includes('jalan') || ph.includes('alamat'))) pAddr = val;
+            else if (!pName && inp.type === 'text' && !ph.includes('catatan') && !ph.includes('giling')) pName = val;
+          });
+          // Ambil nama produk baris pertama yang mengandung "×" atau "x"
+          let pTitle = 'Pesanan Warung Online';
+          const lines = fullText.split('\n').map(s => s.trim()).filter(Boolean);
+          for (const ln of lines) {
+            if (/[×x]\s*\d+/.test(ln) && ln.length < 80) { pTitle = ln; break; }
+          }
+          return { pName, pPhone, pAddr, pTitle };
+        };
+
+        box.querySelector('#tmInlineBankBtn').onclick = () => {
+          const pf = grabPrefill();
+          openCheckout({
+            type: 'warung',
+            productName: pf.pTitle,
+            baseAmount: totalVal,
+            prefillName: pf.pName,
+            prefillPhone: pf.pPhone,
+            prefillAddr: pf.pAddr,
+            initialTab: 'bank'
+          });
+        };
+        box.querySelector('#tmInlineQrisBtn').onclick = () => {
+          const pf = grabPrefill();
+          openCheckout({
+            type: 'warung',
+            productName: pf.pTitle,
+            baseAmount: totalVal,
+            prefillName: pf.pName,
+            prefillPhone: pf.pPhone,
+            prefillAddr: pf.pAddr,
+            initialTab: 'qris'
+          });
+        };
+      }
+    } else {
+      submitBtn.style.display = '';
+      if (box) box.remove();
+    }
+  }
+
   // Geser tombol "Ajukan Produk" otomatis ke atas bar keranjang kuning bawaan Warung Online
   function adjustWarungFloatingOffset() {
     if (getPageKind() !== 'warung') return;
     syncOwnerSubmitVisibility();
+    patchWarungCheckoutModalLowBalance();
     const btn = document.getElementById('tmOwnerSubmitBtn');
     if (!btn || btn.style.display === 'none') return;
     let cartBarHeight = 0;
