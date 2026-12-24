@@ -1561,12 +1561,15 @@
     if (el.closest('#tmKomisiHistoryModal') || el.closest('#tmAdminPanelModal')) return '';
     if (el.children.length > 6) return '';
     const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toUpperCase();
-    if (!txt || txt.length > 90 || !txt.includes('RP')) return '';
-    if (txt.includes('KOMISI 10%')) return 'comm10';
-    if (txt.includes('KOMISI CHAIN')) return 'chain';
+    if (!txt || txt.length > 100 || !txt.includes('RP')) return '';
+    // Prioritaskan deteksi CHAIN sebelum KOMISI AFILIASI agar "Komisi Afiliasi Admin (7 Chain)" tidak salah masuk ke Komisi 10%!
+    if (txt.includes('7 CHAIN') || txt.includes('KOMISI CHAIN') || txt.includes('CHAIN')) return 'chain';
+    if (txt.includes('KOMISI PENDAFTAR') || txt.includes('KOMISI 10%') || txt.includes('10%')) return 'comm10';
     if (txt.includes('BERSIH ADMIN') && isAdminUser()) return 'admin';
-    if (txt.includes('KOMISI AFILIASI') || txt.includes('KOMISI REFERRAL')) return 'comm10';
-    if (txt.includes('KOMISI OMZET') || txt.includes('TOTAL KOMISI') || txt.includes('REKAP KOMISI')) return 'all';
+    if (txt.includes('TOTAL KOMISI') || txt.includes('REKAP KOMISI')) return 'all';
+    if (txt.includes('KOMISI OMZET')) return 'other';
+    if (txt.includes('KOMISI REFERRAL')) return 'chain';
+    if (txt.includes('KOMISI AFILIASI')) return 'comm10';
     return '';
   }
 
