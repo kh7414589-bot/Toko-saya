@@ -1999,6 +1999,70 @@
     setTimeout(movePromoCardsIntoStudio, 300);
   }
 
+  // =========================================================================
+  // SINKRONISASI JUMLAH STUDIO DIGITAL (+2 KARTU) & REVISI BAHASA 10% DI PROMO / UI
+  // =========================================================================
+  let lastKnownStudioTotal = 33;
+
+  function syncStudioCountAndCopy() {
+    try {
+      // 1. Update #studioSuiteHeaderTitle agar menghitung +2 kartu (Kalender 2027 & Kartu Ucapan)
+      const hdr = document.getElementById('studioSuiteHeaderTitle');
+      if (hdr) {
+        const rawTxt = hdr.textContent || '';
+        const m = rawTxt.match(/(\d+)\s+STUDIO PRODUK DIGITAL/i);
+        if (m) {
+          let num = parseInt(m[1], 10);
+          const wrap = document.getElementById('tmStudioFeaturedWrap');
+          const featCount = wrap ? wrap.children.length : 0;
+          // Tandai agar tidak ditambah 2x setiap interval
+          if (hdr.dataset.tmBaseNum !== String(num) && hdr.dataset.tmSyncedNum !== String(num)) {
+            hdr.dataset.tmBaseNum = String(num);
+            const realTotal = num + featCount;
+            hdr.dataset.tmSyncedNum = String(realTotal);
+            lastKnownStudioTotal = realTotal;
+            hdr.textContent = rawTxt.replace(/\d+(\s+STUDIO PRODUK DIGITAL)/i, realTotal + '$1');
+          } else if (hdr.dataset.tmSyncedNum) {
+            lastKnownStudioTotal = parseInt(hdr.dataset.tmSyncedNum, 10) || lastKnownStudioTotal;
+          }
+        }
+        // Revisi subjudul "(10% + 7 chain)" tepat di bawah tombol header
+        const subBox = hdr.closest('button')?.nextElementSibling;
+        if (subBox && /10%\s*\+\s*7\s*chain/i.test(subBox.textContent || '')) {
+          subBox.innerHTML = subBox.innerHTML.replace(/10%\s*\+\s*7\s*chain/gi, 'Komisi Penjualan + 7 chain');
+        }
+      }
+
+      // 2. Revisi teks kartu saldo Komisi 10% di dashboard user agar seragam tanpa menonjolkan 10%
+      const stat10 = document.getElementById('statKomisiAfiliasi');
+      if (stat10) {
+        const lbl = stat10.parentElement?.querySelector('.l');
+        if (lbl && /KOMISI\s*10%/i.test(lbl.textContent || '')) {
+          lbl.textContent = 'KOMISI PENJUALAN LANGSUNG (TRANSAKSI NON-PPOB AFILIATOR YANG ANDA DAFTARKAN)';
+        }
+      }
+
+      // 3. Sinkronkan teks pada modal Bagikan Flyer & Link Promosi (#tmPromoShareCaption)
+      const cap = document.getElementById('tmPromoShareCaption');
+      if (cap && typeof cap.value === 'string' && cap.value) {
+        let nextVal = cap.value;
+        nextVal = nextVal.replace(/Tersedia\s+\d+\s+Studio\s+Produk\s+Digital/gi, `Tersedia ${lastKnownStudioTotal} Studio Produk Digital`);
+        nextVal = nextVal.replace(/Raih\s+Komisi\s+10%\s*&\s*Komisi\s+7\s+Chain/gi, 'Raih Komisi Penjualan & Komisi 7 Chain');
+        nextVal = nextVal.replace(/per\s+user\s+baru\s+setelah\s+login/gi, 'per afiliator baru setelah login');
+        if (nextVal !== cap.value && document.activeElement !== cap) {
+          cap.value = nextVal;
+        }
+      }
+    } catch (_) {}
+  }
+
+  setInterval(syncStudioCountAndCopy, 700);
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(syncStudioCountAndCopy, 400));
+  } else {
+    setTimeout(syncStudioCountAndCopy, 400);
+  }
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
