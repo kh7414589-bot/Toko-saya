@@ -1,0 +1,437 @@
+/* =====================================================================
+ * TOKO MODERN AFFILIATE — PANEL ADMIN 1-KLIK
+ * Mengelola:
+ *   1. Verifikasi Transfer SeaBank (`directBankOrders`):
+ *      - Status awal: "Sedang Diproses" (anggap transfer sudah masuk)
+ *      - Tombol 1-klik "✅ Transfer Sudah Masuk" (Lunas)
+ *      - Tombol 1-klik "❌ Batalkan (Belum Masuk)" dengan bahasa sopan
+ *   2. ACC Pengajuan Produk Pemilik Warung (`warungProductSubmissions`):
+ *      - Lihat foto, video, deskripsi dari pemilik warung
+ *      - Admin tentukan Harga Modal & Harga Jual
+ *      - Tombol 1-klik "✅ ACC & Tayangkan" atau "❌ Tolak"
+ *
+ * Cara pasang:
+ *   1. Upload file ini ke root GitHub Toko-saya
+ *   2. Tambahkan di vercel.json -> builds:
+ *        { "src": "admin-panel-patch.js", "use": "@vercel/static" }
+ *   3. Tambahkan 1 baris sebelum </body> di index.html & warung-online.html:
+ *        <script src="./admin-panel-patch.js"></script>
+ * ===================================================================== */
+(function (global) {
+  'use strict';
+
+  function fmtRp(n) {
+    return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+  }
+
+  function esc(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtTime(ts) {
+    if (!ts) return '-';
+    try {
+      return new Date(ts).toLocaleString('id-ID', {
+        day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
+    } catch (_) { return '-'; }
+  }
+
+  function getDb() {
+    if (window.db) return window.db;
+    try {
+      if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length > 0 && typeof firebase.firestore === 'function') {
+        const fs = firebase.firestore();
+        window.db = fs;
+        return fs;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // Hanya tampil untuk akun Admin
+  function isAdminUser() {
+    try {
+      const u = window.currentUser || null;
+      if (u) {
+        const role = String(u.role || '').toLowerCase();
+        const id = String(u.id || '').toUpperCase();
+        if (u.isAdmin === true || role === 'admin' || id === 'ADMIN') return true;
+      }
+      // Fallback cek localStorage jika halaman tidak menyimpan ke window.currentUser
+      const raw = localStorage.getItem('tm_user') || localStorage.getItem('currentUser') || '';
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && (p.isAdmin === true || String(p.role || '').toLowerCase() === 'admin' || String(p.id || '').toUpperCase() === 'ADMIN')) {
+          return true;
+        }
+      }
+      // Fallback deteksi halaman admin yang terbuka di index.html
+      const adminTab = document.getElementById('pageAdmin') || document.getElementById('adminPanel') || document.getElementById('btnNavAdmin');
+      if (adminTab && window.getComputedStyle(adminTab).display !== 'none') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function makePoliteCancelReply(productName, userName) {
+    const nama = userName ? `Kak ${userName}` : 'Kak';
+    return `[TOKO MODERN] Halo ${nama}, mohon maaf atas ketidaknyamanannya. Pesanan *${productName || 'produk'}* sementara kami batalkan karena sampai saat ini transfer belum terdeteksi masuk di rekening kami. Apabila dana sudah terpotong di aplikasi bank Kakak, silakan balas pesan ini dengan tangkapan layar mutasi agar segera kami bantu cek ulang. Terima kasih atas pengertiannya. 🙏`;
+  }
+
+  function makeApprovedReply(productName, userName) {
+    const nama = userName ? `Kak ${userName}` : 'Kak';
+    return `[TOKO MODERN] Halo ${nama}, terima kasih! Transfer Anda untuk pesanan *${productName || 'produk'}* sudah kami terima dan terverifikasi. Pesanan segera kami siapkan. 😊`;
+  }
+
+  function ensureModal() {
+    let m = document.getElementById('tmAdminPanelModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'tmAdminPanelModal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.86);display:none;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;';
+    m.innerHTML = `
+      <div style="width:100%;max-width:520px;max-height:92vh;display:flex;flex-direction:column;background:#0f172a;color:#f8fafc;border:2px solid #f59e0b;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+        <div style="padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#fde68a;">🛡️ Panel Verifikasi Admin</div>
+            <div style="font-size:11px;color:#cbd5e1;">Transfer SeaBank & Pengajuan Produk Warung</div>
+          </div>
+          <button type="button" id="tmAdmClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:5px 11px;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px;background:#0b1224;border-bottom:1px solid #1e293b;">
+          <button type="button" id="tmAdmTabBank" style="background:#f59e0b;color:#0f172a;border:0;border-radius:9px;padding:9px;font-size:12px;font-weight:900;cursor:pointer;">🏦 Transfer SeaBank (<span id="tmAdmCntBank">0</span>)</button>
+          <button type="button" id="tmAdmTabProd" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:9px;font-size:12px;font-weight:800;cursor:pointer;">📦 Produk Warung (<span id="tmAdmCntProd">0</span>)</button>
+        </div>
+
+        <div id="tmAdmBody" style="padding:12px;overflow-y:auto;flex:1;">
+          <div id="tmAdmListBank"></div>
+          <div id="tmAdmListProd" style="display:none;"></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(m);
+    m.querySelector('#tmAdmClose').onclick = () => { m.style.display = 'none'; };
+
+    const tabB = m.querySelector('#tmAdmTabBank');
+    const tabP = m.querySelector('#tmAdmTabProd');
+    const lstB = m.querySelector('#tmAdmListBank');
+    const lstP = m.querySelector('#tmAdmListProd');
+    tabB.onclick = () => {
+      lstB.style.display = 'block'; lstP.style.display = 'none';
+      tabB.style.background = '#f59e0b'; tabB.style.color = '#0f172a'; tabB.style.border = '0';
+      tabP.style.background = '#1e293b'; tabP.style.color = '#e2e8f0'; tabP.style.border = '1px solid #475569';
+    };
+    tabP.onclick = () => {
+      lstB.style.display = 'none'; lstP.style.display = 'block';
+      tabP.style.background = '#10b981'; tabP.style.color = '#052e16'; tabP.style.border = '0';
+      tabB.style.background = '#1e293b'; tabB.style.color = '#e2e8f0'; tabB.style.border = '1px solid #475569';
+    };
+    return m;
+  }
+
+  function showProofLightbox(url) {
+    const old = document.getElementById('tmAdmLightbox');
+    if (old) old.remove();
+    const box = document.createElement('div');
+    box.id = 'tmAdmLightbox';
+    box.style.cssText = 'position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,0.92);display:flex;align-items:center;justify-content:center;padding:16px;flex-direction:column;gap:10px;';
+    box.innerHTML = `<img src="${esc(url)}" style="max-width:100%;max-height:82vh;border-radius:10px;border:2px solid #f59e0b;"><button type="button" style="background:#f59e0b;color:#0f172a;border:0;border-radius:8px;padding:8px 18px;font-weight:900;cursor:pointer;">Tutup</button>`;
+    box.onclick = () => box.remove();
+    document.body.appendChild(box);
+  }
+
+  let bankOrdersCache = [];
+  let prodSubsCache = [];
+
+  function updateFabBadge() {
+    const pendingBank = bankOrdersCache.filter(x => x.status === 'Sedang Diproses' || x.status === 'Menunggu Verifikasi').length;
+    const pendingProd = prodSubsCache.filter(x => !x.status || x.status === 'Menunggu ACC').length;
+    const total = pendingBank + pendingProd;
+
+    const cb = document.getElementById('tmAdmCntBank');
+    const cp = document.getElementById('tmAdmCntProd');
+    if (cb) cb.textContent = String(pendingBank);
+    if (cp) cp.textContent = String(pendingProd);
+
+    const badge = document.getElementById('tmAdminFabBadge');
+    if (badge) {
+      badge.textContent = String(total);
+      badge.style.display = total > 0 ? 'inline-block' : 'none';
+    }
+  }
+
+  function renderBankList() {
+    const wrap = document.getElementById('tmAdmListBank');
+    if (!wrap) return;
+    if (!bankOrdersCache.length) {
+      wrap.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:12.5px;">Belum ada data transfer SeaBank.</div>';
+      return;
+    }
+    wrap.innerHTML = bankOrdersCache.map(item => {
+      const pending = item.status === 'Sedang Diproses' || item.status === 'Menunggu Verifikasi';
+      const badgeCol = pending ? '#f59e0b' : (item.status === 'Lunas' ? '#10b981' : '#ef4444');
+      const waDigits = String(item.userPhone || '').replace(/[^0-9]/g, '');
+      const waLink = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
+      return `
+        <div style="background:#0b1224;border:1px solid ${pending ? '#f59e0b' : '#334155'};border-radius:12px;padding:11px;margin-bottom:10px;font-size:12px;line-height:1.45;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+            <b style="color:#fde68a;font-size:13px;">${esc(item.productName || 'Pesanan')}</b>
+            <span style="background:${badgeCol};color:#0f172a;font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(item.status || 'Sedang Diproses')}</span>
+          </div>
+          <div>Pembeli: <b>${esc(item.userName || '-')}</b> · WA: <a href="https://wa.me/${esc(waLink)}" target="_blank" style="color:#7dd3fc;">${esc(item.userPhone || '-')}</a></div>
+          ${item.baseAmount ? `<div>Nominal: <b style="color:#6ee7b7;">${fmtRp(item.baseAmount)}</b></div>` : ''}
+          ${item.userAddress ? `<div style="color:#cbd5e1;">Alamat: ${esc(item.userAddress)}</div>` : ''}
+          <div style="color:#94a3b8;font-size:11px;margin-bottom:6px;">Waktu: ${fmtTime(item.createdAt)}</div>
+          ${item.proofImageDataUrl ? `<div style="margin-bottom:8px;"><img src="${esc(item.proofImageDataUrl)}" data-proof="${esc(item.id)}" class="tm-adm-proof-img" style="width:100%;max-height:160px;object-fit:cover;border-radius:8px;border:1px solid #475569;cursor:pointer;" title="Klik untuk memperbesar"></div>` : '<div style="color:#fca5a5;font-size:11px;margin-bottom:6px;">(Tidak ada gambar bukti)</div>'}
+          ${pending ? `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <button type="button" class="tm-adm-approve-bank" data-id="${esc(item.id)}" style="background:#10b981;color:#052e16;border:0;border-radius:8px;padding:9px 6px;font-size:11.5px;font-weight:900;cursor:pointer;">✅ Sudah Masuk</button>
+              <button type="button" class="tm-adm-cancel-bank" data-id="${esc(item.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:9px 6px;font-size:11.5px;font-weight:900;cursor:pointer;">❌ Batalkan</button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+
+    wrap.querySelectorAll('.tm-adm-proof-img').forEach(img => {
+      img.onclick = () => showProofLightbox(img.src);
+    });
+    wrap.querySelectorAll('.tm-adm-approve-bank').forEach(btn => {
+      btn.onclick = () => handleVerifyBank(btn.dataset.id, true, btn);
+    });
+    wrap.querySelectorAll('.tm-adm-cancel-bank').forEach(btn => {
+      btn.onclick = () => handleVerifyBank(btn.dataset.id, false, btn);
+    });
+  }
+
+  async function handleVerifyBank(orderId, isApproved, btn) {
+    const db = getDb();
+    if (!db) { alert('Database belum siap.'); return; }
+    const item = bankOrdersCache.find(x => x.id === orderId);
+    if (!item) return;
+
+    if (!isApproved) {
+      const ok = confirm(`Batalkan pesanan "${item.productName}" dari ${item.userName}?\n\nPembeli akan mendapat pesan sopan bahwa transfer belum terdeteksi masuk.`);
+      if (!ok) return;
+    }
+
+    btn.disabled = true;
+    const origTxt = btn.textContent;
+    btn.textContent = '⏳ Memproses...';
+    try {
+      const status = isApproved ? 'Lunas' : 'Dibatalkan - Transfer Belum Masuk';
+      const reply = isApproved
+        ? makeApprovedReply(item.productName, item.userName)
+        : makePoliteCancelReply(item.productName, item.userName);
+
+      await db.collection('directBankOrders').doc(orderId).update({
+        status,
+        replyMessage: reply,
+        verifiedAt: Date.now()
+      });
+
+      if (isApproved && item.userId) {
+        await db.collection('users').doc(item.userId).update({
+          accountStatus: 'aktif',
+          lastShoppedAt: Date.now()
+        }).catch(() => {});
+      }
+      if (typeof window.sendViaFonnte === 'function' && item.userPhone) {
+        window.sendViaFonnte(item.userPhone, reply).catch(() => {});
+      }
+      // Jika tidak ada Fonnte otomatis di halaman ini, tawarkan kirim WA manual
+      if (typeof window.sendViaFonnte !== 'function' && item.userPhone) {
+        const waDigits = String(item.userPhone).replace(/[^0-9]/g, '');
+        const waTarget = waDigits.startsWith('0') ? '62' + waDigits.slice(1) : waDigits;
+        if (confirm('Status sudah diperbarui.\nKirim pesan konfirmasi ini ke WhatsApp pembeli sekarang?')) {
+          window.open(`https://wa.me/${waTarget}?text=${encodeURIComponent(reply)}`, '_blank');
+        }
+      }
+    } catch (e) {
+      alert('Gagal memproses: ' + (e.message || e));
+      btn.disabled = false;
+      btn.textContent = origTxt;
+    }
+  }
+
+  function renderProdList() {
+    const wrap = document.getElementById('tmAdmListProd');
+    if (!wrap) return;
+    if (!prodSubsCache.length) {
+      wrap.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:12.5px;">Belum ada pengajuan produk dari pemilik warung.</div>';
+      return;
+    }
+    wrap.innerHTML = prodSubsCache.map(sub => {
+      const pending = !sub.status || sub.status === 'Menunggu ACC';
+      const badgeCol = pending ? '#f59e0b' : (sub.status === 'Disetujui' ? '#10b981' : '#ef4444');
+      const vids = Array.isArray(sub.videoUrls) ? sub.videoUrls : [];
+      return `
+        <div style="background:#0b1224;border:1px solid ${pending ? '#10b981' : '#334155'};border-radius:12px;padding:11px;margin-bottom:10px;font-size:12px;line-height:1.45;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+            <b style="color:#fde68a;font-size:13px;">${esc(sub.name || 'Produk')}</b>
+            <span style="background:${badgeCol};color:#0f172a;font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(sub.status || 'Menunggu ACC')}</span>
+          </div>
+          <div style="color:#cbd5e1;">Pemilik Warung: <b>${esc(sub.ownerName || '-')}</b></div>
+          <div style="color:#94a3b8;margin:4px 0;">${esc(sub.description || '-')}</div>
+          ${sub.photoUrl ? `<img src="${esc(sub.photoUrl)}" style="width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid #334155;margin:6px 0;">` : ''}
+          ${vids.length ? `<div style="font-size:11px;margin-bottom:6px;">Video: ${vids.map((v, i) => `<a href="${esc(v)}" target="_blank" style="color:#7dd3fc;margin-right:8px;">Video ${i + 1}</a>`).join('')}</div>` : ''}
+          ${pending ? `
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px;">
+              <div>
+                <label style="font-size:10.5px;color:#cbd5e1;">Harga Modal (Rp)</label>
+                <input type="number" id="tmAdmModal_${esc(sub.id)}" placeholder="cth: 35000" style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+              </div>
+              <div>
+                <label style="font-size:10.5px;color:#cbd5e1;">Harga Jual (Rp)</label>
+                <input type="number" id="tmAdmSell_${esc(sub.id)}" placeholder="cth: 50000" style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:2fr 1fr;gap:7px;">
+              <button type="button" class="tm-adm-acc-prod" data-id="${esc(sub.id)}" style="background:#10b981;color:#052e16;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">✅ ACC & Tayangkan</button>
+              <button type="button" class="tm-adm-rej-prod" data-id="${esc(sub.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">❌ Tolak</button>
+            </div>
+          ` : `<div style="font-size:11px;color:#6ee7b7;">Modal: ${fmtRp(sub.modalPrice || 0)} · Jual: ${fmtRp(sub.sellPrice || 0)}</div>`}
+        </div>
+      `;
+    }).join('');
+
+    wrap.querySelectorAll('.tm-adm-acc-prod').forEach(btn => {
+      btn.onclick = () => handleApproveProd(btn.dataset.id, btn);
+    });
+    wrap.querySelectorAll('.tm-adm-rej-prod').forEach(btn => {
+      btn.onclick = () => handleRejectProd(btn.dataset.id, btn);
+    });
+  }
+
+  async function handleApproveProd(subId, btn) {
+    const db = getDb();
+    if (!db) { alert('Database belum siap.'); return; }
+    const mp = Math.round(Number((document.getElementById('tmAdmModal_' + subId) || {}).value) || 0);
+    const sp = Math.round(Number((document.getElementById('tmAdmSell_' + subId) || {}).value) || 0);
+    if (mp <= 0 || sp <= mp) {
+      alert('Isi Harga Modal & Harga Jual dengan benar (Harga Jual harus lebih besar dari Harga Modal).');
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = '⏳ Menayangkan...';
+    try {
+      const sub = prodSubsCache.find(x => x.id === subId);
+      if (!sub) return;
+      await db.collection('warungProducts').add({
+        ownerId: sub.ownerId || '',
+        produsenTokoName: sub.ownerName || 'Mitra Warung',
+        name: sub.name || '',
+        description: sub.description || '',
+        imageUrl: sub.photoUrl || '',
+        photos: sub.photoUrl ? [sub.photoUrl] : [],
+        videos: Array.isArray(sub.videoUrls) ? sub.videoUrls : [],
+        modalPrice: mp,
+        sellPrice: sp,
+        stock: 10,
+        active: true,
+        approvedAt: Date.now(),
+        createdAt: Date.now()
+      });
+      await db.collection('warungProductSubmissions').doc(subId).update({
+        status: 'Disetujui',
+        modalPrice: mp,
+        sellPrice: sp,
+        approvedAt: Date.now()
+      });
+    } catch (e) {
+      alert('Gagal ACC produk: ' + (e.message || e));
+      btn.disabled = false;
+      btn.textContent = '✅ ACC & Tayangkan';
+    }
+  }
+
+  async function handleRejectProd(subId, btn) {
+    const db = getDb();
+    if (!db) return;
+    const reason = prompt('Alasan penolakan (opsional):', 'Foto atau deskripsi belum lengkap');
+    if (reason === null) return;
+    btn.disabled = true;
+    try {
+      await db.collection('warungProductSubmissions').doc(subId).update({
+        status: 'Ditolak',
+        rejectReason: reason,
+        rejectedAt: Date.now()
+      });
+    } catch (e) {
+      alert('Gagal menolak: ' + (e.message || e));
+      btn.disabled = false;
+    }
+  }
+
+  let listenersStarted = false;
+  function startListeners() {
+    if (listenersStarted) return;
+    const db = getDb();
+    if (!db) return;
+    listenersStarted = true;
+
+    db.collection('directBankOrders').onSnapshot(snap => {
+      bankOrdersCache = snap.docs
+        .map(d => ({ id: d.id, ...(d.data() || {}) }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      updateFabBadge();
+      renderBankList();
+    }, () => {});
+
+    db.collection('warungProductSubmissions').onSnapshot(snap => {
+      prodSubsCache = snap.docs
+        .map(d => ({ id: d.id, ...(d.data() || {}) }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      updateFabBadge();
+      renderProdList();
+    }, () => {});
+  }
+
+  function ensureFab() {
+    let fab = document.getElementById('tmAdminFab');
+    if (!fab) {
+      fab = document.createElement('button');
+      fab.type = 'button';
+      fab.id = 'tmAdminFab';
+      fab.style.cssText = 'display:none;position:fixed;right:12px;top:64px;z-index:9995;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1.5px solid #f59e0b;border-radius:999px;padding:8px 12px;font-size:11.5px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,0.45);cursor:pointer;align-items:center;gap:5px;';
+      fab.innerHTML = '<span>🛡️ Admin</span><span id="tmAdminFabBadge" style="display:none;background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:1px 6px;border-radius:99px;">0</span>';
+      fab.onclick = () => {
+        const m = ensureModal();
+        m.style.display = 'flex';
+        startListeners();
+        renderBankList();
+        renderProdList();
+      };
+      document.body.appendChild(fab);
+    }
+    const admin = isAdminUser();
+    fab.style.display = admin ? 'inline-flex' : 'none';
+    if (admin) startListeners();
+  }
+
+  function boot() {
+    ensureFab();
+    setInterval(ensureFab, 1500);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  global.TMAdminPanel = {
+    open: () => {
+      const m = ensureModal();
+      m.style.display = 'flex';
+      startListeners();
+      renderBankList();
+      renderProdList();
+    }
+  };
+})(window);
