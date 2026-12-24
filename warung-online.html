@@ -1410,6 +1410,8 @@ function getProductPhotos(p){
   if (!p) return [];
   if (Array.isArray(p.photoUrls) && p.photoUrls.length > 0) return p.photoUrls.filter(Boolean);
   if (p.photoUrl) return [p.photoUrl];
+  if (Array.isArray(p.photos) && p.photos.length > 0) return p.photos.filter(Boolean);
+  if (p.imageUrl) return [p.imageUrl];
   return [];
 }
 
@@ -1457,6 +1459,7 @@ function getProductVideos(p){
   const raw = [];
   if (Array.isArray(p.videoUrls)) raw.push(...p.videoUrls);
   if (p.videoUrl) raw.push(p.videoUrl);
+  if (Array.isArray(p.videos)) raw.push(...p.videos);
   return [...new Set(raw.map(u => String(u || '').trim()).filter(Boolean))];
 }
 
