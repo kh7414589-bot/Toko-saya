@@ -978,10 +978,10 @@
     const t = String(rec.type || rec.kategori || '').toLowerCase();
     const k = String(rec.ket || rec.note || rec.description || '').toLowerCase();
     const blob = t + ' ' + k;
-    if (blob.includes('chain') || blob.includes('1%')) return 'chain';
-    if (blob.includes('bersih admin') || blob.includes('net admin') || blob.includes('laba bersih')) return 'admin';
-    if (blob.includes('komisi 10') || blob.includes('10%') || blob.includes('pendaftar') || blob.includes('afiliasi') || blob.includes('referral')) return 'comm10';
-    if (blob.includes('komisi') || blob.includes('omzet') || blob.includes('reward') || blob.includes('ksd')) return 'other';
+    if (blob.includes('chain') || blob.includes('1%') || blob.includes('upline') || blob.includes('level')) return 'chain';
+    if (blob.includes('bersih admin') || blob.includes('net admin') || blob.includes('laba bersih') || blob.includes('profit admin')) return 'admin';
+    if (blob.includes('komisi 10') || blob.includes('10%') || blob.includes('pendaftar') || blob.includes('afiliasi') || blob.includes('referral') || blob.includes('sponsor')) return 'comm10';
+    if (blob.includes('komisi') || blob.includes('omzet') || blob.includes('reward') || blob.includes('ksd') || blob.includes('bagi hasil') || blob.includes('fee') || blob.includes('margin') || blob.includes('laba')) return 'other';
     return '';
   }
 
@@ -1016,6 +1016,7 @@
 
   let khEntriesCache = [];
   let khCurrentFilter = 'all';
+  let khDiagHtml = '';
 
   function renderKomisiList() {
     const m = ensureKomisiModal();
@@ -1054,7 +1055,7 @@
     totalEl.textContent = `${fmtRp(sum)} (${filtered.length} tx)`;
 
     if (!filtered.length) {
-      body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:28px 14px;font-size:12.5px;">Belum ada riwayat komisi untuk kategori ini.</div>';
+      body.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px 14px;font-size:12.5px;">Belum ada riwayat komisi untuk kategori ini.</div>' + (isAdmin && khDiagHtml ? khDiagHtml : '');
       return;
     }
 
@@ -1113,11 +1114,16 @@
       entries.push(item);
     };
 
+    const diagCounts = [];
+    const sampleTypes = new Set();
     const transferCols = ['transfers', 'transferHistory', 'commissionTransfers'];
     for (const colName of transferCols) {
       try {
         const trSnap = await db.collection(colName).get();
+        diagCounts.push(`${colName}: ${trSnap.size}`);
         trSnap.docs.forEach(doc => {
+          const raw = doc.data() || {};
+          if (raw.type && sampleTypes.size < 12) sampleTypes.add(String(raw.type).slice(0, 32));
           const d = doc.data() || {};
           const kind = classifyKomisiRecord(d);
           if (!kind) return;
@@ -1225,6 +1231,18 @@
         }
       });
     } catch (_) {}
+    let ordDiag = '';
+    try {
+      const os = await db.collection('orders').limit(1).get();
+      if (!os.empty) ordDiag = 'orders keys: ' + Object.keys(os.docs[0].data() || {}).join(', ');
+      else ordDiag = 'orders: 0';
+    } catch (e) { ordDiag = 'orders err: ' + ((e && e.message) || e); }
+    khDiagHtml = `<div style="margin:6px 4px 0;padding:8px 10px;background:#0b1224;border:1px dashed #475569;border-radius:8px;font-size:10.5px;color:#cbd5e1;line-height:1.45;word-break:break-word;">
+      <b style="color:#fde68a;">Info Diagnostik Admin:</b><br>
+      ${esc(diagCounts.join(' • ') || '0 koleksi')}<br>
+      ${sampleTypes.size ? 'Tipe ditemukan: ' + esc([...sampleTypes].join(' | ')) + '<br>' : ''}
+      ${esc(ordDiag)}
+    </div>`;
 
     // Tambahan dari pesanan Warung Online yang sudah selesai
     try {
