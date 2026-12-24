@@ -73,6 +73,16 @@
       // Fallback deteksi halaman admin yang terbuka di index.html
       const adminTab = document.getElementById('pageAdmin') || document.getElementById('adminPanel') || document.getElementById('btnNavAdmin');
       if (adminTab && window.getComputedStyle(adminTab).display !== 'none') return true;
+      // Fallback deteksi badge "👑 Admin" di header warung-online.html
+      const badges = document.querySelectorAll('span, div, button, a');
+      for (let i = 0; i < badges.length; i++) {
+        const el = badges[i];
+        if (el.id === 'tmAdminFab') continue;
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (txt === '👑 Admin' || txt === 'Monitoring Escrow & Semua Pesanan') {
+          return true;
+        }
+      }
     } catch (_) {}
     return false;
   }
