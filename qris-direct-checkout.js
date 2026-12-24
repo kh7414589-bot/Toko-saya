@@ -965,10 +965,111 @@
     btn.style.bottom = cartBarHeight > 0 ? (cartBarHeight + 12) + 'px' : '14px';
   }
 
+  // Proteksi maksimal media di Warung Online (blokir download, klik kanan/tahan lama, drag, + watermark)
+  function applyWarungMediaProtection() {
+    if (getPageKind() !== 'warung' || window._tmMediaProtectApplied) return;
+    window._tmMediaProtectApplied = true;
+
+    const style = document.createElement('style');
+    style.id = 'tmMediaProtectStyle';
+    style.textContent = `
+      img, video {
+        -webkit-user-select: none !important;
+        user-select: none !important;
+        -webkit-touch-callout: none !important;
+        -webkit-user-drag: none !important;
+      }
+      @media print {
+        body { display: none !important; }
+      }
+      #tmWatermarkLayer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 9970;
+        opacity: 0.12;
+        background-image: repeating-linear-gradient(
+          -28deg,
+          transparent 0px,
+          transparent 85px,
+          rgba(253, 230, 138, 0.04) 86px
+        );
+        overflow: hidden;
+      }
+      .tm-wm-txt {
+        position: absolute;
+        font-family: system-ui, -apple-system, sans-serif;
+        font-size: 15px;
+        font-weight: 900;
+        letter-spacing: 2px;
+        color: #ffffff;
+        transform: rotate(-28deg);
+        white-space: nowrap;
+        text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+      }
+    `;
+    document.head.appendChild(style);
+
+    // Watermark diagonal ringan "TOKO MODERN" (tidak menghalangi klik tombol/form)
+    if (!document.getElementById('tmWatermarkLayer')) {
+      const wm = document.createElement('div');
+      wm.id = 'tmWatermarkLayer';
+      let html = '';
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 3; c++) {
+          const top = r * 18 + 4;
+          const left = c * 38 - 4 + (r % 2 === 0 ? 0 : 10);
+          html += `<span class="tm-wm-txt" style="top:${top}%;left:${left}%;">TOKO MODERN</span>`;
+        }
+      }
+      wm.innerHTML = html;
+      document.body.appendChild(wm);
+    }
+
+    // Blokir klik kanan / tahan lama (save image) & drag pada gambar/video
+    const blockOnMedia = (e) => {
+      const t = e.target;
+      if (!t) return;
+      if (t.tagName === 'IMG' || t.tagName === 'VIDEO' || (t.closest && (t.closest('video') || t.closest('img')))) {
+        e.preventDefault();
+        return false;
+      }
+    };
+    document.addEventListener('contextmenu', blockOnMedia, true);
+    document.addEventListener('dragstart', blockOnMedia, true);
+
+    // Blokir shortcut simpan / cetak / PrintScreen di desktop
+    document.addEventListener('keydown', (e) => {
+      const k = (e.key || '').toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === 's' || k === 'p' || k === 'u')) {
+        e.preventDefault();
+      }
+      if (k === 'printscreen') {
+        try { navigator.clipboard && navigator.clipboard.writeText(''); } catch (_) {}
+      }
+    }, true);
+
+    // Matikan tombol download & Picture-in-Picture di semua elemen <video>
+    const hardenVideos = () => {
+      document.querySelectorAll('video').forEach(v => {
+        if (!v.getAttribute('controlslist')) v.setAttribute('controlslist', 'nodownload noplaybackrate');
+        v.setAttribute('disablepictureinpicture', 'true');
+        v.setAttribute('oncontextmenu', 'return false;');
+      });
+      document.querySelectorAll('img').forEach(im => {
+        im.setAttribute('draggable', 'false');
+        im.setAttribute('oncontextmenu', 'return false;');
+      });
+    };
+    hardenVideos();
+    setInterval(hardenVideos, 1200);
+  }
+
   function watchWarungUi() {
     if (getPageKind() !== 'warung') return;
     hideWarungSaldoOnlyBanner();
     patchInsufficientSaldoAlert();
+    applyWarungMediaProtection();
     adjustWarungFloatingOffset();
     if (!window._tmBannerObserver && typeof MutationObserver !== 'undefined') {
       window._tmBannerObserver = new MutationObserver(() => {
