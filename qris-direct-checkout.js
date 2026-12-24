@@ -754,17 +754,20 @@
     const btn = document.getElementById('tmOwnerSubmitBtn');
     if (!btn) return;
     let cartBarHeight = 0;
-    const els = document.querySelectorAll('[id*="cart" i], [id*="Cart"], [class*="cart" i], .fixed, [style*="position:fixed"], [style*="position: fixed"]');
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const els = document.querySelectorAll('div, section, footer, aside, nav');
     els.forEach(el => {
       if (el.id === 'tmOwnerSubmitBtn' || el.id === 'tmDirectQrisModal' || el.id === 'tmInsufficientSaldoModal' || el.id === 'tmWarungSubmitModal') return;
-      if (el.offsetParent === null) return;
       const st = window.getComputedStyle(el);
       if (st.position !== 'fixed' && st.position !== 'sticky') return;
-      if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return;
+      if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return;
       const rect = el.getBoundingClientRect();
-      // Bar keranjang di bagian bawah layar (lebar > 60% layar, tinggi 35..140px, dekat tepi bawah)
-      if (rect.width > window.innerWidth * 0.55 && rect.height >= 35 && rect.height <= 140 && rect.bottom >= window.innerHeight - 24) {
-        cartBarHeight = Math.max(cartBarHeight, Math.ceil(window.innerHeight - rect.top));
+      // Catatan: jangan pakai offsetParent === null karena selalu null untuk position:fixed!
+      if (rect.width < vw * 0.5 || rect.height < 35 || rect.height > 150) return;
+      if (rect.bottom >= vh - 30 && rect.top > vh * 0.5) {
+        const occupied = Math.ceil(vh - rect.top);
+        if (occupied > cartBarHeight) cartBarHeight = occupied;
       }
     });
     btn.style.bottom = cartBarHeight > 0 ? (cartBarHeight + 12) + 'px' : '14px';
@@ -783,6 +786,14 @@
       window._tmBannerObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     }
     window.addEventListener('resize', adjustWarungFloatingOffset);
+    document.addEventListener('click', () => {
+      setTimeout(adjustWarungFloatingOffset, 40);
+      setTimeout(adjustWarungFloatingOffset, 220);
+    }, true);
+    // Jaga posisi tetap sinkron setiap 350ms jika bar berubah lewat animasi
+    if (!window._tmOffsetInterval) {
+      window._tmOffsetInterval = setInterval(adjustWarungFloatingOffset, 350);
+    }
   }
 
   function mountAutoUI() {
