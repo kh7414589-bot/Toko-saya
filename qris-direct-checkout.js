@@ -168,7 +168,7 @@
     const existing = allUsers.find(u => normPhone(u.phone) === phone);
     if (existing) {
       const patch = {};
-      if (cleanName && (!existing.name || existing.name === 'Calon Mitra')) patch.name = cleanName;
+      if (cleanName && (!existing.name || existing.name === 'Calon Afiliator')) patch.name = cleanName;
       if (cleanAddr && !existing.address) patch.address = cleanAddr;
       if (Object.keys(patch).length > 0) await db.collection('users').doc(existing.id).update(patch);
       try { localStorage.setItem(GUEST_UID_KEY, existing.id); } catch (_) {}
@@ -180,7 +180,7 @@
     const finalSponsor = sponsorExists ? lockedRef : DEFAULT_ADMIN_ID;
     const parentId = findOpenParent(finalSponsor, allUsers, 5);
     const newUser = {
-      name: cleanName || 'Calon Mitra',
+      name: cleanName || 'Calon Afiliator',
       phone,
       address: cleanAddr,
       role: 'user',
@@ -410,7 +410,7 @@
           statusMsg.innerHTML = '<span style="color:#fca5a5;font-weight:700;">Saldo Utama tidak mencukupi.</span> Silakan bayar langsung via <b>QRIS</b> atau <b>Transfer SeaBank</b> di bawah ini.';
           btnUseSaldo.style.display = 'none';
         } else {
-          statusMsg.innerHTML = 'Anda terdaftar sebagai mitra Toko Modern. Anda dapat membayar pesanan ini menggunakan <b>Saldo Utama</b> melalui keranjang belanja.';
+          statusMsg.innerHTML = 'Anda terdaftar sebagai afiliator Toko Modern. Anda dapat membayar pesanan ini menggunakan <b>Saldo Utama</b> melalui keranjang belanja.';
           btnUseSaldo.style.display = 'block';
           btnUseSaldo.onclick = () => {
             modal.style.display = 'none';
