@@ -800,7 +800,7 @@
     if (!db) return;
     listenersStarted = true;
 
-    db.collection('directBankOrders').onSnapshot(snap => {
+    db.collection('directBankOrders').orderBy('createdAt', 'desc').limit(50).onSnapshot(snap => {
       bankOrdersCache = snap.docs
         .map(d => ({ id: d.id, ...(d.data() || {}) }))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -808,7 +808,7 @@
       renderBankList();
     }, () => {});
 
-    db.collection('warungProductSubmissions').onSnapshot(snap => {
+    db.collection('warungProductSubmissions').orderBy('createdAt', 'desc').limit(50).onSnapshot(snap => {
       prodSubsCache = snap.docs
         .map(d => ({ id: d.id, ...(d.data() || {}) }))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -819,7 +819,7 @@
       if (wrap) wrap.innerHTML = `<div style="text-align:center;color:#fca5a5;padding:18px;font-size:12px;">Gagal memuat pengajuan produk: ${esc((err && err.message) || err)}</div>`;
     });
 
-    db.collection('warungProducts').onSnapshot(snap => {
+    db.collection('warungProducts').limit(100).onSnapshot(snap => {
       warungProductsCache = snap.docs
         .map(d => ({ id: d.id, ...(d.data() || {}) }))
         .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
@@ -827,7 +827,7 @@
       renderDropshipCatalog();
     }, () => {});
 
-    db.collection('warungOrders').onSnapshot(snap => {
+    db.collection('warungOrders').orderBy('createdAt', 'desc').limit(50).onSnapshot(snap => {
       warungOrdersCache = snap.docs
         .map(d => ({ id: d.id, ...(d.data() || {}) }))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -1677,19 +1677,55 @@
     if (!db) return;
     rtUnsubStarted = true;
 
-    // Peta nama user
+    // Peta nama user (cache 15 menit supaya hemat kuota baca Firestore)
     try {
-      db.collection('users').get().then(snap => {
-        snap.docs.forEach(doc => {
-          const u = doc.data() || {};
-          rtUserNameMap[doc.id] = u.name || u.nama || u.tokoName || 'Afiliator';
-        });
-      }).catch(() => {});
+      const _now = Date.now();
+      const _cacheTs = Number(localStorage.getItem('tm_rt_users_ts') || 0);
+      const _cacheRaw = localStorage.getItem('tm_rt_users_map');
+      if (_cacheRaw && (_now - _cacheTs) < 15 * 60 * 1000) {
+        const parsed = JSON.parse(_cacheRaw);
+        if (parsed && typeof parsed === 'object') Object.assign(rtUserNameMap, parsed);
+      } else {
+        db.collection('users').limit(150).get().then(snap => {
+          snap.docs.forEach(doc => {
+            const u = doc.data() || {};
+            rtUserNameMap[doc.id] = u.name || u.nama || u.tokoName || 'Afiliator';
+          });
+          try {
+            localStorage.setItem('tm_rt_users_map', JSON.stringify(rtUserNameMap));
+            localStorage.setItem('tm_rt_users_ts', String(Date.now()));
+          } catch (_) {}
+        }).catch(() => {});
+      }
     } catch (_) {}
 
-    // 1. Semua transaksi & komisi dari orders (produk digital / non-PPOB / PPOB)
+    // Cache hasil running text 5 menit per sesi supaya refresh tidak menguras kuota Firestore
+    const _rtCacheTs = Number(sessionStorage.getItem('tm_rt_feed_ts') || 0);
+    const _rtCacheRaw = sessionStorage.getItem('tm_rt_feed_data');
+    if (_rtCacheRaw && (Date.now() - _rtCacheTs) < 5 * 60 * 1000) {
+      try {
+        const c = JSON.parse(_rtCacheRaw);
+        if (Array.isArray(c.o)) rtOrdersItems = c.o;
+        if (Array.isArray(c.w)) rtWarungItems = c.w;
+        if (Array.isArray(c.t)) rtTransferItems = c.t;
+        if (Array.isArray(c.e)) rtEwalletItems = c.e;
+        rtRebuildExtra();
+        setInterval(rtApplyToBanner, 2500);
+        return;
+      } catch (_) {}
+    }
+    function _saveRtCache() {
+      try {
+        sessionStorage.setItem('tm_rt_feed_data', JSON.stringify({
+          o: rtOrdersItems, w: rtWarungItems, t: rtTransferItems, e: rtEwalletItems
+        }));
+        sessionStorage.setItem('tm_rt_feed_ts', String(Date.now()));
+      } catch (_) {}
+    }
+
+    // 1. Semua transaksi & komisi dari orders (dibatasi 15 terbaru, sekali baca)
     try {
-      db.collection('orders').onSnapshot(snap => {
+      db.collection('orders').orderBy('createdAt', 'desc').limit(15).get().then(snap => {
         const list = snap.docs
           .map(d => ({ id: d.id, ...(d.data() || {}) }))
           .filter(o => !String(o.status || '').toUpperCase().includes('BATAL') && !String(o.status || '').toUpperCase().includes('REJECT'))
@@ -1726,12 +1762,13 @@
         });
         rtOrdersItems = out.slice(0, 20);
         rtRebuildExtra();
-      }, () => {});
+        _saveRtCache();
+      }).catch(() => {});
     } catch (_) {}
 
-    // 2. Semua transaksi & komisi dari Warung Online (warungOrders)
+    // 2. Semua transaksi & komisi dari Warung Online (dibatasi 12 terbaru, sekali baca)
     try {
-      db.collection('warungOrders').onSnapshot(snap => {
+      db.collection('warungOrders').orderBy('createdAt', 'desc').limit(12).get().then(snap => {
         const list = snap.docs
           .map(d => ({ id: d.id, ...(d.data() || {}) }))
           .filter(o => o.status !== 'DIBATALKAN_REFUND')
@@ -1761,12 +1798,13 @@
         });
         rtWarungItems = out.slice(0, 16);
         rtRebuildExtra();
-      }, () => {});
+        _saveRtCache();
+      }).catch(() => {});
     } catch (_) {}
 
-    // 3. Semua mutasi saldo / top up QRIS / transfer sesama dari transfers
+    // 3. Semua mutasi saldo / top up QRIS / transfer sesama (dibatasi 12 terbaru, sekali baca)
     try {
-      db.collection('transfers').onSnapshot(snap => {
+      db.collection('transfers').orderBy('createdAt', 'desc').limit(12).get().then(snap => {
         const list = snap.docs
           .map(d => ({ id: d.id, ...(d.data() || {}) }))
           .filter(t => Number(t.amount || 0) > 0)
@@ -1790,12 +1828,13 @@
         });
         rtTransferItems = out.slice(0, 12);
         rtRebuildExtra();
-      }, () => {});
+        _saveRtCache();
+      }).catch(() => {});
     } catch (_) {}
 
-    // 4. Transaksi e-Wallet (ewalletOrders)
+    // 4. Transaksi e-Wallet (dibatasi 10 terbaru, sekali baca)
     try {
-      db.collection('ewalletOrders').onSnapshot(snap => {
+      db.collection('ewalletOrders').orderBy('createdAt', 'desc').limit(10).get().then(snap => {
         const list = snap.docs
           .map(d => ({ id: d.id, ...(d.data() || {}) }))
           .filter(e => String(e.status || '').toLowerCase().includes('berhasil') || String(e.status || '').toLowerCase().includes('selesai'))
@@ -1806,7 +1845,8 @@
           text: `📲 ${e.userName || 'Afiliator'} transaksi ${e.productName || 'e-Wallet'} (${fmtRp(e.harga || e.amount || 0)})`
         }));
         rtRebuildExtra();
-      }, () => {});
+        _saveRtCache();
+      }).catch(() => {});
     } catch (_) {}
 
     // Pastikan tetap tergabung saat renderRunningTextBanner asli jalan ulang
@@ -2108,6 +2148,47 @@
         `;
         (document.head || document.documentElement).appendChild(st);
       }
+      // Helper: paksa buka beranda user (#pageUser) dengan aman
+      function forceOpenUserDashboard() {
+        try {
+          const gate = document.getElementById('installGateOverlay');
+          const pl = document.getElementById('pageLogin');
+          const ls = document.getElementById('loadingScreen');
+          const pa = document.getElementById('pageAdmin');
+          const pu = document.getElementById('pageUser');
+          if (gate) gate.classList.add('hidden');
+          if (pl) pl.classList.add('hidden');
+          if (ls) ls.classList.add('hidden');
+          if (pa) pa.classList.add('hidden');
+          if (pu) {
+            pu.classList.remove('hidden');
+            pu.style.display = '';
+          }
+          if (!window.__tmForcedLoadUserDone) {
+            window.__tmForcedLoadUserDone = true;
+            try { if (typeof updateInstallAppBanner === 'function') updateInstallAppBanner(); } catch (_) {}
+            try { if (typeof startUserSelfListener === 'function') startUserSelfListener(); } catch (_) {}
+            try { if (typeof loadUser === 'function') loadUser(); } catch (_) {}
+          }
+        } catch (_) {}
+      }
+
+      // Hook tombol "Lanjut di Browser (Tanpa Instal)" agar tidak pernah layar putih kosong
+      if (!window.__tmBypassGateHooked) {
+        window.__tmBypassGateHooked = true;
+        document.addEventListener('click', function (ev) {
+          const btn = ev.target && ev.target.closest && ev.target.closest('button, a');
+          if (!btn) return;
+          const txt = (btn.textContent || '').toLowerCase();
+          if (txt.includes('lanjut di browser') || txt.includes('tanpa instal')) {
+            try { localStorage.setItem('tm_bypass_install_gate', '1'); } catch (_) {}
+            window.__tmForcedLoadUserDone = false;
+            setTimeout(forceOpenUserDashboard, 60);
+            setTimeout(forceOpenUserDashboard, 350);
+          }
+        }, true);
+      }
+
       // Watchdog anti layar kosong: jika semua container halaman utama hidden sekaligus
       const ids = ['loadingScreen', 'pageLogin', 'pageUser', 'pageAdmin', 'installGateOverlay'];
       const els = ids.map(id => document.getElementById(id));
@@ -2117,18 +2198,55 @@
           const pl = document.getElementById('pageLogin');
           if (pl) pl.classList.remove('hidden');
         } else {
-          const gate = document.getElementById('installGateOverlay');
-          const pu = document.getElementById('pageUser');
-          const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
-          if (isStandalone && pu) pu.classList.remove('hidden');
-          else if (gate) gate.classList.remove('hidden');
-          else if (pu) pu.classList.remove('hidden');
+          let role = 'user';
+          try { role = (JSON.parse(raw) || {}).role || 'user'; } catch (_) {}
+          if (role !== 'admin') {
+            forceOpenUserDashboard();
+          } else {
+            const pa = document.getElementById('pageAdmin');
+            if (pa) pa.classList.remove('hidden');
+          }
         }
       }
     } catch (_) {}
   }
   ensureLegacyMobileOverlayFix();
   setInterval(ensureLegacyMobileOverlayFix, 1200);
+
+  // Fix bug permanent local lock: selalu verifikasi blockedDevices ke Firestore
+  // Jika Admin sudah menghapus blokir di Panel Admin, otomatis hapus flag lokal tm_device_blocked
+  try {
+    if (typeof window.isCurrentDeviceBlocked === 'function' || typeof isCurrentDeviceBlocked === 'function') {
+      const _origCheck = async function () {
+        try {
+          if (typeof db !== 'undefined' && typeof deviceId === 'function') {
+            const bDoc = await db.collection('blockedDevices').doc(deviceId()).get();
+            if (bDoc.exists) {
+              try { localStorage.setItem('tm_device_blocked', '1'); } catch (_) {}
+              return true;
+            } else {
+              try { localStorage.removeItem('tm_device_blocked'); } catch (_) {}
+              return false;
+            }
+          }
+        } catch (_) {}
+        return false;
+      };
+      window.isCurrentDeviceBlocked = _origCheck;
+      try { if (typeof isCurrentDeviceBlocked !== 'undefined') isCurrentDeviceBlocked = _origCheck; } catch (_) {}
+    }
+    // Sinkron awal saat halaman dibuka: kalau tidak ada di Firestore blockedDevices, bersihkan flag lokal
+    setTimeout(async function () {
+      try {
+        if (localStorage.getItem('tm_device_blocked') === '1' && typeof db !== 'undefined' && typeof deviceId === 'function') {
+          const bDoc = await db.collection('blockedDevices').doc(deviceId()).get();
+          if (!bDoc.exists) {
+            localStorage.removeItem('tm_device_blocked');
+          }
+        }
+      } catch (_) {}
+    }, 1500);
+  } catch (_) {}
 
   hideOmzetCardAllUsers();
   setInterval(hideOmzetCardAllUsers, 500);
