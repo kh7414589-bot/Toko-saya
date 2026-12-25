@@ -3671,6 +3671,27 @@
   hookUnifiedMonitoringSearch();
   setInterval(hookUnifiedMonitoringSearch, 1200);
 
+  // Sembunyikan Papan Monitoring lama di halaman rekap supaya hanya ada 1 tempat (tombol melayang 🛡️ Admin)
+  function hideOldInlineMonitoringBoard() {
+    const oldEl = document.getElementById('adminMonitoringBoard');
+    if (oldEl) {
+      const card = oldEl.closest('.card') || oldEl;
+      if (card.id !== 'tmUserMonitorCard' && !card.closest('#tmAdminPanelModal')) {
+        card.style.display = 'none';
+      }
+    }
+    if (!document.getElementById('tmHideOldMonStyle')) {
+      const st = document.createElement('style');
+      st.id = 'tmHideOldMonStyle';
+      st.textContent = `
+        #adminMonitoringBoard { display: none !important; }
+      `;
+      document.head.appendChild(st);
+    }
+  }
+  hideOldInlineMonitoringBoard();
+  setInterval(hideOldInlineMonitoringBoard, 800);
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
