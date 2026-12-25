@@ -2258,6 +2258,130 @@
     setTimeout(syncStudioCountAndCopy, 400);
   }
 
+  // Dropdown ubah Parent / Posisi Chain langsung di modal Edit / Upgrade User Admin
+  function ensureAdminEditParentField() {
+    const regSel = document.getElementById('admEditUserRegBy');
+    if (!regSel || document.getElementById('admEditUserParentId')) return;
+    const parentWrap = document.createElement('div');
+    parentWrap.id = 'tmAdmEditParentWrap';
+    parentWrap.style.cssText = 'margin-top:8px;margin-bottom:2px;';
+    parentWrap.innerHTML = `
+      <label for="admEditUserParentId" style="display:block;font-weight:700;color:#0f172a;margin-bottom:4px;">Parent / Posisi Chain (Komisi 7-Chain)</label>
+      <select id="admEditUserParentId" style="width:100%;padding:8px 10px;border:1.5px solid #38bdf8;border-radius:8px;background:#f0f9ff;color:#0f172a;font-size:13px;"></select>
+      <div style="font-size:11px;color:#475569;margin-top:3px;line-height:1.35;">Komisi 7-Chain PPOB mengikuti <b>Parent</b> ini. Gunakan jika user salah posisi chain.</div>
+    `;
+    const regLabel = regSel.previousElementSibling;
+    if (regLabel && regLabel.tagName === 'LABEL') {
+      regLabel.parentNode.insertBefore(parentWrap, regLabel);
+    } else {
+      regSel.parentNode.insertBefore(parentWrap, regSel);
+    }
+  }
+
+  function populateAdminEditParentSelect(uid) {
+    ensureAdminEditParentField();
+    const sel = document.getElementById('admEditUserParentId');
+    if (!sel || typeof userList === 'undefined' || !Array.isArray(userList)) return;
+    const u = userList.find(x => x.id === uid);
+    if (!u) return;
+    const admId = (typeof ADMIN_ID !== 'undefined' && ADMIN_ID) ? ADMIN_ID : 'ADMIN';
+    const admName = (typeof ADMIN_NAME !== 'undefined' && ADMIN_NAME) ? ADMIN_NAME : 'Admin';
+    const candidates = userList
+      .filter(x => x.id !== uid && x.role !== 'admin')
+      .slice()
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    let opts = `<option value="${esc(admId)}">${esc(admName)} (Pusat)</option>`;
+    candidates.forEach(c => {
+      opts += `<option value="${esc(c.id)}">${esc(c.name || '-')} (${esc(c.phone || '-')})</option>`;
+    });
+    sel.innerHTML = opts;
+    const curParent = String(u.parentId || admId).trim();
+    if (curParent === admId || candidates.some(c => c.id === curParent)) {
+      sel.value = curParent;
+    } else {
+      sel.value = admId;
+    }
+    const infoEl = document.getElementById('admEditUserChainInfo');
+    if (infoEl) {
+      infoEl.innerHTML = infoEl.innerHTML.replace('Posisi Chain Tetap:', 'Posisi Chain (bisa diubah di bawah):');
+    }
+  }
+
+  function hasChainCycle(targetUid, candidateParentId) {
+    if (typeof userList === 'undefined' || !Array.isArray(userList)) return false;
+    const admId = (typeof ADMIN_ID !== 'undefined' && ADMIN_ID) ? ADMIN_ID : 'ADMIN';
+    let cur = String(candidateParentId || '').trim();
+    const seen = new Set();
+    let steps = 0;
+    while (cur && cur !== admId && steps < 50) {
+      if (cur === targetUid) return true;
+      if (seen.has(cur)) return true;
+      seen.add(cur);
+      const node = userList.find(x => x.id === cur);
+      cur = node ? String(node.parentId || '').trim() : '';
+      steps++;
+    }
+    return false;
+  }
+
+  let _admParentPatchBound = false;
+  function initAdminEditParentPatch() {
+    ensureAdminEditParentField();
+    if (_admParentPatchBound) return;
+    if (typeof global.openAdminEditUserModal === 'function' && typeof global.saveAdminEditUser === 'function') {
+      _admParentPatchBound = true;
+      const _origOpen = global.openAdminEditUserModal;
+      global.openAdminEditUserModal = function (uid) {
+        const res = _origOpen.apply(this, arguments);
+        try { populateAdminEditParentSelect(uid); } catch (_) {}
+        return res;
+      };
+      const _origSave = global.saveAdminEditUser;
+      global.saveAdminEditUser = async function () {
+        const uid = (typeof admEditingUserId !== 'undefined') ? admEditingUserId : '';
+        const oldUser = (uid && typeof userList !== 'undefined') ? userList.find(x => x.id === uid) : null;
+        const admId = (typeof ADMIN_ID !== 'undefined' && ADMIN_ID) ? ADMIN_ID : 'ADMIN';
+        const oldParent = oldUser ? String(oldUser.parentId || admId).trim() : '';
+        const newParentEl = document.getElementById('admEditUserParentId');
+        const newParent = newParentEl ? String(newParentEl.value || admId).trim() : oldParent;
+        const parentChanged = !!(uid && newParentEl && newParent && newParent !== oldParent);
+
+        if (parentChanged && hasChainCycle(uid, newParent)) {
+          const msgEl = document.getElementById('admEditUserMsg');
+          if (msgEl) {
+            msgEl.innerHTML = '<div style="color:#b91c1c;background:#fee2e2;padding:8px 10px;border-radius:8px;font-size:12px;">❌ Tidak bisa memilih downline sendiri sebagai Parent (akan membuat chain melingkar).</div>';
+          }
+          return;
+        }
+
+        const res = await _origSave.apply(this, arguments);
+        const modal = document.getElementById('adminEditUserModal');
+        const saveSucceeded = modal && modal.classList.contains('hidden');
+        if (saveSucceeded && parentChanged) {
+          try {
+            const db = getDb();
+            if (db) {
+              await db.collection('users').doc(uid).update({ parentId: newParent });
+              if (typeof loadAdmin === 'function') await loadAdmin();
+              const newPName = newParent === admId
+                ? ((typeof ADMIN_NAME !== 'undefined' && ADMIN_NAME) || 'Admin')
+                : ((userList.find(x => x.id === newParent) || {}).name || newParent);
+              const aMsg = document.getElementById('aRegMsg');
+              if (aMsg) {
+                aMsg.innerHTML = `${aMsg.innerHTML}<br><small>🔗 <b>Parent / Posisi Chain</b> diperbarui ke <b>${esc(newPName)}</b>!</small>`;
+              }
+            }
+          } catch (err) {
+            try { alert('Data tersimpan, tetapi gagal memperbarui Parent: ' + ((err && err.message) || err)); } catch (_) {}
+          }
+        }
+        return res;
+      };
+    }
+  }
+  initAdminEditParentPatch();
+  setInterval(initAdminEditParentPatch, 1000);
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
