@@ -178,21 +178,23 @@
         <div style="padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
           <div>
             <div style="font-size:15px;font-weight:900;color:#fde68a;">🛡️ Panel Verifikasi Admin</div>
-            <div style="font-size:11px;color:#cbd5e1;">SeaBank, Pengajuan Produk & Dropship Shopee</div>
+            <div style="font-size:11px;color:#cbd5e1;">SeaBank, Produk, Dropship &amp; Monitoring / Komplain</div>
           </div>
           <button type="button" id="tmAdmClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:5px 11px;font-weight:800;cursor:pointer;">✕</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 10px;background:#0b1224;border-bottom:1px solid #1e293b;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 10px;background:#0b1224;border-bottom:1px solid #1e293b;">
           <button type="button" id="tmAdmTabBank" style="background:#f59e0b;color:#0f172a;border:0;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:900;cursor:pointer;">🏦 SeaBank (<span id="tmAdmCntBank">0</span>)</button>
           <button type="button" id="tmAdmTabProd" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">📦 Produk (<span id="tmAdmCntProd">0</span>)</button>
           <button type="button" id="tmAdmTabDs" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">🛒 Dropship (<span id="tmAdmCntDs">0</span>)</button>
+          <button type="button" id="tmAdmTabMon" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">🔎 Monitoring &amp; Komplain (<span id="tmAdmCntCmp">0</span>)</button>
         </div>
 
         <div id="tmAdmBody" style="padding:12px;overflow-y:auto;flex:1;">
           <div id="tmAdmListBank"></div>
           <div id="tmAdmListProd" style="display:none;"></div>
           <div id="tmAdmListDs" style="display:none;"></div>
+          <div id="tmAdmListMon" style="display:none;"></div>
         </div>
       </div>
     `;
@@ -202,14 +204,16 @@
     const tabB = m.querySelector('#tmAdmTabBank');
     const tabP = m.querySelector('#tmAdmTabProd');
     const tabD = m.querySelector('#tmAdmTabDs');
+    const tabM = m.querySelector('#tmAdmTabMon');
     const lstB = m.querySelector('#tmAdmListBank');
     const lstP = m.querySelector('#tmAdmListProd');
     const lstD = m.querySelector('#tmAdmListDs');
+    const lstM = m.querySelector('#tmAdmListMon');
     const resetTabs = () => {
-      [tabB, tabP, tabD].forEach(t => {
+      [tabB, tabP, tabD, tabM].forEach(t => {
         t.style.background = '#1e293b'; t.style.color = '#e2e8f0'; t.style.border = '1px solid #475569';
       });
-      lstB.style.display = 'none'; lstP.style.display = 'none'; lstD.style.display = 'none';
+      lstB.style.display = 'none'; lstP.style.display = 'none'; lstD.style.display = 'none'; lstM.style.display = 'none';
     };
     tabB.onclick = () => {
       resetTabs(); lstB.style.display = 'block';
@@ -223,6 +227,11 @@
       resetTabs(); lstD.style.display = 'block';
       tabD.style.background = '#ea580c'; tabD.style.color = '#ffffff'; tabD.style.border = '0';
       renderDropshipCatalog();
+    };
+    tabM.onclick = () => {
+      resetTabs(); lstM.style.display = 'block';
+      tabM.style.background = '#4f46e5'; tabM.style.color = '#ffffff'; tabM.style.border = '0';
+      try { ensureUserMonitorCard(); populateMonitorUserSelect(); ensureAdminComplaintBoard(); loadAdminComplaintsBoard(); } catch (_) {}
     };
     return m;
   }
@@ -2780,14 +2789,18 @@
   // 2) PAPAN MONITORING TRANSAKSI PER USER (PPOB, e-Wallet, Non-PPOB, Warung Online, Transfer/Koreksi)
   // =========================================================================
   function ensureUserMonitorCard() {
-    if (document.getElementById('tmUserMonitorCard')) return;
-    const saldoUser = document.getElementById('saldoUser');
-    const anchorCard = saldoUser ? saldoUser.closest('.card') : null;
-    if (!anchorCard || !anchorCard.parentNode) return;
+    const monHost = document.getElementById('tmAdmListMon');
+    const existing = document.getElementById('tmUserMonitorCard');
+    if (existing) {
+      if (monHost && existing.parentNode !== monHost) monHost.appendChild(existing);
+      return;
+    }
+    if (!monHost) return;
 
     const card = document.createElement('div');
     card.className = 'card';
     card.id = 'tmUserMonitorCard';
+    card.style.cssText = 'background:#f8fafc;color:#0f172a;border-radius:12px;padding:12px;margin:0;box-shadow:none;';
     card.innerHTML = `
       <h2 style="margin-bottom:6px;">🔎 Papan Monitoring Transaksi User</h2>
       <p style="font-size:12px;color:#475569;margin:0 0 10px;">Panggil nama user untuk melihat semua transaksinya sesuai tanggal (PPOB, e-Wallet, Non-PPOB, Warung Online &amp; Transfer/Koreksi Admin).</p>
@@ -2810,10 +2823,10 @@
         <button type="button" id="tmMonBtn7d" style="padding:5px 10px;font-size:11.5px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">7 Hari</button>
         <button type="button" id="tmMonBtnAll" style="padding:5px 10px;font-size:11.5px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">Semua</button>
       </div>
-      <button type="button" id="tmMonBtnLoad" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;font-weight:800;">🔍 Tampilkan Semua Transaksi</button>
+      <button type="button" id="tmMonBtnLoad" style="margin-top:10px;width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;font-weight:800;cursor:pointer;">🔍 Tampilkan Semua Transaksi</button>
       <div id="tmMonResult" style="margin-top:12px;"></div>
     `;
-    anchorCard.parentNode.insertBefore(card, anchorCard);
+    monHost.appendChild(card);
 
     document.getElementById('tmMonSearch').addEventListener('input', populateMonitorUserSelect);
     document.getElementById('tmMonBtnToday').addEventListener('click', () => {
@@ -3358,6 +3371,8 @@
       const list = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
       const activeCount = list.filter(c => c.status !== 'Selesai').length;
       if (badgeEl) badgeEl.textContent = String(activeCount);
+      const tabBadge = document.getElementById('tmAdmCntCmp');
+      if (tabBadge) tabBadge.textContent = String(activeCount);
       if (list.length === 0) {
         listEl.innerHTML = '<div style="color:#15803d;font-size:11.5px;">✅ Belum ada komplain transaksi.</div>';
         return;
