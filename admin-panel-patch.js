@@ -2578,6 +2578,766 @@
     setInterval(bind, 1000);
   })();
 
+  // =========================================================================
+  // 1) UPGRADE "Tambah Saldo Utama Agen / User" -> dukung Saldo Utama, KL, Chain & KSD
+  // =========================================================================
+  const TM_WALLET_META = {
+    saldoUtama:          { label: '💰 Saldo Utama',                         short: 'Saldo Utama',  type: 'userSaldo' },
+    komisiAfiliasi:      { label: '🤝 Komisi Langsung / KL (10%)',          short: 'Komisi KL',    type: 'manualKL' },
+    komisiReferral:      { label: '🔗 Komisi Afiliasi (7-Chain)',           short: 'Komisi Chain', type: 'manualChain' },
+    saldoVoucherDigital: { label: '🎫 KSD (Komisi Saldo Digital Non-PPOB)', short: 'KSD',          type: 'manualKSD' }
+  };
+
+  function upgradeTambahSaldoCard() {
+    const userSel = document.getElementById('saldoUser');
+    if (!userSel || document.getElementById('tmSaldoTargetType')) return;
+    const card = userSel.closest('.card');
+    if (card) {
+      const h2 = card.querySelector('h2');
+      if (h2) h2.textContent = 'Tambah / Koreksi Saldo, KL, Chain & KSD User';
+    }
+    const wrap = document.createElement('div');
+    wrap.id = 'tmSaldoTypeWrap';
+    wrap.style.cssText = 'margin-top:8px;';
+    wrap.innerHTML = `
+      <label for="tmSaldoTargetType" style="display:block;font-weight:700;color:#0f172a;">Jenis Saldo / Komisi</label>
+      <select id="tmSaldoTargetType" style="width:100%;padding:8px 10px;border:1.5px solid #0ea5e9;border-radius:8px;background:#f0f9ff;color:#0f172a;font-size:13px;margin-top:4px;">
+        <option value="saldoUtama">💰 Saldo Utama</option>
+        <option value="komisiAfiliasi">🤝 Komisi Langsung / KL (10%)</option>
+        <option value="komisiReferral">🔗 Komisi Afiliasi (7-Chain)</option>
+        <option value="saldoVoucherDigital">🎫 KSD (Komisi Saldo Digital Non-PPOB)</option>
+      </select>
+      <label for="tmSaldoDir" style="display:block;font-weight:700;color:#0f172a;margin-top:8px;">Tindakan</label>
+      <select id="tmSaldoDir" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#0f172a;font-size:13px;margin-top:4px;">
+        <option value="add">➕ Tambahkan (+)</option>
+        <option value="sub">➖ Kurangi / Koreksi (-)</option>
+      </select>
+    `;
+    userSel.parentNode.insertBefore(wrap, userSel.nextSibling);
+
+    const ketEl = document.getElementById('saldoKet');
+    if (ketEl) ketEl.placeholder = 'Contoh: KSD Misi Ke-1 / Koreksi Chain PPOB / Top Up QRIS';
+
+    const btn = card ? card.querySelector('button[onclick*="tambahSaldo"]') : null;
+    if (btn) btn.textContent = '💾 Simpan Penyesuaian';
+  }
+
+  function bindTambahSaldoOverride() {
+    upgradeTambahSaldoCard();
+    if (typeof global.tambahSaldo === 'function' && !global._tmTambahSaldoWrapped) {
+      global._tmTambahSaldoWrapped = true;
+      global.tambahSaldo = async function () {
+        const uid = (document.getElementById('saldoUser')?.value || '').trim();
+        const amount = parseInt(document.getElementById('saldoAmount')?.value || '0', 10);
+        const ket = (document.getElementById('saldoKet')?.value || '').trim();
+        const field = (document.getElementById('tmSaldoTargetType')?.value || 'saldoUtama').trim();
+        const dir = (document.getElementById('tmSaldoDir')?.value || 'add').trim();
+        const meta = TM_WALLET_META[field] || TM_WALLET_META.saldoUtama;
+        const msgLog = (txt, kind) => {
+          if (typeof global.log === 'function') return global.log(txt, 'saldoMsg', kind);
+          const el = document.getElementById('saldoMsg');
+          if (el) el.innerHTML = `<div style="margin-top:8px;font-size:12px;">${txt}</div>`;
+        };
+        if (!uid || !amount || amount <= 0) {
+          return msgLog('Pilih user & masukkan jumlah lebih dari 0.');
+        }
+        if (!ket) {
+          return msgLog('Isi <b>Keterangan</b> terlebih dahulu agar tercatat rapi di riwayat & monitoring.');
+        }
+        const db = getDb();
+        if (!db) return msgLog('Database belum siap.');
+        const signed = dir === 'sub' ? -amount : amount;
+        try {
+          const uRef = db.collection('users').doc(uid);
+          const uSnap = await uRef.get();
+          if (!uSnap.exists) return msgLog('Akun user tidak ditemukan.');
+          const uData = uSnap.data() || {};
+          const curVal = Number(uData[field] || 0);
+          if (dir === 'sub' && curVal < amount) {
+            return msgLog(`❌ ${meta.short} saat ini hanya ${fmtRp(curVal)}, tidak cukup untuk dikurangi ${fmtRp(amount)}.`);
+          }
+          const upd = {};
+          upd[field] = firebase.firestore.FieldValue.increment(signed);
+          await uRef.update(upd);
+          await db.collection('transfers').add({
+            type: meta.type,
+            walletField: field,
+            walletLabel: meta.short,
+            direction: dir,
+            userId: uid,
+            toUserId: uid,
+            toUserName: uData.name || uData.nama || uid,
+            fromUserName: 'Admin',
+            amount: amount,
+            signedAmount: signed,
+            ket: ket,
+            createdAt: Date.now()
+          });
+          const signTxt = dir === 'sub' ? '-' : '+';
+          const uName = uData.name || uData.nama || uid;
+          msgLog(`✅ <b>${esc(meta.short)}</b> milik <b>${esc(uName)}</b> ${signTxt}${fmtRp(amount)} (${esc(ket)}).`, 'ok');
+          const amtEl = document.getElementById('saldoAmount'); if (amtEl) amtEl.value = '';
+          const ketEl = document.getElementById('saldoKet'); if (ketEl) ketEl.value = '';
+          if (typeof global.loadAdmin === 'function') await global.loadAdmin();
+          if (typeof global.loadHistoriTransfer === 'function') global.loadHistoriTransfer();
+          // Hapus cache running text supaya keterangan terbaru langsung ikut segar
+          try { sessionStorage.removeItem('tm_rt_feed_ts'); } catch (_) {}
+        } catch (err) {
+          msgLog('❌ Gagal menyimpan: ' + esc((err && err.message) || err));
+        }
+      };
+    }
+  }
+  bindTambahSaldoOverride();
+  setInterval(bindTambahSaldoOverride, 1000);
+
+  // =========================================================================
+  // 2) PAPAN MONITORING TRANSAKSI PER USER (PPOB, e-Wallet, Non-PPOB, Warung Online, Transfer/Koreksi)
+  // =========================================================================
+  function ensureUserMonitorCard() {
+    if (document.getElementById('tmUserMonitorCard')) return;
+    const saldoUser = document.getElementById('saldoUser');
+    const anchorCard = saldoUser ? saldoUser.closest('.card') : null;
+    if (!anchorCard || !anchorCard.parentNode) return;
+
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'tmUserMonitorCard';
+    card.innerHTML = `
+      <h2 style="margin-bottom:6px;">🔎 Papan Monitoring Transaksi User</h2>
+      <p style="font-size:12px;color:#475569;margin:0 0 10px;">Panggil nama user untuk melihat semua transaksinya sesuai tanggal (PPOB, e-Wallet, Non-PPOB, Warung Online &amp; Transfer/Koreksi Admin).</p>
+      <label for="tmMonSearch" style="display:block;font-weight:700;color:#0f172a;">Cari Nama / No HP</label>
+      <input id="tmMonSearch" type="text" placeholder="Ketik nama atau no HP (contoh: Fadli, Zakir, Robin)" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;margin-top:4px;">
+      <label for="tmMonUserSelect" style="display:block;font-weight:700;color:#0f172a;margin-top:8px;">Pilih User</label>
+      <select id="tmMonUserSelect" style="width:100%;padding:8px 10px;border:1.5px solid #6366f1;border-radius:8px;background:#eef2ff;color:#0f172a;font-size:13px;margin-top:4px;"></select>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+        <div>
+          <label for="tmMonDateFrom" style="display:block;font-size:11.5px;font-weight:700;color:#334155;">Dari Tanggal</label>
+          <input id="tmMonDateFrom" type="date" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;margin-top:3px;font-size:12px;">
+        </div>
+        <div>
+          <label for="tmMonDateTo" style="display:block;font-size:11.5px;font-weight:700;color:#334155;">Sampai Tanggal</label>
+          <input id="tmMonDateTo" type="date" style="width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:8px;margin-top:3px;font-size:12px;">
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+        <button type="button" id="tmMonBtnToday" style="padding:5px 10px;font-size:11.5px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">Hari Ini</button>
+        <button type="button" id="tmMonBtn7d" style="padding:5px 10px;font-size:11.5px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">7 Hari</button>
+        <button type="button" id="tmMonBtnAll" style="padding:5px 10px;font-size:11.5px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">Semua</button>
+      </div>
+      <button type="button" id="tmMonBtnLoad" style="margin-top:10px;width:100%;background:linear-gradient(135deg,#4f46e5,#0ea5e9);color:#fff;font-weight:800;">🔍 Tampilkan Semua Transaksi</button>
+      <div id="tmMonResult" style="margin-top:12px;"></div>
+    `;
+    anchorCard.parentNode.insertBefore(card, anchorCard);
+
+    document.getElementById('tmMonSearch').addEventListener('input', populateMonitorUserSelect);
+    document.getElementById('tmMonBtnToday').addEventListener('click', () => {
+      const t = new Date();
+      const iso = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+      document.getElementById('tmMonDateFrom').value = iso;
+      document.getElementById('tmMonDateTo').value = iso;
+    });
+    document.getElementById('tmMonBtn7d').addEventListener('click', () => {
+      const t = new Date();
+      const d7 = new Date(t.getTime() - 6 * 86400000);
+      const fmtIso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      document.getElementById('tmMonDateFrom').value = fmtIso(d7);
+      document.getElementById('tmMonDateTo').value = fmtIso(t);
+    });
+    document.getElementById('tmMonBtnAll').addEventListener('click', () => {
+      document.getElementById('tmMonDateFrom').value = '';
+      document.getElementById('tmMonDateTo').value = '';
+    });
+    document.getElementById('tmMonBtnLoad').addEventListener('click', runUserMonitorQuery);
+    populateMonitorUserSelect();
+  }
+
+  let _lastMonUsersHash = '';
+  function populateMonitorUserSelect() {
+    const sel = document.getElementById('tmMonUserSelect');
+    if (!sel || typeof userList === 'undefined' || !Array.isArray(userList)) return;
+    const q = (document.getElementById('tmMonSearch')?.value || '').trim().toLowerCase();
+    const prev = sel.value;
+    const filtered = userList
+      .filter(u => {
+        if (!q) return true;
+        return String(u.name || '').toLowerCase().includes(q) || String(u.phone || '').toLowerCase().includes(q);
+      })
+      .slice()
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    const h = q + '|' + filtered.map(u => u.id).join(',');
+    if (h === _lastMonUsersHash && sel.options.length > 0) return;
+    _lastMonUsersHash = h;
+    if (filtered.length === 0) {
+      sel.innerHTML = '<option value="">— User tidak ditemukan —</option>';
+      return;
+    }
+    sel.innerHTML = filtered
+      .map(u => `<option value="${esc(u.id)}">${esc(u.name || '-')} (${esc(u.phone || '-')})</option>`)
+      .join('');
+    if (prev && filtered.some(u => u.id === prev)) sel.value = prev;
+  }
+
+  function normDateBounds() {
+    const f = (document.getElementById('tmMonDateFrom')?.value || '').trim();
+    const t = (document.getElementById('tmMonDateTo')?.value || '').trim();
+    const startTs = f ? new Date(f + 'T00:00:00').getTime() : 0;
+    const endTs = t ? new Date(t + 'T23:59:59.999').getTime() : Infinity;
+    return { startTs, endTs };
+  }
+
+  function normPhoneSimple(s) {
+    let d = String(s || '').replace(/[^0-9]/g, '');
+    if (d.startsWith('62')) d = '0' + d.slice(2);
+    return d;
+  }
+
+  async function runUserMonitorQuery() {
+    const uid = (document.getElementById('tmMonUserSelect')?.value || '').trim();
+    const resEl = document.getElementById('tmMonResult');
+    if (!resEl) return;
+    if (!uid) {
+      resEl.innerHTML = '<div style="color:#b91c1c;font-size:12px;">Pilih user terlebih dahulu.</div>';
+      return;
+    }
+    const db = getDb();
+    if (!db) {
+      resEl.innerHTML = '<div style="color:#b91c1c;font-size:12px;">Database belum siap.</div>';
+      return;
+    }
+    const targetUser = (typeof userList !== 'undefined' && Array.isArray(userList))
+      ? userList.find(u => u.id === uid) : null;
+    const targetName = (targetUser && targetUser.name) || uid;
+    const targetPhone = normPhoneSimple((targetUser && targetUser.phone) || '');
+    const { startTs, endTs } = normDateBounds();
+    const inRange = (ts) => {
+      const n = Number(ts || 0);
+      return n >= startTs && n <= endTs;
+    };
+
+    resEl.innerHTML = '<div style="text-align:center;color:#475569;padding:12px;font-size:12px;">⏳ Memuat semua riwayat transaksi...</div>';
+    try {
+      const [ppobS, ewS, ordS, wrgS, trS] = await Promise.all([
+        db.collection('ppobOrders').orderBy('createdAt', 'desc').limit(150).get().catch(() => null),
+        db.collection('ewalletOrders').orderBy('createdAt', 'desc').limit(120).get().catch(() => null),
+        db.collection('orders').orderBy('createdAt', 'desc').limit(150).get().catch(() => null),
+        db.collection('warungOrders').orderBy('createdAt', 'desc').limit(120).get().catch(() => null),
+        db.collection('transfers').orderBy('createdAt', 'desc').limit(200).get().catch(() => null)
+      ]);
+
+      const rows = [];
+      let cntPpob = 0, cntNon = 0, cntWrg = 0, cntTr = 0;
+
+      // 1. PPOB
+      if (ppobS) {
+        ppobS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid && (!targetPhone || normPhoneSimple(x.userPhone) !== targetPhone)) return;
+          const ts = Number(x.completedAt || x.createdAt || 0);
+          if (!inRange(ts)) return;
+          cntPpob++;
+          rows.push({
+            ts,
+            cat: 'PPOB',
+            catBg: '#dbeafe',
+            catFg: '#1d4ed8',
+            title: `${x.productName || (x.type === 'pln' ? 'Token PLN' : 'Pulsa')} • ${x.targetNumber || '-'}`,
+            amount: fmtRp(x.harga || 0),
+            status: x.status || '-',
+            detail: x.replyMessage || (x.totalKomisiDistributed ? `Komisi Chain: ${fmtRp(x.totalKomisiDistributed)}` : '')
+          });
+        });
+      }
+
+      // 2. e-Wallet
+      if (ewS) {
+        ewS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid && (!targetPhone || normPhoneSimple(x.userPhone) !== targetPhone)) return;
+          const ts = Number(x.completedAt || x.createdAt || 0);
+          if (!inRange(ts)) return;
+          cntPpob++;
+          rows.push({
+            ts,
+            cat: 'e-Wallet',
+            catBg: '#cffafe',
+            catFg: '#0e7490',
+            title: `${x.provider || 'e-Wallet'} • ${x.targetNumber || '-'}`,
+            amount: fmtRp(x.totalCharge || x.harga || x.nominal || 0),
+            status: x.status || '-',
+            detail: x.rawResultText || x.replyMessage || ''
+          });
+        });
+      }
+
+      // 3. Non-PPOB / Orders Digital
+      if (ordS) {
+        ordS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid) return;
+          const ts = Number(x.createdAt || 0);
+          if (!inRange(ts)) return;
+          cntNon++;
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ') : 'Produk Non-PPOB';
+          rows.push({
+            ts,
+            cat: 'Non-PPOB',
+            catBg: '#ede9fe',
+            catFg: '#6d28d9',
+            title: items,
+            amount: fmtRp(x.total || 0),
+            status: x.status || 'Selesai',
+            detail: x.voucherUsed ? `Pakai KSD ${fmtRp(x.voucherUsed)}` : (x.komisiAfiliasiTotal ? `Komisi KL: ${fmtRp(x.komisiAfiliasiTotal)}` : '')
+          });
+        });
+      }
+
+      // 4. Warung Online
+      if (wrgS) {
+        wrgS.docs.forEach(d => {
+          const x = d.data() || {};
+          const matchBuyer = x.buyerId === uid || x.userId === uid || (targetPhone && normPhoneSimple(x.buyerPhone) === targetPhone);
+          const matchRef = x.registrarUserId === uid || x.registrarId === uid;
+          if (!matchBuyer && !matchRef) return;
+          const ts = Number(x.completedAt || x.shippedAt || x.createdAt || 0);
+          if (!inRange(ts)) return;
+          cntWrg++;
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || 'Produk'} ×${i.qty || 1}`).join(', ') : (x.orderCode || 'Warung Online');
+          rows.push({
+            ts,
+            cat: matchBuyer ? 'Warung Online' : 'Komisi Warung',
+            catBg: '#ffedd5',
+            catFg: '#c2410c',
+            title: items,
+            amount: matchBuyer ? fmtRp(x.totalBayar || 0) : `+${fmtRp(x.regCommPaid || 0)}`,
+            status: x.status || '-',
+            detail: matchBuyer ? `Pembeli: ${x.buyerName || '-'}` : `Dari pembelian ${x.buyerName || '-'}`
+          });
+        });
+      }
+
+      // 5. Transfers / Top Up / Koreksi Manual Admin (Saldo Utama, KL, Chain, KSD)
+      if (trS) {
+        trS.docs.forEach(d => {
+          const x = d.data() || {};
+          const isMatch = x.userId === uid || x.toUserId === uid || x.fromUserId === uid;
+          if (!isMatch) return;
+          const ts = Number(x.createdAt || 0);
+          if (!inRange(ts)) return;
+          cntTr++;
+          const isOut = x.fromUserId === uid && x.toUserId && x.toUserId !== uid;
+          const isSub = x.direction === 'sub' || Number(x.signedAmount) < 0 || isOut;
+          const labelType = x.walletLabel || (x.type === 'manualKL' ? 'Komisi KL' : x.type === 'manualChain' ? 'Komisi Chain' : x.type === 'manualKSD' ? 'KSD' : (x.type || 'Transfer'));
+          rows.push({
+            ts,
+            cat: 'Transfer / Saldo',
+            catBg: isSub ? '#fee2e2' : '#dcfce7',
+            catFg: isSub ? '#b91c1c' : '#15803d',
+            title: labelType,
+            amount: `${isSub ? '-' : '+'}${fmtRp(x.amount || 0)}`,
+            status: x.fromUserName === 'Admin' ? 'Manual Admin' : (x.type || 'Selesai'),
+            detail: x.ket || x.note || ''
+          });
+        });
+      }
+
+      // 6. Komplain Transaksi user (muncul langsung di hasil Papan Monitoring)
+      try {
+        const cmpS = await db.collection('complaints').where('userId', '==', uid).get().catch(() => null);
+        if (cmpS) {
+          cmpS.docs.forEach(d => {
+            const x = d.data() || {};
+            const ts = Number(x.createdAt || 0);
+            if (!inRange(ts)) return;
+            rows.push({
+              ts,
+              cat: 'Komplain',
+              catBg: '#fee2e2',
+              catFg: '#b91c1c',
+              title: `${x.category || 'Komplain'} • ${x.txLabel || '-'}`,
+              amount: x.txAmount ? fmtRp(x.txAmount) : '-',
+              status: x.status || 'Menunggu Cek',
+              detail: (x.message || '') + (x.adminNote ? ` | Admin: ${x.adminNote}` : '')
+            });
+          });
+        }
+      } catch (_) {}
+
+      rows.sort((a, b) => b.ts - a.ts);
+      const summaryHtml = `
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;">
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:6px;text-align:center;">
+            <div style="font-size:15px;font-weight:900;color:#0f172a;">${rows.length}</div>
+            <div style="font-size:10px;color:#475569;">Total</div>
+          </div>
+          <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:6px;text-align:center;">
+            <div style="font-size:15px;font-weight:900;color:#1d4ed8;">${cntPpob}</div>
+            <div style="font-size:10px;color:#1e40af;">PPOB</div>
+          </div>
+          <div style="background:#f5f3ff;border:1px solid #ddd6fe;border-radius:8px;padding:6px;text-align:center;">
+            <div style="font-size:15px;font-weight:900;color:#6d28d9;">${cntNon + cntWrg}</div>
+            <div style="font-size:10px;color:#5b21b6;">Non/Warung</div>
+          </div>
+          <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:6px;text-align:center;">
+            <div style="font-size:15px;font-weight:900;color:#15803d;">${cntTr}</div>
+            <div style="font-size:10px;color:#166534;">Saldo/Trf</div>
+          </div>
+        </div>
+      `;
+
+      if (rows.length === 0) {
+        resEl.innerHTML = summaryHtml + `<div style="text-align:center;color:#64748b;padding:12px;font-size:12px;background:#f8fafc;border-radius:8px;">Tidak ada transaksi untuk <b>${esc(targetName)}</b> pada rentang tanggal ini.</div>`;
+        return;
+      }
+
+      const listHtml = rows.map(r => {
+        const dt = r.ts ? new Date(r.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-';
+        return `
+          <div style="border:1px solid #e2e8f0;border-radius:10px;padding:9px 10px;margin-bottom:7px;background:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <span style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:${r.catBg};color:${r.catFg};">${esc(r.cat)}</span>
+              <span style="font-size:10.5px;color:#64748b;">${esc(dt)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <div style="font-size:12px;font-weight:700;color:#0f172a;line-height:1.35;">${esc(r.title)}</div>
+              <div style="font-size:12.5px;font-weight:900;color:#0f172a;white-space:nowrap;">${esc(r.amount)}</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:4px;font-size:11px;color:#475569;">
+              <span style="line-height:1.3;">${r.detail ? esc(r.detail) : ''}</span>
+              <span style="font-weight:700;white-space:nowrap;color:#334155;">${esc(r.status)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      resEl.innerHTML = `<div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:8px;">Menampilkan riwayat: <b>${esc(targetName)}</b></div>` + summaryHtml + `<div style="max-height:420px;overflow-y:auto;">${listHtml}</div>`;
+    } catch (err) {
+      resEl.innerHTML = `<div style="color:#b91c1c;font-size:12px;">Gagal memuat data: ${esc((err && err.message) || err)}</div>`;
+    }
+  }
+
+  ensureUserMonitorCard();
+  setInterval(() => {
+    ensureUserMonitorCard();
+    populateMonitorUserSelect();
+  }, 1200);
+
+  // =========================================================================
+  // 3) SISTEM KOMPLAIN TRANSAKSI (Sisi User + Muncul di Papan Monitoring Admin)
+  // =========================================================================
+  function isLoggedInRegularUser() {
+    if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return false;
+    return currentUser.role !== 'admin';
+  }
+
+  function ensureUserComplaintButton() {
+    const pageUser = document.getElementById('pageUser');
+    const visibleUser = pageUser && !pageUser.classList.contains('hidden') && isLoggedInRegularUser();
+    let btn = document.getElementById('tmUserComplaintBtn');
+    if (!visibleUser) {
+      if (btn) btn.style.display = 'none';
+      return;
+    }
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'tmUserComplaintBtn';
+      btn.textContent = '🚨 Komplain Transaksi';
+      btn.style.cssText = 'position:fixed;right:12px;bottom:78px;z-index:9980;background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border:1.5px solid #fecaca;border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:800;box-shadow:0 6px 18px rgba(185,28,28,0.38);cursor:pointer;';
+      btn.addEventListener('click', openUserComplaintModal);
+      document.body.appendChild(btn);
+    }
+    btn.style.display = 'inline-flex';
+  }
+
+  function ensureUserComplaintModal() {
+    let m = document.getElementById('tmComplaintModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'tmComplaintModal';
+    m.style.cssText = 'display:none;position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;z-index:10050;background:rgba(15,23,42,0.68);align-items:center;justify-content:center;padding:12px;box-sizing:border-box;';
+    m.innerHTML = `
+      <div style="background:#fff;color:#0f172a;border-radius:16px;width:100%;max-width:440px;max-height:90vh;overflow-y:auto;padding:16px;box-sizing:border-box;box-shadow:0 20px 45px rgba(0,0,0,0.35);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:16px;color:#b91c1c;">🚨 Komplain Transaksi</h3>
+          <button type="button" id="tmCmpClose" style="background:#f1f5f9;color:#0f172a;border:none;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+        <p style="font-size:12px;color:#475569;margin:0 0 10px;line-height:1.4;">Laporkan transaksi yang belum diproses, gagal tapi saldo terpotong, atau top up / komisi belum masuk agar langsung dicek Admin di Papan Monitoring.</p>
+        <label style="display:block;font-size:12px;font-weight:700;margin-bottom:3px;">Pilih Transaksi Bermasalah</label>
+        <select id="tmCmpTxSelect" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;background:#f8fafc;color:#0f172a;"></select>
+        <label style="display:block;font-size:12px;font-weight:700;margin:8px 0 3px;">Jenis Masalah</label>
+        <select id="tmCmpCategory" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;background:#fff;color:#0f172a;">
+          <option value="Transaksi belum diproses / Pending lama">Transaksi belum diproses / Pending lama</option>
+          <option value="Status Gagal tapi saldo terpotong">Status Gagal tapi saldo terpotong</option>
+          <option value="Top Up belum masuk">Top Up belum masuk</option>
+          <option value="Token / SN / Produk belum diterima">Token / SN / Produk belum diterima</option>
+          <option value="Komisi / KSD belum masuk">Komisi / KSD belum masuk</option>
+          <option value="Lainnya">Lainnya</option>
+        </select>
+        <label style="display:block;font-size:12px;font-weight:700;margin:8px 0 3px;">Keterangan / Kronologi</label>
+        <textarea id="tmCmpMessage" rows="3" placeholder="Jelaskan singkat kendalanya (contoh: sudah bayar QRIS Rp 25.000 jam 14.30 tapi saldo belum masuk)..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:12.5px;box-sizing:border-box;font-family:inherit;"></textarea>
+        <button type="button" id="tmCmpSubmit" style="margin-top:10px;width:100%;padding:10px;background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border:none;border-radius:10px;font-weight:800;font-size:13px;cursor:pointer;">📨 Kirim Komplain ke Admin</button>
+        <div id="tmCmpMsg" style="margin-top:8px;font-size:12px;"></div>
+        <hr style="border:none;border-top:1px dashed #cbd5e1;margin:14px 0 10px;">
+        <div style="font-size:12.5px;font-weight:800;color:#0f172a;margin-bottom:6px;">📋 Status Komplain Saya</div>
+        <div id="tmCmpMyList" style="font-size:12px;color:#475569;">Memuat...</div>
+      </div>
+    `;
+    document.body.appendChild(m);
+    document.getElementById('tmCmpClose').addEventListener('click', () => { m.style.display = 'none'; });
+    m.addEventListener('click', (ev) => { if (ev.target === m) m.style.display = 'none'; });
+    document.getElementById('tmCmpSubmit').addEventListener('click', submitUserComplaint);
+    return m;
+  }
+
+  let _tmCmpTxOptions = [];
+  async function openUserComplaintModal() {
+    if (!isLoggedInRegularUser()) return;
+    const m = ensureUserComplaintModal();
+    m.style.display = 'flex';
+    const msgEl = document.getElementById('tmCmpMsg');
+    if (msgEl) msgEl.innerHTML = '';
+    const sel = document.getElementById('tmCmpTxSelect');
+    sel.innerHTML = '<option value="NONE">⏳ Memuat daftar transaksi...</option>';
+    const db = getDb();
+    if (!db) return;
+    const uid = currentUser.id;
+    const myPhone = normPhoneSimple(currentUser.phone || '');
+    _tmCmpTxOptions = [];
+    try {
+      const [ppobS, ewS, ordS, wrgS] = await Promise.all([
+        db.collection('ppobOrders').orderBy('createdAt', 'desc').limit(60).get().catch(() => null),
+        db.collection('ewalletOrders').orderBy('createdAt', 'desc').limit(40).get().catch(() => null),
+        db.collection('orders').orderBy('createdAt', 'desc').limit(60).get().catch(() => null),
+        db.collection('warungOrders').orderBy('createdAt', 'desc').limit(40).get().catch(() => null)
+      ]);
+      if (ppobS) {
+        ppobS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid && (!myPhone || normPhoneSimple(x.userPhone) !== myPhone)) return;
+          _tmCmpTxOptions.push({
+            id: d.id, col: 'ppobOrders', ts: Number(x.createdAt || 0),
+            label: `[PPOB] ${x.productName || 'Pulsa/Token'} • ${x.targetNumber || '-'} (${fmtRp(x.harga || 0)}) - ${x.status || '-'}`,
+            amount: Number(x.harga || 0), status: x.status || '-'
+          });
+        });
+      }
+      if (ewS) {
+        ewS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid && (!myPhone || normPhoneSimple(x.userPhone) !== myPhone)) return;
+          _tmCmpTxOptions.push({
+            id: d.id, col: 'ewalletOrders', ts: Number(x.createdAt || 0),
+            label: `[e-Wallet] ${x.provider || 'e-Wallet'} • ${x.targetNumber || '-'} (${fmtRp(x.totalCharge || x.nominal || 0)}) - ${x.status || '-'}`,
+            amount: Number(x.totalCharge || x.nominal || 0), status: x.status || '-'
+          });
+        });
+      }
+      if (ordS) {
+        ordS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid) return;
+          const items = Array.isArray(x.items) ? x.items.map(i => i.name || i.title || 'Produk').join(', ') : 'Non-PPOB';
+          _tmCmpTxOptions.push({
+            id: d.id, col: 'orders', ts: Number(x.createdAt || 0),
+            label: `[Non-PPOB] ${items} (${fmtRp(x.total || 0)}) - ${x.status || 'Selesai'}`,
+            amount: Number(x.total || 0), status: x.status || 'Selesai'
+          });
+        });
+      }
+      if (wrgS) {
+        wrgS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.buyerId !== uid && x.userId !== uid && (!myPhone || normPhoneSimple(x.buyerPhone) !== myPhone)) return;
+          _tmCmpTxOptions.push({
+            id: d.id, col: 'warungOrders', ts: Number(x.createdAt || 0),
+            label: `[Warung] ${x.orderCode || 'Pesanan'} (${fmtRp(x.totalBayar || 0)}) - ${x.status || '-'}`,
+            amount: Number(x.totalBayar || 0), status: x.status || '-'
+          });
+        });
+      }
+      _tmCmpTxOptions.sort((a, b) => b.ts - a.ts);
+      let html = '<option value="NONE">Transaksi Lainnya / Belum Muncul di Daftar</option>';
+      _tmCmpTxOptions.slice(0, 20).forEach((t, idx) => {
+        html += `<option value="${idx}">${esc(t.label)}</option>`;
+      });
+      sel.innerHTML = html;
+    } catch (_) {
+      sel.innerHTML = '<option value="NONE">Transaksi Lainnya / Belum Muncul di Daftar</option>';
+    }
+    loadMyComplaints();
+  }
+
+  async function submitUserComplaint() {
+    if (!isLoggedInRegularUser()) return;
+    const db = getDb();
+    const msgEl = document.getElementById('tmCmpMsg');
+    const txt = (document.getElementById('tmCmpMessage')?.value || '').trim();
+    const cat = (document.getElementById('tmCmpCategory')?.value || 'Lainnya').trim();
+    const selVal = (document.getElementById('tmCmpTxSelect')?.value || 'NONE').trim();
+    if (!txt) {
+      if (msgEl) msgEl.innerHTML = '<div style="color:#b91c1c;background:#fee2e2;padding:7px 9px;border-radius:8px;">Mohon isi keterangan / kronologi masalah.</div>';
+      return;
+    }
+    const tx = selVal !== 'NONE' ? _tmCmpTxOptions[Number(selVal)] : null;
+    const btn = document.getElementById('tmCmpSubmit');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ Mengirim...'; }
+    try {
+      await db.collection('complaints').add({
+        userId: currentUser.id,
+        userName: currentUser.name || 'Afiliator',
+        userPhone: currentUser.phone || '',
+        txCollection: tx ? tx.col : '',
+        txId: tx ? tx.id : '',
+        txLabel: tx ? tx.label : 'Transaksi Lainnya / Belum Muncul',
+        txAmount: tx ? tx.amount : 0,
+        txStatus: tx ? tx.status : '-',
+        category: cat,
+        message: txt,
+        status: 'Menunggu Cek',
+        adminNote: '',
+        createdAt: Date.now()
+      });
+      document.getElementById('tmCmpMessage').value = '';
+      if (msgEl) msgEl.innerHTML = '<div style="color:#15803d;background:#dcfce7;padding:7px 9px;border-radius:8px;">✅ Komplain berhasil dikirim &amp; langsung tampil di Papan Monitoring Admin.</div>';
+      loadMyComplaints();
+    } catch (e) {
+      if (msgEl) msgEl.innerHTML = `<div style="color:#b91c1c;background:#fee2e2;padding:7px 9px;border-radius:8px;">Gagal mengirim: ${esc((e && e.message) || e)}</div>`;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '📨 Kirim Komplain ke Admin'; }
+    }
+  }
+
+  async function loadMyComplaints() {
+    const box = document.getElementById('tmCmpMyList');
+    if (!box || !isLoggedInRegularUser()) return;
+    const db = getDb();
+    if (!db) return;
+    try {
+      const snap = await db.collection('complaints').where('userId', '==', currentUser.id).get();
+      const list = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (!list.length) {
+        box.innerHTML = '<div style="color:#94a3b8;font-size:11.5px;">Belum ada komplain yang dikirim.</div>';
+        return;
+      }
+      box.innerHTML = list.slice(0, 10).map(c => {
+        const bg = c.status === 'Selesai' ? '#dcfce7' : (c.status === 'Sedang Dicek' ? '#fef3c7' : '#fee2e2');
+        const fg = c.status === 'Selesai' ? '#15803d' : (c.status === 'Sedang Dicek' ? '#b45309' : '#b91c1c');
+        const dt = c.createdAt ? new Date(c.createdAt).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+        return `
+          <div style="border:1px solid #e2e8f0;border-radius:8px;padding:7px 9px;margin-bottom:6px;background:#f8fafc;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:${bg};color:${fg};">${esc(c.status || 'Menunggu Cek')}</span>
+              <span style="font-size:10px;color:#64748b;">${esc(dt)}</span>
+            </div>
+            <div style="font-weight:700;font-size:11.5px;margin-top:3px;color:#0f172a;">${esc(c.txLabel || c.category || '-')}</div>
+            <div style="font-size:11px;color:#475569;margin-top:2px;">${esc(c.message || '')}</div>
+            ${c.adminNote ? `<div style="margin-top:4px;font-size:11px;color:#0f766e;background:#ccfbf1;padding:4px 7px;border-radius:6px;"><b>Balasan Admin:</b> ${esc(c.adminNote)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    } catch (_) {
+      box.innerHTML = '<div style="color:#94a3b8;font-size:11.5px;">Belum bisa memuat riwayat komplain.</div>';
+    }
+  }
+
+  // Integrasi panel Komplain Transaksi di dalam card Papan Monitoring Admin
+  function ensureAdminComplaintBoard() {
+    const monCard = document.getElementById('tmUserMonitorCard');
+    if (!monCard || document.getElementById('tmAdminComplaintWrap')) return;
+    const wrap = document.createElement('div');
+    wrap.id = 'tmAdminComplaintWrap';
+    wrap.style.cssText = 'background:#fef2f2;border:1.5px solid #fca5a5;border-radius:12px;padding:10px;margin-bottom:12px;';
+    wrap.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+        <div style="font-size:12.5px;font-weight:900;color:#991b1b;">🚨 Komplain Transaksi User <span id="tmAdmCmpBadge" style="background:#dc2626;color:#fff;font-size:10px;padding:1px 7px;border-radius:999px;margin-left:4px;">0</span></div>
+        <button type="button" id="tmAdmCmpRefresh" style="background:#fff;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:3px 8px;font-size:11px;font-weight:800;cursor:pointer;">🔄 Muat</button>
+      </div>
+      <div id="tmAdmCmpList" style="font-size:11.5px;color:#7f1d1d;">Klik <b>🔄 Muat</b> untuk menampilkan komplain terbaru.</div>
+    `;
+    const firstLabel = monCard.querySelector('label');
+    if (firstLabel) monCard.insertBefore(wrap, firstLabel);
+    else monCard.appendChild(wrap);
+    document.getElementById('tmAdmCmpRefresh').addEventListener('click', loadAdminComplaintsBoard);
+    loadAdminComplaintsBoard();
+  }
+
+  async function loadAdminComplaintsBoard() {
+    const listEl = document.getElementById('tmAdmCmpList');
+    const badgeEl = document.getElementById('tmAdmCmpBadge');
+    const db = getDb();
+    if (!listEl || !db) return;
+    listEl.innerHTML = '<div style="color:#7f1d1d;font-size:11.5px;">⏳ Memuat komplain...</div>';
+    try {
+      const snap = await db.collection('complaints').orderBy('createdAt', 'desc').limit(40).get();
+      const list = snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
+      const activeCount = list.filter(c => c.status !== 'Selesai').length;
+      if (badgeEl) badgeEl.textContent = String(activeCount);
+      if (list.length === 0) {
+        listEl.innerHTML = '<div style="color:#15803d;font-size:11.5px;">✅ Belum ada komplain transaksi.</div>';
+        return;
+      }
+      listEl.innerHTML = list.slice(0, 15).map(c => {
+        const bg = c.status === 'Selesai' ? '#dcfce7' : (c.status === 'Sedang Dicek' ? '#fef3c7' : '#fee2e2');
+        const fg = c.status === 'Selesai' ? '#15803d' : (c.status === 'Sedang Dicek' ? '#b45309' : '#b91c1c');
+        const dt = c.createdAt ? new Date(c.createdAt).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+        return `
+          <div style="background:#fff;border:1px solid #fecaca;border-radius:9px;padding:8px 9px;margin-bottom:6px;color:#0f172a;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-weight:800;font-size:12px;">${esc(c.userName || '-')} <small style="color:#64748b;font-weight:600;">(${esc(c.userPhone || '-')})</small></span>
+              <span style="font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;background:${bg};color:${fg};">${esc(c.status || 'Menunggu Cek')}</span>
+            </div>
+            <div style="font-size:11px;color:#991b1b;font-weight:700;margin-top:3px;">${esc(c.txLabel || c.category || '-')}</div>
+            <div style="font-size:11px;color:#334155;margin-top:2px;"><b>${esc(c.category || '')}:</b> ${esc(c.message || '')}</div>
+            <div style="font-size:10px;color:#64748b;margin-top:2px;">${esc(dt)}</div>
+            ${c.adminNote ? `<div style="font-size:10.5px;color:#0f766e;background:#ccfbf1;padding:3px 6px;border-radius:6px;margin-top:3px;"><b>Catatan Admin:</b> ${esc(c.adminNote)}</div>` : ''}
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+              <button type="button" onclick="window.tmMonitorFocusUser('${esc(c.userId || '')}','${esc(c.userName || '')}')" style="background:#e0e7ff;color:#3730a3;border:none;border-radius:6px;padding:4px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">🔎 Cek User Ini</button>
+              ${c.status !== 'Sedang Dicek' && c.status !== 'Selesai' ? `<button type="button" onclick="window.tmUpdateComplaintStatus('${esc(c.id)}','Sedang Dicek')" style="background:#fef3c7;color:#92400e;border:none;border-radius:6px;padding:4px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">⏳ Sedang Dicek</button>` : ''}
+              ${c.status !== 'Selesai' ? `<button type="button" onclick="window.tmUpdateComplaintStatus('${esc(c.id)}','Selesai')" style="background:#dcfce7;color:#166534;border:none;border-radius:6px;padding:4px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">✅ Selesai</button>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = `<div style="color:#b91c1c;font-size:11.5px;">Gagal memuat komplain: ${esc((e && e.message) || e)}</div>`;
+    }
+  }
+
+  global.tmMonitorFocusUser = function (uid, name) {
+    const srch = document.getElementById('tmMonSearch');
+    if (srch) srch.value = '';
+    _lastMonUsersHash = '';
+    populateMonitorUserSelect();
+    const sel = document.getElementById('tmMonUserSelect');
+    if (sel && uid) sel.value = uid;
+    runUserMonitorQuery();
+  };
+
+  global.tmUpdateComplaintStatus = async function (cid, newStatus) {
+    const db = getDb();
+    if (!db || !cid) return;
+    let note = '';
+    if (newStatus === 'Selesai') {
+      const inp = prompt('Catatan penyelesaian untuk user (opsional):', 'Sudah dicek & diselesaikan Admin.');
+      if (inp === null) return;
+      note = inp.trim();
+    }
+    try {
+      const upd = { status: newStatus, updatedAt: Date.now() };
+      if (newStatus === 'Selesai') { upd.adminNote = note; upd.resolvedAt = Date.now(); }
+      await db.collection('complaints').doc(cid).update(upd);
+      loadAdminComplaintsBoard();
+    } catch (e) {
+      alert('Gagal update status komplain: ' + ((e && e.message) || e));
+    }
+  };
+
+  setInterval(() => {
+    ensureUserComplaintButton();
+    ensureAdminComplaintBoard();
+  }, 1400);
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
