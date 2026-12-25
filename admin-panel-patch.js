@@ -3692,6 +3692,91 @@
   hideOldInlineMonitoringBoard();
   setInterval(hideOldInlineMonitoringBoard, 800);
 
+  // =========================================================================
+  // 5) PINDAHKAN "Permintaan & Transaksi Masuk (Real-Time)" KE DALAM TAB MONITORING (TOMBOL MELAYANG ADMIN)
+  // =========================================================================
+  function moveLiveInboxIntoMonitoringTab() {
+    const monHost = document.getElementById('tmAdmListMon');
+    const inbox = document.getElementById('adminLiveInboxCard');
+    if (!monHost || !inbox) return;
+    if (inbox.parentNode !== monHost) {
+      inbox.style.cssText = 'background:#f8fafc;color:#0f172a;border:1.5px solid #38bdf8;border-radius:12px;padding:10px;margin:0 0 12px 0;box-shadow:none;';
+      const monCard = document.getElementById('tmUserMonitorCard');
+      if (monCard && monCard.parentNode === monHost) {
+        monHost.insertBefore(inbox, monCard);
+      } else {
+        monHost.appendChild(inbox);
+      }
+    }
+  }
+  setInterval(moveLiveInboxIntoMonitoringTab, 900);
+
+  // =========================================================================
+  // 6) KUNCI TOMBOL TRANSAKSI MANUAL SELAMA MASIH ADA YANG "Pending" (BELUM DI-ACC ADMIN)
+  // =========================================================================
+  (function initPendingTxGuard() {
+    const inflight = new Set();
+
+    async function hasPendingDoc(colName) {
+      const db = getDb();
+      if (!db || typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return false;
+      try {
+        const snap = await db.collection(colName).where('userId', '==', currentUser.id).get();
+        return snap.docs.some(d => {
+          const st = String((d.data() || {}).status || '').trim().toLowerCase();
+          return st === 'pending' || st === 'menunggu' || st === 'menunggu acc' || st === 'proses';
+        });
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function showGuardAlert(msgId, text) {
+      if (msgId && typeof global.log === 'function') {
+        try { global.log(text, msgId); return; } catch (_) {}
+      }
+      const el = msgId ? document.getElementById(msgId) : null;
+      if (el) {
+        el.innerHTML = `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-size:12px;font-weight:700;">${text}</div>`;
+        return;
+      }
+      try { alert(text.replace(/<[^>]+>/g, '')); } catch (_) {}
+    }
+
+    function wrapSubmit(fnName, colName, msgIdResolver, label) {
+      if (typeof global[fnName] !== 'function' || global['_tmGuard_' + fnName]) return;
+      global['_tmGuard_' + fnName] = true;
+      const _orig = global[fnName];
+      global[fnName] = async function () {
+        const msgId = typeof msgIdResolver === 'function' ? msgIdResolver.apply(this, arguments) : msgIdResolver;
+        if (inflight.has(fnName)) {
+          showGuardAlert(msgId, `⏳ Permintaan <b>${label}</b> sedang dikirim, mohon tunggu...`);
+          return;
+        }
+        inflight.add(fnName);
+        try {
+          const stillPending = await hasPendingDoc(colName);
+          if (stillPending) {
+            showGuardAlert(msgId, `🔒 Anda masih punya transaksi <b>${label}</b> yang <b>menunggu ACC Admin</b>. Tunggu sampai selesai diproses sebelum menekan transaksi baru.`);
+            return;
+          }
+          return await _orig.apply(this, arguments);
+        } finally {
+          setTimeout(() => inflight.delete(fnName), 1200);
+        }
+      };
+    }
+
+    function bindAllGuards() {
+      wrapSubmit('ajukanPpob', 'ppobOrders', (type) => (type === 'pln' ? 'plnMsg' : (type === 'data' ? 'dataMsg' : 'pulsaMsg')), 'Pulsa / Data / Token PLN');
+      wrapSubmit('ajukanEwallet', 'ewalletOrders', 'ewalletMsg', 'Top Up e-Wallet');
+      wrapSubmit('ajukanTopupQris', 'topups', 'topupMsg', 'Top Up QRIS');
+      wrapSubmit('ajukanPenarikan', 'withdrawals', 'tarikMsg', 'Penarikan Saldo');
+    }
+    bindAllGuards();
+    setInterval(bindAllGuards, 1200);
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
