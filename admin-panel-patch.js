@@ -2521,6 +2521,63 @@
     setTimeout(verifyNewUserReferral, 6000);
   })();
 
+  // Pengaman anti dobel-klik untuk eksekusi PPOB (Berhasil / Gagal)
+  (function initPpobExecGuard() {
+    const busyIds = new Set();
+    function bind() {
+      if (typeof global.eksekusiPpobBerhasil === 'function' && !global._tmPpobOkWrapped) {
+        global._tmPpobOkWrapped = true;
+        const _origOk = global.eksekusiPpobBerhasil;
+        global.eksekusiPpobBerhasil = async function (id) {
+          const key = 'ppob_' + String(id || '');
+          if (busyIds.has(key)) return;
+          busyIds.add(key);
+          const btns = document.querySelectorAll(`button[onclick*="eksekusiPpobBerhasil('${id}')"], button[onclick*="eksekusiPpobGagal('${id}')"]`);
+          btns.forEach(b => { b.disabled = true; b.dataset.origTxt = b.textContent; b.textContent = '⏳ Memproses...'; });
+          try {
+            return await _origOk.apply(this, arguments);
+          } finally {
+            busyIds.delete(key);
+            setTimeout(() => {
+              btns.forEach(b => {
+                if (document.body.contains(b)) {
+                  b.disabled = false;
+                  if (b.dataset.origTxt) b.textContent = b.dataset.origTxt;
+                }
+              });
+            }, 600);
+          }
+        };
+      }
+      if (typeof global.eksekusiPpobGagal === 'function' && !global._tmPpobFailWrapped) {
+        global._tmPpobFailWrapped = true;
+        const _origFail = global.eksekusiPpobGagal;
+        global.eksekusiPpobGagal = async function (id) {
+          const key = 'ppob_' + String(id || '');
+          if (busyIds.has(key)) return;
+          busyIds.add(key);
+          const btns = document.querySelectorAll(`button[onclick*="eksekusiPpobBerhasil('${id}')"], button[onclick*="eksekusiPpobGagal('${id}')"]`);
+          btns.forEach(b => { b.disabled = true; b.dataset.origTxt = b.textContent; b.textContent = '⏳ Memproses...'; });
+          try {
+            return await _origFail.apply(this, arguments);
+          } finally {
+            busyIds.delete(key);
+            setTimeout(() => {
+              btns.forEach(b => {
+                if (document.body.contains(b)) {
+                  b.disabled = false;
+                  if (b.dataset.origTxt) b.textContent = b.dataset.origTxt;
+                }
+              });
+            }, 600);
+          }
+        };
+      }
+    }
+    bind();
+    setInterval(bind, 1000);
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
