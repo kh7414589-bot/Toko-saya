@@ -4029,6 +4029,131 @@
     }, 1200);
   })();
 
+  // =========================================================================
+  // 9) JAM OPERASIONAL PPOB SELAIN PULSA & PAKET DATA (Tutup 21:00 - 07:00 WIB)
+  // =========================================================================
+  (function initPpobOperationalHours() {
+    const MSG = 'Silahkan transaksi pada jam 07:00 WIB s/d 21:00 WIB ya.';
+
+    function getWibHour() {
+      const nowUtc = Date.now() + new Date().getTimezoneOffset() * 60000;
+      return new Date(nowUtc + 7 * 3600000).getHours();
+    }
+    function isClosedWib() {
+      const h = getWibHour();
+      return h >= 21 || h < 7;
+    }
+
+    function showClosedNotice(msgId) {
+      if (msgId) {
+        const el = document.getElementById(msgId);
+        if (el) {
+          el.innerHTML = `<div style="margin-top:8px;padding:9px 11px;border-radius:9px;background:#fef3c7;color:#92400e;border:1.5px solid #f59e0b;font-size:12.5px;font-weight:800;">🌙 ${MSG}</div>`;
+        }
+      }
+      try { alert(MSG); } catch (_) {}
+    }
+
+    // Intercept klik tombol kirim & kartu layanan PPOB selain Pulsa & Paket Data
+    document.addEventListener('click', (ev) => {
+      if (!isClosedWib()) return;
+      const btn = ev.target && ev.target.closest ? ev.target.closest('button, .ppob-tile, [onclick]') : null;
+      if (!btn) return;
+      const id = btn.id || '';
+      const oc = btn.getAttribute('onclick') || '';
+      const txt = (btn.textContent || '').trim();
+
+      // Jangan pernah blokir Pulsa & Paket Data
+      if (/pulsa|paket\s*data|data\b/i.test(txt) && !/pln|token|tagihan|wifi|bulanan|e-?wallet|ovo|dana|gopay|shopeepay|linkaja/i.test(txt)) {
+        return;
+      }
+      if (/ajukanPpob\(['"](pulsa|data)['"]\)/i.test(oc)) return;
+
+      const isRestrictedBtn =
+        id === 'btnCekTagihanPasca' ||
+        /ajukanPpob\(['"]pln['"]\)/i.test(oc) ||
+        /ajukanEwallet/i.test(oc) ||
+        /openTagihanPanel|openEwalletPanel|selectTagihanType/i.test(oc) ||
+        (/openPpob|pilihPpob|switchPpob/i.test(oc) && /pln|token|ewallet|tagihan|wifi/i.test(oc));
+
+      if (isRestrictedBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        const msgId = id === 'btnCekTagihanPasca'
+          ? 'tagihanMsg'
+          : (/ajukanEwallet/i.test(oc) ? 'ewalletMsg' : 'plnMsg');
+        showClosedNotice(msgId);
+      }
+    }, true);
+
+    // Wrap langsung fungsi global agar tetap aman jika dipanggil dari script lain
+    function wrapHours() {
+      if (typeof global.ajukanPpob === 'function' && !global._tmHoursPpobWrapped) {
+        global._tmHoursPpobWrapped = true;
+        const _orig = global.ajukanPpob;
+        global.ajukanPpob = async function (type) {
+          if (type !== 'pulsa' && type !== 'data' && isClosedWib()) {
+            showClosedNotice(type === 'pln' ? 'plnMsg' : '');
+            return;
+          }
+          return _orig.apply(this, arguments);
+        };
+      }
+      if (typeof global.ajukanEwallet === 'function' && !global._tmHoursEwWrapped) {
+        global._tmHoursEwWrapped = true;
+        const _origEw = global.ajukanEwallet;
+        global.ajukanEwallet = async function () {
+          if (isClosedWib()) {
+            showClosedNotice('ewalletMsg');
+            return;
+          }
+          return _origEw.apply(this, arguments);
+        };
+      }
+    }
+
+    // Visual penanda saat tutup (tetap bisa diklik agar pesan jam layanan muncul)
+    function updateVisualState() {
+      const closed = isClosedWib();
+      const targets = document.querySelectorAll('#btnCekTagihanPasca, button[onclick*="ajukanPpob(\'pln\')"], button[onclick*="ajukanEwallet"]');
+      targets.forEach(el => {
+        if (closed) {
+          el.style.opacity = '0.62';
+          el.style.filter = 'grayscale(0.35)';
+          el.title = MSG;
+        } else {
+          el.style.opacity = '';
+          el.style.filter = '';
+          el.title = '';
+        }
+      });
+      let banner = document.getElementById('tmPpobNightBanner');
+      const ppobTab = document.getElementById('tabPpob') || document.getElementById('cardTagihanPasca');
+      if (closed && ppobTab) {
+        if (!banner) {
+          banner = document.createElement('div');
+          banner.id = 'tmPpobNightBanner';
+          banner.style.cssText = 'background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1.5px solid #f59e0b;border-radius:10px;padding:9px 12px;margin:8px 0;font-size:12px;font-weight:800;text-align:center;';
+          banner.textContent = '🌙 Layanan PPOB selain Pulsa & Paket Data tutup sementara (21:00–07:00 WIB). ' + MSG;
+          const host = document.getElementById('tabPpob') || document.body;
+          if (host.firstChild) host.insertBefore(banner, host.firstChild);
+          else host.appendChild(banner);
+        }
+        banner.style.display = 'block';
+      } else if (banner) {
+        banner.style.display = 'none';
+      }
+    }
+
+    wrapHours();
+    updateVisualState();
+    setInterval(() => {
+      wrapHours();
+      updateVisualState();
+    }, 30000);
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
