@@ -2382,6 +2382,145 @@
   initAdminEditParentPatch();
   setInterval(initAdminEditParentPatch, 1000);
 
+  // Pengunci Referral Otomatis (mencegah ?ref= hilang & jatuh ke Papa/stockist pertama)
+  (function initReferralGuard() {
+    const KEY = 'tm_ref_id';
+    function readCookie(name) {
+      try {
+        const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return m ? decodeURIComponent(m[1]).trim() : '';
+      } catch (_) { return ''; }
+    }
+    function writeCookie(name, val) {
+      try {
+        document.cookie = `${name}=${encodeURIComponent(val)}; max-age=${30 * 86400}; path=/; SameSite=Lax`;
+      } catch (_) {}
+    }
+    function normPhone(s) {
+      let d = String(s || '').replace(/[^0-9]/g, '');
+      if (d.startsWith('62')) d = '0' + d.slice(2);
+      return d;
+    }
+    function extractRefFromUrl(urlStr) {
+      if (!urlStr) return '';
+      try {
+        const u = new URL(urlStr, window.location.origin);
+        const r = (u.searchParams.get('ref') || '').trim();
+        if (r) return r;
+        if (u.hash && u.hash.includes('ref=')) {
+          const hm = u.hash.match(/[?&#]ref=([^&#]+)/);
+          if (hm && hm[1]) return decodeURIComponent(hm[1]).trim();
+        }
+      } catch (_) {}
+      return '';
+    }
+    function saveRef(val) {
+      const v = String(val || '').trim();
+      if (!v) return;
+      try { localStorage.setItem(KEY, v); } catch (_) {}
+      try { sessionStorage.setItem(KEY, v); } catch (_) {}
+      writeCookie(KEY, v);
+      // Backup terpisah yang tidak langsung terhapus oleh kode lama saat register
+      try { localStorage.setItem('tm_ref_backup', v); } catch (_) {}
+    }
+    function getSavedRef() {
+      const fromUrl = extractRefFromUrl(window.location.href);
+      if (fromUrl) { saveRef(fromUrl); return fromUrl; }
+      const fromReferrer = extractRefFromUrl(document.referrer || '');
+      if (fromReferrer) { saveRef(fromReferrer); return fromReferrer; }
+      let v = '';
+      try { v = (localStorage.getItem(KEY) || '').trim(); } catch (_) {}
+      if (!v) try { v = (sessionStorage.getItem(KEY) || '').trim(); } catch (_) {}
+      if (!v) v = readCookie(KEY);
+      if (!v) try { v = (localStorage.getItem('tm_ref_backup') || '').trim(); } catch (_) {}
+      if (v) saveRef(v);
+      return v;
+    }
+
+    // 1. Tangkap & simpan segera saat halaman dibuka
+    const capturedRef = getSavedRef();
+
+    // 2. Pastikan link internal (warung-online.html, kartu-ucapan, dll.) ikut membawa ?ref=
+    if (capturedRef) {
+      document.addEventListener('click', (ev) => {
+        const a = ev.target && ev.target.closest ? ev.target.closest('a[href]') : null;
+        if (!a) return;
+        const href = a.getAttribute('href') || '';
+        if (!href || href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:') || href.startsWith('tel:') || href.includes('ref=')) return;
+        if (/warung-online\.html|index\.html|^\.\//i.test(href)) {
+          try {
+            const u = new URL(href, window.location.origin);
+            if (u.origin === window.location.origin) {
+              u.searchParams.set('ref', getSavedRef() || capturedRef);
+              a.setAttribute('href', u.pathname + u.search + u.hash);
+            }
+          } catch (_) {}
+        }
+      }, true);
+    }
+
+    // 3. Auto-koreksi akun user baru jika ?ref= sempat terlewat & tercatat 'mandiri'
+    let _refFixedOnce = false;
+    async function verifyNewUserReferral() {
+      if (_refFixedOnce) return;
+      const refRaw = getSavedRef();
+      if (!refRaw) return;
+      if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
+      if (currentUser.role === 'admin' || currentUser.role === 'stockist') return;
+      const createdAt = Number(currentUser.createdAt || 0);
+      // Hanya untuk user baru (dibuat dalam 24 jam terakhir) yang tercatat 'mandiri'/kosong
+      if (!createdAt || (Date.now() - createdAt) > 24 * 60 * 60 * 1000) return;
+      const regBy = String(currentUser.registeredBy || '').trim();
+      if (regBy && regBy !== 'mandiri') {
+        // Sudah tercatat sponsor asli, bersihkan backup supaya tidak mengganggu akun berikutnya
+        if (regBy !== currentUser.id) {
+          _refFixedOnce = true;
+          try { localStorage.removeItem('tm_ref_backup'); } catch (_) {}
+        }
+        return;
+      }
+      const db = getDb();
+      if (!db) return;
+      _refFixedOnce = true;
+      try {
+        // Resolusi sponsor baik berdasarkan Document ID maupun Nomor HP
+        let sponsorDoc = await db.collection('users').doc(refRaw).get().catch(() => null);
+        let sponsorId = (sponsorDoc && sponsorDoc.exists) ? sponsorDoc.id : '';
+        if (!sponsorId) {
+          const ph = normPhone(refRaw);
+          if (ph && ph.length >= 8) {
+            const snap = await db.collection('users').where('phone', '==', ph).limit(1).get().catch(() => null);
+            if (snap && !snap.empty) sponsorId = snap.docs[0].id;
+          }
+        }
+        const admId = (typeof ADMIN_ID !== 'undefined' && ADMIN_ID) ? ADMIN_ID : 'ADMIN';
+        if (!sponsorId || sponsorId === currentUser.id || sponsorId === admId) return;
+
+        // Update parentId & registeredBy ke pengajak asli (hanya jika masih mandiri/kosong)
+        const uRef = db.collection('users').doc(currentUser.id);
+        await uRef.update({
+          parentId: sponsorId,
+          registeredBy: sponsorId,
+          regDigitalRewardPaid: false,
+          regDigitalRewardAmount: 10000
+        });
+        currentUser.parentId = sponsorId;
+        currentUser.registeredBy = sponsorId;
+        currentUser.regDigitalRewardPaid = false;
+        currentUser.regDigitalRewardAmount = 10000;
+        if (typeof saveSession === 'function') saveSession(currentUser);
+        try { localStorage.removeItem('tm_ref_backup'); } catch (_) {}
+        // Panggil pencairan KSD otomatis jika fungsi tersedia
+        if (typeof claimFirstLoginDigitalRewardIfEligible === 'function') {
+          try { await claimFirstLoginDigitalRewardIfEligible(); } catch (_) {}
+        }
+      } catch (_) {}
+    }
+
+    setTimeout(verifyNewUserReferral, 2500);
+    setTimeout(verifyNewUserReferral, 6000);
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
