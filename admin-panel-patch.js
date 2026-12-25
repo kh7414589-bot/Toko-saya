@@ -3889,6 +3889,141 @@
     setInterval(startSoundListeners, 2000);
   })();
 
+  // =========================================================================
+  // 8) HAPUS PROGRAM & TOMBOL "Warung Modern Afiliatte" + "Kelola Warung & Rekap Agen"
+  //    Ubah semua user eks-Warung Afiliatte menjadi AFILIATOR (role: 'user')
+  // =========================================================================
+  (function initRetireWarungAfiliatte() {
+    if (!document.getElementById('tmRetireWarungAfilStyle')) {
+      const st = document.createElement('style');
+      st.id = 'tmRetireWarungAfilStyle';
+      st.textContent = `
+        #roleBtnStockist,
+        button[data-tab="tabWarungDesa"],
+        #btnTabAgenWarung,
+        button[data-tab="tabAgenWarung"],
+        #tabWarungDesa,
+        #tabAgenWarung,
+        select#regRole option[value="stockist"],
+        select#admEditUserRole option[value="stockist"] {
+          display: none !important;
+        }
+        #roleBtnUser {
+          width: 100% !important;
+          flex: 1 1 100% !important;
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
+    // Override label peran agar semua eks-stockist tampil sebagai Afiliator
+    if (typeof global.roleDisplayLabel === 'function' && !global._tmRoleLabelRetireWrapped) {
+      global._tmRoleLabelRetireWrapped = true;
+      const _origRoleLbl = global.roleDisplayLabel;
+      global.roleDisplayLabel = function (role) {
+        if (role === 'stockist') return 'Afiliator';
+        if (role === 'user') return 'Afiliator';
+        return _origRoleLbl.apply(this, arguments);
+      };
+    }
+
+    // Pastikan tidak ada user yang terjebak di mode login 'stockist'
+    function enforceUserLoginRole() {
+      try {
+        if (typeof loginRole !== 'undefined' && loginRole === 'stockist' && typeof global.pilihRole === 'function') {
+          global.pilihRole('user');
+        }
+      } catch (_) {}
+      // Jika tab lama sedang terbuka, kembalikan ke tab awal
+      try {
+        const tw = document.getElementById('tabWarungDesa');
+        const ta = document.getElementById('tabAgenWarung');
+        if ((tw && !tw.classList.contains('hidden')) || (ta && !ta.classList.contains('hidden'))) {
+          if (typeof global.switchTab === 'function') global.switchTab('tabBelanja');
+        }
+      } catch (_) {}
+    }
+
+    // Ganti teks label "AGEN WARUNG MODERN AFILIATTE" / "Warung Modern Afiliatte" yang masih tampil di badge/teks
+    function rewriteLegacyRoleBadges() {
+      const selectors = ['#userRoleBadge', '.role-badge', '#adminUserTable td', '.luxury-header-badge'];
+      selectors.forEach(sel => {
+        document.querySelectorAll(sel).forEach(el => {
+          const txt = el.textContent || '';
+          if (/warung\s+modern\s+afiliat+e/i.test(txt)) {
+            el.textContent = txt.replace(/agen\s+warung\s+modern\s+afiliat+e/ig, 'AFILIATOR').replace(/warung\s+modern\s+afiliat+e/ig, 'AFILIATOR');
+          }
+        });
+      });
+    }
+
+    // Auto-migrasi akun eks-'stockist' menjadi 'user' (Afiliator) di Firestore saat Admin membuka halaman atau user login
+    let _stockistMigrated = false;
+    async function migrateStockistUsersToAfiliator() {
+      if (_stockistMigrated) return;
+      const db = getDb();
+      if (!db) return;
+      const isAdm = (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'admin');
+      if (isAdm) {
+        _stockistMigrated = true;
+        try {
+          const snap = await db.collection('users').where('role', '==', 'stockist').get();
+          for (const d of snap.docs) {
+            await db.collection('users').doc(d.id).update({ role: 'user', prevRole: 'stockist' });
+          }
+          if (!snap.empty && typeof global.loadAdmin === 'function') {
+            await global.loadAdmin();
+          }
+        } catch (_) {}
+      } else if (typeof currentUser !== 'undefined' && currentUser && currentUser.id && currentUser.role === 'stockist') {
+        _stockistMigrated = true;
+        try {
+          await db.collection('users').doc(currentUser.id).update({ role: 'user', prevRole: 'stockist' });
+          currentUser.role = 'user';
+          currentUser.prevRole = 'stockist';
+          if (typeof global.saveSession === 'function') global.saveSession(currentUser);
+          rewriteLegacyRoleBadges();
+        } catch (_) {}
+      }
+    }
+
+    // Juga pastikan saat tombol "Masuk Sekarang" ditekan oleh nomor eks-stockist, role-nya otomatis diubah ke 'user' sebelum login cek role
+    function hookLoginForLegacyStockist() {
+      if (typeof global.loginOrRegister === 'function' && !global._tmLoginStockistHooked) {
+        global._tmLoginStockistHooked = true;
+        const _origLogin = global.loginOrRegister;
+        global.loginOrRegister = async function () {
+          try {
+            const db = getDb();
+            const phoneInp = document.getElementById('loginPhone');
+            const raw = phoneInp ? String(phoneInp.value || '').trim() : '';
+            if (db && raw) {
+              const norm = (typeof global.normalizePhone === 'function') ? global.normalizePhone(raw) : raw.replace(/[^0-9]/g, '');
+              if (norm && norm.length >= 8) {
+                const snap = await db.collection('users').where('phone', '==', norm).limit(1).get().catch(() => null);
+                if (snap && !snap.empty && (snap.docs[0].data() || {}).role === 'stockist') {
+                  await db.collection('users').doc(snap.docs[0].id).update({ role: 'user', prevRole: 'stockist' });
+                }
+              }
+            }
+          } catch (_) {}
+          return _origLogin.apply(this, arguments);
+        };
+      }
+    }
+
+    enforceUserLoginRole();
+    rewriteLegacyRoleBadges();
+    hookLoginForLegacyStockist();
+    migrateStockistUsersToAfiliator();
+    setInterval(() => {
+      enforceUserLoginRole();
+      rewriteLegacyRoleBadges();
+      hookLoginForLegacyStockist();
+      migrateStockistUsersToAfiliator();
+    }, 1200);
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
