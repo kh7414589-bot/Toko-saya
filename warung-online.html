@@ -307,7 +307,14 @@
     <label>No. HP atau ID Akun</label>
     <input id="loginIdInput" placeholder="Contoh: 081234567890 atau ADMIN">
     <div style="margin-top:10px;"><button class="btn btn-gold" onclick="doQuickLogin()">Masuk Sekarang</button></div>
-    <div id="loginMsg" style="font-size:12px;color:#f87171;margin-top:6px;"></div>
+    <div id="loginMsg" style="font-size:12px;color:#f87171;margin-top:8px;"></div>
+    <div id="woQuickRegBox" class="hidden" style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(16,185,129,0.12);border:1.5px solid #10b981;">
+      <div style="font-size:12.5px;font-weight:800;color:#6ee7b7;margin-bottom:4px;">✨ Pengguna Baru? Daftar Gratis Sekarang</div>
+      <div style="font-size:11.5px;color:#e2e8f0;margin-bottom:8px;line-height:1.45;">Nomor WhatsApp Anda belum terdaftar. Isi nama lengkap di bawah untuk langsung masuk &amp; melihat produk.</div>
+      <label style="color:#a7f3d0;">Nama Lengkap</label>
+      <input id="regNameInput" placeholder="Contoh: Budi Santoso" style="margin-bottom:8px;">
+      <button class="btn btn-gold" style="width:100%;background:linear-gradient(135deg,#10b981,#059669);color:#fff;" onclick="doQuickRegister()">🚀 Daftar Gratis &amp; Lihat Produk</button>
+    </div>
   </div>
 
   <!-- MAIN APP -->
@@ -665,10 +672,25 @@ async function initSession(){
   document.getElementById('loginBox').classList.remove('hidden');
 }
 
+// Simpan parameter ?ref= dari link WA agar sponsor referral tidak pernah hilang
+try {
+  const _refInit = q('ref');
+  if (_refInit) localStorage.setItem('tm_ref_id', _refInit.trim());
+} catch(e){}
+
+function woNormalizePhone(p){
+  let d = String(p || '').replace(/[^\d]/g, '');
+  if (d.startsWith('62')) d = '0' + d.slice(2);
+  return d;
+}
+
 async function doQuickLogin(){
   const raw = (document.getElementById('loginIdInput').value || '').trim();
   const msg = document.getElementById('loginMsg');
+  const regBox = document.getElementById('woQuickRegBox');
+  msg.style.color = '#f87171';
   msg.textContent = '';
+  if (regBox) regBox.classList.add('hidden');
   if (!raw) { msg.textContent = 'Masukkan No. HP atau ID akun.'; return; }
   await ensureAuth();
   if (raw.toUpperCase() === ADMIN_ID) {
@@ -679,17 +701,22 @@ async function doQuickLogin(){
     await bootApp();
     return;
   }
-  const cleanPhone = raw.replace(/[^\d]/g, '');
+  const cleanPhone = woNormalizePhone(raw);
   let found = null;
   const byId = await db.collection('users').doc(raw).get().catch(() => null);
   if (byId && byId.exists) found = { id: byId.id, ...byId.data() };
   if (!found && cleanPhone) {
     const snap = await db.collection('users').get();
-    const match = snap.docs.find(d => String(d.data().phone || '').replace(/[^\d]/g, '') === cleanPhone);
+    const match = snap.docs.find(d => woNormalizePhone(d.data().phone || '') === cleanPhone);
     if (match) found = { id: match.id, ...match.data() };
   }
   if (!found) {
-    msg.textContent = 'Akun tidak ditemukan. Pastikan No. HP sama dengan akun Toko Modern Anda.';
+    msg.style.color = '#fde68a';
+    msg.textContent = 'Nomor ini belum terdaftar di Toko Modern. Isi Nama Lengkap di bawah untuk Daftar Gratis & langsung lihat produk.';
+    if (regBox) {
+      regBox.classList.remove('hidden');
+      setTimeout(() => { document.getElementById('regNameInput')?.focus(); }, 80);
+    }
     return;
   }
   currentUser = found;
@@ -697,6 +724,70 @@ async function doQuickLogin(){
   localStorage.setItem('session', JSON.stringify(currentUser));
   document.getElementById('loginBox').classList.add('hidden');
   await bootApp();
+}
+
+async function doQuickRegister(){
+  const rawPhone = (document.getElementById('loginIdInput').value || '').trim();
+  const name = (document.getElementById('regNameInput')?.value || '').trim();
+  const msg = document.getElementById('loginMsg');
+  msg.style.color = '#f87171';
+  msg.textContent = '';
+  const cleanPhone = woNormalizePhone(rawPhone);
+  if (!cleanPhone || cleanPhone.length < 8) {
+    msg.textContent = 'Masukkan nomor WhatsApp yang valid terlebih dahulu.';
+    return;
+  }
+  if (!name) {
+    msg.textContent = 'Mohon isi Nama Lengkap Anda.';
+    document.getElementById('regNameInput')?.focus();
+    return;
+  }
+  msg.style.color = '#fde68a';
+  msg.textContent = '⏳ Mendaftarkan akun gratis Anda...';
+  try {
+    await ensureAuth();
+    // Cek ulang agar tidak dobel
+    const snap = await db.collection('users').get();
+    const existing = snap.docs.find(d => woNormalizePhone(d.data().phone || '') === cleanPhone);
+    if (existing) {
+      currentUser = { id: existing.id, ...existing.data() };
+      isAdmin = (currentUser.role === 'admin' || currentUser.id === ADMIN_ID);
+      localStorage.setItem('session', JSON.stringify(currentUser));
+      document.getElementById('loginBox').classList.add('hidden');
+      await bootApp();
+      return;
+    }
+    let sponsorId = (q('ref') || localStorage.getItem('tm_ref_id') || ADMIN_ID).trim() || ADMIN_ID;
+    if (sponsorId !== ADMIN_ID) {
+      const sp = await db.collection('users').doc(sponsorId).get().catch(() => null);
+      if (!sp || !sp.exists) sponsorId = ADMIN_ID;
+    }
+    const newUserObj = {
+      name: name,
+      phone: cleanPhone,
+      role: 'user',
+      parentId: sponsorId,
+      registeredBy: sponsorId,
+      saldoUtama: 0,
+      saldoVoucherDigital: 0,
+      komisiAfiliasi: 0,
+      komisiReferral: 0,
+      komisiOmzet: 0,
+      omzetDitarik: 0,
+      createdAt: Date.now(),
+      source: 'warung_referral',
+      blocked: false
+    };
+    const docRef = await db.collection('users').add(newUserObj);
+    currentUser = { id: docRef.id, ...newUserObj };
+    isAdmin = false;
+    localStorage.setItem('session', JSON.stringify(currentUser));
+    document.getElementById('loginBox').classList.add('hidden');
+    await bootApp();
+  } catch(e) {
+    msg.style.color = '#f87171';
+    msg.textContent = 'Gagal mendaftar: ' + (e.message || e);
+  }
 }
 
 async function bootApp(){
