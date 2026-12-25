@@ -3904,6 +3904,8 @@
         button[data-tab="tabAgenWarung"],
         #tabWarungDesa,
         #tabAgenWarung,
+        button[data-tab="tabAdminWarung"],
+        #tabAdminWarung,
         select#regRole option[value="stockist"],
         select#admEditUserRole option[value="stockist"] {
           display: none !important;
@@ -3938,8 +3940,11 @@
       try {
         const tw = document.getElementById('tabWarungDesa');
         const ta = document.getElementById('tabAgenWarung');
+        const taw = document.getElementById('tabAdminWarung');
         if ((tw && !tw.classList.contains('hidden')) || (ta && !ta.classList.contains('hidden'))) {
           if (typeof global.switchTab === 'function') global.switchTab('tabBelanja');
+        } else if (taw && !taw.classList.contains('hidden')) {
+          if (typeof global.switchTab === 'function') global.switchTab('tabAdminProduk');
         }
       } catch (_) {}
     }
