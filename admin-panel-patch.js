@@ -1461,6 +1461,91 @@
       });
     } catch (_) {}
 
+    // 6b. PPOB Orders (ppobOrders) & e-Wallet (ewalletOrders) — Komisi 7-Chain (termasuk +Rp 100 Admin puncak chain) & Saldo Utama
+    async function _appendPpobAndEwalletHistory(colName, labelPrefix) {
+      try {
+        const snap = await db.collection(colName).orderBy('createdAt', 'desc').limit(150).get();
+        snap.docs.forEach(doc => {
+          const o = doc.data() || {};
+          if (o.status !== 'Berhasil') return;
+          const ts = o.completedAt || o.createdAt || 0;
+          const buyerId = String(o.userId || '').trim();
+          const buyerName = o.userName || userLabel(buyerId);
+          const prodTitle = colName === 'ewalletOrders'
+            ? `${o.provider || 'e-Wallet'} • ${o.targetNumber || '-'}`
+            : `${o.productName || (o.type === 'pln' ? 'Token PLN' : 'Pulsa')} • ${o.targetNumber || '-'}`;
+          const spendAmt = Number(o.totalCharge || o.harga || o.nominal || 0);
+
+          // Pengeluaran Saldo Utama pembeli
+          if (spendAmt > 0 && (isAdmin || (resolvedMyId && buyerId === resolvedMyId))) {
+            pushEntry(`${colName}_buy_${doc.id}`, {
+              kind: 'saldo',
+              sign: '-',
+              amount: spendAmt,
+              title: `${labelPrefix} — ${prodTitle}`,
+              detail: `Pembeli: ${buyerName}${o.totalKomisiDistributed ? ` • Komisi Chain: ${fmtRp(o.totalKomisiDistributed)}` : ''}`,
+              recipient: buyerName,
+              source: `${labelPrefix} (Saldo Utama)`,
+              createdAt: ts
+            });
+          }
+
+          // Komisi 7-Chain (masing-masing member + bagian Admin puncak chain)
+          const recs = Array.isArray(o.komisiRecipients) ? o.komisiRecipients : [];
+          const totalDist = Number(o.totalKomisiDistributed || 0);
+          let memberSum = 0;
+          recs.forEach(r => {
+            const amt = Number(r.amount || 0);
+            memberSum += amt;
+            if (!isAdmin && resolvedMyId && String(r.userId || '') === resolvedMyId && amt > 0) {
+              pushEntry(`${colName}_ch_u_${doc.id}_${r.userId}`, {
+                kind: 'chain',
+                sign: '+',
+                amount: amt,
+                title: `Komisi Chain ${labelPrefix} — ${prodTitle}`,
+                detail: `Pembeli: ${buyerName} • Chain ke-${r.chain || '-'}`,
+                recipient: r.userName || userLabel(r.userId),
+                source: `${labelPrefix} (7 Chain)`,
+                createdAt: ts
+              });
+            }
+          });
+          if (isAdmin && totalDist > 0) {
+            const adminShare = Math.max(0, totalDist - memberSum);
+            const recParts = recs.map(r => `${r.userName || userLabel(r.userId)}: ${fmtRp(r.amount || 0)}`);
+            if (adminShare > 0) recParts.push(`ADMIN: ${fmtRp(adminShare)}`);
+            pushEntry(`${colName}_ch_adm_${doc.id}`, {
+              kind: 'chain',
+              sign: '+',
+              amount: adminShare > 0 ? adminShare : totalDist,
+              title: `Komisi Chain ${labelPrefix} — ${prodTitle}`,
+              detail: `Pembeli: ${buyerName} • Total seluruh chain: ${fmtRp(totalDist)}${recParts.length ? ` • ${recParts.join(', ')}` : ''}`,
+              recipient: recParts.length ? recParts.join(', ') : 'Rantai Afiliator',
+              source: `${labelPrefix} (7 Chain)`,
+              createdAt: ts
+            });
+          }
+
+          // Laba Bersih Admin (khusus Admin)
+          const netAmt = Number(colName === 'ewalletOrders' ? (o.keuntunganBersihAdmin || 0) : (o.keuntunganBersih || 0));
+          if (isAdmin && netAmt > 0) {
+            pushEntry(`${colName}_net_${doc.id}`, {
+              kind: 'bersih',
+              sign: '+',
+              amount: netAmt,
+              title: `Laba Bersih ${labelPrefix} — ${prodTitle}`,
+              detail: `Pembeli: ${buyerName} • Harga: ${fmtRp(spendAmt)}`,
+              recipient: 'ADMIN',
+              source: `${labelPrefix} (Bersih Admin)`,
+              createdAt: ts
+            });
+          }
+        });
+      } catch (_) {}
+    }
+    await _appendPpobAndEwalletHistory('ppobOrders', 'PPOB');
+    await _appendPpobAndEwalletHistory('ewalletOrders', 'e-Wallet');
+
     // 7. Tambahan dari pesanan Warung Online
     try {
       const woSnap = await db.collection('warungOrders').get();
