@@ -762,6 +762,9 @@ async function doQuickRegister(){
       const sp = await db.collection('users').doc(sponsorId).get().catch(() => null);
       if (!sp || !sp.exists) sponsorId = ADMIN_ID;
     }
+    const _nowTs = Date.now();
+    const _rewardAmt = 10000;
+    const _canPayKsd = (sponsorId && sponsorId !== ADMIN_ID);
     const newUserObj = {
       name: name,
       phone: cleanPhone,
@@ -774,11 +777,50 @@ async function doQuickRegister(){
       komisiReferral: 0,
       komisiOmzet: 0,
       omzetDitarik: 0,
-      createdAt: Date.now(),
+      createdAt: _nowTs,
+      firstLoginAt: _nowTs,
+      regDigitalRewardPaid: false,
+      regDigitalRewardAmount: _rewardAmt,
       source: 'warung_referral',
       blocked: false
     };
     const docRef = await db.collection('users').add(newUserObj);
+    // Cairkan KSD Rp 10.000 (Misi Ke-1) langsung ke sponsor begitu afiliator baru daftar & masuk lewat link Warung Online
+    if (_canPayKsd) {
+      try {
+        const sRef = db.collection('users').doc(sponsorId);
+        let spName = 'Pengajak';
+        let paid = false;
+        await db.runTransaction(async (tx) => {
+          const uSnap = await tx.get(docRef);
+          if (!uSnap.exists || uSnap.data().regDigitalRewardPaid !== false) return;
+          const sSnap = await tx.get(sRef);
+          if (!sSnap.exists) return;
+          spName = (sSnap.data() && sSnap.data().name) || 'Pengajak';
+          tx.update(docRef, {
+            regDigitalRewardPaid: true,
+            regDigitalRewardPaidAt: _nowTs,
+            firstLoginAt: _nowTs
+          });
+          tx.update(sRef, {
+            saldoVoucherDigital: firebase.firestore.FieldValue.increment(_rewardAmt)
+          });
+          paid = true;
+        });
+        if (paid) {
+          newUserObj.regDigitalRewardPaid = true;
+          newUserObj.regDigitalRewardPaidAt = _nowTs;
+          try {
+            await db.collection('announcements').add({
+              text: `🎉 MISI KE-1 TERCAPAI! ${spName} menerima Komisi Saldo Digital (KSD) Rp 10.000 karena ${name} telah login pertama kali.`,
+              active: true,
+              autoType: 'ksd_reward',
+              createdAt: _nowTs
+            });
+          } catch(e){}
+        }
+      } catch(e){}
+    }
     currentUser = { id: docRef.id, ...newUserObj };
     isAdmin = false;
     localStorage.setItem('session', JSON.stringify(currentUser));
