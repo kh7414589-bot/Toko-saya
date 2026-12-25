@@ -3129,6 +3129,13 @@
   }
 
   function ensureUserComplaintButton() {
+    // Sembunyikan tombol "Kendala? Chat Admin" dan catatan jam kerja WA di semua halaman
+    if (!document.getElementById('tmHideWaAdminStyle')) {
+      const st = document.createElement('style');
+      st.id = 'tmHideWaAdminStyle';
+      st.textContent = '.luxury-wa-btn, .luxury-wa-note { display: none !important; }';
+      document.head.appendChild(st);
+    }
     const pageUser = document.getElementById('pageUser');
     const visibleUser = pageUser && !pageUser.classList.contains('hidden') && isLoggedInRegularUser();
     let btn = document.getElementById('tmUserComplaintBtn');
@@ -3136,16 +3143,25 @@
       if (btn) btn.style.display = 'none';
       return;
     }
+    const actionsRow = document.querySelector('#pageUser .luxury-header-actions');
     if (!btn) {
       btn = document.createElement('button');
       btn.type = 'button';
       btn.id = 'tmUserComplaintBtn';
+      btn.className = 'small';
       btn.textContent = '🚨 Komplain Transaksi';
-      btn.style.cssText = 'position:fixed;right:12px;bottom:78px;z-index:9980;background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border:1.5px solid #fecaca;border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:800;box-shadow:0 6px 18px rgba(185,28,28,0.38);cursor:pointer;';
+      btn.style.cssText = 'background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;border:1px solid #fecaca;border-radius:10px;padding:9px 14px;font-size:12.5px;font-weight:800;box-shadow:0 4px 12px rgba(185,28,28,0.3);cursor:pointer;display:inline-flex;align-items:center;gap:5px;';
       btn.addEventListener('click', openUserComplaintModal);
-      document.body.appendChild(btn);
     }
-    btn.style.display = 'inline-flex';
+    if (actionsRow) {
+      if (btn.parentNode !== actionsRow) {
+        actionsRow.insertBefore(btn, actionsRow.firstChild);
+      }
+      btn.style.display = 'inline-flex';
+    } else {
+      if (!btn.parentNode) document.body.appendChild(btn);
+      btn.style.display = 'inline-flex';
+    }
   }
 
   function ensureUserComplaintModal() {
@@ -3775,6 +3791,102 @@
     }
     bindAllGuards();
     setInterval(bindAllGuards, 1200);
+  })();
+
+  // =========================================================================
+  // 7) NOTIFIKASI SUARA + GETAR REAL-TIME (Transaksi & Komplain Baru untuk Admin)
+  // =========================================================================
+  (function initAdminSoundNotifications() {
+    let audioCtx = null;
+    function unlockAudio() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      } catch (_) {}
+    }
+    document.addEventListener('click', unlockAudio, { passive: true });
+    document.addEventListener('touchstart', unlockAudio, { passive: true });
+
+    function playChime(isAlert) {
+      try {
+        unlockAudio();
+        if (navigator.vibrate) {
+          navigator.vibrate(isAlert ? [180, 90, 180, 90, 220] : [120, 70, 140]);
+        }
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const notes = isAlert
+          ? [{ f: 880, t: 0, d: 0.16 }, { f: 1174, t: 0.18, d: 0.16 }, { f: 880, t: 0.36, d: 0.22 }]
+          : [{ f: 659.25, t: 0, d: 0.16 }, { f: 987.77, t: 0.18, d: 0.24 }];
+        notes.forEach(n => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = isAlert ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(n.f, now + n.t);
+          gain.gain.setValueAtTime(0.001, now + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + n.t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + n.t);
+          osc.stop(now + n.t + n.d + 0.02);
+        });
+      } catch (_) {}
+    }
+    global.tmPlayNotifSound = playChime;
+
+    function isAdminViewActive() {
+      const pa = document.getElementById('pageAdmin');
+      return !!(pa && !pa.classList.contains('hidden')) || (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'admin');
+    }
+
+    let listenersActive = false;
+    function startSoundListeners() {
+      if (listenersActive || !isAdminViewActive()) return;
+      const db = getDb();
+      if (!db) return;
+      listenersActive = true;
+
+      const watchCol = (colName, isAlert, isQualifying) => {
+        let initialDone = false;
+        const seen = new Set();
+        try {
+          db.collection(colName).orderBy('createdAt', 'desc').limit(8).onSnapshot(snap => {
+            let hasNew = false;
+            snap.docs.forEach(d => {
+              const data = d.data() || {};
+              if (!isQualifying(data)) return;
+              if (!seen.has(d.id)) {
+                seen.add(d.id);
+                if (initialDone) hasNew = true;
+              }
+            });
+            if (initialDone && hasNew) playChime(isAlert);
+            initialDone = true;
+          }, () => {});
+        } catch (_) {}
+      };
+
+      const isPending = (d) => {
+        const s = String(d.status || '').trim().toLowerCase();
+        return s === 'pending' || s === 'menunggu' || s === 'menunggu cek' || s === 'menunggu acc';
+      };
+
+      // Komplain (bunyi 3x segitiga — prioritas tinggi)
+      watchCol('complaints', true, isPending);
+      // Transaksi manual masuk (bunyi 2x lonceng)
+      watchCol('ppobOrders', false, isPending);
+      watchCol('ewalletOrders', false, isPending);
+      watchCol('topups', false, isPending);
+      watchCol('withdrawals', false, isPending);
+      watchCol('directBankOrders', false, isPending);
+      watchCol('warungProductSubmissions', false, isPending);
+    }
+
+    startSoundListeners();
+    setInterval(startSoundListeners, 2000);
   })();
 
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
