@@ -3338,6 +3338,239 @@
     ensureAdminComplaintBoard();
   }, 1400);
 
+  // =========================================================================
+  // 4) FIX KONTRAS HEADER TABEL GELAP + SATUKAN PENCARIAN "Riwayat Transaksi & Komisi"
+  // =========================================================================
+  function ensureDarkTableHeaderContrast() {
+    if (document.getElementById('tmDarkTableHeaderFix')) return;
+    const st = document.createElement('style');
+    st.id = 'tmDarkTableHeaderFix';
+    st.textContent = `
+      div[style*="rgba(15,23,42"] table th,
+      div[style*="rgba(15, 23, 42"] table th,
+      div[style*="#0f172a"] table th {
+        background: #1e293b !important;
+        color: #fde68a !important;
+        border-bottom: 1.5px solid #475569 !important;
+      }
+      div[style*="rgba(15,23,42"] table td,
+      div[style*="rgba(15, 23, 42"] table td {
+        color: #f8fafc;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  let _tmUniTimer = null;
+  let _tmUniCache = null;
+  let _tmUniCacheTs = 0;
+
+  async function loadUnifiedMonitorSnapshot() {
+    const db = getDb();
+    if (!db) return null;
+    if (_tmUniCache && (Date.now() - _tmUniCacheTs) < 60 * 1000) return _tmUniCache;
+    const [ppobS, ewS, ordS, wrgS, trS, cmpS] = await Promise.all([
+      db.collection('ppobOrders').orderBy('createdAt', 'desc').limit(150).get().catch(() => null),
+      db.collection('ewalletOrders').orderBy('createdAt', 'desc').limit(100).get().catch(() => null),
+      db.collection('orders').orderBy('createdAt', 'desc').limit(150).get().catch(() => null),
+      db.collection('warungOrders').orderBy('createdAt', 'desc').limit(100).get().catch(() => null),
+      db.collection('transfers').orderBy('createdAt', 'desc').limit(150).get().catch(() => null),
+      db.collection('complaints').orderBy('createdAt', 'desc').limit(50).get().catch(() => null)
+    ]);
+    _tmUniCache = { ppobS, ewS, ordS, wrgS, trS, cmpS };
+    _tmUniCacheTs = Date.now();
+    return _tmUniCache;
+  }
+
+  function findMatchingUserIds(qLow) {
+    const ids = new Set();
+    const phones = new Set();
+    if (typeof userList !== 'undefined' && Array.isArray(userList)) {
+      userList.forEach(u => {
+        const nm = String(u.name || '').toLowerCase();
+        const ph = normPhoneSimple(u.phone || '');
+        if (nm.includes(qLow) || (ph && ph.includes(qLow.replace(/[^0-9]/g, '') || '___'))) {
+          ids.add(u.id);
+          if (ph) phones.add(ph);
+        }
+      });
+    }
+    return { ids, phones };
+  }
+
+  async function renderUnifiedSearchInline(qRaw, box) {
+    const q = String(qRaw || '').trim().toLowerCase();
+    if (!q || q.length < 2) {
+      box.style.display = 'none';
+      box.innerHTML = '';
+      return;
+    }
+    box.style.display = 'block';
+    box.innerHTML = '<div style="font-size:11.5px;color:#cbd5e1;padding:6px 0;">⏳ Mencari semua transaksi (PPOB, e-Wallet, Non-PPOB, Warung, Transfer, Komplain)...</div>';
+    try {
+      const snap = await loadUnifiedMonitorSnapshot();
+      if (!snap) { box.innerHTML = ''; return; }
+      const { ids, phones } = findMatchingUserIds(q);
+      const qDigits = q.replace(/[^0-9]/g, '');
+      const hitText = (s) => String(s || '').toLowerCase().includes(q);
+      const hitPhone = (p) => {
+        const np = normPhoneSimple(p || '');
+        if (!np) return false;
+        return phones.has(np) || (qDigits.length >= 4 && np.includes(qDigits));
+      };
+      const out = [];
+
+      if (snap.ppobS) {
+        snap.ppobS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (!ids.has(x.userId) && !hitText(x.userName) && !hitPhone(x.userPhone) && !hitPhone(x.targetNumber) && !hitText(x.productName)) return;
+          out.push({
+            ts: Number(x.completedAt || x.createdAt || 0),
+            cat: 'PPOB', bg: '#1d4ed8',
+            who: x.userName || '-',
+            title: `${x.productName || (x.type === 'pln' ? 'Token PLN' : 'Pulsa')} • ${x.targetNumber || '-'}`,
+            amt: fmtRp(x.harga || 0),
+            st: x.status || '-',
+            sub: x.totalKomisiDistributed ? `Komisi Chain: ${fmtRp(x.totalKomisiDistributed)}` : ''
+          });
+        });
+      }
+      if (snap.ewS) {
+        snap.ewS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (!ids.has(x.userId) && !hitText(x.userName) && !hitPhone(x.userPhone) && !hitPhone(x.targetNumber)) return;
+          out.push({
+            ts: Number(x.completedAt || x.createdAt || 0),
+            cat: 'e-Wallet', bg: '#0e7490',
+            who: x.userName || '-',
+            title: `${x.provider || 'e-Wallet'} • ${x.targetNumber || '-'}`,
+            amt: fmtRp(x.totalCharge || x.harga || x.nominal || 0),
+            st: x.status || '-',
+            sub: ''
+          });
+        });
+      }
+      if (snap.ordS) {
+        snap.ordS.docs.forEach(d => {
+          const x = d.data() || {};
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ') : 'Non-PPOB';
+          if (!ids.has(x.userId) && !hitText(x.userName) && !hitText(items)) return;
+          out.push({
+            ts: Number(x.createdAt || 0),
+            cat: 'Non-PPOB', bg: '#6d28d9',
+            who: x.userName || '-',
+            title: items,
+            amt: fmtRp(x.total || 0),
+            st: x.status || 'Selesai',
+            sub: x.voucherUsed ? `KSD: ${fmtRp(x.voucherUsed)}` : (x.komisiAfiliasiTotal ? `KL: ${fmtRp(x.komisiAfiliasiTotal)}` : '')
+          });
+        });
+      }
+      if (snap.wrgS) {
+        snap.wrgS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (!ids.has(x.buyerId) && !ids.has(x.userId) && !hitText(x.buyerName) && !hitPhone(x.buyerPhone) && !hitText(x.registrarName)) return;
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || 'Produk'} ×${i.qty || 1}`).join(', ') : (x.orderCode || 'Warung Online');
+          out.push({
+            ts: Number(x.completedAt || x.createdAt || 0),
+            cat: 'Warung', bg: '#c2410c',
+            who: x.buyerName || '-',
+            title: items,
+            amt: fmtRp(x.totalBayar || 0),
+            st: x.status || '-',
+            sub: ''
+          });
+        });
+      }
+      if (snap.trS) {
+        snap.trS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (!ids.has(x.userId) && !ids.has(x.toUserId) && !ids.has(x.fromUserId) && !hitText(x.toUserName) && !hitText(x.fromUserName) && !hitText(x.ket)) return;
+          const isSub = x.direction === 'sub' || Number(x.signedAmount) < 0;
+          const lbl = x.walletLabel || x.type || 'Transfer';
+          out.push({
+            ts: Number(x.createdAt || 0),
+            cat: 'Saldo/Trf', bg: isSub ? '#b91c1c' : '#15803d',
+            who: x.toUserName || x.fromUserName || '-',
+            title: `${lbl}${x.ket ? ' — ' + x.ket : ''}`,
+            amt: `${isSub ? '-' : '+'}${fmtRp(x.amount || 0)}`,
+            st: x.fromUserName === 'Admin' ? 'Manual Admin' : 'Selesai',
+            sub: ''
+          });
+        });
+      }
+      if (snap.cmpS) {
+        snap.cmpS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (!ids.has(x.userId) && !hitText(x.userName) && !hitPhone(x.userPhone) && !hitText(x.txLabel)) return;
+          out.push({
+            ts: Number(x.createdAt || 0),
+            cat: 'Komplain', bg: '#dc2626',
+            who: x.userName || '-',
+            title: `${x.category || 'Komplain'} • ${x.txLabel || '-'}`,
+            amt: x.txAmount ? fmtRp(x.txAmount) : '-',
+            st: x.status || 'Menunggu Cek',
+            sub: x.message || ''
+          });
+        });
+      }
+
+      out.sort((a, b) => b.ts - a.ts);
+      if (out.length === 0) {
+        box.innerHTML = `<div style="font-size:11.5px;color:#fca5a5;padding:6px 0;">Tidak ditemukan transaksi apa pun untuk "<b>${esc(qRaw)}</b>".</div>`;
+        return;
+      }
+      const rowsHtml = out.slice(0, 30).map(r => {
+        const dt = r.ts ? new Date(r.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+        return `
+          <div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:7px 9px;margin-bottom:5px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-size:9.5px;font-weight:800;padding:1px 7px;border-radius:999px;background:${r.bg};color:#fff;">${esc(r.cat)}</span>
+              <span style="font-size:10px;color:#94a3b8;">${esc(dt)}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px;">
+              <div style="font-size:11.5px;color:#f8fafc;line-height:1.3;"><b>${esc(r.who)}</b> — ${esc(r.title)}</div>
+              <div style="font-size:11.5px;font-weight:800;color:#fde68a;white-space:nowrap;">${esc(r.amt)}</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;gap:6px;margin-top:2px;font-size:10.5px;color:#cbd5e1;">
+              <span>${esc(r.sub)}</span>
+              <span style="font-weight:700;color:#86efac;">${esc(r.st)}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+      box.innerHTML = `
+        <div style="font-size:11.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">📊 Hasil Terpadu (${out.length} data untuk "${esc(qRaw)}") — PPOB, Non-PPOB, Warung, Saldo &amp; Komplain:</div>
+        <div style="max-height:300px;overflow-y:auto;">${rowsHtml}</div>
+      `;
+    } catch (err) {
+      box.innerHTML = `<div style="font-size:11.5px;color:#fca5a5;">Gagal mencari: ${esc((err && err.message) || err)}</div>`;
+    }
+  }
+
+  function hookUnifiedMonitoringSearch() {
+    ensureDarkTableHeaderContrast();
+    const inputs = document.querySelectorAll('input[placeholder*="Cari nama pembeli"]');
+    inputs.forEach(inp => {
+      if (inp.dataset.tmUnifiedBound) return;
+      inp.dataset.tmUnifiedBound = '1';
+      inp.placeholder = '🔍 Ketik nama / no HP (PPOB, Non-PPOB, Warung, Saldo & Komplain)...';
+      const box = document.createElement('div');
+      box.className = 'tm-unified-search-box';
+      box.style.cssText = 'display:none;background:#020617;border:1px solid #475569;border-radius:10px;padding:8px 10px;margin:0 0 10px;';
+      inp.parentNode.insertBefore(box, inp.nextSibling);
+      inp.addEventListener('input', () => {
+        clearTimeout(_tmUniTimer);
+        const val = inp.value;
+        _tmUniTimer = setTimeout(() => renderUnifiedSearchInline(val, box), 380);
+      });
+    });
+  }
+
+  ensureDarkTableHeaderContrast();
+  hookUnifiedMonitoringSearch();
+  setInterval(hookUnifiedMonitoringSearch, 1200);
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
