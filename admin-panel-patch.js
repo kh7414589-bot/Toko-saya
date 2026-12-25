@@ -2084,6 +2084,52 @@
       }
     } catch (_) {}
   }
+  // Fix layar kosong pada browser HP / WebView lama yang tidak mendukung CSS `inset: 0`
+  function ensureLegacyMobileOverlayFix() {
+    try {
+      if (!document.getElementById('tmLegacyInsetFixStyle')) {
+        const st = document.createElement('style');
+        st.id = 'tmLegacyInsetFixStyle';
+        st.textContent = `
+          .share-modal, .lightbox, .loading-screen, .video-modal-box,
+          #installGateOverlay, #tmAppBenefitModal, #tmAppBannerModal,
+          #adminUserHistoryModal, #tmPayChoiceModal, #refOnboardModal {
+            top: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            height: 100% !important;
+          }
+          .share-modal.hidden, #installGateOverlay.hidden, #tmAppBenefitModal.hidden,
+          #tmAppBannerModal.hidden, #adminUserHistoryModal.hidden {
+            display: none !important;
+          }
+        `;
+        (document.head || document.documentElement).appendChild(st);
+      }
+      // Watchdog anti layar kosong: jika semua container halaman utama hidden sekaligus
+      const ids = ['loadingScreen', 'pageLogin', 'pageUser', 'pageAdmin', 'installGateOverlay'];
+      const els = ids.map(id => document.getElementById(id));
+      if (els.some(Boolean) && els.every(el => !el || el.classList.contains('hidden'))) {
+        const raw = localStorage.getItem('session');
+        if (!raw) {
+          const pl = document.getElementById('pageLogin');
+          if (pl) pl.classList.remove('hidden');
+        } else {
+          const gate = document.getElementById('installGateOverlay');
+          const pu = document.getElementById('pageUser');
+          const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+          if (isStandalone && pu) pu.classList.remove('hidden');
+          else if (gate) gate.classList.remove('hidden');
+          else if (pu) pu.classList.remove('hidden');
+        }
+      }
+    } catch (_) {}
+  }
+  ensureLegacyMobileOverlayFix();
+  setInterval(ensureLegacyMobileOverlayFix, 1200);
+
   hideOmzetCardAllUsers();
   setInterval(hideOmzetCardAllUsers, 500);
 
