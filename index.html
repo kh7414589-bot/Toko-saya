@@ -5267,7 +5267,7 @@ async function checkout(){
   }
   const eligible10Total = eligibleVoucherTotal;
   const eligible10PaidBySaldoUtama = Math.max(0, eligible10Total - voucherUsed);
-  const komisiAfiliasiTotal = Math.floor(eligible10PaidBySaldoUtama * 0.10);
+  const komisiAfiliasiTotal = (voucherUsed > 0) ? 0 : Math.floor(eligible10PaidBySaldoUtama * 0.10);
 
   /* Rantai komisi tetap melewati user yang diblokir agar upline di atasnya tetap terakumulasi */
   const referralChain = [];
@@ -7750,13 +7750,18 @@ function startRunningText(){
         uSnap.docs.forEach(u => { nameMap[u.id] = u.data().name || 'Afiliator'; });
       }catch(e){}
       const msgs = [];
+      const _rtIsAdm = !!(currentUser && currentUser.role === 'admin');
       orders.forEach(o => {
-        if(o.registrarId && o.registrarId !== ADMIN_ID && (o.komisiAfiliasiTotal||0) > 0){
-          msgs.push(`🎉 ${nameMap[o.registrarId] || 'Afiliator'} mendapat komisi ${rupiah(o.komisiAfiliasiTotal)}`);
+        const _rNm = nameMap[o.registrarId] || 'Afiliator';
+        const _rIsAdm = (o.registrarId === ADMIN_ID || /^(admin|affiliate system)/i.test(String(_rNm).trim()));
+        if(o.registrarId && (_rtIsAdm || !_rIsAdm) && (o.komisiAfiliasiTotal||0) > 0){
+          msgs.push(`🎉 ${_rNm} mendapat komisi ${rupiah(o.komisiAfiliasiTotal)}`);
         }
         Object.entries(o.referralBonusPerChain || {}).forEach(([uid, amt]) => {
-          if(uid && uid !== ADMIN_ID && (amt||0) > 0){
-            msgs.push(`🎉 ${nameMap[uid] || 'Afiliator'} mendapat komisi ${rupiah(amt)}`);
+          const _cNm = nameMap[uid] || 'Afiliator';
+          const _cIsAdm = (uid === ADMIN_ID || /^(admin|affiliate system)/i.test(String(_cNm).trim()));
+          if(uid && (_rtIsAdm || !_cIsAdm) && (amt||0) > 0){
+            msgs.push(`🎉 ${_cNm} mendapat komisi ${rupiah(amt)}`);
           }
         });
         if(o.stockistId && o.stockistId !== ADMIN_ID && (o.komisiOmzetTotal||0) > 0){
