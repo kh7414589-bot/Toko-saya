@@ -333,6 +333,7 @@ const TOOLS = [
   { id:'buku_hutang', ico:'🤝', name:'Buku Hutang, Piutang & Kasbon', price:10000, flag:'ownedTool_buku_hutang', desc:'Catat hutang/piutang, cicilan, sisa otomatis, jatuh tempo & pengingat ramah WA.' },
   { id:'surat_jalan', ico:'🚚', name:'Surat Jalan & Bukti Pengiriman', price:20000, flag:'ownedTool_surat_jalan', desc:'Nota pengiriman 2 akses (Owner & Kurir), foto awal, TTD digital penerima, foto serah terima, GPS & rekap rute.' },
   { id:'rental_kendaraan', ico:'🚘', name:'Rental Mobil & Motor Pro', price:25000, flag:'ownedTool_rental_kendaraan', desc:'Katalog foto/video armada, jadwal kosong/sold out, harga lepas kunci & driver 24 jam, logo usaha, DP/panjar, foto jaminan & BBM.' },
+  { id:'kas_jalan_armada', ico:'🛣️', name:'Kas Jalan Armada Pro', price:20000, flag:'ownedTool_kas_jalan_armada', desc:'Kelola uang jalan driver (2 akses: Owner & Driver), catat BBM/tol/parkir/makan + foto struk bukti, hitung sisa/reimburse & rekap CSV.' },
 ];
 
 const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
@@ -496,7 +497,7 @@ const SHAREABLE_APP_IDS = new Set([
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
   'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','pabrik_aplikasi'
+  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi'
 ]);
 
 function getMyRefCode(){
@@ -9330,6 +9331,541 @@ _(Foto check-in tersimpan di aplikasi. Silakan lampirkan juga di chat ini jika d
   render();
 }
 
+
+/* ============================================================
+   KAS JALAN ARMADA PRO (2 Mode: Owner & Driver)
+   ============================================================ */
+function mountKasJalanArmada(host){
+  const KEY = 'tm_kas_jalan_v1_' + ((window.__TM_STANDALONE_TITLE__ || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,30));
+  const defaultBiz = (window.__TM_STANDALONE_TITLE__ && String(window.__TM_STANDALONE_TITLE__).trim()) || 'Kas Jalan Armada Pro';
+
+  function esc(s){
+    return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function rp(n){
+    return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+  }
+  function todayIso(){
+    return new Date().toISOString().slice(0,10);
+  }
+  function fmtDT(ts){
+    if (!ts) return '-';
+    try { return new Date(ts).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}); } catch(e){ return String(ts); }
+  }
+  function compressImg(file, maxW, q){
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onerror = () => reject(new Error('Gagal membaca foto'));
+      r.onload = (ev) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Format foto tidak valid'));
+        img.onload = () => {
+          const sc = Math.min(1, maxW / img.width);
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * sc));
+          c.height = Math.max(1, Math.round(img.height * sc));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', q));
+        };
+        img.src = ev.target.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function waHref(phone, text){
+    let s = String(phone || '').replace(/[^\d]/g,'');
+    if (s.startsWith('0')) s = '62' + s.slice(1);
+    else if (s.startsWith('8')) s = '62' + s;
+    return s ? `https://wa.me/${s}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }
+
+  function loadState(){
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){}
+    if (!st || typeof st !== 'object') st = {};
+    if (!st.profile) st.profile = { name: defaultBiz, phone: '', logo: '', color: '#f59e0b', ownerPin: '1234' };
+    if (!Array.isArray(st.drivers)) st.drivers = [
+      { id: 'd_demo1', name: 'Driver 1 (Contoh)', phone: '', vehicle: 'Truk / Mobil Box', pin: '1111' }
+    ];
+    if (!Array.isArray(st.trips)) st.trips = [];
+    if (typeof st.seq !== 'number') st.seq = st.trips.length;
+    return st;
+  }
+  function saveState(){
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch(e){
+      toast('Penyimpanan HP hampir penuh. Hapus sebagian foto struk lama.', true);
+      return false;
+    }
+  }
+  function genTripNo(){
+    state.seq = (state.seq || 0) + 1;
+    return `KJ-${todayIso().replace(/-/g,'')}-${String(state.seq).padStart(3,'0')}`;
+  }
+  function tripSpent(t){
+    return (t.expenses || []).reduce((s, x) => s + Number(x.amount || 0), 0);
+  }
+
+  let state = loadState();
+  let role = 'owner'; // owner | driver
+  let ownerUnlocked = false;
+  let activeDriverId = '';
+  let activeTab = 'create'; // create | list | drivers | settings
+  let viewingTripId = '';
+  let draftExpPhoto = '';
+  let filtStatus = 'all';
+  let filtDriver = 'all';
+  let filtQ = '';
+
+  function header(label){
+    const accent = state.profile.color || '#f59e0b';
+    const logo = state.profile.logo
+      ? `<img src="${state.profile.logo}" style="width:42px;height:42px;border-radius:10px;object-fit:cover;border:1.5px solid ${accent};">`
+      : `<div style="width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#ea580c);display:flex;align-items:center;justify-content:center;font-size:22px;">🛣️</div>`;
+    return `
+      <div style="background:linear-gradient(135deg,#0f172a,#1e293b);border:1.5px solid ${accent};border-radius:14px;padding:11px 13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:9px;">
+          ${logo}
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#fde68a;">${esc(state.profile.name)}</div>
+            <div style="font-size:11px;color:#cbd5e1;">${label}</div>
+          </div>
+        </div>
+        <button type="button" id="kjSwitchBtn" class="no-print" style="background:#334155;color:#fff;border:1px solid #64748b;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">🔐 Ganti Akses</button>
+      </div>
+    `;
+  }
+  function bindSwitch(){
+    const b = host.querySelector('#kjSwitchBtn');
+    if (b) b.onclick = () => { role = 'owner'; ownerUnlocked = false; activeDriverId = ''; viewingTripId = ''; render(); };
+  }
+
+  function render(){
+    if (role === 'owner' && !ownerUnlocked) {
+      if (!isToolOwned('kas_jalan_armada')) {
+        ownerUnlocked = true;
+      } else {
+        host.innerHTML = `
+          <div style="background:#0f172a;border:1.5px solid ${state.profile.color||'#f59e0b'};border-radius:16px;padding:18px;color:#f8fafc;max-width:440px;margin:0 auto;">
+            <div style="text-align:center;margin-bottom:12px;">
+              <div style="font-size:34px;">🛣️</div>
+              <div style="font-size:18px;font-weight:900;color:#fde68a;">${esc(state.profile.name)}</div>
+              <div style="font-size:11.5px;color:#94a3b8;">Pencatatan Uang Jalan &amp; Biaya Perjalanan Driver</div>
+            </div>
+            <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px;">
+              <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">👑 Masuk Pemilik Armada (Owner)</div>
+              <div style="display:flex;gap:7px;">
+                <input id="kjOPin" type="password" inputmode="numeric" placeholder="PIN Owner (default: 1234)" style="flex:1;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:13px;">
+                <button type="button" id="kjOLogin" class="btn btn-gold" style="font-weight:900;">Masuk</button>
+              </div>
+            </div>
+            <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;">
+              <div style="font-size:12.5px;font-weight:800;color:#38bdf8;margin-bottom:6px;">🚛 Masuk sebagai Driver / Karyawan</div>
+              <div style="display:flex;gap:7px;">
+                <input id="kjDPin" type="password" inputmode="numeric" placeholder="Masukkan PIN Driver..." style="flex:1;padding:9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:13px;">
+                <button type="button" id="kjDLogin" class="btn" style="background:#0284c7;color:#fff;border:0;font-weight:900;">Masuk</button>
+              </div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:5px;">Driver hanya bisa input biaya &amp; foto struk pada trip miliknya.</div>
+            </div>
+          </div>
+        `;
+        host.querySelector('#kjOLogin').onclick = () => {
+          if ((host.querySelector('#kjOPin').value||'').trim() === String(state.profile.ownerPin || '1234')) {
+            role = 'owner'; ownerUnlocked = true; render();
+          } else toast('PIN Owner salah.', true);
+        };
+        host.querySelector('#kjDLogin').onclick = () => {
+          const pin = (host.querySelector('#kjDPin').value||'').trim();
+          const d = state.drivers.find(x => String(x.pin) === pin && pin !== '');
+          if (!d) return toast('PIN Driver tidak ditemukan. Hubungi Owner.', true);
+          role = 'driver'; activeDriverId = d.id; viewingTripId = ''; render();
+        };
+        return;
+      }
+    }
+    if (role === 'driver') return renderDriver();
+    return renderOwner();
+  }
+
+  function renderTripDetail(trip, isDriver){
+    const spent = tripSpent(trip);
+    const diff = Number(trip.budget || 0) - spent;
+    const isDone = trip.status === 'SELESAI';
+    const expList = (trip.expenses || []).map((e, i) => `
+      <div style="background:#1e293b;border:1px solid #334155;border-radius:9px;padding:8px 10px;margin-bottom:7px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <div style="font-size:12px;font-weight:800;color:#fde68a;">${esc(e.cat)} • ${esc(e.note || '-')}</div>
+          <div style="font-size:12.5px;font-weight:900;color:#fca5a5;">${rp(e.amount)}</div>
+        </div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:2px;">${fmtDT(e.at)}</div>
+        ${e.photo ? `<img src="${e.photo}" style="max-height:130px;border-radius:8px;margin-top:5px;border:1px solid #475569;">` : ''}
+        ${(!isDone) ? `<div style="margin-top:4px;"><button type="button" data-kj-edel="${i}" style="background:#7f1d1d;color:#fecaca;border:0;border-radius:6px;padding:3px 8px;font-size:10px;cursor:pointer;">Hapus</button></div>` : ''}
+      </div>
+    `).join('');
+
+    const addForm = (!isDone) ? `
+      <div style="background:#0c4a6e;border:1.5px solid #38bdf8;border-radius:12px;padding:11px;margin:10px 0;">
+        <div style="font-size:12.5px;font-weight:900;color:#bae6fd;margin-bottom:7px;">➕ Catat Pengeluaran Jalan + Foto Struk</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px;">
+          <select id="kjECat" style="padding:8px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#fff;font-size:12px;">
+            <option>⛽ BBM</option>
+            <option>🛣️ Tol</option>
+            <option>🅿️ Parkir</option>
+            <option>🍜 Makan</option>
+            <option>🔧 Servis / Ban</option>
+            <option>📦 Lainnya</option>
+          </select>
+          <input id="kjEAmt" type="number" min="0" placeholder="Nominal (Rp)" style="padding:8px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#fff;font-size:12px;">
+        </div>
+        <input id="kjENote" type="text" placeholder="Keterangan (mis: Tol Belmera / Pertalite 10L)" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #38bdf8;background:#0f172a;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="display:block;font-size:11px;color:#fde68a;margin-bottom:3px;">📷 Foto Struk / Bukti Transaksi:</label>
+        <input id="kjEPhoto" type="file" accept="image/*" capture="environment" style="width:100%;font-size:11px;color:#e2e8f0;margin-bottom:7px;">
+        <div id="kjEPhotoPrev" style="margin-bottom:7px;">${draftExpPhoto ? `<img src="${draftExpPhoto}" style="max-height:110px;border-radius:7px;border:1px solid #475569;">` : ''}</div>
+        <button type="button" id="kjEAddBtn" style="width:100%;background:linear-gradient(90deg,#10b981,#06b6d4);color:#0f172a;border:0;border-radius:9px;padding:9px;font-weight:900;font-size:12.5px;cursor:pointer;">💾 Simpan Pengeluaran</button>
+      </div>
+    ` : '';
+
+    return `
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:13px;color:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;" class="no-print">
+          <button type="button" id="kjBackBtn" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">← Kembali</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="kjPrintBtn" style="background:#0284c7;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">🖨️ Cetak / PDF</button>
+            <button type="button" id="kjWaBtn" style="background:#16a34a;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">📲 Kirim WA</button>
+          </div>
+        </div>
+        <div style="border-bottom:1.5px solid #334155;padding-bottom:8px;margin-bottom:8px;">
+          <div style="font-size:15px;font-weight:900;color:#fde68a;">${esc(trip.tripNo)} • ${esc(trip.route)}</div>
+          <div style="font-size:11.5px;color:#cbd5e1;">Driver: <b>${esc(trip.driverName)}</b> • Unit: ${esc(trip.vehicle||'-')} • ${esc(trip.date)}</div>
+          <div style="font-size:11px;color:${isDone?'#6ee7b7':'#f59e0b'};font-weight:800;margin-top:2px;">Status: ${isDone ? '✅ SELESAI (' + fmtDT(trip.completedAt) + ')' : '🚛 DALAM PERJALANAN'}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+          <div style="background:#1e293b;border-radius:9px;padding:7px;text-align:center;">
+            <div style="font-size:10px;color:#94a3b8;">Uang Jalan</div>
+            <div style="font-size:12.5px;font-weight:900;color:#38bdf8;">${rp(trip.budget)}</div>
+          </div>
+          <div style="background:#1e293b;border-radius:9px;padding:7px;text-align:center;">
+            <div style="font-size:10px;color:#94a3b8;">Terpakai</div>
+            <div style="font-size:12.5px;font-weight:900;color:#fca5a5;">${rp(spent)}</div>
+          </div>
+          <div style="background:#1e293b;border-radius:9px;padding:7px;text-align:center;">
+            <div style="font-size:10px;color:#94a3b8;">${diff >= 0 ? 'Sisa Kas' : 'Kurang'}</div>
+            <div style="font-size:12.5px;font-weight:900;color:${diff>=0?'#6ee7b7':'#f87171'};">${rp(Math.abs(diff))}</div>
+          </div>
+        </div>
+        ${addForm}
+        <div style="font-size:12.5px;font-weight:900;color:#fde68a;margin:8px 0 6px;">🧾 Rincian Biaya Perjalanan (${(trip.expenses||[]).length})</div>
+        ${expList || '<div style="font-size:11.5px;color:#94a3b8;text-align:center;padding:10px;">Belum ada pengeluaran dicatat.</div>'}
+        ${(!isDone) ? `<button type="button" id="kjFinishBtn" class="btn btn-green no-print" style="width:100%;margin-top:10px;padding:10px;font-weight:900;">✅ Selesai Trip &amp; Tutup Laporan</button>` : ''}
+        ${isDriver ? `<button type="button" id="kjSyncBtn" class="no-print" style="width:100%;margin-top:8px;background:#7c3aed;color:#fff;border:0;border-radius:9px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">📋 Salin Kode Sinkron untuk Owner (Beda HP)</button>` : ''}
+      </div>
+    `;
+  }
+
+  function bindTripDetail(trip, isDriver){
+    const back = host.querySelector('#kjBackBtn');
+    if (back) back.onclick = () => { viewingTripId = ''; draftExpPhoto = ''; render(); };
+    const pr = host.querySelector('#kjPrintBtn');
+    if (pr) pr.onclick = () => window.print();
+    const wa = host.querySelector('#kjWaBtn');
+    if (wa) wa.onclick = () => {
+      const spent = tripSpent(trip);
+      const diff = Number(trip.budget||0) - spent;
+      const lines = (trip.expenses||[]).map((e,i)=>`${i+1}. ${e.cat} - ${e.note||'-'}: ${rp(e.amount)}`).join('\n') || '-';
+      const txt =
+        `*KAS JALAN ARMADA — ${state.profile.name}*\n` +
+        `No: *${trip.tripNo}* (${trip.status})\n` +
+        `Rute: ${trip.route}\nDriver: ${trip.driverName} (${trip.vehicle||'-'})\n` +
+        `Uang Jalan: *${rp(trip.budget)}*\nTotal Terpakai: *${rp(spent)}*\n` +
+        `${diff>=0 ? 'Sisa Kas' : 'Kurang / Reimburse'}: *${rp(Math.abs(diff))}*\n\n` +
+        `*Rincian:*\n${lines}`;
+      window.open(waHref(state.profile.phone, txt), '_blank');
+    };
+    const syncBtn = host.querySelector('#kjSyncBtn');
+    if (syncBtn) syncBtn.onclick = () => {
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(trip))));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(()=>toast('📋 Kode sinkron disalin! Kirim ke WA Owner.')).catch(()=>prompt('Salin kode ini untuk Owner:', code));
+      } else prompt('Salin kode ini untuk Owner:', code);
+    };
+    host.querySelectorAll('[data-kj-edel]').forEach(b => b.onclick = () => {
+      if (confirm('Hapus item pengeluaran ini?')) {
+        trip.expenses.splice(Number(b.dataset.kjEdel), 1);
+        saveState(); render();
+      }
+    });
+    const ep = host.querySelector('#kjEPhoto');
+    if (ep) ep.onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        draftExpPhoto = await compressImg(f, 640, 0.58);
+        const pv = host.querySelector('#kjEPhotoPrev');
+        if (pv) pv.innerHTML = `<img src="${draftExpPhoto}" style="max-height:110px;border-radius:7px;border:1px solid #475569;">`;
+      } catch(err){ toast(err.message, true); }
+    };
+    const ea = host.querySelector('#kjEAddBtn');
+    if (ea) ea.onclick = () => {
+      const amt = Number(host.querySelector('#kjEAmt')?.value || 0);
+      if (amt <= 0) return toast('Masukkan nominal pengeluaran.', true);
+      if (!Array.isArray(trip.expenses)) trip.expenses = [];
+      trip.expenses.push({
+        id: 'ex_' + Date.now(),
+        cat: host.querySelector('#kjECat').value,
+        amount: amt,
+        note: (host.querySelector('#kjENote').value||'').trim(),
+        photo: draftExpPhoto,
+        at: Date.now()
+      });
+      draftExpPhoto = '';
+      saveState(); toast('✅ Pengeluaran & bukti disimpan!'); render();
+    };
+    const fin = host.querySelector('#kjFinishBtn');
+    if (fin) fin.onclick = () => {
+      if (!confirm('Tutup & tandai trip ini Selesai?')) return;
+      trip.status = 'SELESAI';
+      trip.completedAt = Date.now();
+      saveState(); toast(`✅ Trip ${trip.tripNo} selesai & masuk rekap Owner!`); render();
+    };
+  }
+
+  function renderDriver(){
+    const me = state.drivers.find(d => d.id === activeDriverId) || { name:'Driver' };
+    if (viewingTripId) {
+      const t = state.trips.find(x => x.id === viewingTripId);
+      if (!t) { viewingTripId = ''; return renderDriver(); }
+      host.innerHTML = `${header(`🚛 Driver: ${esc(me.name)} (Akses Terbatas)`)}${renderTripDetail(t, true)}`;
+      bindSwitch();
+      bindTripDetail(t, true);
+      return;
+    }
+    const mine = state.trips.filter(t => t.driverId === activeDriverId);
+    const cards = mine.map(t => {
+      const sp = tripSpent(t);
+      const df = Number(t.budget||0) - sp;
+      return `
+        <div style="background:#1e293b;border:1px solid #334155;border-left:4px solid ${t.status==='SELESAI'?'#10b981':'#f59e0b'};border-radius:10px;padding:10px;margin-bottom:8px;">
+          <div style="font-size:13px;font-weight:900;color:#fde68a;">${esc(t.tripNo)} • ${esc(t.route)}</div>
+          <div style="font-size:11px;color:#cbd5e1;">Uang Jalan: ${rp(t.budget)} | Terpakai: ${rp(sp)} | ${df>=0?'Sisa':'Kurang'}: <b>${rp(Math.abs(df))}</b></div>
+          <button type="button" data-kj-dopen="${esc(t.id)}" style="margin-top:7px;width:100%;background:#0284c7;color:#fff;border:0;border-radius:8px;padding:8px;font-size:11.5px;font-weight:900;cursor:pointer;">${t.status==='SELESAI'?'📄 Lihat Laporan':'➕ Input Biaya & Foto Struk'}</button>
+        </div>
+      `;
+    }).join('');
+    host.innerHTML = `${header(`🚛 Driver: ${esc(me.name)} (Akses Terbatas)`)}
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+        <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">🛣️ Daftar Perjalanan Anda (${mine.length})</div>
+        ${cards || '<div style="text-align:center;color:#94a3b8;padding:18px;font-size:12px;">Belum ada trip uang jalan ditugaskan ke Anda.</div>'}
+      </div>`;
+    bindSwitch();
+    host.querySelectorAll('[data-kj-dopen]').forEach(b => b.onclick = () => { viewingTripId = b.dataset.kjDopen; draftExpPhoto = ''; render(); });
+  }
+
+  function renderOwner(){
+    if (viewingTripId) {
+      const t = state.trips.find(x => x.id === viewingTripId);
+      if (!t) { viewingTripId = ''; return renderOwner(); }
+      host.innerHTML = `${header('👑 Mode Owner (Akses Penuh)')}${renderTripDetail(t, false)}`;
+      bindSwitch();
+      bindTripDetail(t, false);
+      return;
+    }
+    const totBudget = state.trips.reduce((s,t)=>s+Number(t.budget||0),0);
+    const totSpent = state.trips.reduce((s,t)=>s+tripSpent(t),0);
+    const totDiff = totBudget - totSpent;
+
+    let body = '';
+    if (activeTab === 'create') {
+      const opts = state.drivers.map(d => `<option value="${esc(d.id)}">${esc(d.name)}${d.vehicle?' — '+esc(d.vehicle):''}</option>`).join('');
+      body = `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+          <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">💵 Beri Uang Jalan &amp; Buat Trip Baru</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;color:#94a3b8;">Tanggal</label>
+              <input id="kjDate" type="date" value="${todayIso()}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            </div>
+            <div>
+              <label style="font-size:11px;color:#94a3b8;">Driver</label>
+              <select id="kjDrvSel" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">${opts}</select>
+            </div>
+          </div>
+          <label style="font-size:11px;color:#94a3b8;">Rute / Tujuan Perjalanan</label>
+          <input id="kjRoute" type="text" placeholder="Contoh: Medan → Pekanbaru (PP)" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;">
+          <label style="font-size:11px;color:#94a3b8;">Nominal Uang Jalan Awal (Rp)</label>
+          <input id="kjBudget" type="number" min="0" placeholder="Contoh: 1500000" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:10px;">
+          <button type="button" id="kjCreateBtn" class="btn btn-green" style="width:100%;font-weight:900;padding:11px;">✅ Terbitkan Trip Uang Jalan</button>
+        </div>`;
+    } else if (activeTab === 'list') {
+      const list = state.trips.filter(t => {
+        if (filtStatus !== 'all' && t.status !== filtStatus) return false;
+        if (filtDriver !== 'all' && t.driverId !== filtDriver) return false;
+        if (filtQ && !`${t.tripNo} ${t.route} ${t.driverName}`.toLowerCase().includes(filtQ.toLowerCase())) return false;
+        return true;
+      });
+      const rows = list.map(t => {
+        const sp = tripSpent(t);
+        const df = Number(t.budget||0) - sp;
+        return `<div style="background:#1e293b;border:1px solid #334155;border-left:4px solid ${t.status==='SELESAI'?'#10b981':'#f59e0b'};border-radius:10px;padding:10px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div style="font-size:12.5px;font-weight:900;color:#fde68a;">${esc(t.tripNo)} • ${esc(t.route)}</div>
+            <span style="background:${t.status==='SELESAI'?'#10b981':'#f59e0b'};color:#0f172a;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;">${t.status==='SELESAI'?'Selesai':'Jalan'}</span>
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">Driver: <b>${esc(t.driverName)}</b> • ${esc(t.date)} • ${(t.expenses||[]).length} struk</div>
+          <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px;">Kas: <b>${rp(t.budget)}</b> | Pakai: <span style="color:#fca5a5;">${rp(sp)}</span> | ${df>=0?'Sisa':'Kurang'}: <b style="color:${df>=0?'#6ee7b7':'#f87171'};">${rp(Math.abs(df))}</b></div>
+          <div style="display:flex;gap:6px;margin-top:7px;">
+            <button type="button" data-kj-open="${esc(t.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">📄 Lihat Struk &amp; Detail</button>
+            <button type="button" data-kj-del="${esc(t.id)}" style="background:#ef4444;color:#fff;border:0;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">Hapus</button>
+          </div>
+        </div>`;
+      }).join('');
+      body = `<div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+        <div style="display:flex;gap:6px;margin-bottom:8px;">
+          <button type="button" id="kjCsvBtn" style="flex:1;background:#0ea5e9;color:#fff;border:0;border-radius:8px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">📊 Ekspor CSV</button>
+          <button type="button" id="kjImpBtn" style="flex:1;background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">📥 Impor Laporan HP Driver</button>
+        </div>
+        ${rows || '<div style="text-align:center;color:#94a3b8;padding:18px;font-size:12px;">Belum ada trip tercatat.</div>'}
+      </div>`;
+    } else if (activeTab === 'drivers') {
+      const dRows = state.drivers.map(d => `
+        <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:9px 11px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <div style="font-size:12.5px;font-weight:900;color:#fde68a;">🚛 ${esc(d.name)}</div>
+            <div style="font-size:11px;color:#cbd5e1;">PIN: <b style="color:#6ee7b7;">${esc(d.pin)}</b> ${d.vehicle?'• '+esc(d.vehicle):''} ${d.phone?'• '+esc(d.phone):''}</div>
+          </div>
+          <button type="button" data-kj-ddel="${esc(d.id)}" style="background:#ef4444;color:#fff;border:0;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer;">Hapus</button>
+        </div>`).join('');
+      body = `<div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+        <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">👥 Data Driver &amp; PIN Masuk</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px;">
+          <input id="kjDName" type="text" placeholder="Nama Driver" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+          <input id="kjDPinNew" type="tel" placeholder="PIN Driver (mis: 2222)" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+          <input id="kjDPhone" type="tel" placeholder="No. WA Driver" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+          <input id="kjDVeh" type="text" placeholder="Unit / Plat Armada" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+        </div>
+        <button type="button" id="kjDAddBtn" class="btn btn-green" style="width:100%;font-weight:900;padding:9px;margin-bottom:10px;">+ Tambah Driver</button>
+        ${dRows}
+      </div>`;
+    } else {
+      body = `<div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+        <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">⚙️ Pengaturan Usaha &amp; Logo</div>
+        <input id="kjSName" type="text" value="${esc(state.profile.name)}" placeholder="Nama Usaha" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+        <input id="kjSPhone" type="tel" value="${esc(state.profile.phone)}" placeholder="No. WA Owner / Kantor" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+        <input id="kjSPin" type="text" value="${esc(state.profile.ownerPin||'1234')}" placeholder="PIN Owner" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="display:block;font-size:11px;color:#fde68a;margin-bottom:3px;">🖼️ Upload Logo Usaha (Opsional):</label>
+        <input id="kjSLogo" type="file" accept="image/*" style="width:100%;font-size:11px;color:#cbd5e1;margin-bottom:9px;">
+        <button type="button" id="kjSSave" class="btn btn-gold" style="width:100%;font-weight:900;padding:10px;">💾 Simpan Pengaturan</button>
+      </div>`;
+    }
+
+    const tabs = [
+      { id:'create', label:'💵 Trip Baru' },
+      { id:'list', label:`📋 Rekap (${state.trips.length})` },
+      { id:'drivers', label:`👥 Driver (${state.drivers.length})` },
+      { id:'settings', label:'⚙️ Usaha' }
+    ];
+    host.innerHTML = `${header('👑 Mode Owner (Akses Penuh)')}
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:7px;text-align:center;">
+          <div style="font-size:10px;color:#94a3b8;">Total Kas Jalan</div>
+          <div style="font-size:12px;font-weight:900;color:#38bdf8;">${rp(totBudget)}</div>
+        </div>
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:7px;text-align:center;">
+          <div style="font-size:10px;color:#94a3b8;">Total Terpakai</div>
+          <div style="font-size:12px;font-weight:900;color:#fca5a5;">${rp(totSpent)}</div>
+        </div>
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:7px;text-align:center;">
+          <div style="font-size:10px;color:#94a3b8;">${totDiff>=0?'Sisa Kas':'Kurang'}</div>
+          <div style="font-size:12px;font-weight:900;color:${totDiff>=0?'#6ee7b7':'#f87171'};">${rp(Math.abs(totDiff))}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+        ${tabs.map(t => `<button type="button" data-kj-tab="${t.id}" style="flex:1;min-width:72px;padding:8px 5px;border-radius:8px;border:0;font-weight:900;font-size:11px;cursor:pointer;background:${activeTab===t.id?'#f59e0b':'#1e293b'};color:${activeTab===t.id?'#0f172a':'#e2e8f0'};">${t.label}</button>`).join('')}
+      </div>
+      ${body}`;
+    bindSwitch();
+    host.querySelectorAll('[data-kj-tab]').forEach(b => b.onclick = () => { activeTab = b.dataset.kjTab; render(); });
+
+    if (activeTab === 'create') {
+      host.querySelector('#kjCreateBtn').onclick = () => {
+        if (!ensureOwnedForExport()) return;
+        const route = (host.querySelector('#kjRoute').value||'').trim();
+        const budget = Number(host.querySelector('#kjBudget').value||0);
+        const drvId = host.querySelector('#kjDrvSel').value;
+        const drv = state.drivers.find(d => d.id === drvId);
+        if (!route || budget <= 0) return toast('Rute dan nominal uang jalan wajib diisi.', true);
+        const trip = {
+          id: 'kj_' + Date.now(), tripNo: genTripNo(),
+          date: host.querySelector('#kjDate').value || todayIso(),
+          driverId: drvId, driverName: drv ? drv.name : 'Driver', vehicle: drv ? drv.vehicle : '',
+          route, budget, status: 'JALAN', expenses: [], createdAt: Date.now(), completedAt: null
+        };
+        state.trips.unshift(trip);
+        saveState(); toast(`✅ Trip ${trip.tripNo} diterbitkan!`);
+        activeTab = 'list'; viewingTripId = trip.id; render();
+      };
+    } else if (activeTab === 'list') {
+      host.querySelectorAll('[data-kj-open]').forEach(b => b.onclick = () => { viewingTripId = b.dataset.kjOpen; draftExpPhoto = ''; render(); });
+      host.querySelectorAll('[data-kj-del]').forEach(b => b.onclick = () => {
+        if (confirm('Hapus trip ini?')) { state.trips = state.trips.filter(t => t.id !== b.dataset.kjDel); saveState(); render(); }
+      });
+      host.querySelector('#kjCsvBtn').onclick = () => {
+        if (!ensureOwnedForExport()) return;
+        const rows = [['No Trip','Tanggal','Driver','Unit','Rute','Uang Jalan','Terpakai','Sisa/Kurang','Status']];
+        state.trips.forEach(t => {
+          const sp = tripSpent(t);
+          rows.push([t.tripNo, t.date, t.driverName, t.vehicle||'', t.route, t.budget, sp, Number(t.budget||0)-sp, t.status]);
+        });
+        const csv = rows.map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8;' }));
+        a.download = `kas-jalan-armada-${todayIso()}.csv`; a.click();
+        toast('📊 CSV rekap diunduh.');
+      };
+      host.querySelector('#kjImpBtn').onclick = () => {
+        const code = prompt('Tempel Kode Sinkron dari HP Driver:');
+        if (!code) return;
+        try {
+          const data = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+          if (!data || !data.tripNo) throw new Error('Invalid');
+          const i = state.trips.findIndex(t => t.tripNo === data.tripNo);
+          if (i >= 0) state.trips[i] = Object.assign({}, state.trips[i], data);
+          else state.trips.unshift(data);
+          saveState(); toast(`✅ Laporan ${data.tripNo} masuk ke Rekap!`); render();
+        } catch(e){ toast('Kode sinkron tidak valid.', true); }
+      };
+    } else if (activeTab === 'drivers') {
+      host.querySelector('#kjDAddBtn').onclick = () => {
+        const nm = (host.querySelector('#kjDName').value||'').trim();
+        const pin = (host.querySelector('#kjDPinNew').value||'').trim();
+        if (!nm || !pin) return toast('Nama dan PIN driver wajib diisi.', true);
+        if (state.drivers.some(d => String(d.pin) === pin)) return toast('PIN sudah dipakai driver lain.', true);
+        state.drivers.push({ id:'d_'+Date.now(), name:nm, pin, phone:(host.querySelector('#kjDPhone').value||'').trim(), vehicle:(host.querySelector('#kjDVeh').value||'').trim() });
+        saveState(); toast(`✅ Driver "${nm}" ditambahkan.`); render();
+      };
+      host.querySelectorAll('[data-kj-ddel]').forEach(b => b.onclick = () => {
+        if (confirm('Hapus driver ini?')) { state.drivers = state.drivers.filter(d => d.id !== b.dataset.kjDdel); saveState(); render(); }
+      });
+    } else {
+      let pendingLogo = state.profile.logo || '';
+      host.querySelector('#kjSLogo').onchange = async (e) => {
+        const f = e.target.files?.[0]; if (!f) return;
+        try { pendingLogo = await compressImg(f, 320, 0.72); toast('🖼️ Logo siap disimpan.'); } catch(err){}
+      };
+      host.querySelector('#kjSSave').onclick = () => {
+        state.profile.name = (host.querySelector('#kjSName').value||'').trim() || defaultBiz;
+        state.profile.phone = (host.querySelector('#kjSPhone').value||'').trim();
+        state.profile.ownerPin = (host.querySelector('#kjSPin').value||'').trim() || '1234';
+        state.profile.logo = pendingLogo;
+        saveState(); toast('✅ Pengaturan disimpan.'); render();
+      };
+    }
+  }
+
+  render();
+}
+
 const MOUNTERS = {
   poster_promo: mountPosterPromo,
   menu_digital: mountMenuDigital,
@@ -9364,6 +9900,7 @@ const MOUNTERS = {
   buku_hutang: mountBukuHutang,
   surat_jalan: mountSuratJalan,
   rental_kendaraan: mountRentalKendaraan,
+  kas_jalan_armada: mountKasJalanArmada,
 };
 
 function openTool(id){
@@ -9794,7 +10331,7 @@ function openTool(id){
     'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
     'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-    'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan'
+    'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada'
   ]);
 
 
