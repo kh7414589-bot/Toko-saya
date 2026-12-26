@@ -139,6 +139,30 @@ export default async function handler(req, res) {
           `Balas langsung di dalam Warung Online:\n${chatLink}`;
         results.producer = await sendFonnte(token, payload.producerWa, msgChat);
       }
+    } else if (eventType === 'product_submission') {
+      const sub = payload.submission || {};
+      const ownerWa = payload.ownerWa || sub.ownerPhone || '';
+      const prodName = sub.productName || sub.name || '-';
+      const ownerName = sub.ownerName || 'Pemilik Warung';
+      // 1. WhatsApp Auto-Reply ke Pengaju Produk
+      if (ownerWa) {
+        const msgOwner =
+          `*TOKO MODERN — WARUNG ONLINE*\n` +
+          `Halo ${ownerName}, terima kasih telah mengajukan produk *${prodName}*.\n\n` +
+          `Saat ini pengajuan Anda *sedang diproses* dan harap menunggu verifikasi dari pihak *Admin Warung Online Toko Modern*.\n\n` +
+          `Kami akan segera mengabari setelah proses verifikasi selesai.`;
+        results.owner = await sendFonnte(token, ownerWa, msgOwner);
+      }
+      // 2. WhatsApp Notifikasi ke Admin
+      if (payload.adminWa) {
+        const msgAdm =
+          `*ADMIN — PENGAJUAN PRODUK WARUNG ONLINE BARU*\n` +
+          `Produk: *${prodName}*\n` +
+          `Pengaju: ${ownerName}` + (ownerWa ? ` (${ownerWa})` : '') + `\n` +
+          `Status: Menunggu Verifikasi Admin\n` +
+          `Buka Panel Verifikasi Admin di:\n${baseUrl}`;
+        results.admin = await sendFonnte(token, payload.adminWa, msgAdm);
+      }
     } else if (eventType === 'completed') {
       if (payload.producerWa) {
         const msgDone =
