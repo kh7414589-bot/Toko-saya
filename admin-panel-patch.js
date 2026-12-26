@@ -2846,17 +2846,77 @@
       document.getElementById('tmMonDateFrom').value = '';
       document.getElementById('tmMonDateTo').value = '';
     });
+    document.getElementById('tmMonUserSelect').addEventListener('focus', () => { ensureMonitorUsersLoaded(); });
     document.getElementById('tmMonBtnLoad').addEventListener('click', runUserMonitorQuery);
     populateMonitorUserSelect();
   }
 
   let _lastMonUsersHash = '';
+  let _tmMonUsersFallback = [];
+  let _tmMonUsersFetching = false;
+  let _tmMonUsersFetchedAt = 0;
+
+  function getMonitorUsers() {
+    if (typeof userList !== 'undefined' && Array.isArray(userList) && userList.length > 0) {
+      _tmMonUsersFallback = userList;
+      return userList;
+    }
+    if (_tmMonUsersFallback.length > 0) return _tmMonUsersFallback;
+    try {
+      const raw = localStorage.getItem('tm_mon_users_cache');
+      const ts = Number(localStorage.getItem('tm_mon_users_ts') || 0);
+      if (raw && (Date.now() - ts) < 10 * 60 * 1000) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          _tmMonUsersFallback = parsed;
+          return parsed;
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  async function ensureMonitorUsersLoaded() {
+    const cur = getMonitorUsers();
+    if (cur.length > 0) return cur;
+    if (_tmMonUsersFetching || (Date.now() - _tmMonUsersFetchedAt) < 15000) return cur;
+    const db = getDb();
+    if (!db) return cur;
+    _tmMonUsersFetching = true;
+    _tmMonUsersFetchedAt = Date.now();
+    try {
+      const snap = await db.collection('users').limit(200).get();
+      _tmMonUsersFallback = snap.docs.map(d => {
+        const x = d.data() || {};
+        return { id: d.id, name: x.name || x.nama || x.tokoName || '-', phone: x.phone || '', role: x.role || 'user' };
+      });
+      try {
+        localStorage.setItem('tm_mon_users_cache', JSON.stringify(_tmMonUsersFallback));
+        localStorage.setItem('tm_mon_users_ts', String(Date.now()));
+      } catch (_) {}
+      _lastMonUsersHash = '';
+      populateMonitorUserSelect();
+    } catch (_) {}
+    finally {
+      _tmMonUsersFetching = false;
+    }
+    return _tmMonUsersFallback;
+  }
+
   function populateMonitorUserSelect() {
     const sel = document.getElementById('tmMonUserSelect');
-    if (!sel || typeof userList === 'undefined' || !Array.isArray(userList)) return;
+    if (!sel) return;
+    const list = getMonitorUsers();
+    if (list.length === 0) {
+      if (sel.options.length === 0) {
+        sel.innerHTML = '<option value="">⏳ Memuat daftar user...</option>';
+      }
+      ensureMonitorUsersLoaded();
+      return;
+    }
     const q = (document.getElementById('tmMonSearch')?.value || '').trim().toLowerCase();
     const prev = sel.value;
-    const filtered = userList
+    const filtered = list
       .filter(u => {
         if (!q) return true;
         return String(u.name || '').toLowerCase().includes(q) || String(u.phone || '').toLowerCase().includes(q);
@@ -2903,8 +2963,7 @@
       resEl.innerHTML = '<div style="color:#b91c1c;font-size:12px;">Database belum siap.</div>';
       return;
     }
-    const targetUser = (typeof userList !== 'undefined' && Array.isArray(userList))
-      ? userList.find(u => u.id === uid) : null;
+    const targetUser = getMonitorUsers().find(u => u.id === uid) || null;
     const targetName = (targetUser && targetUser.name) || uid;
     const targetPhone = normPhoneSimple((targetUser && targetUser.phone) || '');
     const { startTs, endTs } = normDateBounds();
