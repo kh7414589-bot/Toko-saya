@@ -621,6 +621,8 @@
           <input id="tmWsPhoto" type="file" accept="image/*" style="width:100%;font-size:11px;color:#e2e8f0;margin-bottom:8px;">
           <label style="display:block;font-size:11.5px;font-weight:700;color:#cbd5e1;margin-bottom:3px;">Link Video Produk (Opsional — URL MP4 / YouTube)</label>
           <input id="tmWsVideoUrl" type="url" placeholder="https://..." style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0b1224;color:#fff;font-size:12px;margin-bottom:8px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#fde68a;margin-bottom:3px;">No. WhatsApp Anda (untuk info verifikasi otomatis)</label>
+          <input id="tmWsPhone" type="tel" placeholder="Contoh: 081234567890" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1px solid #475569;background:#0b1224;color:#fff;font-size:12px;margin-bottom:8px;">
           <div id="tmWsMsg" style="font-size:11.5px;font-weight:700;margin-bottom:8px;"></div>
           <button type="button" id="tmWsSubmit" style="width:100%;background:#10b981;color:#fff;border:0;border-radius:10px;padding:10px;font-weight:900;font-size:13px;cursor:pointer;">📤 Kirim Pengajuan ke Admin</button>
         </div>
@@ -630,6 +632,10 @@
     }
     m.style.display = 'flex';
     m.querySelector('#tmWsMsg').textContent = '';
+    const phoneElInit = m.querySelector('#tmWsPhone');
+    if (phoneElInit && !phoneElInit.value) {
+      phoneElInit.value = (window.currentUser && window.currentUser.phone) || '';
+    }
 
     m.querySelector('#tmWsSubmit').onclick = async () => {
       const msg = m.querySelector('#tmWsMsg');
@@ -637,6 +643,8 @@
       const name = m.querySelector('#tmWsName').value.trim();
       const desc = m.querySelector('#tmWsDesc').value.trim();
       const videoUrl = m.querySelector('#tmWsVideoUrl').value.trim();
+      const ownerPhone = ((m.querySelector('#tmWsPhone')?.value || '').trim()) || ((window.currentUser && window.currentUser.phone) || '');
+      const ownerName = (window.currentUser && window.currentUser.name) || 'Pemilik Warung';
       const photoFile = m.querySelector('#tmWsPhoto').files?.[0];
       if (!name || !desc) { msg.textContent = 'Nama produk dan deskripsi wajib diisi.'; return; }
       if (!photoFile) { msg.textContent = 'Mohon unggah minimal 1 foto produk.'; return; }
@@ -647,8 +655,8 @@
         const photoDataUrl = await compressImageToDataUrl(photoFile, 900, 0.72);
         await db.collection('warungProductSubmissions').add({
           ownerId: getCurrentSenderRef(),
-          ownerName: (window.currentUser && window.currentUser.name) || 'Pemilik Warung',
-          ownerPhone: (window.currentUser && window.currentUser.phone) || '',
+          ownerName,
+          ownerPhone,
           name, description: desc,
           photoUrl: photoDataUrl,
           videoUrls: videoUrl ? [videoUrl] : [],
@@ -656,8 +664,37 @@
           modalPrice: null, sellPrice: null,
           createdAt: Date.now()
         });
+        // Auto-reply WhatsApp via Fonnte (non-blocking) & notifikasi Admin
+        (async () => {
+          try {
+            let fonnteToken = '';
+            let adminWa = '';
+            try {
+              const gw = await db.collection('settings').doc('waGateway').get();
+              if (gw.exists) fonnteToken = (gw.data().fonnteToken || '').trim();
+            } catch (e) {}
+            try {
+              const wc = await db.collection('settings').doc('warungConfig').get();
+              if (wc.exists) adminWa = (wc.data().adminWa || '').trim();
+            } catch (e) {}
+            await fetch('/api/warung-notify', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                event: 'product_submission',
+                baseUrl: window.location.origin,
+                fonnteToken,
+                ownerWa: ownerPhone,
+                adminWa,
+                submission: { productName: name, ownerName, ownerPhone }
+              })
+            });
+          } catch (e) {
+            console.warn('warung product submission auto-reply skipped:', e);
+          }
+        })();
         msg.style.color = '#6ee7b7';
-        msg.textContent = '✅ Produk berhasil diajukan! Menunggu Admin menentukan harga modal & jual lalu meng-ACC.';
+        msg.innerHTML = '✅ <b>Pengajuan sedang diproses!</b><br>Terima kasih, pengajuan produk Anda telah diterima. Harap menunggu verifikasi dari pihak <b>Admin Warung Online Toko Modern</b>.' + (ownerPhone ? '<br><span style="color:#fde68a;">📲 Balasan otomatis juga dikirim ke WhatsApp ' + ownerPhone.replace(/</g, '&lt;') + '.</span>' : '');
         m.querySelector('#tmWsName').value = '';
         m.querySelector('#tmWsDesc').value = '';
         m.querySelector('#tmWsVideoUrl').value = '';
