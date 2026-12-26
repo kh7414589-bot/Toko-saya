@@ -8250,8 +8250,8 @@ function openTool(id){
     if (!hostEl) return;
     const old = document.getElementById('tmSoloPubBar');
     if (old) old.remove();
-    // Jangan tampilkan di dalam aplikasi mandiri yang sudah diterbitkan / mode solo
-    if (window.__TM_STANDALONE_TOOL__ || document.documentElement.getAttribute('data-tm-solo') === '1') return;
+    // Jangan tampilkan di dalam aplikasi mandiri yang sudah diterbitkan untuk pembeli
+    if (window.__TM_STANDALONE_TOOL__ || /toko-modern-apps/i.test(window.location.hostname || '')) return;
     if (!TM_PUBLISHABLE_APPS.has(toolId)) return;
     if (typeof isToolOwned !== 'function' || !isToolOwned(toolId)) return;
 
@@ -8346,6 +8346,22 @@ function openTool(id){
       }
     };
   };
+
+  // Sinkron otomatis jika tool sudah terlanjur terbuka sebelum script ini selesai dimuat
+  function _syncNow(){
+    try {
+      if (typeof currentToolId !== 'undefined' && currentToolId && typeof TOOLS !== 'undefined') {
+        const hostEl = document.getElementById('toolHost');
+        const curT = TOOLS.find(x => x.id === currentToolId);
+        if (hostEl && curT && !document.getElementById('tmSoloPubBar')) {
+          window._mountStandalonePublisherBar(currentToolId, curT, hostEl);
+        }
+      }
+    } catch(_){}
+  }
+  setTimeout(_syncNow, 80);
+  setTimeout(_syncNow, 600);
+  setTimeout(_syncNow, 1800);
 })();
 </script>
 
