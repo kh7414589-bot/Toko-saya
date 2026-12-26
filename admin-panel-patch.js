@@ -463,43 +463,74 @@
       wrap.innerHTML = '<div style="text-align:center;color:#94a3b8;padding:24px;font-size:12.5px;">Belum ada pengajuan produk dari pemilik warung.</div>';
       return;
     }
-    wrap.innerHTML = prodSubsCache.map(sub => {
-      const pending = isPendingProdSub(sub);
-      const badgeCol = pending ? '#f59e0b' : (sub.status === 'Disetujui' ? '#10b981' : '#ef4444');
-      const vids = Array.isArray(sub.videoUrls) ? sub.videoUrls : [];
-      return `
-        <div style="background:#0b1224;border:1px solid ${pending ? '#10b981' : '#334155'};border-radius:12px;padding:11px;margin-bottom:10px;font-size:12px;line-height:1.45;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
-            <b style="color:#fde68a;font-size:13px;">${esc(sub.name || 'Produk')}</b>
-            <span style="background:${badgeCol};color:#0f172a;font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(sub.status || 'Menunggu ACC')}</span>
+    const pendingList = prodSubsCache.filter(sub => isPendingProdSub(sub));
+    const doneList = prodSubsCache.filter(sub => !isPendingProdSub(sub));
+
+    const pendingHtml = pendingList.length
+      ? pendingList.map(sub => {
+          const vids = Array.isArray(sub.videoUrls) ? sub.videoUrls : [];
+          return `
+            <div style="background:#0b1224;border:1.5px solid #10b981;border-radius:12px;padding:11px;margin-bottom:10px;font-size:12px;line-height:1.45;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                <b style="color:#fde68a;font-size:13px;">${esc(sub.name || 'Produk')}</b>
+                <span style="background:#f59e0b;color:#0f172a;font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(sub.status || 'Menunggu ACC')}</span>
+              </div>
+              <div style="color:#cbd5e1;">Pemilik Warung: <b>${esc(sub.ownerName || '-')}</b></div>
+              <div style="color:#94a3b8;margin:4px 0;max-height:110px;overflow-y:auto;padding-right:4px;">${esc(sub.description || '-')}</div>
+              ${sub.photoUrl ? `<img src="${esc(sub.photoUrl)}" style="width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid #334155;margin:6px 0;">` : ''}
+              ${vids.length ? `<div style="font-size:11px;margin-bottom:6px;">Video: ${vids.map((v, i) => `<a href="${esc(v)}" target="_blank" style="color:#7dd3fc;margin-right:8px;">Video ${i + 1}</a>`).join('')}</div>` : ''}
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px;">
+                <div>
+                  <label style="font-size:10.5px;color:#cbd5e1;">Harga Modal (Rp)</label>
+                  <input type="number" id="tmAdmModal_${esc(sub.id)}" placeholder="cth: 35000" style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+                </div>
+                <div>
+                  <label style="font-size:10.5px;color:#cbd5e1;">Harga Jual (Rp)</label>
+                  <input type="number" id="tmAdmSell_${esc(sub.id)}" placeholder="cth: 50000" style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+                </div>
+              </div>
+              <div style="margin-bottom:8px;">
+                <label style="font-size:10.5px;color:#fde68a;">Link Supplier Shopee (Opsional, Rahasia Admin)</label>
+                <input type="url" id="tmAdmSup_${esc(sub.id)}" placeholder="https://shopee.co.id/..." style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:11.5px;">
+              </div>
+              <div style="display:grid;grid-template-columns:2fr 1fr;gap:7px;">
+                <button type="button" class="tm-adm-acc-prod" data-id="${esc(sub.id)}" style="background:#10b981;color:#052e16;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">✅ ACC & Tayangkan</button>
+                <button type="button" class="tm-adm-rej-prod" data-id="${esc(sub.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">❌ Tolak</button>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : '<div style="text-align:center;color:#86efac;background:#052e16;border:1px solid #16a34a;border-radius:10px;padding:12px;font-size:12px;font-weight:700;margin-bottom:10px;">✅ Tidak ada pengajuan produk yang menunggu verifikasi.</div>';
+
+    const doneHtml = doneList.length
+      ? `
+        <details style="margin-top:8px;background:#0b1224;border:1px solid #334155;border-radius:12px;padding:9px 10px;">
+          <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#cbd5e1;list-style:none;display:flex;justify-content:space-between;align-items:center;">
+            <span>📂 Rekap Pengajuan Selesai (${doneList.length})</span>
+            <span style="font-size:10.5px;color:#94a3b8;">Ketuk untuk buka</span>
+          </summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+            ${doneList.map(sub => {
+              const isOk = sub.status === 'Disetujui';
+              const badgeCol = isOk ? '#10b981' : '#ef4444';
+              const dtTxt = fmtTime(sub.approvedAt || sub.rejectedAt || sub.createdAt);
+              return `
+                <div style="background:#0f172a;border:1px solid #1e293b;border-radius:9px;padding:8px 10px;font-size:11.5px;line-height:1.4;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <b style="color:#fde68a;font-size:12px;">${esc(sub.name || 'Produk')}</b>
+                    <span style="background:${badgeCol};color:#0f172a;font-size:9.5px;font-weight:900;padding:1px 7px;border-radius:99px;white-space:nowrap;">${esc(sub.status || '-')}</span>
+                  </div>
+                  <div style="color:#cbd5e1;font-size:11px;margin-top:2px;">Pemilik: <b>${esc(sub.ownerName || '-')}</b> · ${esc(dtTxt)}</div>
+                  ${isOk ? `<div style="color:#6ee7b7;font-size:11px;font-weight:700;margin-top:2px;">Modal: ${fmtRp(sub.modalPrice || 0)} · Jual: ${fmtRp(sub.sellPrice || 0)}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
           </div>
-          <div style="color:#cbd5e1;">Pemilik Warung: <b>${esc(sub.ownerName || '-')}</b></div>
-          <div style="color:#94a3b8;margin:4px 0;">${esc(sub.description || '-')}</div>
-          ${sub.photoUrl ? `<img src="${esc(sub.photoUrl)}" style="width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid #334155;margin:6px 0;">` : ''}
-          ${vids.length ? `<div style="font-size:11px;margin-bottom:6px;">Video: ${vids.map((v, i) => `<a href="${esc(v)}" target="_blank" style="color:#7dd3fc;margin-right:8px;">Video ${i + 1}</a>`).join('')}</div>` : ''}
-          ${pending ? `
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 8px;">
-              <div>
-                <label style="font-size:10.5px;color:#cbd5e1;">Harga Modal (Rp)</label>
-                <input type="number" id="tmAdmModal_${esc(sub.id)}" placeholder="cth: 35000" style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
-              </div>
-              <div>
-                <label style="font-size:10.5px;color:#cbd5e1;">Harga Jual (Rp)</label>
-                <input type="number" id="tmAdmSell_${esc(sub.id)}" placeholder="cth: 50000" style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
-              </div>
-            </div>
-            <div style="margin-bottom:8px;">
-              <label style="font-size:10.5px;color:#fde68a;">Link Supplier Shopee (Opsional, Rahasia Admin)</label>
-              <input type="url" id="tmAdmSup_${esc(sub.id)}" placeholder="https://shopee.co.id/..." style="width:100%;box-sizing:border-box;padding:7px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:11.5px;">
-            </div>
-            <div style="display:grid;grid-template-columns:2fr 1fr;gap:7px;">
-              <button type="button" class="tm-adm-acc-prod" data-id="${esc(sub.id)}" style="background:#10b981;color:#052e16;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">✅ ACC & Tayangkan</button>
-              <button type="button" class="tm-adm-rej-prod" data-id="${esc(sub.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">❌ Tolak</button>
-            </div>
-          ` : `<div style="font-size:11px;color:#6ee7b7;">Modal: ${fmtRp(sub.modalPrice || 0)} · Jual: ${fmtRp(sub.sellPrice || 0)}</div>`}
-        </div>
-      `;
-    }).join('');
+        </details>
+      `
+      : '';
+
+    wrap.innerHTML = pendingHtml + doneHtml;
 
     wrap.querySelectorAll('.tm-adm-acc-prod').forEach(btn => {
       btn.onclick = () => handleApproveProd(btn.dataset.id, btn);
