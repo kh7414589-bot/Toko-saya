@@ -1,13 +1,7 @@
 // Vercel Serverless Function: api/publish-app.js
-// Menerbitkan file HTML aplikasi mandiri hasil Pabrik Aplikasi Online langsung
-// ke repository GitHub khusus (APPS_GITHUB_REPO) agar otomatis online via
+// Menerbitkan file HTML aplikasi mandiri + file .webmanifest asli ke
+// repository GitHub khusus (APPS_GITHUB_REPO) agar otomatis online via
 // Vercel / Cloudflare Pages / Netlify tanpa membebani kuota Firebase Spark.
-//
-// Environment Variables di Vercel project utama:
-// - APPS_GITHUB_REPO      : contoh "kh7414589-bot/toko-modern-apps"
-// - APPS_GITHUB_TOKEN     : Fine-grained PAT dengan izin "Contents: Read and write"
-// - APPS_PUBLIC_BASE_URL  : contoh "https://toko-modern-apps.vercel.app"
-// - APPS_GITHUB_BRANCH    : (opsional) default "main"
 
 function sanitizeSlug(raw) {
   const cleaned = String(raw || '')
@@ -64,7 +58,7 @@ module.exports = async (req, res) => {
   try {
     const body = await readBody(req);
     const title = String(body.title || 'Aplikasi Usaha').trim().slice(0, 80);
-    const html = String(body.html || '');
+    let html = String(body.html || '');
     const allowOverwrite = body.allowOverwrite === true;
 
     if (!html || html.length < 100 || !/<!doctype html>|<html/i.test(html)) {
@@ -95,38 +89,64 @@ module.exports = async (req, res) => {
       return await r.json();
     };
 
+    const putFile = async (filePath, contentStr, message) => {
+      const existing = await getExisting(filePath);
+      const payload = {
+        message,
+        content: Buffer.from(contentStr, 'utf8').toString('base64'),
+        branch
+      };
+      if (existing && existing.sha) payload.sha = existing.sha;
+      const putRes = await fetch(
+        `https://api.github.com/repos/${repo}/contents/${encodeURIComponent(filePath)}`,
+        {
+          method: 'PUT',
+          headers: { ...ghHeaders, 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }
+      );
+      if (!putRes.ok) {
+        const txt = await putRes.text().catch(() => '');
+        throw new Error(`Gagal menyimpan ${filePath} ke GitHub (${putRes.status}): ${txt.slice(0, 220)}`);
+      }
+    };
+
     let filePath = `${slug}.html`;
-    let existing = await getExisting(filePath);
-    if (existing && !allowOverwrite) {
+    let existingHtml = await getExisting(filePath);
+    if (existingHtml && !allowOverwrite) {
       slug = `${slug.slice(0, 44)}-${shortSuffix()}`;
       filePath = `${slug}.html`;
-      existing = await getExisting(filePath);
     }
 
-    const contentBase64 = Buffer.from(html, 'utf8').toString('base64');
-    const payload = {
-      message: `${existing ? 'Update' : 'Publish'} app: ${title} (${filePath})`,
-      content: contentBase64,
-      branch
-    };
-    if (existing && existing.sha) payload.sha = existing.sha;
+    // Buat file manifest asli (.webmanifest) dengan start_url mengarah TEPAT ke file aplikasi ini
+    // sehingga saat di-install di Android, ikon membuka /<slug>.html (tidak pernah 404 ke '/')
+    const manifestPath = `${slug}.webmanifest`;
+    const colorMatch = html.match(/--c:\s*(#[0-9a-fA-F]{3,8})/);
+    const themeColor = (colorMatch && colorMatch[1]) || '#059669';
+    const initial = (title.replace(/[^a-zA-Z0-9]/g, '')[0] || 'A').toUpperCase();
+    const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="${themeColor}"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="96" font-weight="900" font-family="sans-serif">${initial}</text></svg>`;
+    const iconUrl = 'data:image/svg+xml;base64,' + Buffer.from(iconSvg, 'utf8').toString('base64');
 
-    const putRes = await fetch(
-      `https://api.github.com/repos/${repo}/contents/${encodeURIComponent(filePath)}`,
-      {
-        method: 'PUT',
-        headers: { ...ghHeaders, 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }
+    const manifestJson = JSON.stringify({
+      id: `/${filePath}`,
+      name: title,
+      short_name: title.slice(0, 14).trim() || 'Aplikasi',
+      start_url: `./${filePath}`,
+      scope: `./`,
+      display: 'standalone',
+      background_color: '#0b1220',
+      theme_color: themeColor,
+      icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+    }, null, 2);
+
+    // Ganti <link rel="manifest" href="data:..."> di HTML agar menunjuk ke ./<slug>.webmanifest
+    html = html.replace(
+      /<link\s+rel=["']manifest["']\s+href=["'][^"']*["']\s*>/i,
+      `<link rel="manifest" href="./${manifestPath}">`
     );
 
-    if (!putRes.ok) {
-      const txt = await putRes.text().catch(() => '');
-      return res.status(putRes.status).json({
-        ok: false,
-        error: `Gagal menyimpan ke GitHub (${putRes.status}): ${txt.slice(0, 220)}`
-      });
-    }
+    await putFile(manifestPath, manifestJson, `Manifest: ${title} (${manifestPath})`);
+    await putFile(filePath, html, `Publish app: ${title} (${filePath})`);
 
     const publicUrl = baseUrlRaw
       ? `${baseUrlRaw}/${filePath}`
@@ -136,6 +156,7 @@ module.exports = async (req, res) => {
       ok: true,
       slug,
       fileName: filePath,
+      manifestFile: manifestPath,
       url: publicUrl,
       title,
       message: 'Aplikasi berhasil diterbitkan online. Tunggu sekitar 15–45 detik sampai link aktif sepenuhnya.'
