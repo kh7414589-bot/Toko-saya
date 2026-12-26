@@ -4213,6 +4213,277 @@
     }, 30000);
   })();
 
+  // =========================================================================
+  // 10) FOLLOW-UP TRANSAKSI CHAIN DI BAWAH USER (di tab History Transaksi Lengkap)
+  // =========================================================================
+  (function initUserChainFollowUp() {
+    let _fuUsersCache = [];
+    let _fuUsersTs = 0;
+    let _fuDownline = [];
+    let _fuLoading = false;
+
+    function toWaUrl(phone, text) {
+      let d = String(phone || '').replace(/[^0-9]/g, '');
+      if (d.startsWith('0')) d = '62' + d.slice(1);
+      if (!d.startsWith('62')) d = '62' + d;
+      return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
+    }
+
+    function ensureCard() {
+      const tab = document.getElementById('tabHistoryTransaksi');
+      if (!tab || document.getElementById('tmChainFollowUpCard')) return;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.id = 'tmChainFollowUpCard';
+      card.style.cssText = 'margin-top:12px;border:1.5px solid #38bdf8;background:linear-gradient(180deg,#f0f9ff 0%,#ffffff 100%);';
+      card.innerHTML = `
+        <h2 style="margin:0 0 4px;font-size:16px;color:#0f172a;border:none;padding:0;">👥 Follow-Up Transaksi Chain di Bawah Anda</h2>
+        <p style="font-size:12px;color:#475569;margin:0 0 10px;line-height:1.4;">Pantau transaksi afiliator di chain bawah Anda (Chain 1–7) untuk memudahkan follow up ramah &amp; pendampingan.</p>
+        <label for="tmFuSearch" style="display:block;font-size:12px;font-weight:700;color:#0f172a;">Cari Nama / No HP Afiliator</label>
+        <input id="tmFuSearch" type="text" placeholder="Ketik nama atau no HP afiliator binaan..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;margin-top:3px;font-size:12.5px;box-sizing:border-box;">
+        <label for="tmFuSelect" style="display:block;font-size:12px;font-weight:700;color:#0f172a;margin-top:8px;">Pilih Afiliator di Chain Bawah Anda</label>
+        <select id="tmFuSelect" style="width:100%;padding:8px 10px;border:1.5px solid #0284c7;border-radius:8px;background:#fff;color:#0f172a;font-size:12.5px;margin-top:3px;">
+          <option value="">⏳ Klik "Muat Daftar Chain"...</option>
+        </select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+          <div>
+            <label for="tmFuFrom" style="display:block;font-size:11px;font-weight:700;color:#334155;">Dari Tanggal</label>
+            <input id="tmFuFrom" type="date" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;margin-top:2px;font-size:12px;box-sizing:border-box;">
+          </div>
+          <div>
+            <label for="tmFuTo" style="display:block;font-size:11px;font-weight:700;color:#334155;">Sampai Tanggal</label>
+            <input id="tmFuTo" type="date" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;margin-top:2px;font-size:12px;box-sizing:border-box;">
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          <button type="button" id="tmFuToday" style="padding:4px 10px;font-size:11px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">Hari Ini</button>
+          <button type="button" id="tmFu7d" style="padding:4px 10px;font-size:11px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">7 Hari</button>
+          <button type="button" id="tmFuAll" style="padding:4px 10px;font-size:11px;background:#e2e8f0;color:#0f172a;border:none;border-radius:999px;font-weight:700;cursor:pointer;">Semua</button>
+          <button type="button" id="tmFuRefreshList" style="padding:4px 10px;font-size:11px;background:#e0f2fe;color:#0369a1;border:none;border-radius:999px;font-weight:800;cursor:pointer;">🔄 Muat Daftar Chain</button>
+        </div>
+        <button type="button" id="tmFuLoadBtn" style="margin-top:10px;width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#0f766e);color:#fff;font-weight:800;font-size:13px;cursor:pointer;">🔍 Lihat Transaksi Chain</button>
+        <div id="tmFuResult" style="margin-top:10px;"></div>
+      `;
+      tab.appendChild(card);
+
+      document.getElementById('tmFuSearch').addEventListener('input', renderDownlineOptions);
+      document.getElementById('tmFuToday').addEventListener('click', () => {
+        const t = new Date();
+        const iso = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+        document.getElementById('tmFuFrom').value = iso;
+        document.getElementById('tmFuTo').value = iso;
+      });
+      document.getElementById('tmFu7d').addEventListener('click', () => {
+        const t = new Date();
+        const d7 = new Date(t.getTime() - 6 * 86400000);
+        const fmt = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        document.getElementById('tmFuFrom').value = fmt(d7);
+        document.getElementById('tmFuTo').value = fmt(t);
+      });
+      document.getElementById('tmFuAll').addEventListener('click', () => {
+        document.getElementById('tmFuFrom').value = '';
+        document.getElementById('tmFuTo').value = '';
+      });
+      document.getElementById('tmFuRefreshList').addEventListener('click', () => loadDownlineList(true));
+      document.getElementById('tmFuLoadBtn').addEventListener('click', loadSelectedDownlineTx);
+      document.getElementById('tmFuSelect').addEventListener('focus', () => { if (_fuDownline.length === 0) loadDownlineList(false); });
+    }
+
+    async function loadDownlineList(force) {
+      if (_fuLoading) return;
+      if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
+      const sel = document.getElementById('tmFuSelect');
+      const db = getDb();
+      if (!sel || !db) return;
+      if (!force && _fuUsersCache.length > 0 && (Date.now() - _fuUsersTs) < 10 * 60 * 1000) {
+        computeDownline();
+        renderDownlineOptions();
+        return;
+      }
+      _fuLoading = true;
+      sel.innerHTML = '<option value="">⏳ Memuat afiliator chain bawah Anda...</option>';
+      try {
+        const snap = await db.collection('users').limit(250).get();
+        _fuUsersCache = snap.docs.map(d => {
+          const x = d.data() || {};
+          return {
+            id: d.id,
+            name: x.name || x.nama || '-',
+            phone: x.phone || '',
+            parentId: String(x.parentId || '').trim(),
+            registeredBy: String(x.registeredBy || '').trim()
+          };
+        });
+        _fuUsersTs = Date.now();
+        computeDownline();
+        renderDownlineOptions();
+      } catch (_) {
+        sel.innerHTML = '<option value="">Gagal memuat daftar chain. Coba lagi.</option>';
+      } finally {
+        _fuLoading = false;
+      }
+    }
+
+    function computeDownline() {
+      const myId = (typeof currentUser !== 'undefined' && currentUser) ? currentUser.id : '';
+      if (!myId) { _fuDownline = []; return; }
+      const depthMap = new Map();
+      const queue = [{ id: myId, d: 0 }];
+      while (queue.length > 0) {
+        const cur = queue.shift();
+        if (cur.d >= 7) continue;
+        _fuUsersCache.forEach(u => {
+          if (u.id === myId || depthMap.has(u.id)) return;
+          if (u.parentId === cur.id || (cur.d === 0 && u.registeredBy === cur.id)) {
+            depthMap.set(u.id, { ...u, chain: cur.d + 1 });
+            queue.push({ id: u.id, d: cur.d + 1 });
+          }
+        });
+      }
+      _fuDownline = Array.from(depthMap.values()).sort((a, b) => a.chain - b.chain || String(a.name).localeCompare(String(b.name)));
+    }
+
+    function renderDownlineOptions() {
+      const sel = document.getElementById('tmFuSelect');
+      if (!sel) return;
+      const q = (document.getElementById('tmFuSearch')?.value || '').trim().toLowerCase();
+      if (_fuDownline.length === 0) {
+        sel.innerHTML = '<option value="">— Belum ada afiliator di chain bawah Anda —</option>';
+        return;
+      }
+      const list = _fuDownline.filter(u => !q || String(u.name).toLowerCase().includes(q) || String(u.phone).toLowerCase().includes(q));
+      if (list.length === 0) {
+        sel.innerHTML = '<option value="">— Tidak cocok dengan pencarian —</option>';
+        return;
+      }
+      const prev = sel.value;
+      sel.innerHTML = list
+        .map(u => `<option value="${esc(u.id)}">${esc(u.name)} (${esc(u.phone || '-')}) — Chain ${u.chain}</option>`)
+        .join('');
+      if (prev && list.some(u => u.id === prev)) sel.value = prev;
+    }
+
+    async function loadSelectedDownlineTx() {
+      const sel = document.getElementById('tmFuSelect');
+      const resEl = document.getElementById('tmFuResult');
+      const db = getDb();
+      if (!sel || !resEl || !db) return;
+      const uid = String(sel.value || '').trim();
+      if (!uid) {
+        await loadDownlineList(false);
+        return;
+      }
+      const target = _fuDownline.find(u => u.id === uid);
+      if (!target) return;
+      const f = (document.getElementById('tmFuFrom')?.value || '').trim();
+      const t = (document.getElementById('tmFuTo')?.value || '').trim();
+      const startTs = f ? new Date(f + 'T00:00:00').getTime() : 0;
+      const endTs = t ? new Date(t + 'T23:59:59.999').getTime() : Infinity;
+      const inRange = ts => { const n = Number(ts || 0); return n >= startTs && n <= endTs; };
+      const targetPh = normPhoneSimple(target.phone || '');
+
+      resEl.innerHTML = '<div style="text-align:center;font-size:12px;color:#475569;padding:10px;">⏳ Memuat riwayat transaksi...</div>';
+      try {
+        const [ppobS, ewS, ordS, wrgS] = await Promise.all([
+          db.collection('ppobOrders').orderBy('createdAt', 'desc').limit(120).get().catch(() => null),
+          db.collection('ewalletOrders').orderBy('createdAt', 'desc').limit(80).get().catch(() => null),
+          db.collection('orders').orderBy('createdAt', 'desc').limit(120).get().catch(() => null),
+          db.collection('warungOrders').orderBy('createdAt', 'desc').limit(80).get().catch(() => null)
+        ]);
+        const rows = [];
+        let totalBelanja = 0;
+
+        if (ppobS) ppobS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid && (!targetPh || normPhoneSimple(x.userPhone) !== targetPh)) return;
+          const ts = Number(x.completedAt || x.createdAt || 0);
+          if (!inRange(ts)) return;
+          const amt = Number(x.harga || 0);
+          if (x.status === 'Berhasil') totalBelanja += amt;
+          rows.push({ ts, cat: 'PPOB', bg: '#dbeafe', fg: '#1d4ed8', title: `${x.productName || 'Pulsa/Token'}`, amt: fmtRp(amt), st: x.status || '-' });
+        });
+        if (ewS) ewS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid && (!targetPh || normPhoneSimple(x.userPhone) !== targetPh)) return;
+          const ts = Number(x.completedAt || x.createdAt || 0);
+          if (!inRange(ts)) return;
+          const amt = Number(x.totalCharge || x.nominal || 0);
+          if (x.status === 'Berhasil') totalBelanja += amt;
+          rows.push({ ts, cat: 'e-Wallet', bg: '#cffafe', fg: '#0e7490', title: `${x.provider || 'e-Wallet'}`, amt: fmtRp(amt), st: x.status || '-' });
+        });
+        if (ordS) ordS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.userId !== uid) return;
+          const ts = Number(x.createdAt || 0);
+          if (!inRange(ts)) return;
+          const amt = Number(x.total || 0);
+          totalBelanja += amt;
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ') : 'Produk Non-PPOB';
+          rows.push({ ts, cat: 'Non-PPOB', bg: '#ede9fe', fg: '#6d28d9', title: items, amt: fmtRp(amt), st: x.status || 'Berhasil' });
+        });
+        if (wrgS) wrgS.docs.forEach(d => {
+          const x = d.data() || {};
+          if (x.buyerId !== uid && x.userId !== uid && (!targetPh || normPhoneSimple(x.buyerPhone) !== targetPh)) return;
+          const ts = Number(x.completedAt || x.createdAt || 0);
+          if (!inRange(ts)) return;
+          const amt = Number(x.totalBayar || 0);
+          if (x.status !== 'DIBATALKAN_REFUND') totalBelanja += amt;
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || 'Produk'} ×${i.qty || 1}`).join(', ') : 'Warung Online';
+          rows.push({ ts, cat: 'Warung Online', bg: '#ffedd5', fg: '#c2410c', title: items, amt: fmtRp(amt), st: x.status || '-' });
+        });
+
+        rows.sort((a, b) => b.ts - a.ts);
+        const myName = (typeof currentUser !== 'undefined' && currentUser && currentUser.name) || 'Saya';
+        const waDraft = rows.length === 0
+          ? `Halo ${target.name}, apa kabar? Ini ${myName} dari Toko Modern. Kalau ada produk PPOB/herbal/aplikasi yang mau dicek atau butuh dibantu panduannya, kabari saja ya.`
+          : `Halo ${target.name}, terima kasih sudah aktif transaksi di Toko Modern! Kalau ada kendala atau mau info produk lainnya, kabari ${myName} ya.`;
+        const waBtn = target.phone
+          ? `<a href="${toWaUrl(target.phone, waDraft)}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;background:#16a34a;color:#fff;text-decoration:none;padding:6px 12px;border-radius:8px;font-size:11.5px;font-weight:800;margin-top:6px;">💬 Follow Up via WA</a>`
+          : '';
+
+        const headerHtml = `
+          <div style="background:#0f172a;color:#f8fafc;border-radius:10px;padding:9px 11px;margin-bottom:8px;">
+            <div style="font-size:12.5px;font-weight:800;color:#fde68a;">${esc(target.name)} <span style="font-weight:600;color:#cbd5e1;">(Chain ${target.chain})</span></div>
+            <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px;">Total Transaksi: <b>${rows.length}</b> • Nilai Belanja: <b>${fmtRp(totalBelanja)}</b></div>
+            ${waBtn}
+          </div>
+        `;
+        if (rows.length === 0) {
+          resEl.innerHTML = headerHtml + `<div style="font-size:12px;color:#64748b;text-align:center;padding:10px;background:#f8fafc;border-radius:8px;">Belum ada transaksi pada rentang tanggal ini — cocok untuk disapa &amp; dipandu ramah.</div>`;
+          return;
+        }
+        const listHtml = rows.slice(0, 30).map(r => {
+          const dt = r.ts ? new Date(r.ts).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-';
+          return `
+            <div style="border:1px solid #e2e8f0;border-radius:9px;padding:7px 9px;margin-bottom:5px;background:#fff;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <span style="font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;background:${r.bg};color:${r.fg};">${esc(r.cat)}</span>
+                <span style="font-size:10px;color:#64748b;">${esc(dt)}</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:8px;margin-top:3px;font-size:12px;">
+                <span style="font-weight:700;color:#0f172a;">${esc(r.title)}</span>
+                <span style="font-weight:800;color:#0f172a;white-space:nowrap;">${esc(r.amt)}</span>
+              </div>
+              <div style="font-size:10.5px;color:#475569;margin-top:2px;text-align:right;font-weight:700;">${esc(r.st)}</div>
+            </div>
+          `;
+        }).join('');
+        resEl.innerHTML = headerHtml + `<div style="max-height:320px;overflow-y:auto;">${listHtml}</div>`;
+      } catch (err) {
+        resEl.innerHTML = `<div style="color:#b91c1c;font-size:12px;">Gagal memuat transaksi: ${esc((err && err.message) || err)}</div>`;
+      }
+    }
+
+    ensureCard();
+    setInterval(() => {
+      ensureCard();
+      const tab = document.getElementById('tabHistoryTransaksi');
+      if (tab && !tab.classList.contains('hidden') && _fuDownline.length === 0 && !_fuLoading && _fuUsersCache.length === 0) {
+        loadDownlineList(false);
+      }
+    }, 1500);
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
