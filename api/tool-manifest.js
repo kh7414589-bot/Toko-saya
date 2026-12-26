@@ -20,16 +20,19 @@ module.exports = async (req, res) => {
       return res.status(200).send(svg);
     }
 
+    const customTitle = String(q.title || '').trim().slice(0, 60);
     const params = new URLSearchParams();
     params.set('tool', toolId);
     params.set('solo', '1');
-
+    if (customTitle) params.set('title', customTitle);
+    const finalName = customTitle || name;
+    const finalShort = finalName.slice(0, 14).trim() || 'Aplikasi';
 
     const manifest = {
-      id: '/studio-digital.html?tool=' + toolId + '&solo=1',
-      name,
-      short_name: shortName,
-      description: name + ' — Aplikasi mandiri Toko Modern',
+      id: '/studio-digital.html?' + params.toString(),
+      name: finalName,
+      short_name: finalShort,
+      description: finalName,
       start_url: '/studio-digital.html?' + params.toString(),
       scope: '/',
       display: 'standalone',
