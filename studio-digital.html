@@ -5893,11 +5893,8 @@ function mountPabrikAplikasi(host){
         <div><label>Warna Tema Utama</label><input id="paColor" type="color" value="#059669" style="height:40px;padding:3px;" /></div>
         <div><label>Alamat Singkat</label><input id="paAddr" value="Medan & Sekitarnya" /></div>
       </div>
-      <div class="row" style="margin-top:10px;">
-        <button class="btn btn-gold" id="paBuildBtn">⚡ Generate &amp; Unduh Aplikasi</button>
-        <button class="btn btn-cyan" id="paPreviewBtn">📱 Buka &amp; Uji Aplikasi Langsung</button>
-      </div>
-      <div style="margin-top:8px;">
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        <button class="btn btn-cyan" id="paPreviewBtn" style="width:100%;font-weight:800;">📱 Buka &amp; Uji Aplikasi Langsung</button>
         <button type="button" class="btn btn-green" id="paPublishOnlineBtn" style="width:100%;font-weight:900;">🌐 Terbitkan Online Otomatis (Link Siap Pakai)</button>
       </div>
       <div id="paPublishResult" class="hidden" style="margin-top:10px;background:#0f172a;border:1.5px solid #22c55e;border-radius:12px;padding:11px;font-size:12px;color:#e2e8f0;line-height:1.45;"></div>
@@ -5911,7 +5908,6 @@ function mountPabrikAplikasi(host){
         <b id="paLiveTitle" style="color:#fde68a;font-size:14px;">📱 Preview Aplikasi Hidup</b>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
           <button type="button" class="btn btn-green btn-sm" id="paLivePublish">🌐 Terbitkan</button>
-          <button type="button" class="btn btn-gold btn-sm" id="paLiveDl">💾 Unduh HTML</button>
           <button type="button" class="btn btn-red btn-sm" id="paLiveClose">✕ Tutup</button>
         </div>
       </div>
@@ -6283,7 +6279,7 @@ render();
         resBox.style.borderColor = '#22c55e';
         resBox.innerHTML =
           '<div style="color:#86efac;font-weight:900;font-size:13px;">✅ "' + safeNm + '" Berhasil Online!</div>' +
-          '<div style="margin-top:4px;font-size:11px;color:#cbd5e1;">Tunggu ±15–45 detik jika link baru aktif, lalu buka &amp; install:</div>' +
+          '<div style="margin-top:4px;font-size:11px;color:#cbd5e1;">Tunggu ±15–45 detik → ketuk <b>Buka Link</b> → ketuk titik tiga (<b>⋮</b>) di Chrome → pilih <b>Tambahkan ke layar utama / Install aplikasi</b>:</div>' +
           '<div style="margin-top:6px;padding:7px 9px;background:#020617;border:1px solid #334155;border-radius:8px;word-break:break-all;font-size:11.5px;color:#fde68a;font-weight:700;">' + safeUrl + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
             '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
@@ -6311,10 +6307,8 @@ render();
     }
   }
 
-  host.querySelector('#paBuildBtn').onclick = downloadCurrentApp;
   host.querySelector('#paPreviewBtn').onclick = openLivePreview;
   host.querySelector('#paPublishOnlineBtn').onclick = publishCurrentAppOnline;
-  host.querySelector('#paLiveDl').onclick = downloadCurrentApp;
   host.querySelector('#paLivePublish').onclick = publishCurrentAppOnline;
   host.querySelector('#paLiveClose').onclick = () => {
     host.querySelector('#paLiveModal').classList.add('hidden');
