@@ -1748,6 +1748,14 @@
   let rtUserNameMap = {};
   let rtLastMerged = '';
 
+  function rtIsAdminIdOrName(uid, name) {
+    const u = String(uid || '').trim().toUpperCase();
+    const n = String(name || '').trim().toLowerCase();
+    if (u === 'ADMIN' || u === 'MASTER' || u === 'PUSAT') return true;
+    if (n === 'admin' || n === 'affiliate system' || n.startsWith('admin ')) return true;
+    return false;
+  }
+
   function rtUserLabel(uid, fallback) {
     const key = String(uid || '').trim();
     if (!key) return fallback || 'Afiliator';
@@ -1756,9 +1764,16 @@
   }
 
   function rtRebuildExtra() {
+    const _isAdmViewer = isAdminUser();
+    const _hideAdminComm = (txt) => {
+      if (_isAdmViewer) return false;
+      const low = String(txt || '').toLowerCase();
+      return (low.includes('admin') || low.includes('affiliate system')) &&
+             (low.includes('komisi') || low.includes('dapat ') || low.includes('mendapat '));
+    };
     const all = []
       .concat(rtOrdersItems, rtWarungItems, rtTransferItems, rtEwalletItems)
-      .filter(x => x && x.text)
+      .filter(x => x && x.text && !_hideAdminComm(x.text))
       .sort((a, b) => (Number(b.ts) || 0) - (Number(a.ts) || 0))
       .slice(0, 30);
     rtExtraItems = all.map(x => x.text);
@@ -1775,9 +1790,17 @@
         : [];
       const seen = new Set();
       const merged = [];
+      const _admView = isAdminUser();
       const pushUnique = (txt) => {
         const key = txt.replace(/\s+/g, ' ').trim();
         if (!key || seen.has(key)) return;
+        if (!_admView) {
+          const low = key.toLowerCase();
+          if ((low.includes('admin') || low.includes('affiliate system')) &&
+              (low.includes('komisi') || low.includes('mendapat') || low.includes('dapat '))) {
+            return;
+          }
+        }
         seen.add(key);
         merged.push(key);
       };
@@ -1825,8 +1848,8 @@
     } catch (_) {}
 
     // Cache hasil running text 5 menit per sesi supaya refresh tidak menguras kuota Firestore
-    const _rtCacheTs = Number(sessionStorage.getItem('tm_rt_feed_ts') || 0);
-    const _rtCacheRaw = sessionStorage.getItem('tm_rt_feed_data');
+    const _rtCacheTs = Number(sessionStorage.getItem('tm_rt_feed_ts_v2') || 0);
+    const _rtCacheRaw = sessionStorage.getItem('tm_rt_feed_data_v2');
     if (_rtCacheRaw && (Date.now() - _rtCacheTs) < 5 * 60 * 1000) {
       try {
         const c = JSON.parse(_rtCacheRaw);
@@ -1841,10 +1864,10 @@
     }
     function _saveRtCache() {
       try {
-        sessionStorage.setItem('tm_rt_feed_data', JSON.stringify({
+        sessionStorage.setItem('tm_rt_feed_data_v2', JSON.stringify({
           o: rtOrdersItems, w: rtWarungItems, t: rtTransferItems, e: rtEwalletItems
         }));
-        sessionStorage.setItem('tm_rt_feed_ts', String(Date.now()));
+        sessionStorage.setItem('tm_rt_feed_ts_v2', String(Date.now()));
       } catch (_) {}
     }
 
@@ -1869,7 +1892,7 @@
           }
           const c10 = Number(o.komisiAfiliasiTotal || 0);
           const c10Uid = String(o.komisiAfiliasiTarget || o.registrarId || '').trim();
-          if (c10 > 0) {
+          if (c10 > 0 && (isAdminUser() || !rtIsAdminIdOrName(c10Uid, rtUserLabel(c10Uid)))) {
             out.push({ ts: ts - 1, text: `💰 ${rtUserLabel(c10Uid)} dapat Komisi 10% ${fmtRp(c10)} (${prod})` });
           }
           const chMap = (o.referralBonusPerChain && typeof o.referralBonusPerChain === 'object' && !Array.isArray(o.referralBonusPerChain))
@@ -1877,7 +1900,7 @@
           if (chMap) {
             Object.keys(chMap).forEach(uid => {
               const amt = Number(chMap[uid] || 0);
-              if (amt > 0) {
+              if (amt > 0 && (isAdminUser() || !rtIsAdminIdOrName(uid, rtUserLabel(uid)))) {
                 out.push({ ts: ts - 2, text: `🔗 ${rtUserLabel(uid)} dapat Komisi Chain ${fmtRp(amt)} (${prod})` });
               }
             });
@@ -1912,8 +1935,11 @@
           }
           if (o.status === 'SELESAI_CAIR' || o.status === 'SELESAI') {
             if (Number(o.regCommPaid || 0) > 0) {
-              const rName = o.registrarName || rtUserLabel(o.registrarUserId || o.registrarId, 'Afiliator');
-              out.push({ ts: ts - 1, text: `💰 ${rName} dapat Komisi Warung Online ${fmtRp(o.regCommPaid)}` });
+              const rUid = o.registrarUserId || o.registrarId || '';
+              const rName = o.registrarName || rtUserLabel(rUid, 'Afiliator');
+              if (isAdminUser() || !rtIsAdminIdOrName(rUid, rName)) {
+                out.push({ ts: ts - 1, text: `💰 ${rName} dapat Komisi Warung Online ${fmtRp(o.regCommPaid)}` });
+              }
             }
             const chAmt = Number(o.chainPerLevelPaid || 0) * Number(o.chainLevelsPaid || 0);
             if (chAmt > 0) {
@@ -2806,7 +2832,7 @@
           if (typeof global.loadAdmin === 'function') await global.loadAdmin();
           if (typeof global.loadHistoriTransfer === 'function') global.loadHistoriTransfer();
           // Hapus cache running text supaya keterangan terbaru langsung ikut segar
-          try { sessionStorage.removeItem('tm_rt_feed_ts'); } catch (_) {}
+          try { sessionStorage.removeItem('tm_rt_feed_ts_v2'); } catch (_) {}
         } catch (err) {
           msgLog('❌ Gagal menyimpan: ' + esc((err && err.message) || err));
         }
