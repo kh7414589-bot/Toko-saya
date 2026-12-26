@@ -7314,17 +7314,399 @@ function mountObatTradisional(host){
 }
 
 
-// 5. RAHASIA REZEKI TAK TERDUGA / MAGNET UANG (Exact 6 Chapters)
+// Helper IndexedDB khusus Bonus Audio BRA (Brain Reset Audio) agar muat banyak file MP3/MP4->Audio
+const _BRA_DB_NAME = 'tm_bra_audio_db_v1';
+const _BRA_STORE = 'audios';
+function _braOpenDB(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(_BRA_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(_BRA_STORE)) {
+        db.createObjectStore(_BRA_STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function _braGetAll(){
+  const db = await _braOpenDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(_BRA_STORE, 'readonly');
+    const req = tx.objectStore(_BRA_STORE).getAll();
+    req.onsuccess = () => {
+      const arr = Array.isArray(req.result) ? req.result : [];
+      arr.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      resolve(arr);
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
+async function _braPut(item){
+  const db = await _braOpenDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(_BRA_STORE, 'readwrite');
+    tx.objectStore(_BRA_STORE).put(item);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function _braDelete(id){
+  const db = await _braOpenDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(_BRA_STORE, 'readwrite');
+    tx.objectStore(_BRA_STORE).delete(id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function _braEncodeWav(audioBuffer){
+  const numCh = Math.min(2, audioBuffer.numberOfChannels || 1);
+  const sampleRate = audioBuffer.sampleRate || 44100;
+  const numFrames = audioBuffer.length;
+  const bytesPerSample = 2;
+  const blockAlign = numCh * bytesPerSample;
+  const dataSize = numFrames * blockAlign;
+  const buf = new ArrayBuffer(44 + dataSize);
+  const view = new DataView(buf);
+  const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + dataSize, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, numCh, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * blockAlign, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, dataSize, true);
+  const channels = [];
+  for (let c = 0; c < numCh; c++) channels.push(audioBuffer.getChannelData(c));
+  let offset = 44;
+  for (let i = 0; i < numFrames; i++) {
+    for (let c = 0; c < numCh; c++) {
+      let sample = channels[c][i];
+      if (sample > 1) sample = 1;
+      else if (sample < -1) sample = -1;
+      view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+      offset += 2;
+    }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+async function _braExtractAudioFromVideo(file){
+  const arrayBuf = await file.arrayBuffer();
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) throw new Error('Browser tidak mendukung ekstraksi audio');
+  const ctx = new AudioCtx();
+  try {
+    const decoded = await ctx.decodeAudioData(arrayBuf.slice(0));
+    const wavBlob = _braEncodeWav(decoded);
+    return { blob: wavBlob, mime: 'audio/wav', duration: decoded.duration || 0, converted: true };
+  } finally {
+    try { await ctx.close(); } catch(_){}
+  }
+}
+function _braFmtSize(bytes){
+  if (!bytes || bytes < 1024) return (bytes || 0) + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1048576).toFixed(2) + ' MB';
+}
+
+// 5. RAHASIA REZEKI TAK TERDUGA / MAGNET UANG (Exact 6 Chapters + Bonus Audio BRA)
 function mountMagnetUang(host){
   let openId = ORIG_MAGNET_CONTENT[0]?.id || 'c1';
+  let braOpen = false;
+  let braItems = [];
+  let braUrls = [];
+  const owned = isToolOwned('magnet_uang') || isAdmin;
+
   host.innerHTML = `
-    ${_previewBannerHtml('Membuka seluruh bab materi terkunci sampai produk ini dibeli.')}
+    ${_previewBannerHtml('Membuka seluruh bab materi & Bonus Audio BRA terkunci sampai produk ini dibeli.')}
     <div class="panel">
       <h2>🧲 Rahasia Rezeki Tak Terduga (Magnet Uang)</h2>
-      <p style="font-size:12px;color:#cbd5e1;margin:0;">Karya asli <strong>Syech Muda Aminullah Fanshuri</strong> — 6 bab lengkap panduan memahami rahasia rezeki.</p>
+      <p style="font-size:12px;color:#cbd5e1;margin:0 0 12px;">Karya asli <strong>Syech Muda Aminullah Fanshuri</strong> — 6 bab lengkap panduan memahami rahasia rezeki.</p>
+      <button type="button" id="mgBraToggleBtn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#d4af37 0%,#f6d56f 55%,#c59b27 100%);color:#0b1630;border:0;border-radius:12px;padding:12px 14px;font-size:13.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(212,175,55,0.32);">
+        🎧 Bonus Audio BRA (BRAIN RESET AUDIO)
+      </button>
     </div>
+
+    <div id="mgBraPanel" class="panel" style="display:none;background:linear-gradient(160deg,#0b1630 0%,#132347 100%);border:1.5px solid #d4af37;border-radius:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div>
+          <h3 style="margin:0;font-size:15.5px;color:#f6d56f;">🎧 Bonus Audio BRA (Brain Reset Audio)</h3>
+          <p style="margin:3px 0 0;font-size:11.5px;color:#cbd5e1;">Unggah beberapa file audio <b>MP3</b> atau video <b>MP4 dari galeri</b> — otomatis diambil suaranya saja (format audio) lengkap dengan kolom keterangan.</p>
+        </div>
+        <button type="button" id="mgBraCloseBtn" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800;cursor:pointer;">Tutup</button>
+      </div>
+
+      ${owned ? `
+      <div style="background:rgba(255,255,255,0.05);border:1px solid rgba(212,175,55,0.42);border-radius:12px;padding:12px;margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:800;color:#fde68a;margin-bottom:8px;">➕ Tambah Audio BRA Baru</div>
+        <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Judul Audio (opsional, otomatis dari nama file jika kosong)</label>
+        <input id="braTitleInput" type="text" placeholder="Contoh: Brain Reset Pagi — Tenang & Fokus" style="width:100%;margin:0 0 8px;">
+
+        <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Keterangan Audio</label>
+        <textarea id="braNoteInput" rows="3" placeholder="Tulis keterangan penggunaan, manfaat, waktu mendengarkan terbaik, dll..." style="width:100%;margin:0 0 8px;border-radius:10px;padding:9px 10px;background:#0f172a;color:#f8fafc;border:1px solid #334155;font-size:12.5px;resize:vertical;"></textarea>
+
+        <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:4px;">Pilih File Audio (MP3/WAV/M4A) atau Video dari Galeri (MP4)</label>
+        <input id="braFileInput" type="file" accept="audio/mpeg,audio/mp3,audio/*,video/mp4,video/*" multiple style="width:100%;margin:0 0 8px;background:#0f172a;color:#f8fafc;border:1px dashed #d4af37;border-radius:10px;padding:9px;">
+
+        <button type="button" id="braUploadBtn" style="width:100%;background:#10b981;color:#052e23;border:0;border-radius:10px;padding:10px;font-size:13px;font-weight:900;cursor:pointer;">⬆️ Simpan ke Daftar Audio BRA</button>
+        <div id="braStatus" style="font-size:11.5px;color:#93c5fd;margin-top:6px;"></div>
+        <div style="font-size:10.5px;color:#94a3b8;margin-top:6px;line-height:1.4;">💡 Anda bisa memilih <b>lebih dari 1 file sekaligus</b>. Jika memilih video <b>MP4 dari galeri</b>, sistem otomatis mengekstrak &amp; memutar <b>suaranya saja</b> (tanpa menampilkan video). File unggahan di atas tersimpan lokal di HP ini (bisa <b>Unduh Audio</b> hasil konversi MP4 lalu upload ke folder <code>bra-audio/</code> di GitHub &amp; daftarkan di <code>bra-audios.json</code> agar otomatis muncul di semua HP pembeli).</div>
+      </div>` : `
+      <div style="background:rgba(245,158,11,0.14);border:1px dashed rgba(245,158,11,0.6);border-radius:12px;padding:12px;margin-bottom:12px;text-align:center;">
+        <div style="font-size:12px;color:#fde68a;margin-bottom:8px;">🔒 Fitur unggah &amp; putar penuh <b>Bonus Audio BRA</b> terbuka setelah produk ini diaktifkan.</div>
+        <button type="button" class="btn btn-gold btn-sm" data-lockable="1">Buka Akses Penuh</button>
+      </div>`}
+
+      <div style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div style="font-size:12.5px;font-weight:800;color:#6ee7b7;">🌐 Audio Resmi BRA (Otomatis Muncul di Semua HP)</div>
+          ${isAdmin ? '<button type="button" id="braCopyJsonBtn" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:4px 9px;font-size:10.5px;font-weight:800;cursor:pointer;">📋 Format JSON GitHub</button>' : ''}
+        </div>
+        <div id="braOfficialList" style="display:flex;flex-direction:column;gap:10px;">
+          <div style="font-size:11.5px;color:#94a3b8;">Memuat daftar audio resmi...</div>
+        </div>
+      </div>
+
+      ${owned ? `
+      <div style="border-top:1px dashed rgba(212,175,55,0.35);padding-top:10px;">
+        <div style="font-size:12px;font-weight:800;color:#fde68a;margin-bottom:8px;">📱 Audio Lokal Perangkat Ini (Draft / Hasil Konversi MP4)</div>
+        <div id="braList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>` : `<div id="braList" style="display:none;"></div>`}
+    </div>
+
     <div id="mgList"></div>
   `;
+
+  function clearBraUrls(){
+    braUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch(_){} });
+    braUrls = [];
+  }
+
+  async function renderBraOfficial(){
+    const box = host.querySelector('#braOfficialList');
+    if (!box) return;
+    try {
+      const res = await fetch('./bra-audios.json?v=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      const items = (Array.isArray(data) ? data : []).filter(x => x && x.url && x.active !== false);
+      if (!items.length) {
+        box.innerHTML = '<div style="background:rgba(15,23,42,0.7);border:1px dashed #475569;border-radius:10px;padding:11px;font-size:11.5px;color:#94a3b8;text-align:center;">Belum ada audio resmi yang diaktifkan di GitHub (<code>bra-audios.json</code>).</div>';
+        return;
+      }
+      box.innerHTML = items.map((item, idx) => {
+        const noteHtml = item.note
+          ? `<div style="background:rgba(2,6,23,0.55);border-left:3px solid #34d399;border-radius:6px;padding:7px 9px;font-size:11.5px;color:#e2e8f0;line-height:1.45;margin:6px 0 8px;white-space:pre-wrap;"><b>Keterangan:</b> ${_esc(item.note)}</div>`
+          : '';
+        return `
+          <div style="background:rgba(15,23,42,0.92);border:1px solid rgba(52,211,153,0.45);border-radius:12px;padding:11px 12px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+              <div style="font-size:13px;font-weight:800;color:#6ee7b7;">${idx + 1}. ${_esc(item.title || 'Audio BRA')}</div>
+              <span style="font-size:10px;font-weight:700;color:#052e23;background:#34d399;padding:2px 8px;border-radius:99px;white-space:nowrap;">🌐 Resmi</span>
+            </div>
+            ${noteHtml}
+            <audio ${owned ? 'controls' : ''} preload="metadata" src="${_esc(item.url)}" style="width:100%;height:38px;border-radius:8px;"></audio>
+            ${!owned ? '<div style="font-size:11px;color:#fde68a;margin-top:4px;">🔒 Beli produk untuk memutar audio penuh.</div>' : ''}
+          </div>`;
+      }).join('');
+    } catch (e) {
+      box.innerHTML = '<div style="background:rgba(15,23,42,0.7);border:1px dashed #475569;border-radius:10px;padding:11px;font-size:11.5px;color:#94a3b8;text-align:center;">Daftar audio resmi belum tersedia di server (<code>bra-audios.json</code>).</div>';
+    }
+  }
+
+  async function renderBraList(){
+    const box = host.querySelector('#braList');
+    if (!box) return;
+    clearBraUrls();
+    try {
+      braItems = await _braGetAll();
+    } catch (e) {
+      box.innerHTML = '<div style="font-size:12px;color:#fca5a5;">Gagal membaca penyimpanan audio lokal.</div>';
+      return;
+    }
+    if (!braItems.length) {
+      box.innerHTML = '<div style="background:rgba(15,23,42,0.7);border:1px dashed #475569;border-radius:12px;padding:14px;text-align:center;font-size:12px;color:#94a3b8;">Belum ada Audio BRA tersimpan. Silakan unggah file MP3 atau pilih video MP4 dari galeri di atas.</div>';
+      return;
+    }
+    box.innerHTML = braItems.map((item, idx) => {
+      const objUrl = URL.createObjectURL(item.blob);
+      braUrls.push(objUrl);
+      const badgeTxt = item.sourceType === 'mp4-to-audio' ? '🎬 MP4 → Audio' : '🎵 MP3 / Audio';
+      const noteHtml = item.note
+        ? `<div style="background:rgba(2,6,23,0.55);border-left:3px solid #d4af37;border-radius:6px;padding:7px 9px;font-size:11.5px;color:#e2e8f0;line-height:1.45;margin:6px 0 8px;white-space:pre-wrap;"><b>Keterangan:</b> ${_esc(item.note)}</div>`
+        : `<div style="font-size:11px;color:#94a3b8;font-style:italic;margin:4px 0 8px;">Belum ada keterangan.</div>`;
+      return `
+        <div style="background:rgba(15,23,42,0.9);border:1px solid rgba(212,175,55,0.35);border-radius:12px;padding:11px 12px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:13px;font-weight:800;color:#f6d56f;">${idx + 1}. ${_esc(item.title || item.origName || 'Audio BRA')}</div>
+            <span style="font-size:10px;font-weight:700;color:#0b1630;background:#34d399;padding:2px 8px;border-radius:99px;white-space:nowrap;">${badgeTxt} • ${_braFmtSize(item.size || (item.blob && item.blob.size))}</span>
+          </div>
+          ${noteHtml}
+          <audio ${owned ? 'controls' : ''} preload="metadata" src="${objUrl}" style="width:100%;height:38px;margin-bottom:8px;border-radius:8px;"></audio>
+          ${owned ? `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" data-bra-edit="${_esc(item.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edit Keterangan</button>
+            <button type="button" class="btn btn-sm" data-bra-dl="${_esc(item.id)}" style="background:#d4af37;color:#0b1630;border:0;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;">⬇️ Unduh Audio</button>
+            <button type="button" class="btn btn-sm" data-bra-del="${_esc(item.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Hapus</button>
+          </div>` : ''}
+        </div>`;
+    }).join('');
+
+    if (owned) {
+      box.querySelectorAll('[data-bra-edit]').forEach(btn => {
+        btn.onclick = async () => {
+          const item = braItems.find(x => x.id === btn.dataset.braEdit);
+          if (!item) return;
+          const newTitle = prompt('Edit Judul Audio BRA:', item.title || '');
+          if (newTitle === null) return;
+          const newNote = prompt('Edit Keterangan Audio BRA:', item.note || '');
+          if (newNote === null) return;
+          item.title = newTitle.trim() || item.title;
+          item.note = newNote.trim();
+          await _braPut(item);
+          toast('✅ Keterangan Audio BRA diperbarui!');
+          renderBraList();
+        };
+      });
+      box.querySelectorAll('[data-bra-dl]').forEach(btn => {
+        btn.onclick = () => {
+          const item = braItems.find(x => x.id === btn.dataset.braDl);
+          if (!item || !item.blob) return;
+          const ext = item.mime === 'audio/wav' ? 'wav' : (item.mime === 'audio/mpeg' || item.mime === 'audio/mp3' ? 'mp3' : 'audio');
+          const safeName = (item.title || 'audio-bra').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'audio-bra';
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(item.blob);
+          a.download = safeName + '.' + ext;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        };
+      });
+      box.querySelectorAll('[data-bra-del]').forEach(btn => {
+        btn.onclick = async () => {
+          if (!confirm('Hapus audio BRA ini dari daftar?')) return;
+          await _braDelete(btn.dataset.braDel);
+          toast('🗑️ Audio BRA dihapus.');
+          renderBraList();
+        };
+      });
+    }
+  }
+
+  const toggleBtn = host.querySelector('#mgBraToggleBtn');
+  const braPanel = host.querySelector('#mgBraPanel');
+  const closeBtn = host.querySelector('#mgBraCloseBtn');
+  if (toggleBtn && braPanel) {
+    toggleBtn.onclick = () => {
+      braOpen = !braOpen;
+      braPanel.style.display = braOpen ? 'block' : 'none';
+      if (braOpen) {
+        renderBraOfficial();
+        if (owned) renderBraList();
+        braPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+  }
+  const copyJsonBtn = host.querySelector('#braCopyJsonBtn');
+  if (copyJsonBtn) {
+    copyJsonBtn.onclick = () => {
+      const sample = JSON.stringify([
+        {
+          title: 'Brain Reset Audio 1 — Tenang & Fokus',
+          note: 'Dengarkan pagi hari atau sebelum tidur dengan earphone.',
+          url: './bra-audio/bra-1.mp3',
+          active: true
+        }
+      ], null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(sample).then(() => toast('✅ Contoh JSON bra-audios.json disalin!')).catch(() => fallbackCopyRef(sample));
+      } else {
+        fallbackCopyRef(sample);
+      }
+    };
+  }
+  if (closeBtn && braPanel) {
+    closeBtn.onclick = () => {
+      braOpen = false;
+      braPanel.style.display = 'none';
+    };
+  }
+
+  if (owned) {
+    const upBtn = host.querySelector('#braUploadBtn');
+    const fileInp = host.querySelector('#braFileInput');
+    const titleInp = host.querySelector('#braTitleInput');
+    const noteInp = host.querySelector('#braNoteInput');
+    const statusEl = host.querySelector('#braStatus');
+
+    if (upBtn && fileInp) {
+      upBtn.onclick = async () => {
+        const files = Array.from(fileInp.files || []);
+        if (!files.length) {
+          toast('Pilih minimal 1 file MP3 atau MP4 dulu.', true);
+          return;
+        }
+        const baseTitle = (titleInp.value || '').trim();
+        const note = (noteInp.value || '').trim();
+        upBtn.disabled = true;
+        let saved = 0;
+
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const isVideo = (f.type || '').startsWith('video/') || /\.(mp4|mov|webm|mkv)$/i.test(f.name || '');
+          const cleanName = (f.name || 'audio').replace(/\.[^.]+$/, '');
+          const itemTitle = files.length === 1 && baseTitle ? baseTitle : (baseTitle ? `${baseTitle} (${i + 1})` : cleanName);
+          if (statusEl) statusEl.textContent = `Memproses ${i + 1}/${files.length}: ${f.name}...`;
+
+          let finalBlob = f;
+          let finalMime = f.type || 'audio/mpeg';
+          let sourceType = isVideo ? 'mp4-to-audio' : 'audio';
+
+          if (isVideo) {
+            try {
+              if (statusEl) statusEl.textContent = `Mengubah video MP4 menjadi audio (${i + 1}/${files.length})...`;
+              const ext = await _braExtractAudioFromVideo(f);
+              finalBlob = ext.blob;
+              finalMime = ext.mime;
+            } catch (convErr) {
+              // Fallback: tetap simpan sebagai sumber suara audio-only agar tetap bisa diputar di browser
+              finalBlob = new Blob([f], { type: 'audio/mp4' });
+              finalMime = 'audio/mp4';
+            }
+          }
+
+          await _braPut({
+            id: 'bra_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 6),
+            title: itemTitle,
+            note,
+            origName: f.name || '',
+            sourceType,
+            mime: finalMime,
+            size: finalBlob.size || f.size || 0,
+            blob: finalBlob,
+            createdAt: Date.now() + i
+          });
+          saved++;
+        }
+
+        fileInp.value = '';
+        titleInp.value = '';
+        noteInp.value = '';
+        upBtn.disabled = false;
+        if (statusEl) statusEl.textContent = `✅ Berhasil menyimpan ${saved} audio BRA.`;
+        toast(`✅ ${saved} audio BRA tersimpan!`);
+        renderBraList();
+      };
+    }
+  }
+
   function render(){
     host.querySelector('#mgList').innerHTML = ORIG_MAGNET_CONTENT.map(c => `
       <div class="acc-item">
