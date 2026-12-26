@@ -489,19 +489,137 @@ function showHub(){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
+const SHAREABLE_APP_IDS = new Set([
+  'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
+  'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
+  'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
+  'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
+  'catatan_terapis','daftar_arisan','buku_hutang','pabrik_aplikasi'
+]);
+
+function getMyRefCode(){
+  let u = currentUserData;
+  if (!u) {
+    try { u = JSON.parse(localStorage.getItem('session') || 'null'); } catch(e){}
+  }
+  if (u && typeof u === 'object') {
+    const c = u.id || u.uid || u.userId || u.refCode || u.referralCode || '';
+    if (c) return String(c).trim();
+  }
+  return '';
+}
+
+function buildToolReferralUrl(toolId){
+  const base = window.location.origin + window.location.pathname;
+  const ref = getMyRefCode();
+  let url = `${base}?tool=${encodeURIComponent(toolId)}&preview=1`;
+  if (ref) url += `&ref=${encodeURIComponent(ref)}`;
+  return url;
+}
+
+function buildToolShareText(t){
+  const url = buildToolReferralUrl(t.id);
+  return `Halo! Coba *${t.name}* — aplikasi praktis dari Toko Modern\n\n${t.desc}\n\nBisa langsung dibuka & dicoba dalam *Mode Pratinjau* di sini:\n${url}\n\nKalau cocok, bisa langsung aktifkan akses penuh lewat link di atas.`;
+}
+
+function shareToolWa(toolId, ev){
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const t = TOOLS.find(x => x.id === toolId);
+  if (!t) return;
+  const txt = buildToolShareText(t);
+  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+}
+
+function copyToolRefLink(toolId, ev){
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const url = buildToolReferralUrl(toolId);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => {
+      toast('✅ Link pratinjau referral disalin!');
+    }).catch(() => {
+      fallbackCopyRef(url);
+    });
+  } else {
+    fallbackCopyRef(url);
+  }
+}
+
+function fallbackCopyRef(text){
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    document.execCommand('copy');
+    toast('✅ Link pratinjau referral disalin!');
+  } catch (e) {
+    prompt('Salin link pratinjau referral ini:', text);
+  }
+  ta.remove();
+}
+
+function mountToolRefShareBar(toolId, t, host){
+  if (!host || !t) return;
+  const old = document.getElementById('tmRefShareBar');
+  if (old) old.remove();
+  if (window.__TM_STANDALONE_TOOL__ || /toko-modern-apps/i.test(window.location.hostname || '')) return;
+  if (document.documentElement.getAttribute('data-tm-solo') === '1') return;
+
+  const isShareableApp = SHAREABLE_APP_IDS.has(toolId);
+  const owned = isToolOwned(toolId);
+  const qRef = (getQuery('ref') || '').trim() || (localStorage.getItem('tm_pending_ref') || '').trim();
+  const bar = document.createElement('div');
+  bar.id = 'tmRefShareBar';
+  bar.className = 'no-print';
+  bar.style.cssText = 'background:linear-gradient(135deg,#0c1e35,#132c4a);border:1.5px solid #38bdf8;border-radius:14px;padding:10px 12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px;';
+
+  const myRef = getMyRefCode();
+  const previewBuyHref = qRef ? `./index.html?ref=${encodeURIComponent(qRef)}` : './index.html';
+
+  let html = '';
+  if (!owned) {
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.5);border-radius:10px;padding:8px 10px;">
+      <div style="font-size:11.5px;color:#fde68a;line-height:1.35;">👁 <b>Mode Pratinjau</b>${qRef ? ' (via Referral)' : ''} — Coba dulu tampilannya. Aktifkan akses penuh di Toko Modern.</div>
+      <a href="${previewBuyHref}" style="background:#f59e0b;color:#0f172a;font-size:11px;font-weight:900;padding:6px 10px;border-radius:8px;text-decoration:none;white-space:nowrap;">🛒 Aktifkan Akses</a>
+    </div>`;
+  }
+  if (isShareableApp) {
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div style="font-size:11.5px;color:#e0f2fe;line-height:1.3;">📲 <b>Kirim Link Pratinjau Referral</b>${myRef ? ` <span style="color:#7dd3fc;">(ID: ${myRef})</span>` : ' <span style="color:#cbd5e1;">(Login untuk otomatis pakai ID referral Anda)</span>'}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" onclick="shareToolWa('${t.id}', event)" style="background:#16a34a;color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">📲 Kirim WA</button>
+        <button type="button" onclick="copyToolRefLink('${t.id}', event)" style="background:#0284c7;color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">🔗 Salin Link</button>
+      </div>
+    </div>`;
+  }
+  if (!html) return;
+  bar.innerHTML = html;
+  host.insertBefore(bar, host.firstChild);
+}
+
 function renderHub(){
   const grid = document.getElementById('hubGrid');
   grid.innerHTML = TOOLS.map(t => {
     const owned = isToolOwned(t.id);
+    const shareRow = SHAREABLE_APP_IDS.has(t.id)
+      ? `<div style="display:flex;gap:5px;margin-top:7px;padding-top:7px;border-top:1px solid rgba(148,163,184,0.2);">
+          <button type="button" onclick="shareToolWa('${t.id}', event)" style="flex:1;background:#16a34a;color:#fff;border:0;border-radius:7px;padding:6px 4px;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;">📲 WA</button>
+          <button type="button" onclick="copyToolRefLink('${t.id}', event)" style="flex:1;background:#0284c7;color:#fff;border:0;border-radius:7px;padding:6px 4px;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;">🔗 Link Ref</button>
+        </div>`
+      : '';
     return `<div class="tool-tile" onclick="openTool('${t.id}')">
       <div>
         <div class="ico">${t.ico}</div>
         <div class="nm">${t.name}</div>
         <div style="font-size:10px;color:#94a3b8;margin-top:3px;">${t.desc}</div>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-        <span class="pr">${isAdmin ? 'GRATIS (Admin)' : rupiah(t.price)}</span>
-        <span class="badge ${owned?'badge-ok':'badge-preview'}">${isAdmin ? 'Admin Bebas' : (owned?'Aktif':'Pratinjau')}</span>
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <span class="pr">${isAdmin ? 'GRATIS (Admin)' : rupiah(t.price)}</span>
+          <span class="badge ${owned?'badge-ok':'badge-preview'}">${isAdmin ? 'Admin Bebas' : (owned?'Aktif':'Pratinjau')}</span>
+        </div>
+        ${shareRow}
       </div>
     </div>`;
   }).join('');
@@ -7830,11 +7948,16 @@ function openTool(id){
   updateAccessUI();
   if (window._setInstallForTool) window._setInstallForTool(isToolOwned(id) ? t : null);
   if (window._mountStandalonePublisherBar) window._mountStandalonePublisherBar(id, t, host);
+  if (typeof mountToolRefShareBar === 'function') mountToolRefShareBar(id, t, host);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
 (async function init(){
   await verifyAccess();
+  const _incomingRef = (getQuery('ref') || '').trim();
+  if (_incomingRef) {
+    try { localStorage.setItem('tm_pending_ref', _incomingRef); } catch(e){}
+  }
   const _builtStandalone = window.__TM_STANDALONE_TOOL__ && MOUNTERS[window.__TM_STANDALONE_TOOL__] ? String(window.__TM_STANDALONE_TOOL__) : '';
   const qTool = _builtStandalone || getQuery('tool');
   const qTitle = (_builtStandalone ? String(window.__TM_STANDALONE_TITLE__ || '') : (getQuery('title') || '')).trim();
