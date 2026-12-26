@@ -332,6 +332,7 @@ const TOOLS = [
   { id:'daftar_arisan', ico:'🎲', name:'Catatan Arisan & Iuran RT / Pengajian', price:10000, flag:'ownedTool_daftar_arisan', desc:'Kelola anggota, status bayar, kocok pemenang acak, total kas & kirim info WA.' },
   { id:'buku_hutang', ico:'🤝', name:'Buku Hutang, Piutang & Kasbon', price:10000, flag:'ownedTool_buku_hutang', desc:'Catat hutang/piutang, cicilan, sisa otomatis, jatuh tempo & pengingat ramah WA.' },
   { id:'surat_jalan', ico:'🚚', name:'Surat Jalan & Bukti Pengiriman', price:20000, flag:'ownedTool_surat_jalan', desc:'Nota pengiriman 2 akses (Owner & Kurir), foto awal, TTD digital penerima, foto serah terima, GPS & rekap rute.' },
+  { id:'rental_kendaraan', ico:'🚘', name:'Rental Mobil & Motor Pro', price:25000, flag:'ownedTool_rental_kendaraan', desc:'Katalog foto/video armada, jadwal kosong/sold out, harga lepas kunci & driver 24 jam, logo usaha, DP/panjar, foto jaminan & BBM.' },
 ];
 
 const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
@@ -495,7 +496,7 @@ const SHAREABLE_APP_IDS = new Set([
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
   'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','pabrik_aplikasi'
+  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','pabrik_aplikasi'
 ]);
 
 function getMyRefCode(){
@@ -8702,6 +8703,633 @@ function mountSuratJalan(host){
   render();
 }
 
+
+/* ============================================================
+   RENTAL MOBIL & MOTOR PRO (2 Mode: Pemilik & Penyewa)
+   ============================================================ */
+function mountRentalKendaraan(host){
+  const KEY = 'tm_rental_pro_v1_' + ((window.__TM_STANDALONE_TITLE__ || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,30));
+  const defaultBiz = (window.__TM_STANDALONE_TITLE__ && String(window.__TM_STANDALONE_TITLE__).trim()) || 'Rental Mobil & Motor Exclusive';
+
+  function esc(s){
+    return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function rp(n){
+    return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+  }
+  function todayIso(){
+    return new Date().toISOString().slice(0,10);
+  }
+  function addDaysIso(startIso, days){
+    const d = new Date(startIso + 'T00:00:00');
+    d.setDate(d.getDate() + Math.max(0, Number(days || 0)));
+    return d.toISOString().slice(0,10);
+  }
+  function compressImg(file, maxW, q){
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onerror = () => reject(new Error('Gagal membaca gambar'));
+      r.onload = (ev) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Format gambar tidak valid'));
+        img.onload = () => {
+          const sc = Math.min(1, maxW / img.width);
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * sc));
+          c.height = Math.max(1, Math.round(img.height * sc));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', q));
+        };
+        img.src = ev.target.result;
+      };
+      r.readAsDataURL(file);
+    });
+  }
+  function waHref(phone, text){
+    let s = String(phone || '').replace(/[^\d]/g,'');
+    if (s.startsWith('0')) s = '62' + s.slice(1);
+    else if (s.startsWith('8')) s = '62' + s;
+    return s ? `https://wa.me/${s}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }
+
+  function loadState(){
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){}
+    if (!st || typeof st !== 'object') st = {};
+    if (!st.profile) st.profile = { name: defaultBiz, logo: '', phone: '', address: '', paymentInfo: 'BCA / SeaBank / DANA (a.n. Pemilik Rental)', ownerPin: '1234' };
+    if (!Array.isArray(st.units)) st.units = [
+      {
+        id: 'u_demo1', name: 'Toyota Avanza Matic (Contoh)', type: 'Mobil', plate: 'BK 1234 AA',
+        priceSelf: 350000, priceDriver: 500000, videoUrl: '', photos: [], fuelPhoto: '',
+        bookedDates: [], desc: 'AC dingin, bersih, siap dalam & luar kota.'
+      }
+    ];
+    if (!Array.isArray(st.bookings)) st.bookings = [];
+    if (!Array.isArray(st.checkIns)) st.checkIns = [];
+    return st;
+  }
+  function saveState(){
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch(e){
+      toast('Penyimpanan HP penuh. Kompres/hapus foto booking lama.', true);
+      return false;
+    }
+  }
+
+  let state = loadState();
+  let mode = 'renter'; // 'renter' | 'owner'
+  let renter = null; // { name, phone }
+  let ownerUnlocked = false;
+  let ownerTab = 'units'; // units | bookings | settings
+  let selectedUnitId = '';
+  let draftUnitPhotos = [];
+  let draftFuelPhoto = '';
+  let draftGuaranteePhoto = '';
+  let editingUnitId = '';
+
+  function datesRangeArray(startIso, days){
+    const arr = [];
+    for (let i = 0; i < Math.max(1, Number(days||1)); i++){
+      arr.push(addDaysIso(startIso, i));
+    }
+    return arr;
+  }
+  function isRangeSoldOut(unit, startIso, days){
+    const set = new Set(unit.bookedDates || []);
+    return datesRangeArray(startIso, days).some(d => set.has(d));
+  }
+
+  function brandBanner(){
+    const logoHtml = state.profile.logo
+      ? `<img src="${state.profile.logo}" style="width:48px;height:48px;border-radius:12px;object-fit:cover;border:2px solid #fde68a;">`
+      : `<div style="width:48px;height:48px;border-radius:12px;background:linear-gradient(135deg,#f59e0b,#ec4899);display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 4px 12px rgba(236,72,153,0.4);">🚘</div>`;
+    return `
+      <div style="background:linear-gradient(135deg,#1e1b4b 0%,#4c1d95 45%,#0f766e 100%);border:2px solid #f59e0b;border-radius:16px;padding:13px;margin-bottom:12px;box-shadow:0 10px 28px rgba(76,29,149,0.35);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${logoHtml}
+          <div>
+            <div style="font-size:15.5px;font-weight:900;color:#fde68a;letter-spacing:0.2px;">${esc(state.profile.name)}</div>
+            <div style="font-size:11px;color:#e0e7ff;">✨ Armada Terawat • Lepas Kunci &amp; Driver (24 Jam)</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;" class="no-print">
+          <button type="button" id="rtModeRenterBtn" style="border:0;border-radius:9px;padding:7px 11px;font-size:11px;font-weight:900;cursor:pointer;background:${mode==='renter'?'#f59e0b':'rgba(255,255,255,0.16)'};color:${mode==='renter'?'#0f172a':'#fff'};">🚘 Penyewa</button>
+          <button type="button" id="rtModeOwnerBtn" style="border:0;border-radius:9px;padding:7px 11px;font-size:11px;font-weight:900;cursor:pointer;background:${mode==='owner'?'#10b981':'rgba(255,255,255,0.16)'};color:${mode==='owner'?'#0f172a':'#fff'};">👑 Pemilik</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindModeBtns(){
+    const br = host.querySelector('#rtModeRenterBtn');
+    const bo = host.querySelector('#rtModeOwnerBtn');
+    if (br) br.onclick = () => { mode = 'renter'; selectedUnitId = ''; render(); };
+    if (bo) bo.onclick = () => {
+      mode = 'owner';
+      if (!isToolOwned('rental_kendaraan')) ownerUnlocked = true;
+      render();
+    };
+  }
+
+  function render(){
+    if (mode === 'owner') {
+      if (!ownerUnlocked) return renderOwnerLock();
+      return renderOwner();
+    }
+    if (!renter && isToolOwned('rental_kendaraan')) {
+      return renderRenterLogin();
+    }
+    if (selectedUnitId) return renderBookingForm();
+    return renderCatalog();
+  }
+
+  function renderOwnerLock(){
+    host.innerHTML = `${brandBanner()}
+      <div style="background:linear-gradient(135deg,#0f172a,#1e1b4b);border:1.5px solid #10b981;border-radius:16px;padding:18px;max-width:420px;margin:0 auto;color:#f8fafc;text-align:center;">
+        <div style="font-size:32px;margin-bottom:6px;">🔐</div>
+        <div style="font-size:15px;font-weight:900;color:#6ee7b7;margin-bottom:6px;">Masuk Panel Pemilik Rental</div>
+        <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:10px;">PIN default: <b>1234</b> (bisa diubah di menu Pengaturan).</div>
+        <input id="rtOwnerPin" type="password" inputmode="numeric" placeholder="Masukkan PIN Pemilik" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #475569;background:#020617;color:#fff;font-size:14px;text-align:center;margin-bottom:10px;">
+        <button type="button" id="rtOwnerPinBtn" style="width:100%;background:linear-gradient(90deg,#10b981,#06b6d4);color:#0f172a;border:0;border-radius:10px;padding:10px;font-weight:900;font-size:13px;cursor:pointer;">Buka Panel Pemilik</button>
+      </div>`;
+    bindModeBtns();
+    host.querySelector('#rtOwnerPinBtn').onclick = () => {
+      if ((host.querySelector('#rtOwnerPin').value || '').trim() === String(state.profile.ownerPin || '1234')) {
+        ownerUnlocked = true;
+        render();
+      } else toast('PIN Pemilik salah.', true);
+    };
+  }
+
+  function renderRenterLogin(){
+    host.innerHTML = `${brandBanner()}
+      <div style="background:linear-gradient(135deg,#0f172a,#312e81);border:1.5px solid #f59e0b;border-radius:16px;padding:18px;max-width:430px;margin:0 auto;color:#f8fafc;">
+        <div style="text-align:center;margin-bottom:12px;">
+          <div style="font-size:32px;">👋</div>
+          <div style="font-size:16px;font-weight:900;color:#fde68a;">Selamat Datang Penyewa</div>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">Masuk dengan Nama &amp; No. HP/WA untuk melihat jadwal armada &amp; booking sewa.</div>
+        </div>
+        <label style="font-size:11.5px;font-weight:700;color:#fde68a;">Nama Lengkap</label>
+        <input id="rtLogName" type="text" placeholder="Contoh: Budi Santoso" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #6366f1;background:#020617;color:#fff;font-size:13px;margin:4px 0 10px;">
+        <label style="font-size:11.5px;font-weight:700;color:#fde68a;">No. HP / WhatsApp Aktif</label>
+        <input id="rtLogPhone" type="tel" placeholder="Contoh: 081234567890" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #6366f1;background:#020617;color:#fff;font-size:13px;margin:4px 0 12px;">
+        <button type="button" id="rtLogBtn" style="width:100%;background:linear-gradient(90deg,#f59e0b,#ec4899);color:#fff;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">🚀 Masuk &amp; Lihat Armada</button>
+      </div>`;
+    bindModeBtns();
+    host.querySelector('#rtLogBtn').onclick = () => {
+      const nm = (host.querySelector('#rtLogName').value || '').trim();
+      const ph = (host.querySelector('#rtLogPhone').value || '').trim();
+      if (!nm || !ph) return toast('Nama dan No. HP/WA wajib diisi.', true);
+      renter = { name: nm, phone: ph };
+      render();
+    };
+  }
+
+  function renderCatalog(){
+    const today = todayIso();
+    const cards = state.units.map(u => {
+      const soldToday = (u.bookedDates || []).includes(today);
+      const badge = soldToday
+        ? `<span style="background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:3px 9px;border-radius:99px;">SOLDOUT Hari Ini</span>`
+        : `<span style="background:#10b981;color:#0f172a;font-size:10px;font-weight:900;padding:3px 9px;border-radius:99px;">Tersedia Hari Ini</span>`;
+      const photosHtml = (u.photos && u.photos.length)
+        ? `<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;">${u.photos.map(p => `<img src="${p}" style="height:130px;border-radius:10px;object-fit:cover;border:1px solid rgba(255,255,255,0.2);">`).join('')}</div>`
+        : `<div style="height:86px;border-radius:10px;background:linear-gradient(135deg,#312e81,#0f766e);display:flex;align-items:center;justify-content:center;font-size:36px;margin-bottom:8px;">${u.type==='Motor'?'🏍️':'🚗'}</div>`;
+      const bookedPreview = (u.bookedDates || []).slice(0, 8).map(d => `<span style="background:rgba(239,68,68,0.22);border:1px solid #ef4444;color:#fecaca;font-size:10px;padding:2px 6px;border-radius:6px;">${esc(d)}</span>`).join(' ');
+      return `
+        <div style="background:linear-gradient(145deg,#0f172a,#1e1b4b);border:1.5px solid #8b5cf6;border-radius:15px;padding:12px;margin-bottom:12px;color:#f8fafc;box-shadow:0 8px 20px rgba(0,0,0,0.3);">
+          ${photosHtml}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div style="font-size:14.5px;font-weight:900;color:#fde68a;">${u.type==='Motor'?'🏍️':'🚗'} ${esc(u.name)}</div>
+            ${badge}
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;margin:3px 0 6px;">${esc(u.type)} • Plat: <b>${esc(u.plate||'-')}</b> ${u.desc ? '• ' + esc(u.desc) : ''}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px;">
+            <div style="background:rgba(16,185,129,0.16);border:1px solid #10b981;border-radius:9px;padding:7px;">
+              <div style="font-size:10px;color:#a7f3d0;">Lepas Kunci / 24 Jam</div>
+              <div style="font-size:13.5px;font-weight:900;color:#6ee7b7;">${rp(u.priceSelf)}</div>
+            </div>
+            <div style="background:rgba(236,72,153,0.16);border:1px solid #ec4899;border-radius:9px;padding:7px;">
+              <div style="font-size:10px;color:#fbcfe8;">Dengan Driver / 24 Jam</div>
+              <div style="font-size:13.5px;font-weight:900;color:#f9a8d4;">${rp(u.priceDriver)}</div>
+            </div>
+          </div>
+          ${u.videoUrl ? `<a href="${esc(u.videoUrl)}" target="_blank" rel="noopener" style="display:inline-block;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:5px 10px;border-radius:7px;text-decoration:none;margin-bottom:7px;">🎬 Tonton Video Armada</a>` : ''}
+          ${u.fuelPhoto ? `<div style="margin:6px 0;"><div style="font-size:10.5px;color:#fde68a;font-weight:700;margin-bottom:3px;">⛽ Foto Posisi Jarum BBM Awal:</div><img src="${u.fuelPhoto}" style="max-height:95px;border-radius:8px;border:1px solid #475569;"></div>` : ''}
+          <div style="font-size:10.5px;color:#cbd5e1;margin-bottom:8px;">
+            <b>Jadwal Sold Out:</b> ${bookedPreview || '<span style="color:#6ee7b7;">Semua tanggal masih kosong!</span>'}
+          </div>
+          <button type="button" data-rt-pick="${esc(u.id)}" style="width:100%;background:linear-gradient(90deg,#f59e0b,#ec4899,#8b5cf6);color:#fff;border:0;border-radius:10px;padding:10px;font-weight:900;font-size:12.5px;cursor:pointer;">📅 Pilih &amp; Booking Unit Ini</button>
+        </div>
+      `;
+    }).join('');
+
+    const checkInCard = `
+      <div style="background:linear-gradient(135deg,#0c4a6e,#1e1b4b);border:1.5px solid #38bdf8;border-radius:14px;padding:12px;margin-bottom:12px;color:#f8fafc;">
+        <div style="font-size:13px;font-weight:900;color:#7dd3fc;margin-bottom:3px;">📍 Check-In Aman &amp; Berbagi Lokasi (Dengan Izin Penyewa)</div>
+        <div style="font-size:11px;color:#cbd5e1;line-height:1.4;margin-bottom:8px;">Lokasi hanya dibagikan saat Anda menekan tombol di bawah sesuai perjanjian sewa.</div>
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:7px;">
+          <button type="button" id="rtCheckInGpsBtn" style="flex:1;min-width:140px;background:linear-gradient(90deg,#0284c7,#10b981);color:#fff;border:0;border-radius:9px;padding:9px 10px;font-size:11.5px;font-weight:900;cursor:pointer;">📍 Check-In GPS &amp; Kirim WA</button>
+          <button type="button" id="rtLiveGuideBtn" style="flex:1;min-width:140px;background:#334155;color:#fde68a;border:1px solid #f59e0b;border-radius:9px;padding:9px 10px;font-size:11px;font-weight:800;cursor:pointer;">🗺️ Panduan Share Live WA</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <label style="font-size:11px;color:#bae6fd;cursor:pointer;background:rgba(15,23,42,0.55);border:1px dashed #38bdf8;border-radius:8px;padding:6px 10px;">
+            📷 Tambah Foto Check-In (Opsional)
+            <input id="rtCheckInPhotoInp" type="file" accept="image/*" capture="environment" style="display:none;">
+          </label>
+          <span id="rtCheckInStatus" style="font-size:10.5px;color:#fde68a;"></span>
+        </div>
+        <div id="rtLiveGuideBox" style="display:none;margin-top:9px;background:#020617;border:1px solid #f59e0b;border-radius:10px;padding:9px;font-size:11px;color:#e2e8f0;line-height:1.5;">
+          <b>Cara aktifkan Live Location resmi WhatsApp (8 Jam):</b><br>
+          1. Buka chat WA Pemilik Rental${state.profile.phone ? ` (<b>${esc(state.profile.phone)}</b>)` : ''}.<br>
+          2. Ketuk ikon lampiran (<b>📎</b>) → pilih <b>Lokasi</b>.<br>
+          3. Pilih <b>Berbagi lokasi terkini</b> → atur durasi <b>8 jam</b> lalu kirim.<br>
+          <span style="color:#86efac;">Resmi didukung Android &amp; iPhone, tetap aktif walau layar HP terkunci.</span>
+        </div>
+      </div>
+    `;
+
+    host.innerHTML = `${brandBanner()}
+      ${renter ? `<div style="background:rgba(16,185,129,0.16);border:1px solid #10b981;border-radius:10px;padding:8px 11px;margin-bottom:10px;font-size:11.5px;color:#d1fae5;display:flex;justify-content:space-between;align-items:center;"><span>👤 <b>${esc(renter.name)}</b> (${esc(renter.phone)})</span><button type="button" id="rtLogoutBtn" style="background:#334155;color:#fff;border:0;border-radius:6px;padding:4px 8px;font-size:10.5px;cursor:pointer;">Ganti</button></div>` : ''}
+      ${checkInCard}
+      ${cards || '<div style="text-align:center;color:#94a3b8;padding:24px;">Belum ada armada ditambahkan.</div>'}
+    `;
+    bindModeBtns();
+    const lo = host.querySelector('#rtLogoutBtn');
+    if (lo) lo.onclick = () => { renter = null; render(); };
+    const lgBtn = host.querySelector('#rtLiveGuideBtn');
+    const lgBox = host.querySelector('#rtLiveGuideBox');
+    if (lgBtn && lgBox) {
+      lgBtn.onclick = () => { lgBox.style.display = lgBox.style.display === 'none' ? 'block' : 'none'; };
+    }
+    let pendingCheckInPhoto = '';
+    const ciPhotoInp = host.querySelector('#rtCheckInPhotoInp');
+    const ciStatus = host.querySelector('#rtCheckInStatus');
+    if (ciPhotoInp) {
+      ciPhotoInp.onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          pendingCheckInPhoto = await compressImg(f, 600, 0.58);
+          if (ciStatus) ciStatus.textContent = '✅ Foto check-in siap dilampirkan!';
+        } catch(err){ toast(err.message, true); }
+      };
+    }
+    const ciGpsBtn = host.querySelector('#rtCheckInGpsBtn');
+    if (ciGpsBtn) {
+      ciGpsBtn.onclick = async () => {
+        if (!navigator.geolocation) return toast('Perangkat/browser tidak mendukung GPS.', true);
+        ciGpsBtn.disabled = true;
+        ciGpsBtn.textContent = '⏳ Meminta izin lokasi...';
+        try {
+          const pos = await new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10000 });
+          });
+          const lat = pos.coords.latitude.toFixed(6);
+          const lng = pos.coords.longitude.toFixed(6);
+          const mapsUrl = `https://maps.google.com/?q=${lat},${lng}`;
+          const nowStr = new Date().toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+          const rName = (renter && renter.name) || 'Penyewa';
+          const rPhone = (renter && renter.phone) || '-';
+          state.checkIns.unshift({
+            id: 'ci_' + Date.now(),
+            name: rName, phone: rPhone,
+            gps: `${lat}, ${lng}`, mapsUrl,
+            photo: pendingCheckInPhoto || '',
+            at: Date.now()
+          });
+          if (state.checkIns.length > 30) state.checkIns = state.checkIns.slice(0, 30);
+          saveState();
+          const msg =
+            `*CHECK-IN AMAN — ${state.profile.name}*
+` +
+            `Penyewa: *${rName}* (${rPhone})
+` +
+            `Waktu: ${nowStr}
+` +
+            `Lokasi GPS: ${lat}, ${lng}
+` +
+            `Buka di Maps:
+${mapsUrl}
+` +
+            (pendingCheckInPhoto ? `
+_(Foto check-in tersimpan di aplikasi. Silakan lampirkan juga di chat ini jika diperlukan.)_` : '');
+          if (ciStatus) ciStatus.innerHTML = `✅ Check-in tercatat! <a href="${mapsUrl}" target="_blank" rel="noopener" style="color:#7dd3fc;">Lihat Maps</a>`;
+          pendingCheckInPhoto = '';
+          toast('✅ Check-in GPS tercatat & siap dikirim ke WA Pemilik!');
+          window.open(waHref(state.profile.phone, msg), '_blank');
+        } catch(err){
+          toast('Izin lokasi ditolak atau GPS belum aktif di HP.', true);
+        } finally {
+          ciGpsBtn.disabled = false;
+          ciGpsBtn.textContent = '📍 Check-In GPS & Kirim WA';
+        }
+      };
+    }
+    host.querySelectorAll('[data-rt-pick]').forEach(b => {
+      b.onclick = () => { selectedUnitId = b.dataset.rtPick; draftGuaranteePhoto = ''; render(); };
+    });
+  }
+
+  function renderBookingForm(){
+    const u = state.units.find(x => x.id === selectedUnitId);
+    if (!u) { selectedUnitId = ''; return renderCatalog(); }
+    host.innerHTML = `${brandBanner()}
+      <div style="background:linear-gradient(145deg,#0f172a,#1e1b4b);border:1.5px solid #f59e0b;border-radius:16px;padding:14px;color:#f8fafc;">
+        <button type="button" id="rtBackCat" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;margin-bottom:8px;">← Kembali ke Armada</button>
+        <div style="font-size:15px;font-weight:900;color:#fde68a;margin-bottom:8px;">📝 Booking: ${esc(u.name)}</div>
+        <label style="font-size:11px;color:#cbd5e1;">Nama Penyewa</label>
+        <input id="rtBName" type="text" value="${esc(renter ? renter.name : '')}" placeholder="Nama sesuai KTP" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="font-size:11px;color:#cbd5e1;">No. HP / WhatsApp</label>
+        <input id="rtBPhone" type="tel" value="${esc(renter ? renter.phone : '')}" placeholder="0812..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="font-size:11px;color:#cbd5e1;">Alamat Lengkap Penyewa</label>
+        <textarea id="rtBAddr" rows="2" placeholder="Jalan, kecamatan, kota..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;margin-bottom:7px;font-family:inherit;"></textarea>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:7px;">
+          <div>
+            <label style="font-size:11px;color:#cbd5e1;">Tanggal Mulai</label>
+            <input id="rtBStart" type="date" value="${todayIso()}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;">
+          </div>
+          <div>
+            <label style="font-size:11px;color:#cbd5e1;">Berapa Hari (24 Jam)</label>
+            <input id="rtBDays" type="number" min="1" value="1" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;">
+          </div>
+        </div>
+        <label style="font-size:11px;color:#cbd5e1;">Paket Sewa</label>
+        <select id="rtBPack" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;margin-bottom:8px;">
+          <option value="self">Lepas Kunci — ${rp(u.priceSelf)} / 24 jam</option>
+          <option value="driver">Dengan Driver — ${rp(u.priceDriver)} / 24 jam</option>
+        </select>
+        <div id="rtBTotalBox" style="background:rgba(16,185,129,0.16);border:1px solid #10b981;border-radius:10px;padding:9px;margin-bottom:8px;font-size:12px;"></div>
+        <label style="font-size:11px;color:#cbd5e1;">DP / Panjar yang Dibayar (Rp)</label>
+        <input id="rtBDp" type="number" min="0" value="0" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;margin-bottom:4px;">
+        <div style="font-size:10.5px;color:#fde68a;margin-bottom:8px;">Info Pembayaran DP: ${esc(state.profile.paymentInfo || '-')}</div>
+        <label style="font-size:11px;color:#cbd5e1;">Jenis Jaminan (KTP / SIM / STNK / Deposit)</label>
+        <input id="rtBGuar" type="text" placeholder="Contoh: KTP Asli + Motor" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="display:block;font-size:11px;color:#cbd5e1;">📷 Foto Jaminan:</label>
+        <input id="rtBGuarPhoto" type="file" accept="image/*" style="width:100%;font-size:11px;color:#cbd5e1;margin:4px 0 6px;">
+        <div id="rtBGuarPrev" style="margin-bottom:10px;"></div>
+        <button type="button" id="rtBSubmit" style="width:100%;background:linear-gradient(90deg,#10b981,#06b6d4);color:#0f172a;border:0;border-radius:10px;padding:11px;font-weight:900;font-size:13px;cursor:pointer;">✅ Konfirmasi Booking &amp; Kirim WA Pemilik</button>
+      </div>`;
+    bindModeBtns();
+    host.querySelector('#rtBackCat').onclick = () => { selectedUnitId = ''; render(); };
+
+    const updateTotal = () => {
+      const days = Math.max(1, Number(host.querySelector('#rtBDays').value || 1));
+      const pack = host.querySelector('#rtBPack').value;
+      const start = host.querySelector('#rtBStart').value || todayIso();
+      const rate = pack === 'driver' ? Number(u.priceDriver || 0) : Number(u.priceSelf || 0);
+      const total = rate * days;
+      const dp = Number(host.querySelector('#rtBDp').value || 0);
+      const sold = isRangeSoldOut(u, start, days);
+      host.querySelector('#rtBTotalBox').innerHTML =
+        `<div>Total Sewa (${days} × 24 jam): <b style="color:#6ee7b7;">${rp(total)}</b></div>` +
+        `<div>Sisa Pelunasan: <b style="color:#fde68a;">${rp(Math.max(0, total - dp))}</b></div>` +
+        (sold ? `<div style="color:#fca5a5;font-weight:800;margin-top:3px;">⚠️ Ada tanggal yang sudah SOLDOUT di rentang ini!</div>` : `<div style="color:#6ee7b7;margin-top:2px;">✅ Jadwal tersedia!</div>`);
+    };
+    ['#rtBDays','#rtBPack','#rtBStart','#rtBDp'].forEach(sel => host.querySelector(sel).oninput = updateTotal);
+    updateTotal();
+
+    host.querySelector('#rtBGuarPhoto').onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        draftGuaranteePhoto = await compressImg(f, 640, 0.62);
+        host.querySelector('#rtBGuarPrev').innerHTML = `<img src="${draftGuaranteePhoto}" style="max-height:110px;border-radius:8px;border:1px solid #475569;">`;
+      } catch(err){ toast(err.message, true); }
+    };
+
+    host.querySelector('#rtBSubmit').onclick = () => {
+      if (!ensureOwnedForExport()) return;
+      const nm = (host.querySelector('#rtBName').value || '').trim();
+      const ph = (host.querySelector('#rtBPhone').value || '').trim();
+      const addr = (host.querySelector('#rtBAddr').value || '').trim();
+      const start = host.querySelector('#rtBStart').value || todayIso();
+      const days = Math.max(1, Number(host.querySelector('#rtBDays').value || 1));
+      const pack = host.querySelector('#rtBPack').value;
+      const dp = Math.max(0, Number(host.querySelector('#rtBDp').value || 0));
+      const guar = (host.querySelector('#rtBGuar').value || '').trim();
+      if (!nm || !ph || !addr) return toast('Nama, No. HP, dan alamat penyewa wajib diisi.', true);
+      if (isRangeSoldOut(u, start, days)) return toast('Maaf, tanggal tersebut sudah sold out. Pilih tanggal lain.', true);
+
+      const rate = pack === 'driver' ? Number(u.priceDriver || 0) : Number(u.priceSelf || 0);
+      const total = rate * days;
+      const range = datesRangeArray(start, days);
+      const bk = {
+        id: 'bk_' + Date.now(),
+        unitId: u.id, unitName: u.name,
+        renterName: nm, renterPhone: ph, address: addr,
+        startDate: start, days, pack, rate, total, dp,
+        remain: Math.max(0, total - dp),
+        guarantee: guar, guaranteePhoto: draftGuaranteePhoto,
+        fuelPhoto: u.fuelPhoto || '',
+        status: 'Menunggu Verifikasi DP',
+        createdAt: Date.now()
+      };
+      state.bookings.unshift(bk);
+      u.bookedDates = Array.from(new Set([...(u.bookedDates || []), ...range])).sort();
+      saveState();
+
+      const msg =
+        `*BOOKING RENTAL — ${state.profile.name}*\n` +
+        `Unit: *${u.name}* (${u.plate||'-'})\n` +
+        `Penyewa: ${nm} (${ph})\n` +
+        `Alamat: ${addr}\n` +
+        `Mulai: ${start} (${days} hari / ${days*24} jam)\n` +
+        `Paket: ${pack==='driver'?'Dengan Driver':'Lepas Kunci'}\n` +
+        `Total: *${rp(total)}*\n` +
+        `DP / Panjar: ${rp(dp)} | Sisa: ${rp(bk.remain)}\n` +
+        `Jaminan: ${guar || '-'}`;
+      toast('✅ Booking tersimpan & jadwal langsung ditandai terpakai!');
+      window.open(waHref(state.profile.phone, msg), '_blank');
+      selectedUnitId = '';
+      render();
+    };
+  }
+
+  function renderOwner(){
+    let body = '';
+    if (ownerTab === 'units') {
+      const unitRows = state.units.map(u => `
+        <div style="background:#1e293b;border:1px solid #475569;border-radius:11px;padding:10px;margin-bottom:8px;">
+          <div style="font-size:13px;font-weight:900;color:#fde68a;">${u.type==='Motor'?'🏍️':'🚗'} ${esc(u.name)} (${esc(u.plate||'-')})</div>
+          <div style="font-size:11px;color:#cbd5e1;">Lepas Kunci: <b>${rp(u.priceSelf)}</b> | Driver: <b>${rp(u.priceDriver)}</b> | ${(u.photos||[]).length} foto | ${(u.bookedDates||[]).length} tgl sold out</div>
+          <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;">
+            <button type="button" data-rt-uedit="${esc(u.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:6px;padding:5px 9px;font-size:10.5px;font-weight:800;cursor:pointer;">Edit</button>
+            <button type="button" data-rt-uclrdate="${esc(u.id)}" style="background:#f59e0b;color:#0f172a;border:0;border-radius:6px;padding:5px 9px;font-size:10.5px;font-weight:800;cursor:pointer;">Reset Jadwal</button>
+            <button type="button" data-rt-udel="${esc(u.id)}" style="background:#ef4444;color:#fff;border:0;border-radius:6px;padding:5px 9px;font-size:10.5px;font-weight:800;cursor:pointer;">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+
+      body = `
+        <div style="background:#0f172a;border:1px solid #8b5cf6;border-radius:14px;padding:12px;color:#f8fafc;">
+          <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">${editingUnitId ? '✏️ Edit Unit Armada' : '➕ Tambah Unit Mobil / Motor'}</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px;">
+            <input id="rtUName" type="text" placeholder="Nama Unit (mis: Innova)" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            <select id="rtUType" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;"><option value="Mobil">Mobil</option><option value="Motor">Motor</option></select>
+            <input id="rtUPlate" type="text" placeholder="Plat (BK 1234 XX)" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            <input id="rtUVid" type="url" placeholder="Link Video (YouTube/MP4)" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            <input id="rtUSelf" type="number" placeholder="Harga Lepas Kunci / 24j" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            <input id="rtUDrv" type="number" placeholder="Harga + Driver / 24j" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+          </div>
+          <input id="rtUDesc" type="text" placeholder="Deskripsi singkat unit (AC, tahun, dll.)" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+          <input id="rtUDates" type="text" placeholder="Tanggal Sold Out manual (mis: 2026-12-28, 2026-12-29)" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+          <label style="font-size:11px;color:#cbd5e1;">📸 Upload Beberapa Foto Unit:</label>
+          <input id="rtUPhotos" type="file" accept="image/*" multiple style="width:100%;font-size:11px;color:#cbd5e1;margin:3px 0 6px;">
+          <label style="font-size:11px;color:#fde68a;">⛽ Upload Foto Posisi Jarum BBM:</label>
+          <input id="rtUFuel" type="file" accept="image/*" style="width:100%;font-size:11px;color:#cbd5e1;margin:3px 0 8px;">
+          <button type="button" id="rtUSave" style="width:100%;background:linear-gradient(90deg,#10b981,#06b6d4);color:#0f172a;border:0;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;cursor:pointer;margin-bottom:12px;">💾 Simpan Unit Armada</button>
+          ${unitRows}
+        </div>
+      `;
+    } else if (ownerTab === 'bookings') {
+      const bRows = state.bookings.map(b => `
+        <div style="background:#1e293b;border:1px solid #475569;border-left:4px solid #f59e0b;border-radius:11px;padding:10px;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div style="font-size:13px;font-weight:900;color:#fde68a;">${esc(b.unitName)} • ${esc(b.renterName)}</div>
+            <span style="background:#f59e0b;color:#0f172a;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;">${esc(b.status)}</span>
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">HP: ${esc(b.renterPhone)} • ${esc(b.startDate)} (${b.days} hari) • ${b.pack==='driver'?'Driver':'Lepas Kunci'}</div>
+          <div style="font-size:11px;color:#94a3b8;">Alamat: ${esc(b.address)}</div>
+          <div style="font-size:11.5px;color:#6ee7b7;margin-top:3px;">Total: <b>${rp(b.total)}</b> | DP: ${rp(b.dp)} | Sisa: <b>${rp(b.remain)}</b></div>
+          <div style="font-size:11px;color:#cbd5e1;">Jaminan: ${esc(b.guarantee||'-')}</div>
+          ${b.guaranteePhoto ? `<img src="${b.guaranteePhoto}" style="max-height:95px;border-radius:7px;margin-top:5px;border:1px solid #475569;">` : ''}
+          <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;">
+            <button type="button" data-rt-bst="${esc(b.id)}" data-st="Booked / Berjalan" style="background:#0284c7;color:#fff;border:0;border-radius:6px;padding:5px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">Tandai Berjalan</button>
+            <button type="button" data-rt-bst="${esc(b.id)}" data-st="Selesai" style="background:#10b981;color:#0f172a;border:0;border-radius:6px;padding:5px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">Tandai Selesai</button>
+            <button type="button" data-rt-bdel="${esc(b.id)}" style="background:#ef4444;color:#fff;border:0;border-radius:6px;padding:5px 8px;font-size:10.5px;font-weight:800;cursor:pointer;">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+      const ciRows = (state.checkIns || []).slice(0, 10).map(ci => `
+        <div style="background:#0c4a6e;border:1px solid #38bdf8;border-radius:9px;padding:8px 10px;margin-bottom:6px;font-size:11px;color:#e0f2fe;">
+          <div style="font-weight:900;color:#fde68a;">📍 ${esc(ci.name)} (${esc(ci.phone)})</div>
+          <div>${new Date(ci.at).toLocaleString('id-ID',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})} • <a href="${esc(ci.mapsUrl)}" target="_blank" rel="noopener" style="color:#7dd3fc;font-weight:800;">Buka Maps (${esc(ci.gps)})</a></div>
+          ${ci.photo ? `<img src="${ci.photo}" style="max-height:85px;border-radius:6px;margin-top:4px;border:1px solid #7dd3fc;">` : ''}
+        </div>
+      `).join('');
+      body = `<div style="background:#0f172a;border:1px solid #f59e0b;border-radius:14px;padding:12px;color:#f8fafc;">
+        <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">📋 Daftar Booking &amp; Sewa (${state.bookings.length})</div>
+        ${bRows || '<div style="text-align:center;color:#94a3b8;padding:16px;font-size:12px;">Belum ada booking masuk.</div>'}
+        <div style="font-size:13px;font-weight:900;color:#7dd3fc;margin:12px 0 6px;">📍 Riwayat Check-In Lokasi Penyewa (${(state.checkIns||[]).length})</div>
+        ${ciRows || '<div style="font-size:11.5px;color:#94a3b8;">Belum ada check-in lokasi.</div>'}
+      </div>`;
+    } else {
+      body = `<div style="background:#0f172a;border:1px solid #10b981;border-radius:14px;padding:12px;color:#f8fafc;">
+        <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">⚙️ Pengaturan &amp; Logo Usaha</div>
+        <label style="font-size:11px;color:#cbd5e1;">Nama Usaha Rental</label>
+        <input id="rtSName" type="text" value="${esc(state.profile.name)}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="font-size:11px;color:#cbd5e1;">No. WA Pemilik Rental</label>
+        <input id="rtSPhone" type="tel" value="${esc(state.profile.phone)}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="font-size:11px;color:#cbd5e1;">Info Rekening / DP / Panjar</label>
+        <input id="rtSPay" type="text" value="${esc(state.profile.paymentInfo)}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="font-size:11px;color:#cbd5e1;">PIN Pemilik</label>
+        <input id="rtSPin" type="text" value="${esc(state.profile.ownerPin || '1234')}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:7px;">
+        <label style="display:block;font-size:11px;color:#fde68a;">🖼️ Upload Logo Usaha:</label>
+        <input id="rtSLogo" type="file" accept="image/*" style="width:100%;font-size:11px;color:#cbd5e1;margin:4px 0 9px;">
+        <button type="button" id="rtSSave" style="width:100%;background:linear-gradient(90deg,#f59e0b,#ec4899);color:#fff;border:0;border-radius:9px;padding:10px;font-weight:900;font-size:12.5px;cursor:pointer;">💾 Simpan Pengaturan</button>
+      </div>`;
+    }
+
+    host.innerHTML = `${brandBanner()}
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <button type="button" data-rt-otab="units" style="flex:1;padding:8px;border-radius:9px;border:0;font-weight:900;font-size:11px;cursor:pointer;background:${ownerTab==='units'?'#8b5cf6':'#1e293b'};color:#fff;">🚗 Armada</button>
+        <button type="button" data-rt-otab="bookings" style="flex:1;padding:8px;border-radius:9px;border:0;font-weight:900;font-size:11px;cursor:pointer;background:${ownerTab==='bookings'?'#f59e0b':'#1e293b'};color:${ownerTab==='bookings'?'#0f172a':'#fff'};">📋 Booking (${state.bookings.length})</button>
+        <button type="button" data-rt-otab="settings" style="flex:1;padding:8px;border-radius:9px;border:0;font-weight:900;font-size:11px;cursor:pointer;background:${ownerTab==='settings'?'#10b981':'#1e293b'};color:${ownerTab==='settings'?'#0f172a':'#fff'};">⚙️ Usaha &amp; Logo</button>
+      </div>
+      ${body}`;
+    bindModeBtns();
+    host.querySelectorAll('[data-rt-otab]').forEach(b => b.onclick = () => { ownerTab = b.dataset.rtOtab; render(); });
+
+    if (ownerTab === 'units') {
+      const eu = editingUnitId ? state.units.find(x => x.id === editingUnitId) : null;
+      if (eu) {
+        host.querySelector('#rtUName').value = eu.name || '';
+        host.querySelector('#rtUType').value = eu.type || 'Mobil';
+        host.querySelector('#rtUPlate').value = eu.plate || '';
+        host.querySelector('#rtUVid').value = eu.videoUrl || '';
+        host.querySelector('#rtUSelf').value = eu.priceSelf || '';
+        host.querySelector('#rtUDrv').value = eu.priceDriver || '';
+        host.querySelector('#rtUDesc').value = eu.desc || '';
+        host.querySelector('#rtUDates').value = (eu.bookedDates || []).join(', ');
+      }
+      host.querySelector('#rtUPhotos').onchange = async (e) => {
+        const files = Array.from(e.target.files || []).slice(0, 5);
+        for (const f of files) {
+          try { draftUnitPhotos.push(await compressImg(f, 700, 0.6)); } catch(err){}
+        }
+        toast(`📸 ${draftUnitPhotos.length} foto unit siap disimpan.`);
+      };
+      host.querySelector('#rtUFuel').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try { draftFuelPhoto = await compressImg(f, 640, 0.6); toast('⛽ Foto jarum BBM siap disimpan.'); } catch(err){}
+      };
+      host.querySelector('#rtUSave').onclick = () => {
+        const nm = (host.querySelector('#rtUName').value || '').trim();
+        if (!nm) return toast('Nama unit wajib diisi.', true);
+        const dates = (host.querySelector('#rtUDates').value || '').split(',').map(x=>x.trim()).filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x));
+        const obj = {
+          id: eu ? eu.id : ('u_' + Date.now()),
+          name: nm,
+          type: host.querySelector('#rtUType').value,
+          plate: (host.querySelector('#rtUPlate').value || '').trim(),
+          videoUrl: (host.querySelector('#rtUVid').value || '').trim(),
+          priceSelf: Number(host.querySelector('#rtUSelf').value || 0),
+          priceDriver: Number(host.querySelector('#rtUDrv').value || 0),
+          desc: (host.querySelector('#rtUDesc').value || '').trim(),
+          bookedDates: dates,
+          photos: draftUnitPhotos.length ? draftUnitPhotos : (eu ? (eu.photos || []) : []),
+          fuelPhoto: draftFuelPhoto || (eu ? (eu.fuelPhoto || '') : '')
+        };
+        if (eu) {
+          const i = state.units.findIndex(x => x.id === eu.id);
+          if (i >= 0) state.units[i] = obj;
+        } else {
+          state.units.unshift(obj);
+        }
+        editingUnitId = ''; draftUnitPhotos = []; draftFuelPhoto = '';
+        saveState(); toast('✅ Unit armada disimpan.'); render();
+      };
+      host.querySelectorAll('[data-rt-uedit]').forEach(b => b.onclick = () => { editingUnitId = b.dataset.rtUedit; draftUnitPhotos = []; draftFuelPhoto = ''; render(); });
+      host.querySelectorAll('[data-rt-uclrdate]').forEach(b => b.onclick = () => {
+        const u = state.units.find(x => x.id === b.dataset.rtUclrdate);
+        if (u && confirm('Kosongkan semua jadwal sold out unit ini?')) { u.bookedDates = []; saveState(); render(); }
+      });
+      host.querySelectorAll('[data-rt-udel]').forEach(b => b.onclick = () => {
+        if (confirm('Hapus unit ini?')) { state.units = state.units.filter(x => x.id !== b.dataset.rtUdel); saveState(); render(); }
+      });
+    } else if (ownerTab === 'bookings') {
+      host.querySelectorAll('[data-rt-bst]').forEach(b => b.onclick = () => {
+        const bk = state.bookings.find(x => x.id === b.dataset.rtBst);
+        if (bk) { bk.status = b.dataset.st; saveState(); render(); }
+      });
+      host.querySelectorAll('[data-rt-bdel]').forEach(b => b.onclick = () => {
+        if (confirm('Hapus data booking ini?')) { state.bookings = state.bookings.filter(x => x.id !== b.dataset.rtBdel); saveState(); render(); }
+      });
+    } else {
+      let pendingLogo = state.profile.logo || '';
+      host.querySelector('#rtSLogo').onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try { pendingLogo = await compressImg(f, 320, 0.72); toast('🖼️ Logo siap disimpan.'); } catch(err){}
+      };
+      host.querySelector('#rtSSave').onclick = () => {
+        state.profile.name = (host.querySelector('#rtSName').value || '').trim() || defaultBiz;
+        state.profile.phone = (host.querySelector('#rtSPhone').value || '').trim();
+        state.profile.paymentInfo = (host.querySelector('#rtSPay').value || '').trim();
+        state.profile.ownerPin = (host.querySelector('#rtSPin').value || '').trim() || '1234';
+        state.profile.logo = pendingLogo;
+        saveState(); toast('✅ Pengaturan & logo disimpan.'); render();
+      };
+    }
+  }
+
+  render();
+}
+
 const MOUNTERS = {
   poster_promo: mountPosterPromo,
   menu_digital: mountMenuDigital,
@@ -8735,6 +9363,7 @@ const MOUNTERS = {
   daftar_arisan: mountDaftarArisan,
   buku_hutang: mountBukuHutang,
   surat_jalan: mountSuratJalan,
+  rental_kendaraan: mountRentalKendaraan,
 };
 
 function openTool(id){
@@ -9165,7 +9794,7 @@ function openTool(id){
     'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
     'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-    'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan'
+    'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan'
   ]);
 
 
