@@ -6005,7 +6005,7 @@ function mountPabrikAplikasi(host){
   <button type="button" data-t="set"><span style="font-size:17px;">⚙️</span><span>Atur</span></button>
 </nav>
 <script>
-const APP_ID = 'pwa_${safeId}_v1';
+const APP_ID = 'pwa_${safeId}_${(nm||b.title||'app').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,24)}_v1';
 const MODE = '${appMode}';
 let cfg = { name:${JSON.stringify(nm||b.title)}, wa:${JSON.stringify(wa)}, addr:${JSON.stringify(addr)} };
 let db = {
@@ -6027,6 +6027,9 @@ function rp(n){ return 'Rp ' + Number(n||0).toLocaleString('id-ID'); }
 function esc(s){ return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 
 let deferredPrompt = null;
+const _isInstalled = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+if (_isInstalled) { const bi = document.getElementById('btnInstall'); if (bi) bi.style.display = 'none'; }
+window.addEventListener('appinstalled', () => { deferredPrompt = null; const bi = document.getElementById('btnInstall'); if (bi) bi.style.display = 'none'; });
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
 document.getElementById('btnInstall').onclick = async () => {
   if (deferredPrompt) {
@@ -6175,7 +6178,8 @@ render();
     const blob = new Blob([html], {type:'text/html'});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = (selected.id || 'aplikasi') + '.html';
+    const _nmSlug = (host.querySelector('#paAppName').value.trim() || selected.title || selected.id || 'aplikasi').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'aplikasi';
+    a.download = _nmSlug + '.html';
     document.body.appendChild(a);
     a.click();
     setTimeout(()=>a.remove(), 1000);
@@ -7752,14 +7756,37 @@ function openTool(id){
 (async function init(){
   await verifyAccess();
   const qTool = getQuery('tool');
+  const qTitle = (getQuery('title') || '').trim();
   const isSolo = getQuery('solo') === '1';
   const isStandaloneApp = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
-  if (isSolo && isStandaloneApp && qTool && MOUNTERS[qTool]) {
+  const _soloMode = (isSolo || isStandaloneApp) && qTool && MOUNTERS[qTool];
+  if (_soloMode) {
+    document.documentElement.setAttribute('data-tm-solo', '1');
     document.getElementById('topHubBtn')?.classList.add('hidden');
     document.getElementById('topBackBtn')?.classList.add('hidden');
+    document.getElementById('globalLogoPanel')?.classList.add('hidden');
+    const ab = document.getElementById('accessBadge');
+    if (ab) ab.classList.add('hidden');
+    if (isStandaloneApp) {
+      document.getElementById('pwaInstallBtn')?.classList.add('hidden');
+    }
   }
-  if (qTool && MOUNTERS[qTool]) openTool(qTool);
-  else showHub();
+  if (qTool && MOUNTERS[qTool]) {
+    openTool(qTool);
+    if (_soloMode) {
+      document.getElementById('topHubBtn')?.classList.add('hidden');
+      document.getElementById('topBackBtn')?.classList.add('hidden');
+      document.getElementById('globalLogoPanel')?.classList.add('hidden');
+      if (isStandaloneApp) document.getElementById('pwaInstallBtn')?.classList.add('hidden');
+      if (qTitle) {
+        const tt = document.getElementById('topTitle');
+        if (tt) tt.textContent = qTitle;
+        document.title = qTitle;
+      }
+      // Pastikan tautan kembali ke Studio/Toko Modern tidak tampil saat mode mandiri
+      document.querySelectorAll('#toolHost a[href*="index.html"], #toolHost a[href*="studio-digital.html"]').forEach(a => { a.style.display = 'none'; });
+    }
+  } else showHub();
 })();
 </script>
 <script>
@@ -7794,15 +7821,20 @@ function openTool(id){
     }
     try {
       const emoji = (tool.ico || '🧰').trim();
-      const shortName = String(tool.name || 'Aplikasi').slice(0, 14);
+      const _paEl = document.getElementById('paAppName');
+      const _qTitle = (new URLSearchParams(window.location.search).get('title') || '').trim();
+      const customAppName = ((_paEl && _paEl.value && _paEl.value.trim()) || _qTitle || tool.name || 'Aplikasi').slice(0, 60);
+      const shortName = customAppName.slice(0, 14);
       const params = new URLSearchParams();
       params.set('tool', tool.id);
       params.set('solo', '1');
+      if (customAppName && customAppName !== tool.name) params.set('title', customAppName);
       const startUrl = './studio-digital.html?' + params.toString();
 
       const mp = new URLSearchParams();
       mp.set('tool', tool.id);
-      mp.set('name', tool.name || 'Aplikasi');
+      mp.set('name', customAppName);
+      if (customAppName && customAppName !== tool.name) mp.set('title', customAppName);
       mp.set('ico', emoji);
       const iconUrl = '/api/tool-manifest?tool=' + encodeURIComponent(tool.id) + '&ico=' + encodeURIComponent(emoji) + '&icon=1';
 
@@ -7828,7 +7860,7 @@ function openTool(id){
   window._setInstallForTool = function(tool){
     _activeInstallTool = tool || null;
     const btn = document.getElementById('pwaInstallBtn');
-    if (btn) btn.classList.toggle('hidden', !_activeInstallTool);
+    if (btn) btn.classList.toggle('hidden', !_activeInstallTool || _isAlreadyInstalled());
     applyToolManifest(_activeInstallTool);
   };
   // Safety: if openTool already finished before this script loaded, sync install button now
@@ -7846,11 +7878,15 @@ function openTool(id){
     instBtn.onclick = async () => {
       if (!_activeInstallTool) return;
       const t = _activeInstallTool;
-      // Ensure address bar points strictly to THIS single tool in solo mode
+      // Ensure address bar points strictly to THIS single tool in solo mode with user custom title
+      const _paInp = document.getElementById('paAppName');
+      const _customName = (_paInp && _paInp.value && _paInp.value.trim()) ? _paInp.value.trim().slice(0, 60) : '';
+      const _installName = _customName || t.name || 'Aplikasi';
       try {
         const np = new URLSearchParams();
         np.set('tool', t.id);
         np.set('solo', '1');
+        if (_customName) np.set('title', _customName);
         history.replaceState(null, '', window.location.pathname + '?' + np.toString());
       } catch(e){}
       applyToolManifest(t);
@@ -7886,7 +7922,7 @@ function openTool(id){
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
             <div style="width:46px;height:46px;border-radius:12px;background:#0b1224;border:1.5px solid #f59e0b;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;">${t.ico || '📲'}</div>
             <div style="min-width:0;">
-              <div style="font-size:14.5px;font-weight:900;color:#fde68a;line-height:1.25;">Pasang "${_esc(t.name)}"</div>
+              <div style="font-size:14.5px;font-weight:900;color:#fde68a;line-height:1.25;">Pasang "${_esc(_installName)}"</div>
               <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">Hanya 1 fitur ini saja • Bukan semua 31 studio</div>
             </div>
           </div>
@@ -7917,8 +7953,8 @@ function openTool(id){
         try { await navigator.clipboard.writeText(soloUrl); if (typeof toast === 'function') toast('📋 Link aplikasi tersalin!'); } catch(e){}
       };
       modal.querySelector('#pwaSaveShortcutBtn').onclick = () => {
-        const safeName = String(t.name || 'aplikasi').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'aplikasi';
-        const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${_esc(t.name)}</title><meta http-equiv="refresh" content="0;url=${soloUrl}"><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060c1f;color:#fde68a;font-family:system-ui,sans-serif;text-align:center;padding:24px;}a{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:900;text-decoration:none;}</style></head><body><div><div style="font-size:48px;">${t.ico||'📲'}</div><h2>${_esc(t.name)}</h2><p>Membuka aplikasi...</p><a href="${soloUrl}">Buka Sekarang</a></div></body></html>`;
+        const safeName = String(_installName || 'aplikasi').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'aplikasi';
+        const html = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${_esc(_installName)}</title><meta http-equiv="refresh" content="0;url=${soloUrl}"><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060c1f;color:#fde68a;font-family:system-ui,sans-serif;text-align:center;padding:24px;}a{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:12px;background:#f59e0b;color:#0f172a;font-weight:900;text-decoration:none;}</style></head><body><div><div style="font-size:48px;">${t.ico||'📲'}</div><h2>${_esc(_installName)}</h2><p>Membuka aplikasi...</p><a href="${soloUrl}">Buka Sekarang</a></div></body></html>`;
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
         a.download = safeName + '.html';
@@ -8110,7 +8146,5 @@ function openTool(id){
   loadLogoImage(cfg.dataUrl);
 })();
 </script>
-  <script src="./qris-direct-checkout.js"></script>
-
 </body>
 </html>
