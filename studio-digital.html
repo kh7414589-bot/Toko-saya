@@ -166,6 +166,12 @@
     cursor:not-allowed !important;
     position:relative;
   }
+  #toolHost.preview-locked #tmRefShareBar a,
+  #toolHost.preview-locked #tmRefShareBar button {
+    opacity:1 !important;
+    cursor:pointer !important;
+    pointer-events:auto !important;
+  }
   #toolHost.preview-locked .lock-pill{
     display:inline-flex;align-items:center;gap:4px;
     background:#78350f;color:#fde68a;border:1px solid #f59e0b;
@@ -390,6 +396,7 @@ function attachStrictPreviewLock(){
     if (!currentToolId || isToolOwned(currentToolId)) return;
     const t = e.target;
     if (!t || typeof t.closest !== 'function') return;
+    if (t.closest('#tmRefShareBar, #tmFlyerModal, #tmAdminEditModal')) return;
     const lockedEl = t.closest('a, button, .btn, .source-btn, .portal-link, .pill-btn, .acc-head, input[type="submit"], input[type="button"], input[type="checkbox"], input[type="file"], select, audio, video, [data-lockable="1"], [onclick]');
     if (lockedEl) {
       e.preventDefault();
@@ -540,6 +547,62 @@ function buildToolReferralUrl(toolId){
 }
 
 const TOOL_FLYER_META = {
+  magnet_uang: {
+    cat: 'E-BOOK & AUDIO EKSLUSIF',
+    hook: 'Buka Rahasia Rezeki Tak Terduga + Bonus Audio BRA!',
+    target: 'Pengusaha, Afiliator, Pekerja & Pencari Motivasi Rezeki',
+    accent: '#f6d56f',
+    points: ['6 bab asli karya Syech Muda Aminullah Fanshuri', 'Dilengkapi Bonus Audio BRA (Brain Reset Audio)', 'Bisa dibuka langsung di HP dalam Mode Pratinjau']
+  },
+  audio_penarik_rezeki: {
+    cat: 'AUDIO AFIRMASI',
+    hook: 'Tenangkan Pikiran & Bangun Energi Keberlimpahan Setiap Hari!',
+    target: 'Pengusaha, Pekerja, Keluarga & Pendengar Relaksasi',
+    accent: '#34d399',
+    points: ['3 audio afirmasi & meditasi keberlimpahan asli', 'Frekuensi relaksasi nyaman didengar pakai earphone', 'Cocok diputar pagi hari atau sebelum tidur']
+  },
+  resep_minuman: {
+    cat: 'IDE USAHA KULINER',
+    hook: '18 Resep Minuman Kekinian Lengkap Modal & Untungnya!',
+    target: 'Pemula Usaha Minuman, Booth, Cafe Kecil & Ibu Rumah Tangga',
+    accent: '#38bdf8',
+    points: ['Takaran presisi cup 16 oz + langkah buat anti-gagal', 'Rincian modal per bahan & estimasi laba per cup', 'Ide topping upsell untuk menaikkan omzet']
+  },
+  resep_kue_jajanan: {
+    cat: 'IDE USAHA KULINER',
+    hook: '24 Resep Kue & Jajanan Laris Siap Jual dari Dapur Rumah!',
+    target: 'Usaha Kue Rumahan, Snack Box, Katering & Pedagang Pasar',
+    accent: '#fb923c',
+    points: ['24 resep jajanan & kue favorit pasar Indonesia', 'Lengkap bahan, cara buat & estimasi harga jual', 'Cocok langsung dipraktikkan sebagai usaha sampingan']
+  },
+  resep_makanan_murah: {
+    cat: 'IDE USAHA KULINER',
+    hook: 'Ide Makanan Modal Kecil Untung Maksimal untuk Jualan!',
+    target: 'Warung Makan, Usaha Rumahan, Mahasiswa & Pemula UMKM',
+    accent: '#f59e0b',
+    points: ['Menu hemat yang banyak dicari setiap hari', 'Bahan mudah didapat & cara masak praktis', 'Perhitungan modal sederhana agar pasti untung']
+  },
+  resep_kecantikan: {
+    cat: 'PERAWATAN & HERBAL',
+    hook: 'Panduan Perawatan Alami Praktis Langsung dari HP!',
+    target: 'Pengguna Pribadi, Pelaku Jasa Kecantikan & Ibu Rumah Tangga',
+    accent: '#f472b6',
+    points: ['Tips & resep perawatan alami berbahan mudah dicari', 'Panduan langkah jelas dan aman diterapkan', 'Praktis dibaca kapan saja dari HP']
+  },
+  obat_tradisional: {
+    cat: 'HERBAL & TRADISIONAL',
+    hook: 'Referensi Ramuan Tradisional Nusantara Lengkap di HP!',
+    target: 'Keluarga, Praktisi Herbal & Pecinta Pengobatan Alami',
+    accent: '#2dd4bf',
+    points: ['Kumpulan resep herbal & ramuan tradisional pilihan', 'Penjelasan bahan & cara penyajian rapi', 'Mudah dicari kapan saja saat dibutuhkan']
+  },
+  info_loker_medan: {
+    cat: 'INFORMASI & KARIER',
+    hook: 'Kumpulan Info Lowongan Kerja & Peluang Karier Praktis!',
+    target: 'Pencari Kerja, Fresh Graduate & Komunitas Loker Medan',
+    accent: '#60a5fa',
+    points: ['Informasi lowongan & portal loker terkurasi', 'Mudah diakses langsung dari HP tanpa ribet', 'Cocok dibagikan ke teman & grup pencari kerja']
+  },
   surat_jalan: {
     cat: 'TRANSPORTASI & LOGISTIK',
     hook: 'Buktikan Pengiriman Rapi, Anti-Sengketa & Profesional!',
@@ -1108,7 +1171,7 @@ function mountToolRefShareBar(toolId, t, host){
   if (old) old.remove();
   if (window.__TM_STANDALONE_TOOL__ || /toko-modern-apps/i.test(window.location.hostname || '')) return;
 
-  const isShareableApp = SHAREABLE_APP_IDS.has(toolId);
+  const isShareableApp = true;
   const owned = isToolOwned(toolId);
   const qRef = (getQuery('ref') || '').trim() || (localStorage.getItem('tm_pending_ref') || '').trim();
   const bar = document.createElement('div');
@@ -1145,7 +1208,7 @@ function renderHub(){
   const grid = document.getElementById('hubGrid');
   grid.innerHTML = TOOLS.map(t => {
     const owned = isToolOwned(t.id);
-    const shareRow = SHAREABLE_APP_IDS.has(t.id)
+    const shareRow = true
       ? `<div style="display:flex;gap:5px;margin-top:7px;padding-top:7px;border-top:1px solid rgba(148,163,184,0.2);">
           <button type="button" onclick="openToolFlyerModal('${t.id}', event)" style="flex:1.15;background:#d4af37;color:#0b1630;border:0;border-radius:7px;padding:6px 3px;font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap;">🖼️ Flyer</button>
           <button type="button" onclick="shareToolWa('${t.id}', event)" style="flex:0.85;background:#16a34a;color:#fff;border:0;border-radius:7px;padding:6px 3px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;">📲 WA</button>
