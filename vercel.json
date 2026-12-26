@@ -22,6 +22,7 @@
     { "src": "/api/qris-mutasi-webhook", "dest": "/api/qris-mutasi-webhook.js" },
     { "src": "/api/warung-notify", "dest": "/api/warung-notify.js" },
     { "src": "/api/tool-manifest", "dest": "/api/tool-manifest.js" },
+    { "src": "/api/publish-app", "dest": "/api/publish-app.js" },
     { "src": "/", "dest": "/index.html" },
     { "src": "/(.*)", "dest": "/$1" }
   ]
