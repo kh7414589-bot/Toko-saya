@@ -331,6 +331,7 @@ const TOOLS = [
   { id:'catatan_terapis', ico:'💆', name:'Catatan Pasien Terapis, Kusuk & Herbal', price:15000, flag:'ownedTool_catatan_terapis', desc:'No antrian, data pasien, keluhan, janji temu, pengobatan ke-2 dst., tarif & WA.' },
   { id:'daftar_arisan', ico:'🎲', name:'Catatan Arisan & Iuran RT / Pengajian', price:10000, flag:'ownedTool_daftar_arisan', desc:'Kelola anggota, status bayar, kocok pemenang acak, total kas & kirim info WA.' },
   { id:'buku_hutang', ico:'🤝', name:'Buku Hutang, Piutang & Kasbon', price:10000, flag:'ownedTool_buku_hutang', desc:'Catat hutang/piutang, cicilan, sisa otomatis, jatuh tempo & pengingat ramah WA.' },
+  { id:'surat_jalan', ico:'🚚', name:'Surat Jalan & Bukti Pengiriman', price:20000, flag:'ownedTool_surat_jalan', desc:'Nota pengiriman 2 akses (Owner & Kurir), foto awal, TTD digital penerima, foto serah terima, GPS & rekap rute.' },
 ];
 
 const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
@@ -494,7 +495,7 @@ const SHAREABLE_APP_IDS = new Set([
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
   'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-  'catatan_terapis','daftar_arisan','buku_hutang','pabrik_aplikasi'
+  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','pabrik_aplikasi'
 ]);
 
 function getMyRefCode(){
@@ -7900,6 +7901,807 @@ function mountBukuHutang(host){
   render();
 }
 
+
+/* ============================================================
+   SURAT JALAN & BUKTI PENGIRIMAN (2 Mode: Owner & Kurir)
+   ============================================================ */
+function mountSuratJalan(host){
+  const KEY = 'tm_surat_jalan_v1_' + ((window.__TM_STANDALONE_TITLE__ || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,30));
+  const defaultBizName = (window.__TM_STANDALONE_TITLE__ && String(window.__TM_STANDALONE_TITLE__).trim()) || 'Jasa Pengiriman Saya';
+
+  function loadState(){
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e){}
+    if (!st || typeof st !== 'object') st = {};
+    if (!st.profile) st.profile = { name: defaultBizName, phone: '', address: '', color: '#0ea5e9', ownerPin: '1234' };
+    if (!Array.isArray(st.couriers)) st.couriers = [
+      { id: 'c_demo1', name: 'Kurir 1 (Contoh)', phone: '', vehicle: 'Motor / Mobil', pin: '1111' }
+    ];
+    if (!Array.isArray(st.notes)) st.notes = [];
+    if (typeof st.seq !== 'number') st.seq = st.notes.length;
+    return st;
+  }
+  function saveState(){
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      return true;
+    } catch(e){
+      toast('Penyimpanan HP hampir penuh. Hapus sebagian foto lama di Rekap.', true);
+      return false;
+    }
+  }
+  function esc(s){
+    return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+  function compressImg(file, maxW, q){
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Gagal membaca foto'));
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Format foto tidak valid'));
+        img.onload = () => {
+          const scale = Math.min(1, maxW / img.width);
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL('image/jpeg', q));
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function fmtDateTime(ts){
+    if (!ts) return '-';
+    try {
+      return new Date(ts).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+    } catch(e){ return String(ts); }
+  }
+  function todayIso(){
+    return new Date().toISOString().slice(0,10);
+  }
+  function genSjNo(){
+    state.seq = (state.seq || 0) + 1;
+    const d = todayIso().replace(/-/g,'');
+    return `SJ-${d}-${String(state.seq).padStart(3,'0')}`;
+  }
+  function waHref(phone, text){
+    let s = String(phone || '').replace(/[^\d]/g,'');
+    if (s.startsWith('0')) s = '62' + s.slice(1);
+    else if (s.startsWith('8')) s = '62' + s;
+    return s ? `https://wa.me/${s}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }
+
+  let state = loadState();
+  // mode: 'owner' | 'courier'
+  let sessionRole = 'owner';
+  let activeCourierId = '';
+  let ownerUnlocked = false;
+  let activeTab = 'create'; // create | list | couriers | settings
+  let draftItems = [{ name: '', qty: '1', unit: 'pcs' }];
+  let draftInitPhoto = '';
+  let filterStatus = 'all';
+  let filterCourier = 'all';
+  let filterQuery = '';
+  let viewingNoteId = '';
+  let handoffPhoto = '';
+  let handoffGps = '';
+  let sigCanvasApi = null;
+
+  function render(){
+    const accent = state.profile.color || '#0ea5e9';
+    if (!ownerUnlocked && sessionRole === 'owner') {
+      // Tampilkan layar pilih akses saat pertama kali masuk (kecuali sedang mode pratinjau agar tetap mudah dilihat)
+      const isPreview = !isToolOwned('surat_jalan');
+      if (isPreview) {
+        ownerUnlocked = true;
+      } else {
+        host.innerHTML = `
+          <div style="background:#0f172a;border:1.5px solid ${accent};border-radius:16px;padding:18px;color:#f8fafc;max-width:460px;margin:0 auto;">
+            <div style="text-align:center;margin-bottom:14px;">
+              <div style="font-size:34px;">🚚</div>
+              <div style="font-size:18px;font-weight:900;color:#fde68a;">${esc(state.profile.name)}</div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">Aplikasi Surat Jalan &amp; Bukti Pengiriman</div>
+            </div>
+            <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin-bottom:10px;">
+              <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">👑 Masuk sebagai Owner / Pemilik Usaha</div>
+              <div style="display:flex;gap:8px;">
+                <input id="sjOwnerPinInp" type="password" inputmode="numeric" placeholder="PIN Owner (default: 1234)" style="flex:1;padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:13px;">
+                <button type="button" id="sjOwnerLoginBtn" class="btn btn-gold" style="font-weight:900;padding:9px 14px;">Masuk</button>
+              </div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:5px;">PIN Owner bisa diganti kapan saja di menu <b>Pengaturan</b>.</div>
+            </div>
+            <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;">
+              <div style="font-size:12.5px;font-weight:800;color:#38bdf8;margin-bottom:6px;">🚚 Masuk sebagai Karyawan / Kurir</div>
+              <div style="display:flex;gap:8px;">
+                <input id="sjCourierPinInp" type="password" inputmode="numeric" placeholder="Masukkan PIN Kurir Anda..." style="flex:1;padding:9px 11px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:13px;">
+                <button type="button" id="sjCourierLoginBtn" class="btn" style="background:#0284c7;color:#fff;border:0;font-weight:900;padding:9px 14px;">Masuk</button>
+              </div>
+              <div style="font-size:10.5px;color:#94a3b8;margin-top:5px;">Kurir hanya melihat nota miliknya untuk tanda tangan &amp; foto serah terima.</div>
+            </div>
+          </div>
+        `;
+        host.querySelector('#sjOwnerLoginBtn').onclick = () => {
+          const pin = (host.querySelector('#sjOwnerPinInp').value || '').trim();
+          if (pin === String(state.profile.ownerPin || '1234')) {
+            sessionRole = 'owner';
+            ownerUnlocked = true;
+            activeTab = 'create';
+            render();
+          } else {
+            toast('PIN Owner salah.', true);
+          }
+        };
+        host.querySelector('#sjCourierLoginBtn').onclick = () => {
+          const pin = (host.querySelector('#sjCourierPinInp').value || '').trim();
+          const c = state.couriers.find(x => String(x.pin) === pin && pin !== '');
+          if (!c) {
+            toast('PIN Kurir tidak ditemukan. Minta PIN kepada Owner.', true);
+            return;
+          }
+          sessionRole = 'courier';
+          activeCourierId = c.id;
+          ownerUnlocked = false;
+          viewingNoteId = '';
+          render();
+        };
+        return;
+      }
+    }
+
+    if (sessionRole === 'courier') {
+      renderCourierView(accent);
+    } else {
+      renderOwnerView(accent);
+    }
+  }
+
+  function renderHeader(accent, roleLabel){
+    return `
+      <div style="background:linear-gradient(135deg,#0f172a,#1e293b);border:1.5px solid ${accent};border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:15px;font-weight:900;color:#fde68a;">🚚 ${esc(state.profile.name)}</div>
+          <div style="font-size:11px;color:#cbd5e1;">${roleLabel}${state.profile.address ? ' • ' + esc(state.profile.address) : ''}</div>
+        </div>
+        <button type="button" id="sjSwitchRoleBtn" class="no-print" style="background:#334155;color:#fff;border:1px solid #64748b;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">🔐 Ganti Akses</button>
+      </div>
+    `;
+  }
+
+  function bindSwitchRole(){
+    const b = host.querySelector('#sjSwitchRoleBtn');
+    if (!b) return;
+    b.onclick = () => {
+      sessionRole = 'owner';
+      ownerUnlocked = false;
+      activeCourierId = '';
+      viewingNoteId = '';
+      render();
+    };
+  }
+
+  function renderOwnerView(accent){
+    const total = state.notes.length;
+    const onRoute = state.notes.filter(n => n.status !== 'SELESAI').length;
+    const done = state.notes.filter(n => n.status === 'SELESAI').length;
+
+    const tabs = [
+      { id:'create', label:'📝 Buat SJ' },
+      { id:'list', label:`📋 Rekap (${total})` },
+      { id:'couriers', label:`👥 Karyawan (${state.couriers.length})` },
+      { id:'settings', label:'⚙️ Pengaturan' }
+    ];
+
+    let bodyHtml = '';
+    if (viewingNoteId) {
+      const note = state.notes.find(n => n.id === viewingNoteId);
+      if (!note) { viewingNoteId = ''; return renderOwnerView(accent); }
+      bodyHtml = buildNoteDetailHtml(note, false);
+    } else if (activeTab === 'create') {
+      const courierOpts = state.couriers.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.vehicle ? ' — ' + esc(c.vehicle) : ''}</option>`).join('');
+      const itemsHtml = draftItems.map((it, idx) => `
+        <div style="display:flex;gap:6px;margin-bottom:6px;align-items:center;">
+          <input type="text" data-sj-itname="${idx}" value="${esc(it.name)}" placeholder="Jenis / Nama Barang" style="flex:2;min-width:110px;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+          <input type="number" data-sj-itqty="${idx}" value="${esc(it.qty)}" min="1" placeholder="Qty" style="width:58px;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+          <input type="text" data-sj-itunit="${idx}" value="${esc(it.unit)}" placeholder="Satuan" style="width:66px;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+          ${draftItems.length > 1 ? `<button type="button" data-sj-itdel="${idx}" style="background:#ef4444;color:#fff;border:0;border-radius:8px;padding:7px 9px;font-weight:900;cursor:pointer;">✕</button>` : ''}
+        </div>
+      `).join('');
+      bodyHtml = `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+          <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">📝 Buat Surat Jalan / Nota Pengiriman</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;color:#94a3b8;">Tanggal Kirim</label>
+              <input id="sjDate" type="date" value="${todayIso()}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            </div>
+            <div>
+              <label style="font-size:11px;color:#94a3b8;">Karyawan / Kurir</label>
+              <select id="sjCourierSel" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">${courierOpts || '<option value="">(Tambah kurir dulu)</option>'}</select>
+            </div>
+          </div>
+          <label style="font-size:11px;color:#94a3b8;">Nama Toko / Penerima Tujuan</label>
+          <input id="sjRecName" type="text" placeholder="Contoh: Toko Maju Jaya / Bpk. Budi" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;">
+          <label style="font-size:11px;color:#94a3b8;">No. WA Penerima (Opsional)</label>
+          <input id="sjRecPhone" type="tel" placeholder="Contoh: 081234567890" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;">
+          <label style="font-size:11px;color:#94a3b8;">Alamat / Rute Tujuan</label>
+          <textarea id="sjDestAddr" rows="2" placeholder="Jalan, kecamatan, patokan lokasi..." style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;font-family:inherit;"></textarea>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0;">
+            <label style="font-size:11.5px;font-weight:800;color:#fde68a;">📦 Daftar Barang</label>
+            <button type="button" id="sjAddItemBtn" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:4px 9px;font-size:11px;font-weight:800;cursor:pointer;">+ Tambah Barang</button>
+          </div>
+          <div id="sjItemsWrap">${itemsHtml}</div>
+
+          <label style="display:block;font-size:11.5px;font-weight:800;color:#fde68a;margin-top:8px;">📷 Foto Kondisi Barang di Awal</label>
+          <input id="sjInitPhotoInp" type="file" accept="image/*" capture="environment" style="width:100%;font-size:11.5px;color:#cbd5e1;margin:4px 0 8px;">
+          ${draftInitPhoto ? `<div style="margin-bottom:8px;"><img src="${draftInitPhoto}" style="max-height:140px;border-radius:8px;border:1px solid #334155;"> <button type="button" id="sjClearInitPhoto" style="display:block;margin-top:4px;background:#475569;color:#fff;border:0;border-radius:6px;padding:4px 8px;font-size:10.5px;cursor:pointer;">Hapus Foto</button></div>` : ''}
+
+          <label style="font-size:11px;color:#94a3b8;">Catatan Tambahan (Opsional)</label>
+          <input id="sjNoteTxt" type="text" placeholder="Misal: Barang mudah pecah / harap dicek dulu" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:10px;">
+
+          <button type="button" id="sjSaveNoteBtn" class="btn btn-green" style="width:100%;font-weight:900;padding:11px;">✅ Simpan &amp; Terbitkan Surat Jalan</button>
+        </div>
+      `;
+    } else if (activeTab === 'list') {
+      const filtered = state.notes.filter(n => {
+        if (filterStatus !== 'all' && n.status !== filterStatus) return false;
+        if (filterCourier !== 'all' && n.courierId !== filterCourier) return false;
+        if (filterQuery) {
+          const blob = `${n.sjNo} ${n.recipientName} ${n.address} ${n.courierName} ${(n.items||[]).map(i=>i.name).join(' ')}`.toLowerCase();
+          if (!blob.includes(filterQuery.toLowerCase())) return false;
+        }
+        return true;
+      }).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+
+      const cards = filtered.length ? filtered.map(n => {
+        const isDone = n.status === 'SELESAI';
+        const bc = isDone ? '#10b981' : '#f59e0b';
+        return `
+          <div style="background:#1e293b;border:1px solid #334155;border-left:4px solid ${bc};border-radius:10px;padding:10px;margin-bottom:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div style="font-size:12.5px;font-weight:900;color:#fde68a;">${esc(n.sjNo)} • ${esc(n.recipientName)}</div>
+              <span style="background:${bc};color:#0f172a;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;">${isDone ? 'Selesai' : 'Di Jalan'}</span>
+            </div>
+            <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">Kurir: <b>${esc(n.courierName || '-')}</b> • ${(n.items||[]).length} item • ${esc(n.date || '')}</div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:2px;">📍 ${esc(n.address || '-')}</div>
+            ${isDone ? `<div style="font-size:10.5px;color:#6ee7b7;margin-top:3px;">✅ Diterima: ${esc(n.receivedBy || '-')} (${fmtDateTime(n.completedAt)})</div>` : ''}
+            <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;">
+              <button type="button" data-sj-open="${esc(n.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">📄 Lihat Detail &amp; Bukti</button>
+              <button type="button" data-sj-del="${esc(n.id)}" style="background:#ef4444;color:#fff;border:0;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">🗑️ Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div style="text-align:center;color:#94a3b8;padding:20px;font-size:12px;">Belum ada surat jalan pada filter ini.</div>`;
+
+      bodyHtml = `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <select id="sjFiltStatus" style="flex:1;min-width:110px;padding:7px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:11.5px;">
+              <option value="all" ${filterStatus==='all'?'selected':''}>Semua Status</option>
+              <option value="DIKIRIM" ${filterStatus==='DIKIRIM'?'selected':''}>Dalam Pengiriman</option>
+              <option value="SELESAI" ${filterStatus==='SELESAI'?'selected':''}>Selesai</option>
+            </select>
+            <select id="sjFiltCourier" style="flex:1;min-width:110px;padding:7px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:11.5px;">
+              <option value="all" ${filterCourier==='all'?'selected':''}>Semua Kurir</option>
+              ${state.couriers.map(c => `<option value="${esc(c.id)}" ${filterCourier===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}
+            </select>
+          </div>
+          <input id="sjFiltQ" type="text" value="${esc(filterQuery)}" placeholder="Cari no. SJ, toko, barang, kurir..." style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <button type="button" id="sjExportCsvBtn" style="flex:1;background:#0ea5e9;color:#fff;border:0;border-radius:8px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">📊 Ekspor CSV</button>
+            <button type="button" id="sjImportSyncBtn" style="flex:1;background:#8b5cf6;color:#fff;border:0;border-radius:8px;padding:7px;font-size:11px;font-weight:800;cursor:pointer;">📥 Impor Laporan HP Kurir</button>
+          </div>
+          ${cards}
+        </div>
+      `;
+    } else if (activeTab === 'couriers') {
+      const cRows = state.couriers.map(c => `
+        <div style="background:#1e293b;border:1px solid #334155;border-radius:10px;padding:9px 11px;margin-bottom:7px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-size:12.5px;font-weight:900;color:#fde68a;">🚚 ${esc(c.name)}</div>
+            <div style="font-size:11px;color:#cbd5e1;">PIN Kurir: <b style="color:#6ee7b7;">${esc(c.pin)}</b> ${c.phone ? '• ' + esc(c.phone) : ''} ${c.vehicle ? '• ' + esc(c.vehicle) : ''}</div>
+          </div>
+          <button type="button" data-sj-cdel="${esc(c.id)}" style="background:#ef4444;color:#fff;border:0;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:800;cursor:pointer;">Hapus</button>
+        </div>
+      `).join('') || '<div style="font-size:12px;color:#94a3b8;text-align:center;padding:12px;">Belum ada karyawan.</div>';
+
+      bodyHtml = `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+          <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">👥 Data Karyawan / Kurir</div>
+          <div style="font-size:11px;color:#94a3b8;margin-bottom:8px;">Berikan <b>PIN Kurir</b> masing-masing agar karyawan hanya bisa melihat tugas &amp; nota miliknya sendiri.</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px;">
+            <input id="sjCName" type="text" placeholder="Nama Karyawan" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            <input id="sjCPin" type="tel" placeholder="PIN Kurir (mis: 2222)" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            <input id="sjCPhone" type="tel" placeholder="No. WA (Opsional)" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            <input id="sjCVeh" type="text" placeholder="Kendaraan / Plat" style="padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+          </div>
+          <button type="button" id="sjAddCourierBtn" class="btn btn-green" style="width:100%;font-weight:900;padding:9px;margin-bottom:10px;">+ Tambah Karyawan / Kurir</button>
+          ${cRows}
+        </div>
+      `;
+    } else if (activeTab === 'settings') {
+      bodyHtml = `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+          <div style="font-size:13.5px;font-weight:900;color:#fde68a;margin-bottom:8px;">⚙️ Pengaturan Usaha &amp; PIN Owner</div>
+          <label style="font-size:11px;color:#94a3b8;">Nama Usaha / Ekspedisi</label>
+          <input id="sjSetName" type="text" value="${esc(state.profile.name)}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;">
+          <label style="font-size:11px;color:#94a3b8;">No. WA Kantor / Owner</label>
+          <input id="sjSetPhone" type="tel" value="${esc(state.profile.phone)}" placeholder="081234567890" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;">
+          <label style="font-size:11px;color:#94a3b8;">Alamat Kantor</label>
+          <input id="sjSetAddr" type="text" value="${esc(state.profile.address)}" placeholder="Kota / Jalan" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;margin-bottom:8px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <div>
+              <label style="font-size:11px;color:#94a3b8;">Warna Tema</label>
+              <input id="sjSetColor" type="color" value="${esc(state.profile.color || '#0ea5e9')}" style="width:100%;height:38px;border-radius:8px;border:1px solid #475569;background:#1e293b;">
+            </div>
+            <div>
+              <label style="font-size:11px;color:#94a3b8;">PIN Owner</label>
+              <input id="sjSetPin" type="text" value="${esc(state.profile.ownerPin || '1234')}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;">
+            </div>
+          </div>
+          <button type="button" id="sjSaveSetBtn" class="btn btn-gold" style="width:100%;font-weight:900;padding:10px;margin-bottom:8px;">💾 Simpan Pengaturan</button>
+          <div style="font-size:10.5px;color:#94a3b8;line-height:1.4;">Semua data tersimpan otomatis di perangkat ini (0 kuota server). Untuk HP kurir yang berbeda, kurir bisa menekan tombol <b>Kirim Laporan WA / Salin Kode Sinkron</b> lalu Owner klik <b>Impor Laporan HP Kurir</b> di tab Rekap.</div>
+        </div>
+      `;
+    }
+
+    host.innerHTML = `
+      ${renderHeader(accent, '👑 Mode Owner (Akses Penuh)')}
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:10px;" class="no-print">
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px;text-align:center;">
+          <div style="font-size:17px;font-weight:900;color:#38bdf8;">${total}</div>
+          <div style="font-size:10px;color:#94a3b8;">Total SJ</div>
+        </div>
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px;text-align:center;">
+          <div style="font-size:17px;font-weight:900;color:#f59e0b;">${onRoute}</div>
+          <div style="font-size:10px;color:#94a3b8;">Di Jalan</div>
+        </div>
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px;text-align:center;">
+          <div style="font-size:17px;font-weight:900;color:#10b981;">${done}</div>
+          <div style="font-size:10px;color:#94a3b8;">Selesai</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;" class="no-print">
+        ${tabs.map(tb => `<button type="button" data-sj-tab="${tb.id}" style="flex:1;min-width:74px;padding:8px 6px;border-radius:9px;border:1px solid ${activeTab===tb.id&&!viewingNoteId?accent:'#334155'};background:${activeTab===tb.id&&!viewingNoteId?accent:'#1e293b'};color:${activeTab===tb.id&&!viewingNoteId?'#0f172a':'#e2e8f0'};font-size:11px;font-weight:900;cursor:pointer;">${tb.label}</button>`).join('')}
+      </div>
+      ${bodyHtml}
+    `;
+
+    bindSwitchRole();
+    host.querySelectorAll('[data-sj-tab]').forEach(btn => {
+      btn.onclick = () => { viewingNoteId = ''; activeTab = btn.dataset.sjTab; render(); };
+    });
+
+    if (viewingNoteId) {
+      bindNoteDetailEvents(state.notes.find(n => n.id === viewingNoteId), false);
+      return;
+    }
+
+    if (activeTab === 'create') bindCreateEvents();
+    else if (activeTab === 'list') bindListEvents();
+    else if (activeTab === 'couriers') bindCourierTabEvents();
+    else if (activeTab === 'settings') bindSettingsEvents();
+  }
+
+  function bindCreateEvents(){
+    const syncDraftFromDom = () => {
+      host.querySelectorAll('[data-sj-itname]').forEach(el => { draftItems[el.dataset.sjItname].name = el.value; });
+      host.querySelectorAll('[data-sj-itqty]').forEach(el => { draftItems[el.dataset.sjItqty].qty = el.value; });
+      host.querySelectorAll('[data-sj-itunit]').forEach(el => { draftItems[el.dataset.sjItunit].unit = el.value; });
+    };
+    const addBtn = host.querySelector('#sjAddItemBtn');
+    if (addBtn) addBtn.onclick = () => { syncDraftFromDom(); draftItems.push({ name:'', qty:'1', unit:'pcs' }); render(); };
+    host.querySelectorAll('[data-sj-itdel]').forEach(btn => {
+      btn.onclick = () => { syncDraftFromDom(); draftItems.splice(Number(btn.dataset.sjItdel), 1); render(); };
+    });
+    const photoInp = host.querySelector('#sjInitPhotoInp');
+    if (photoInp) photoInp.onchange = async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        draftInitPhoto = await compressImg(f, 720, 0.65);
+        syncDraftFromDom();
+        render();
+      } catch(err){ toast(err.message, true); }
+    };
+    const clr = host.querySelector('#sjClearInitPhoto');
+    if (clr) clr.onclick = () => { draftInitPhoto = ''; syncDraftFromDom(); render(); };
+
+    const saveBtn = host.querySelector('#sjSaveNoteBtn');
+    if (saveBtn) saveBtn.onclick = () => {
+      if (!ensureOwnedForExport()) return;
+      syncDraftFromDom();
+      const recName = (host.querySelector('#sjRecName')?.value || '').trim();
+      const address = (host.querySelector('#sjDestAddr')?.value || '').trim();
+      const recPhone = (host.querySelector('#sjRecPhone')?.value || '').trim();
+      const date = (host.querySelector('#sjDate')?.value || todayIso());
+      const cId = (host.querySelector('#sjCourierSel')?.value || '');
+      const cObj = state.couriers.find(c => c.id === cId);
+      const validItems = draftItems.filter(i => (i.name || '').trim() !== '').map(i => ({
+        name: i.name.trim(), qty: Number(i.qty || 1), unit: (i.unit || 'pcs').trim()
+      }));
+      if (!recName || !address) return toast('Nama penerima dan alamat tujuan wajib diisi.', true);
+      if (!validItems.length) return toast('Tambahkan minimal 1 jenis barang.', true);
+
+      const note = {
+        id: 'sj_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+        sjNo: genSjNo(),
+        date,
+        courierId: cId,
+        courierName: cObj ? cObj.name : 'Kurir Umum',
+        recipientName: recName,
+        recipientPhone: recPhone,
+        address,
+        items: validItems,
+        note: (host.querySelector('#sjNoteTxt')?.value || '').trim(),
+        initialPhoto: draftInitPhoto,
+        status: 'DIKIRIM',
+        createdAt: Date.now(),
+        completedAt: null,
+        receivedBy: '',
+        handoffNote: '',
+        handoffPhoto: '',
+        signature: '',
+        gps: ''
+      };
+      state.notes.unshift(note);
+      if (!saveState()) return;
+      draftItems = [{ name:'', qty:'1', unit:'pcs' }];
+      draftInitPhoto = '';
+      toast(`✅ Surat Jalan ${note.sjNo} berhasil dibuat!`);
+      activeTab = 'list';
+      viewingNoteId = note.id;
+      render();
+    };
+  }
+
+  function bindListEvents(){
+    const fs = host.querySelector('#sjFiltStatus');
+    const fc = host.querySelector('#sjFiltCourier');
+    const fq = host.querySelector('#sjFiltQ');
+    if (fs) fs.onchange = () => { filterStatus = fs.value; render(); };
+    if (fc) fc.onchange = () => { filterCourier = fc.value; render(); };
+    if (fq) fq.oninput = () => { filterQuery = fq.value; };
+    host.querySelectorAll('[data-sj-open]').forEach(b => {
+      b.onclick = () => { viewingNoteId = b.dataset.sjOpen; render(); };
+    });
+    host.querySelectorAll('[data-sj-del]').forEach(b => {
+      b.onclick = () => {
+        if (!confirm('Hapus surat jalan ini?')) return;
+        state.notes = state.notes.filter(n => n.id !== b.dataset.sjDel);
+        saveState();
+        render();
+      };
+    });
+    const csvBtn = host.querySelector('#sjExportCsvBtn');
+    if (csvBtn) csvBtn.onclick = () => {
+      if (!ensureOwnedForExport()) return;
+      const rows = [['No SJ','Tanggal','Kurir','Penerima','Alamat','Barang','Status','Diterima Oleh','Waktu Selesai','GPS']];
+      state.notes.forEach(n => {
+        rows.push([
+          n.sjNo, n.date, n.courierName, n.recipientName, n.address,
+          (n.items||[]).map(i=>`${i.name} (${i.qty} ${i.unit})`).join('; '),
+          n.status, n.receivedBy || '', n.completedAt ? fmtDateTime(n.completedAt) : '', n.gps || ''
+        ]);
+      });
+      const csv = rows.map(r => r.map(v => `"${String(v||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8;' }));
+      a.download = `rekap-surat-jalan-${todayIso()}.csv`;
+      a.click();
+      toast('📊 CSV rekap berhasil diunduh.');
+    };
+    const impBtn = host.querySelector('#sjImportSyncBtn');
+    if (impBtn) impBtn.onclick = () => {
+      const code = prompt('Tempel Kode Sinkron yang dikirim Kurir lewat WA:');
+      if (!code) return;
+      try {
+        const data = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
+        if (!data || !data.sjNo) throw new Error('Format kode tidak dikenali');
+        const idx = state.notes.findIndex(n => n.sjNo === data.sjNo);
+        if (idx >= 0) state.notes[idx] = Object.assign({}, state.notes[idx], data);
+        else state.notes.unshift(data);
+        saveState();
+        toast(`✅ Laporan ${data.sjNo} berhasil masuk ke Rekap!`);
+        render();
+      } catch(err){
+        toast('Kode sinkron tidak valid.', true);
+      }
+    };
+  }
+
+  function bindCourierTabEvents(){
+    const addBtn = host.querySelector('#sjAddCourierBtn');
+    if (addBtn) addBtn.onclick = () => {
+      const name = (host.querySelector('#sjCName')?.value || '').trim();
+      const pin = (host.querySelector('#sjCPin')?.value || '').trim();
+      if (!name || !pin) return toast('Nama dan PIN Kurir wajib diisi.', true);
+      if (state.couriers.some(c => String(c.pin) === pin)) return toast('PIN sudah dipakai karyawan lain.', true);
+      state.couriers.push({
+        id: 'c_' + Date.now(),
+        name, pin,
+        phone: (host.querySelector('#sjCPhone')?.value || '').trim(),
+        vehicle: (host.querySelector('#sjCVeh')?.value || '').trim()
+      });
+      saveState();
+      toast(`✅ Karyawan "${name}" ditambahkan.`);
+      render();
+    };
+    host.querySelectorAll('[data-sj-cdel]').forEach(b => {
+      b.onclick = () => {
+        if (!confirm('Hapus karyawan ini?')) return;
+        state.couriers = state.couriers.filter(c => c.id !== b.dataset.sjCdel);
+        saveState();
+        render();
+      };
+    });
+  }
+
+  function bindSettingsEvents(){
+    const b = host.querySelector('#sjSaveSetBtn');
+    if (b) b.onclick = () => {
+      state.profile.name = (host.querySelector('#sjSetName')?.value || '').trim() || defaultBizName;
+      state.profile.phone = (host.querySelector('#sjSetPhone')?.value || '').trim();
+      state.profile.address = (host.querySelector('#sjSetAddr')?.value || '').trim();
+      state.profile.color = host.querySelector('#sjSetColor')?.value || '#0ea5e9';
+      state.profile.ownerPin = (host.querySelector('#sjSetPin')?.value || '').trim() || '1234';
+      saveState();
+      toast('✅ Pengaturan usaha disimpan.');
+      render();
+    };
+  }
+
+  function renderCourierView(accent){
+    const me = state.couriers.find(c => c.id === activeCourierId) || { name:'Kurir' };
+    if (viewingNoteId) {
+      const note = state.notes.find(n => n.id === viewingNoteId);
+      if (!note) { viewingNoteId = ''; return renderCourierView(accent); }
+      host.innerHTML = `
+        ${renderHeader(accent, `🚚 Mode Kurir: ${esc(me.name)} (Akses Terbatas)`)}
+        ${buildNoteDetailHtml(note, true)}
+      `;
+      bindSwitchRole();
+      bindNoteDetailEvents(note, true);
+      return;
+    }
+    const myNotes = state.notes.filter(n => n.courierId === activeCourierId);
+    const active = myNotes.filter(n => n.status !== 'SELESAI');
+    const done = myNotes.filter(n => n.status === 'SELESAI');
+
+    const cardHtml = (n) => `
+      <div style="background:#1e293b;border:1px solid #334155;border-left:4px solid ${n.status==='SELESAI'?'#10b981':'#f59e0b'};border-radius:10px;padding:10px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:12.5px;font-weight:900;color:#fde68a;">${esc(n.sjNo)} • ${esc(n.recipientName)}</div>
+          <span style="background:${n.status==='SELESAI'?'#10b981':'#f59e0b'};color:#0f172a;font-size:9.5px;font-weight:900;padding:2px 7px;border-radius:99px;">${n.status==='SELESAI'?'Selesai':'Antar'}</span>
+        </div>
+        <div style="font-size:11px;color:#cbd5e1;margin-top:3px;">📍 ${esc(n.address)}</div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:2px;">📦 ${(n.items||[]).length} item barang</div>
+        <button type="button" data-sj-copen="${esc(n.id)}" style="margin-top:7px;width:100%;background:${n.status==='SELESAI'?'#475569':'#0284c7'};color:#fff;border:0;border-radius:8px;padding:8px;font-size:11.5px;font-weight:900;cursor:pointer;">
+          ${n.status==='SELESAI' ? '📄 Lihat Bukti Selesai' : '📄 Tunjukkan Nota & Serah Terima'}
+        </button>
+      </div>
+    `;
+
+    host.innerHTML = `
+      ${renderHeader(accent, `🚚 Mode Kurir: ${esc(me.name)} (Akses Terbatas)`)}
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:12px;color:#f8fafc;">
+        <div style="font-size:13px;font-weight:900;color:#fde68a;margin-bottom:8px;">📦 Tugas Pengiriman Aktif (${active.length})</div>
+        ${active.length ? active.map(cardHtml).join('') : '<div style="font-size:12px;color:#94a3b8;padding:10px;text-align:center;">Tidak ada pengiriman aktif saat ini.</div>'}
+        ${done.length ? `<div style="font-size:12px;font-weight:800;color:#6ee7b7;margin:12px 0 6px;">✅ Selesai Hari Ini (${done.length})</div>${done.map(cardHtml).join('')}` : ''}
+      </div>
+    `;
+    bindSwitchRole();
+    host.querySelectorAll('[data-sj-copen]').forEach(b => {
+      b.onclick = () => {
+        viewingNoteId = b.dataset.sjCopen;
+        handoffPhoto = '';
+        handoffGps = '';
+        render();
+      };
+    });
+  }
+
+  function buildNoteDetailHtml(note, isCourier){
+    const isDone = note.status === 'SELESAI';
+    const itemsTable = (note.items || []).map((it, idx) => `
+      <tr>
+        <td style="padding:6px;border:1px solid #334155;text-align:center;">${idx+1}</td>
+        <td style="padding:6px;border:1px solid #334155;">${esc(it.name)}</td>
+        <td style="padding:6px;border:1px solid #334155;text-align:center;font-weight:800;">${esc(it.qty)} ${esc(it.unit)}</td>
+      </tr>
+    `).join('');
+
+    const handoffForm = (isCourier && !isDone) ? `
+      <div style="margin-top:12px;background:#1e293b;border:1.5px solid #10b981;border-radius:12px;padding:12px;">
+        <div style="font-size:13px;font-weight:900;color:#6ee7b7;margin-bottom:8px;">✍️ Konfirmasi Serah Terima Penerima</div>
+        <label style="font-size:11px;color:#cbd5e1;">Nama Penerima</label>
+        <input id="sjHandoffName" type="text" value="${esc(note.recipientName)}" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;margin-bottom:8px;">
+
+        <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:4px;">Tanda Tangan Digital Penerima (gores pakai jari):</label>
+        <canvas id="sjSigCanvas" width="320" height="150" style="width:100%;max-width:420px;height:150px;background:#ffffff;border-radius:10px;border:2px solid #94a3b8;touch-action:none;display:block;"></canvas>
+        <button type="button" id="sjSigClear" style="margin-top:5px;background:#475569;color:#fff;border:0;border-radius:6px;padding:5px 10px;font-size:10.5px;font-weight:800;cursor:pointer;">🧹 Ulangi Tanda Tangan</button>
+
+        <label style="display:block;font-size:11px;color:#cbd5e1;margin-top:10px;">📷 Foto Barang &amp; Penerima (Bukti Sah):</label>
+        <input id="sjHandoffPhotoInp" type="file" accept="image/*" capture="environment" style="width:100%;font-size:11.5px;color:#cbd5e1;margin:4px 0 6px;">
+        <div id="sjHandoffPhotoPrev"></div>
+
+        <label style="font-size:11px;color:#cbd5e1;margin-top:6px;display:block;">Catatan Kondisi Saat Diterima (Opsional)</label>
+        <input id="sjHandoffNote" type="text" placeholder="Contoh: Barang lengkap & baik" style="width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;margin-bottom:10px;">
+
+        <button type="button" id="sjFinishBtn" class="btn btn-green" style="width:100%;font-weight:900;padding:11px;">✅ Selesai Pengiriman &amp; Simpan Bukti</button>
+      </div>
+    ` : '';
+
+    const proofSection = isDone ? `
+      <div style="margin-top:12px;background:#052e16;border:1px solid #22c55e;border-radius:12px;padding:12px;">
+        <div style="font-size:12.5px;font-weight:900;color:#86efac;margin-bottom:6px;">✅ Bukti Serah Terima (Selesai)</div>
+        <div style="font-size:11.5px;color:#e2e8f0;">Diterima oleh: <b>${esc(note.receivedBy || '-')}</b></div>
+        <div style="font-size:11.5px;color:#cbd5e1;">Waktu Selesai: ${fmtDateTime(note.completedAt)}</div>
+        ${note.handoffNote ? `<div style="font-size:11.5px;color:#cbd5e1;">Catatan: ${esc(note.handoffNote)}</div>` : ''}
+        ${note.gps ? `<div style="font-size:11px;color:#7dd3fc;">📍 GPS: ${esc(note.gps)}</div>` : ''}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+          ${note.signature ? `<div style="background:#fff;border-radius:8px;padding:4px;text-align:center;"><img src="${note.signature}" style="max-width:100%;max-height:110px;"><div style="font-size:10px;color:#0f172a;font-weight:800;">TTD Penerima</div></div>` : ''}
+          ${note.handoffPhoto ? `<div style="background:#0f172a;border-radius:8px;padding:4px;text-align:center;"><img src="${note.handoffPhoto}" style="max-width:100%;max-height:110px;border-radius:6px;"><div style="font-size:10px;color:#cbd5e1;font-weight:700;">Foto Barang &amp; Penerima</div></div>` : ''}
+        </div>
+      </div>
+    ` : '';
+
+    return `
+      <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;color:#f8fafc;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;" class="no-print">
+          <button type="button" id="sjBackListBtn" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:6px 11px;font-size:11.5px;font-weight:800;cursor:pointer;">← Kembali</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" id="sjPrintBtn" style="background:#0284c7;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">🖨️ Cetak / PDF</button>
+            <button type="button" id="sjWaProofBtn" style="background:#16a34a;color:#fff;border:0;border-radius:8px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">📲 Kirim WA</button>
+          </div>
+        </div>
+        <div style="border-bottom:2px solid #334155;padding-bottom:8px;margin-bottom:8px;">
+          <div style="font-size:16px;font-weight:900;color:#fde68a;">SURAT JALAN / NOTA PENGIRIMAN</div>
+          <div style="font-size:12px;color:#cbd5e1;">No: <b>${esc(note.sjNo)}</b> • Tanggal: ${esc(note.date || '-')}</div>
+          <div style="font-size:11.5px;color:#94a3b8;">Pengirim: ${esc(state.profile.name)} • Kurir: <b>${esc(note.courierName || '-')}</b></div>
+        </div>
+        <div style="font-size:12px;margin-bottom:8px;line-height:1.45;">
+          <div><b>Kepada:</b> ${esc(note.recipientName)} ${note.recipientPhone ? `(${esc(note.recipientPhone)})` : ''}</div>
+          <div><b>Alamat:</b> ${esc(note.address)}</div>
+          ${note.note ? `<div><b>Catatan:</b> ${esc(note.note)}</div>` : ''}
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:8px;">
+          <thead>
+            <tr style="background:#1e293b;">
+              <th style="padding:6px;border:1px solid #334155;width:34px;">No</th>
+              <th style="padding:6px;border:1px solid #334155;text-align:left;">Jenis / Nama Barang</th>
+              <th style="padding:6px;border:1px solid #334155;width:85px;">Jumlah</th>
+            </tr>
+          </thead>
+          <tbody>${itemsTable}</tbody>
+        </table>
+        ${note.initialPhoto ? `<div style="margin-top:8px;"><div style="font-size:11px;font-weight:800;color:#fde68a;margin-bottom:4px;">📷 Foto Kondisi Barang di Awal:</div><img src="${note.initialPhoto}" style="max-width:100%;max-height:200px;border-radius:10px;border:1px solid #334155;"></div>` : ''}
+        ${proofSection}
+        ${handoffForm}
+        ${isDone && isCourier ? `<button type="button" id="sjCopySyncBtn" class="no-print" style="margin-top:10px;width:100%;background:#7c3aed;color:#fff;border:0;border-radius:9px;padding:9px;font-size:11.5px;font-weight:900;cursor:pointer;">📋 Salin Kode Sinkron untuk Owner (Beda HP)</button>` : ''}
+      </div>
+    `;
+  }
+
+  function setupSignatureCanvas(canvas){
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    let drawing = false;
+    let hasInk = false;
+    const getPos = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const pt = e.touches ? e.touches[0] : e;
+      return {
+        x: (pt.clientX - r.left) * (canvas.width / r.width),
+        y: (pt.clientY - r.top) * (canvas.height / r.height)
+      };
+    };
+    const start = (e) => { e.preventDefault(); drawing = true; const p = getPos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+    const move = (e) => { if (!drawing) return; e.preventDefault(); const p = getPos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); hasInk = true; };
+    const end = () => { drawing = false; };
+    canvas.addEventListener('mousedown', start); canvas.addEventListener('mousemove', move); window.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive:false }); canvas.addEventListener('touchmove', move, { passive:false }); canvas.addEventListener('touchend', end);
+    return {
+      clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); hasInk = false; },
+      hasInk: () => hasInk,
+      toDataUrl: () => canvas.toDataURL('image/png')
+    };
+  }
+
+  function bindNoteDetailEvents(note, isCourier){
+    const back = host.querySelector('#sjBackListBtn');
+    if (back) back.onclick = () => { viewingNoteId = ''; render(); };
+    const pr = host.querySelector('#sjPrintBtn');
+    if (pr) pr.onclick = () => window.print();
+    const wa = host.querySelector('#sjWaProofBtn');
+    if (wa) wa.onclick = () => {
+      const itemsTxt = (note.items||[]).map((i,idx)=>`${idx+1}. ${i.name} (${i.qty} ${i.unit})`).join('\n');
+      const txt =
+        `*SURAT JALAN — ${state.profile.name}*\n` +
+        `No: *${note.sjNo}*\n` +
+        `Status: *${note.status==='SELESAI'?'SELESAI DITERIMA':'DALAM PENGIRIMAN'}*\n` +
+        `Kurir: ${note.courierName || '-'}\n` +
+        `Penerima: ${note.recipientName}\n` +
+        `Alamat: ${note.address}\n\n` +
+        `*Daftar Barang:*\n${itemsTxt}` +
+        (note.status==='SELESAI' ? `\n\nDiterima oleh: *${note.receivedBy || '-'}*\nWaktu: ${fmtDateTime(note.completedAt)}${note.gps ? '\nGPS: ' + note.gps : ''}` : '');
+      const targetPhone = isCourier ? (state.profile.phone || '') : (note.recipientPhone || '');
+      window.open(waHref(targetPhone, txt), '_blank');
+    };
+
+    const syncBtn = host.querySelector('#sjCopySyncBtn');
+    if (syncBtn) syncBtn.onclick = () => {
+      // Kirim data ringkas agar aman disalin via WA (foto diperkecil/disertakan)
+      const payload = Object.assign({}, note);
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => toast('📋 Kode sinkron disalin! Kirim ke WA Owner.')).catch(() => prompt('Salin kode ini untuk Owner:', code));
+      } else {
+        prompt('Salin kode ini untuk Owner:', code);
+      }
+    };
+
+    if (isCourier && note.status !== 'SELESAI') {
+      const canvas = host.querySelector('#sjSigCanvas');
+      if (canvas) sigCanvasApi = setupSignatureCanvas(canvas);
+      const clr = host.querySelector('#sjSigClear');
+      if (clr && sigCanvasApi) clr.onclick = () => sigCanvasApi.clear();
+
+      const hp = host.querySelector('#sjHandoffPhotoInp');
+      const hpPrev = host.querySelector('#sjHandoffPhotoPrev');
+      if (hp) hp.onchange = async (e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        try {
+          handoffPhoto = await compressImg(f, 640, 0.58);
+          if (hpPrev) hpPrev.innerHTML = `<img src="${handoffPhoto}" style="max-height:130px;border-radius:8px;border:1px solid #334155;">`;
+        } catch(err){ toast(err.message, true); }
+      };
+
+      const fin = host.querySelector('#sjFinishBtn');
+      if (fin) fin.onclick = async () => {
+        const recBy = (host.querySelector('#sjHandoffName')?.value || '').trim();
+        if (!recBy) return toast('Isi nama penerima.', true);
+        if (!sigCanvasApi || !sigCanvasApi.hasInk()) return toast('Mohon minta tanda tangan digital penerima di kotak putih.', true);
+        if (!handoffPhoto) return toast('Mohon ambil foto barang & penerima sebagai bukti sah.', true);
+
+        fin.disabled = true;
+        fin.textContent = '⏳ Menyimpan bukti & lokasi...';
+        let gpsStr = '';
+        if (navigator.geolocation) {
+          gpsStr = await new Promise(resolve => {
+            const t = setTimeout(() => resolve(''), 3500);
+            navigator.geolocation.getCurrentPosition(
+              pos => { clearTimeout(t); resolve(`${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`); },
+              () => { clearTimeout(t); resolve(''); },
+              { timeout: 3000 }
+            );
+          });
+        }
+        note.status = 'SELESAI';
+        note.completedAt = Date.now();
+        note.receivedBy = recBy;
+        note.handoffNote = (host.querySelector('#sjHandoffNote')?.value || '').trim();
+        note.handoffPhoto = handoffPhoto;
+        note.signature = sigCanvasApi.toDataUrl();
+        note.gps = gpsStr;
+        saveState();
+        toast(`✅ ${note.sjNo} selesai & otomatis masuk rekap Owner!`);
+        render();
+      };
+    }
+  }
+
+  render();
+}
+
 const MOUNTERS = {
   poster_promo: mountPosterPromo,
   menu_digital: mountMenuDigital,
@@ -7932,6 +8734,7 @@ const MOUNTERS = {
   catatan_terapis: mountCatatanTerapis,
   daftar_arisan: mountDaftarArisan,
   buku_hutang: mountBukuHutang,
+  surat_jalan: mountSuratJalan,
 };
 
 function openTool(id){
@@ -7955,7 +8758,7 @@ function openTool(id){
   await verifyAccess();
   const _incomingRef = (getQuery('ref') || '').trim();
   if (_incomingRef) {
-    try { localStorage.setItem('tm_pending_ref', _incomingRef); } catch(e){}
+    try { localStorage.setItem('tm_pending_ref', _incomingRef); localStorage.setItem('tm_ref_id', _incomingRef); } catch(e){}
   }
   const _builtStandalone = window.__TM_STANDALONE_TOOL__ && MOUNTERS[window.__TM_STANDALONE_TOOL__] ? String(window.__TM_STANDALONE_TOOL__) : '';
   const qTool = _builtStandalone || getQuery('tool');
@@ -8362,7 +9165,7 @@ function openTool(id){
     'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
     'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-    'catatan_terapis','daftar_arisan','buku_hutang'
+    'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan'
   ]);
 
 
