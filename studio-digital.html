@@ -5897,6 +5897,10 @@ function mountPabrikAplikasi(host){
         <button class="btn btn-gold" id="paBuildBtn">⚡ Generate &amp; Unduh Aplikasi</button>
         <button class="btn btn-cyan" id="paPreviewBtn">📱 Buka &amp; Uji Aplikasi Langsung</button>
       </div>
+      <div style="margin-top:8px;">
+        <button type="button" class="btn btn-green" id="paPublishOnlineBtn" style="width:100%;font-weight:900;">🌐 Terbitkan Online Otomatis (Link Siap Pakai)</button>
+      </div>
+      <div id="paPublishResult" class="hidden" style="margin-top:10px;background:#0f172a;border:1.5px solid #22c55e;border-radius:12px;padding:11px;font-size:12px;color:#e2e8f0;line-height:1.45;"></div>
     </div>
     <div class="panel">
       <h3>Daftar ${ORIG_APP_BUILDERS.length} Aplikasi Bisnis (Ketuk Langsung Jadi)</h3>
@@ -5905,7 +5909,8 @@ function mountPabrikAplikasi(host){
     <div id="paLiveModal" class="hidden" style="position:fixed;inset:0;z-index:9999;background:rgba(2,6,23,0.95);display:flex;flex-direction:column;padding:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
         <b id="paLiveTitle" style="color:#fde68a;font-size:14px;">📱 Preview Aplikasi Hidup</b>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="btn btn-green btn-sm" id="paLivePublish">🌐 Terbitkan</button>
           <button type="button" class="btn btn-gold btn-sm" id="paLiveDl">💾 Unduh HTML</button>
           <button type="button" class="btn btn-red btn-sm" id="paLiveClose">✕ Tutup</button>
         </div>
@@ -6232,9 +6237,82 @@ render();
     });
   }
   host.querySelector('#paSearch').oninput = e => { kw = e.target.value; renderGrid(); };
+  async function publishCurrentAppOnline(){
+    if (!selected) return;
+    const resBox = host.querySelector('#paPublishResult');
+    const pubBtn = host.querySelector('#paPublishOnlineBtn');
+    const livePubBtn = host.querySelector('#paLivePublish');
+    const nm = host.querySelector('#paAppName').value.trim() || selected.title || 'Aplikasi Usaha';
+    const wa = host.querySelector('#paAppWa').value.replace(/[^0-9]/g,'') || '';
+    const slug = nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, 50) || (selected.id || 'app');
+    const html = currentHtml();
+
+    if (resBox) {
+      resBox.classList.remove('hidden');
+      resBox.style.borderColor = '#38bdf8';
+      resBox.innerHTML = '⏳ Sedang menerbitkan <b>' + String(nm).replace(/[<>&"]/g,'') + '</b> ke link online...';
+    }
+    if (pubBtn) { pubBtn.disabled = true; pubBtn.textContent = '⏳ Menerbitkan...'; }
+    if (livePubBtn) { livePubBtn.disabled = true; livePubBtn.textContent = '⏳...'; }
+
+    try {
+      const r = await fetch('/api/publish-app', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, title: nm, html, allowOverwrite: false })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data || !data.ok) {
+        const msg = (data && data.error) || ('Gagal menerbitkan (status ' + r.status + ')');
+        if (resBox) {
+          resBox.style.borderColor = '#ef4444';
+          resBox.innerHTML = '<div style="color:#fca5a5;font-weight:800;">⚠️ ' + String(msg).replace(/[<>&"]/g,'') + '</div>';
+        }
+        toast('⚠️ ' + msg);
+        return;
+      }
+      const url = String(data.url || '');
+      const safeNm = String(nm).replace(/[<>&"]/g,'');
+      const safeUrl = url.replace(/[<>&"]/g,'');
+      const waMsg = 'Halo! Aplikasi *' + nm + '* Anda sudah online & siap dipakai.\n\nBuka link ini di Chrome lalu ketuk *Install App*:\n' + url;
+      const waHref = wa ? ('https://wa.me/' + wa + '?text=' + encodeURIComponent(waMsg)) : ('https://wa.me/?text=' + encodeURIComponent(waMsg));
+      if (resBox) {
+        resBox.style.borderColor = '#22c55e';
+        resBox.innerHTML =
+          '<div style="color:#86efac;font-weight:900;font-size:13px;">✅ "' + safeNm + '" Berhasil Online!</div>' +
+          '<div style="margin-top:4px;font-size:11px;color:#cbd5e1;">Tunggu ±15–45 detik jika link baru aktif, lalu buka &amp; install:</div>' +
+          '<div style="margin-top:6px;padding:7px 9px;background:#020617;border:1px solid #334155;border-radius:8px;word-break:break-all;font-size:11.5px;color:#fde68a;font-weight:700;">' + safeUrl + '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
+            '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
+            '<button type="button" class="btn btn-gold btn-sm" id="paCopyLiveUrlBtn">📋 Salin Link</button>' +
+            '<a href="' + waHref + '" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">💬 Kirim WA</a>' +
+          '</div>';
+        const cb = resBox.querySelector('#paCopyLiveUrlBtn');
+        if (cb) cb.onclick = async () => {
+          try { await navigator.clipboard.writeText(url); toast('📋 Link aplikasi tersalin!'); } catch(_) { prompt('Salin link ini:', url); }
+        };
+      }
+      const lm = host.querySelector('#paLiveModal');
+      if (lm) lm.classList.add('hidden');
+      toast('✅ Aplikasi "' + nm + '" berhasil diterbitkan online!');
+    } catch (err) {
+      const msg = (err && err.message) || String(err);
+      if (resBox) {
+        resBox.style.borderColor = '#ef4444';
+        resBox.innerHTML = '<div style="color:#fca5a5;font-weight:800;">⚠️ Gagal menghubungi server publish: ' + String(msg).replace(/[<>&"]/g,'') + '</div>';
+      }
+      toast('⚠️ Gagal publish online');
+    } finally {
+      if (pubBtn) { pubBtn.disabled = false; pubBtn.textContent = '🌐 Terbitkan Online Otomatis (Link Siap Pakai)'; }
+      if (livePubBtn) { livePubBtn.disabled = false; livePubBtn.textContent = '🌐 Terbitkan'; }
+    }
+  }
+
   host.querySelector('#paBuildBtn').onclick = downloadCurrentApp;
   host.querySelector('#paPreviewBtn').onclick = openLivePreview;
+  host.querySelector('#paPublishOnlineBtn').onclick = publishCurrentAppOnline;
   host.querySelector('#paLiveDl').onclick = downloadCurrentApp;
+  host.querySelector('#paLivePublish').onclick = publishCurrentAppOnline;
   host.querySelector('#paLiveClose').onclick = () => {
     host.querySelector('#paLiveModal').classList.add('hidden');
     host.querySelector('#paLiveFrame').srcdoc = '';
