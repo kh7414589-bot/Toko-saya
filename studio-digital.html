@@ -520,9 +520,530 @@ function buildToolReferralUrl(toolId){
   return url;
 }
 
+const TOOL_FLYER_META = {
+  surat_jalan: {
+    cat: 'TRANSPORTASI & LOGISTIK',
+    hook: 'Buktikan Pengiriman Rapi, Anti-Sengketa & Profesional!',
+    target: 'Ekspedisi, Distributor, Toko Bangunan, Gudang & Kurir',
+    accent: '#38bdf8',
+    points: ['2 akses terpisah: Owner & Kurir lapangan', 'Foto kondisi awal, serah terima, jam & GPS', 'Tanda tangan digital penerima + rekap CSV']
+  },
+  rental_kendaraan: {
+    cat: 'TRANSPORTASI & RENTAL',
+    hook: 'Kelola Armada Rental Jadi Modern, Eksklusif & Terjadwal!',
+    target: 'Rental Mobil, Rental Motor, Travel & Antar-Jemput',
+    accent: '#f472b6',
+    points: ['Katalog foto/video armada + jadwal kosong & sold out', 'Harga lepas kunci vs driver per 24 jam + DP/panjar', 'Foto jaminan, jarum BBM & check-in lokasi berizin']
+  },
+  kas_jalan_armada: {
+    cat: 'LOGISTIK & ARMADA',
+    hook: 'Semua Uang Jalan Driver Tercatat Jelas dengan Bukti Struk!',
+    target: 'Pengusaha Truk, Angkut Barang, Travel & Kontraktor',
+    accent: '#f59e0b',
+    points: ['2 akses: Owner & Driver input dari lapangan', 'Catat BBM, tol, parkir, makan, servis + foto struk', 'Hitung sisa kas & reimburse otomatis + CSV']
+  },
+  doorsmeer: {
+    cat: 'JASA OTOMOTIF',
+    hook: 'Antrian Cuci Kendaraan Tertib & Struk Langsung ke WA!',
+    target: 'Doorsmeer, Salon Mobil, Steam Motor & Cuci Panggilan',
+    accent: '#38bdf8',
+    points: ['Catat antrian mobil/motor & jenis layanan', 'Kirim nota/struk otomatis ke WA pelanggan', 'Riwayat kendaraan & rekap omzet harian rapi']
+  },
+  pabrik_aplikasi: {
+    cat: 'STUDIO BISNIS',
+    hook: 'Cukup Ketik Nama Usaha, Langsung Jadi Aplikasi Online!',
+    target: 'Pebisnis Digital, Agensi UMKM & Penyedia Jasa Web App',
+    accent: '#a78bfa',
+    points: ['32+ template aplikasi siap pakai untuk berbagai usaha', 'Terbitkan online otomatis tanpa coding', 'Siap langsung di-install di HP pelanggan']
+  },
+  kasir_pembukuan: {
+    cat: 'KASIR & KEUANGAN',
+    hook: 'Kasir Praktis dari HP, Tanpa Beli Mesin Kasir Mahal!',
+    target: 'Warung Sembako, Cafe, Kedai Kopi, Toko Kelontong & UMKM',
+    accent: '#34d399',
+    points: ['Keranjang kasir cepat & manajemen stok barang', 'Hitung omzet, laba bersih & kasbon otomatis', 'Ekspor laporan pembukuan CSV langsung dari HP']
+  },
+  catatan_uang_harian: {
+    cat: 'KEUANGAN HARIAN',
+    hook: 'Pantau Keluar Masuk Uang Harian Jadi Jelas & Anti-Bocoran!',
+    target: 'Pedagang Pasar, Usaha Rumahan & Bendahara Komunitas',
+    accent: '#34d399',
+    points: ['Catat pemasukan & pengeluaran dalam hitungan detik', 'Rekap bulanan otomatis & ekspor laporan CSV', 'Kirim ringkasan saldo harian langsung ke WA']
+  },
+  buku_hutang: {
+    cat: 'KEUANGAN & KASBON',
+    hook: 'Tagih Piutang Lebih Sopan & Riwayat Cicilan Anti-Lupa!',
+    target: 'Toko Kelontong, Koperasi, Agen Barang & Konter Pulsa',
+    accent: '#fbbf24',
+    points: ['Catat hutang, piutang & riwayat cicilan pelanggan', 'Sisa otomatis terhitung lengkap tanggal jatuh tempo', 'Tombol pengingat sopan langsung kirim ke WA']
+  },
+  kalkulator_hpp: {
+    cat: 'KULINER & UMKM',
+    hook: 'Tentukan Harga Jual yang Pasti Untung, Jangan Asal Tebak!',
+    target: 'Kuliner, Bakery, Frozen Food, Snack & Minuman Kekinian',
+    accent: '#fb923c',
+    points: ['Hitung modal bahan per porsi secara akurat', 'Rekomendasi harga jual ideal sesuai target untung', 'Tahu titik balik modal (BEP) sebelum jualan']
+  },
+  catatan_terapis: {
+    cat: 'JASA & KESEHATAN',
+    hook: 'Kelola Antrian & Riwayat Pasien Jadi Lebih Profesional!',
+    target: 'Terapis Kusuk/Pijat, Bekam, Akupunktur & Praktisi Herbal',
+    accent: '#2dd4bf',
+    points: ['Nomor antrian & data lengkap keluhan pasien', 'Riwayat kunjungan ke-2 dst. tersimpan rapi', 'Jadwal janji temu, tarif & kirim info via WA']
+  },
+  daftar_arisan: {
+    cat: 'KOMUNITAS & WARGA',
+    hook: 'Arisan & Iuran Warga Transparan, Kocok Otomatis di HP!',
+    target: 'Ketua Arisan, Pengurus RT/RW, Pengajian & Komunitas',
+    accent: '#f472b6',
+    points: ['Daftar anggota & status lunas/belum bayar jelas', 'Kocok pemenang acak otomatis secara adil', 'Total kas terhitung & siap bagikan ke grup WA']
+  },
+  jadwal_planner: {
+    cat: 'PENDIDIKAN & PRODUKTIVITAS',
+    hook: 'Susun Jadwal Pelajaran, Piket & Planner Rapi Siap Cetak!',
+    target: 'Guru, Wali Kelas, Bimbel, Mahasiswa & Admin Kantor',
+    accent: '#60a5fa',
+    points: ['Jadwal pelajaran sekolah & piket kelas/kantor', 'Planner harian & mingguan tertata rapi', 'Siap langsung cetak ke kertas A4 dari HP']
+  },
+  weton_online: {
+    cat: 'BUDAYA & KONSULTASI',
+    hook: 'Cek Weton, Elemen & Roadmap Usaha Interaktif di HP!',
+    target: 'Kreator Konten Budaya, Konsultan Hobi & Hiburan',
+    accent: '#c084fc',
+    points: ['Hitung 5 pasaran (Legi–Kliwon) & nilai neptu otomatis', 'Rekomendasi usaha yang cocok & afirmasi positif', 'Tampilan interaktif menarik dengan roadmap 5 tahap']
+  },
+  poster_promo: {
+    cat: 'PROMOSI & DESAIN',
+    hook: 'Bikin Flyer Promo Jualan Keren dalam Hitungan Detik!',
+    target: 'UMKM Kuliner, Toko Baju, Reseller & Agen Pulsa',
+    accent: '#fb923c',
+    points: ['Desain promo diskon & menu baru siap pakai', 'Cocok untuk Status WA, Instagram & katalog chat', 'Ekspor gambar tajam langsung dari HP tanpa ribet']
+  },
+  menu_digital: {
+    cat: 'PROMOSI & KULINER',
+    hook: 'Menu Warung & Cafe Jadi Menarik, Siap Kirim ke Pembeli!',
+    target: 'Cafe, Kedai Kopi, Rumah Makan, Warung Bakso & Katering',
+    accent: '#f59e0b',
+    points: ['Susun katalog menu lengkap dengan foto & harga', 'Tampilan rapi dan menggugah selera pembeli', 'Ekspor langsung ke PNG atau PDF siap cetak/kirim']
+  },
+  nota_digital: {
+    cat: 'TRANSAKSI & BRANDING',
+    hook: 'Kirim Nota Penjualan Digital Rapi & Bikin Usaha Dipercaya!',
+    target: 'Olshop, Toko Aksesoris, Jasa Jahit & Servis Rumahan',
+    accent: '#38bdf8',
+    points: ['Hitung total belanja, diskon & ongkir otomatis', 'Tampilan struk profesional dengan nama usaha Anda', 'Langsung kirim ke pelanggan melalui WhatsApp']
+  },
+  stiker_label: {
+    cat: 'KEMASAN & PENGIRIMAN',
+    hook: 'Label Paket & Stiker Produk Rapi Siap Cetak Massal!',
+    target: 'Seller Shopee/TikTok/WA, Makanan Kemasan & Laundry',
+    accent: '#f43f5e',
+    points: ['Buat label alamat paket, COD & peringatan FRAGILE', 'Desain stiker kemasan produk langsung dari HP', 'Hemat waktu packing & tampilan paket lebih rapi']
+  },
+  kartu_nama_qr: {
+    cat: 'BRANDING PROFESIONAL',
+    hook: 'Kartu Nama Elegan + QR WhatsApp, Sekali Scan Langsung Chat!',
+    target: 'Sales Properti/Mobil, Freelancer, Konsultan & Pemilik Usaha',
+    accent: '#eab308',
+    points: ['Desain kartu nama digital eksklusif & mudah dibaca', 'QR Code langsung terhubung ke WhatsApp Anda', 'Praktis dikirim lewat chat atau dicetak langsung']
+  },
+  twibbon: {
+    cat: 'EVENT & KOMUNITAS',
+    hook: 'Buat Twibbon Acara Menarik & Siap Dibagikan Serentak!',
+    target: 'Panitia Acara, OSIS/Kampus, Ormas, Masjid & Komunitas',
+    accent: '#ec4899',
+    points: ['Bingkai foto acara 17-an, reuni, pengajian & ultah', 'Tinggal pasang foto, hasil langsung rapi presisi', 'Cepat dibagikan ke seluruh peserta lewat WA']
+  },
+  kolase_slideshow: {
+    cat: 'KONTEN & KENANGAN',
+    hook: 'Ubah Foto Jadi Kolase & Video Kenangan Penuh Kesan!',
+    target: 'Jasa Kado/Bucket, Kreator Konten, Fotografer & Keluarga',
+    accent: '#a78bfa',
+    points: ['Gabungkan 2–6 foto jadi kolase PNG yang estetis', 'Buat slideshow video lengkap dengan iringan musik', 'Cocok untuk konten sosmed, ucapan & hadiah spesial']
+  },
+  kalender_konten: {
+    cat: 'MEDIA SOSIAL',
+    hook: 'Tidak Pernah Kehabisan Ide Posting Jualan Sebulan Penuh!',
+    target: 'Admin Sosmed, Pebisnis Pemula & Pemilik Toko Online',
+    accent: '#2dd4bf',
+    points: ['30 ide konten harian terstruktur untuk jualan', 'Caption siap salin agar promosi lebih konsisten', 'Hemat waktu riset konten setiap hari']
+  },
+  aneka_templete: {
+    cat: 'DESAIN & PERCETAKAN',
+    hook: 'Koleksi Template Undangan Lipat, Spanduk & Brosur Siap Edit!',
+    target: 'Percetakan Kecil, Fotokopi, Desainer Pemula & Panitia',
+    accent: '#f59e0b',
+    points: ['Template undangan lipat 1/2/3 & spanduk acara', 'Tersedia brosur dan kartu nama siap pakai', 'Edit teks cepat & ekspor PNG resolusi tinggi']
+  },
+  undangan_digital: {
+    cat: 'ACARA & UNDANGAN',
+    hook: 'Undangan Digital & Video Elegan Siap Sebar Lewat WA!',
+    target: 'Jasa Undangan Digital, Wedding Organizer & Keluarga',
+    accent: '#f472b6',
+    points: ['Untuk pernikahan, khitanan, ultah & pengajian', 'Lengkap dengan musik & tampilan mobile elegan', 'Praktis disebar ke ratusan tamu via WhatsApp']
+  },
+  sertifikat: {
+    cat: 'PENDIDIKAN & EVENT',
+    hook: 'Cetak Sertifikat & Piagam HD Rapi dalam Hitungan Menit!',
+    target: 'Sekolah, Kampus, Lembaga Kursus, EO & Masjid',
+    accent: '#eab308',
+    points: ['Cocok untuk lomba, pelatihan, seminar & penghargaan', 'Kualitas gambar tajam HD siap cetak atau kirim', 'Tampilan resmi, rapi & hemat biaya desain']
+  },
+  cv_lamaran: {
+    cat: 'KARIER & DOKUMEN',
+    hook: 'CV Estetik & Surat Lamaran Kerja Rapi Siap Cetak A4!',
+    target: 'Pencari Kerja, Fresh Graduate & Jasa Pembuatan CV',
+    accent: '#38bdf8',
+    points: ['Tampilan CV modern agar lebih dilirik HRD', 'Dilengkapi format surat lamaran kerja rapi', 'Langsung unduh PDF A4 siap kirim dari HP']
+  },
+  doa_harian: {
+    cat: 'DAKWAH & RELIGI',
+    hook: '18+ Doa & Dzikir Harian Lengkap Poster & Video Siap Share!',
+    target: 'Majelis Taklim, Guru Ngaji, Kreator Islami & Keluarga',
+    accent: '#34d399',
+    points: ['Teks Arab, Latin & terjemahan rapi mudah dibaca', 'Ekspor poster PNG & video dakwah harian', 'Praktis dibagikan ke grup keluarga & pengajian']
+  }
+};
+
+function getToolFlyerMeta(t){
+  const m = TOOL_FLYER_META[t.id];
+  if (m) return m;
+  return {
+    cat: 'APLIKASI SIAP PAKAI',
+    hook: 'Solusi Digital Praktis untuk Usaha & Aktivitas Anda!',
+    target: 'UMKM, Pemilik Usaha, Komunitas & Pekerja Mandiri',
+    accent: '#38bdf8',
+    points: [t.desc || 'Praktis langsung dipakai dari HP', 'Tampilan modern & mudah digunakan siapa saja', 'Bisa langsung dicoba dalam Mode Pratinjau']
+  };
+}
+
 function buildToolShareText(t){
   const url = buildToolReferralUrl(t.id);
-  return `Halo! Coba *${t.name}* — aplikasi praktis dari Toko Modern\n\n${t.desc}\n\nBisa langsung dibuka & dicoba dalam *Mode Pratinjau* di sini:\n${url}\n\nKalau cocok, bisa langsung aktifkan akses penuh lewat link di atas.`;
+  const m = getToolFlyerMeta(t);
+  return `✨ *${t.name}*\n_${m.hook}_\n\n✅ ${m.points[0]}\n✅ ${m.points[1]}\n✅ ${m.points[2]}\n\n🎯 Cocok untuk: ${m.target}\n\n👇 *Coba Pratinjau Langsung di Sini:*\n${url}\n\nKalau cocok untuk usaha Anda, langsung aktifkan akses penuhnya ya!`;
+}
+
+function _wrapCanvasText(ctx, text, maxWidth){
+  const words = String(text || '').split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? (line + ' ' + w) : w;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = w;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function _roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawToolFlyerCanvas(canvas, t){
+  const W = 1080, H = 1350;
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const m = getToolFlyerMeta(t);
+  const accent = m.accent || '#38bdf8';
+
+  // Background Luxe Sapphire Gold
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#09142a');
+  bg.addColorStop(0.45, '#112244');
+  bg.addColorStop(1, '#1b315e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Decorative radial glow
+  const glow1 = ctx.createRadialGradient(W * 0.5, 360, 40, W * 0.5, 360, 430);
+  glow1.addColorStop(0, 'rgba(212,175,55,0.22)');
+  glow1.addColorStop(1, 'rgba(212,175,55,0)');
+  ctx.fillStyle = glow1;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow2 = ctx.createRadialGradient(140, H - 140, 20, 140, H - 140, 380);
+  glow2.addColorStop(0, 'rgba(52,211,153,0.16)');
+  glow2.addColorStop(1, 'rgba(52,211,153,0)');
+  ctx.fillStyle = glow2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Outer gold frame
+  _roundRect(ctx, 36, 36, W - 72, H - 72, 34);
+  ctx.strokeStyle = 'rgba(212,175,55,0.85)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  _roundRect(ctx, 50, 50, W - 100, H - 100, 26);
+  ctx.strokeStyle = 'rgba(212,175,55,0.28)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Top brand ribbon
+  ctx.fillStyle = 'rgba(212,175,55,0.16)';
+  _roundRect(ctx, W / 2 - 230, 86, 460, 54, 27);
+  ctx.fill();
+  ctx.strokeStyle = '#d4af37';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#f6d56f';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TOKO MODERN • ' + m.cat, W / 2, 113);
+
+  // Stylized App Phone Showcase
+  const px = W / 2 - 148, py = 178, pw = 296, ph = 296;
+  // Phone shadow
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 14;
+  _roundRect(ctx, px, py, pw, ph, 46);
+  const cardGrad = ctx.createLinearGradient(px, py, px + pw, py + ph);
+  cardGrad.addColorStop(0, '#0f254d');
+  cardGrad.addColorStop(1, '#1e3a6e');
+  ctx.fillStyle = cardGrad;
+  ctx.fill();
+  ctx.restore();
+
+  _roundRect(ctx, px, py, pw, ph, 46);
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  // Mini phone header bar inside showcase
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  _roundRect(ctx, px + 24, py + 24, pw - 48, 42, 14);
+  ctx.fill();
+  ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(px + 48, py + 45, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(px + 68, py + 45, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.arc(px + 88, py + 45, 6, 0, Math.PI * 2); ctx.fill();
+
+  // Big crisp app icon centered
+  ctx.font = '112px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(t.ico || '📱', W / 2, py + 158);
+
+  // Bottom mini bars in phone showcase
+  ctx.fillStyle = accent;
+  _roundRect(ctx, px + 36, py + 236, 130, 14, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  _roundRect(ctx, px + 36, py + 258, 224, 10, 5); ctx.fill();
+
+  // App Title
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = '900 54px Georgia, "DejaVu Serif", serif';
+  ctx.fillStyle = '#f6d56f';
+  const titleLines = _wrapCanvasText(ctx, t.name, W - 150).slice(0, 2);
+  let y = 512;
+  for (const ln of titleLines) {
+    ctx.fillText(ln, W / 2, y);
+    y += 64;
+  }
+
+  // Persuasive Hook
+  y += 10;
+  ctx.font = '700 30px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#f8fafc';
+  const hookLines = _wrapCanvasText(ctx, m.hook, W - 170).slice(0, 2);
+  for (const ln of hookLines) {
+    ctx.fillText(ln, W / 2, y);
+    y += 40;
+  }
+
+  // Benefit Points Card
+  y += 28;
+  const bx = 92, bw = W - 184, bh = 250;
+  _roundRect(ctx, bx, y, bw, bh, 24);
+  ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(212,175,55,0.45)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  let pyTxt = y + 32;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  m.points.slice(0, 3).forEach(pt => {
+    // Green check circle
+    ctx.fillStyle = '#10b981';
+    ctx.beginPath();
+    ctx.arc(bx + 48, pyTxt + 18, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '900 22px system-ui, sans-serif';
+    ctx.fillStyle = '#06201a';
+    ctx.textAlign = 'center';
+    ctx.fillText('✓', bx + 48, pyTxt + 19);
+
+    ctx.textAlign = 'left';
+    ctx.font = '600 27px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#f1f5f9';
+    const pl = _wrapCanvasText(ctx, pt, bw - 108)[0] || pt;
+    ctx.fillText(pl, bx + 84, pyTxt + 18);
+    pyTxt += 72;
+  });
+
+  // Target Pembeli Badge
+  y += bh + 28;
+  ctx.textAlign = 'center';
+  ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#93c5fd';
+  ctx.fillText('COCOK UNTUK:', W / 2, y);
+  y += 34;
+  ctx.font = '600 25px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#e2e8f0';
+  const tLines = _wrapCanvasText(ctx, m.target, W - 180).slice(0, 2);
+  for (const ln of tLines) {
+    ctx.fillText(ln, W / 2, y);
+    y += 34;
+  }
+
+  // Easy badges row
+  const badgeY = H - 270;
+  const badges = ['⚡ Siap Pakai di HP', '📱 Bisa Install Layar Utama', '✨ Tanpa Coding'];
+  ctx.font = '700 21px system-ui, sans-serif';
+  const bW = 290, bGap = 18;
+  const startX = (W - (bW * 3 + bGap * 2)) / 2;
+  badges.forEach((lbl, i) => {
+    const x = startX + i * (bW + bGap);
+    _roundRect(ctx, x, badgeY, bW, 48, 24);
+    ctx.fillStyle = 'rgba(56,189,248,0.14)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, x + bW / 2, badgeY + 24);
+  });
+
+  // Big CTA Button Box
+  const ctaY = H - 196;
+  const ctaGrad = ctx.createLinearGradient(110, ctaY, W - 110, ctaY + 96);
+  ctaGrad.addColorStop(0, '#d4af37');
+  ctaGrad.addColorStop(0.5, '#f6d56f');
+  ctaGrad.addColorStop(1, '#c59b27');
+  _roundRect(ctx, 110, ctaY, W - 220, 96, 48);
+  ctx.fillStyle = ctaGrad;
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 32px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#0b1630';
+  ctx.fillText('📲 COBA PRATINJAU SEKARANG!', W / 2, ctaY + 38);
+  ctx.font = '700 20px system-ui, -apple-system, sans-serif';
+  ctx.fillStyle = '#1e293b';
+  const ref = getMyRefCode();
+  ctx.fillText('Klik link referral dari Afiliator Toko Modern' + (ref ? '  •  ID: ' + ref : ''), W / 2, ctaY + 72);
+}
+
+function openToolFlyerModal(toolId, ev){
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const t = TOOLS.find(x => x.id === toolId);
+  if (!t) return;
+  const old = document.getElementById('tmFlyerModal');
+  if (old) old.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'tmFlyerModal';
+  overlay.className = 'no-print';
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,0.86);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;';
+
+  const shareText = buildToolShareText(t);
+  overlay.innerHTML = `<div style="background:#0f172a;border:1.5px solid #d4af37;border-radius:18px;max-width:440px;width:100%;padding:14px;display:flex;flex-direction:column;gap:10px;max-height:95vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <div style="font-size:14px;font-weight:900;color:#f6d56f;">🖼️ Flyer Promosi + Link Referral</div>
+      <button type="button" id="tmFlyerClose" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:800;cursor:pointer;">✕</button>
+    </div>
+    <div style="border-radius:12px;overflow:hidden;border:1px solid rgba(212,175,55,0.4);background:#09142a;">
+      <canvas id="tmFlyerCanvas" style="width:100%;height:auto;display:block;"></canvas>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:7px;">
+      <button type="button" id="tmFlyerShareWA" style="width:100%;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;border:0;border-radius:10px;padding:11px;font-size:13px;font-weight:900;cursor:pointer;">📲 Bagikan Flyer + Link ke WhatsApp</button>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+        <button type="button" id="tmFlyerDownload" style="background:#d4af37;color:#0b1630;border:0;border-radius:10px;padding:9px;font-size:12px;font-weight:900;cursor:pointer;">⬇️ Simpan Flyer PNG</button>
+        <button type="button" id="tmFlyerCopyTxt" style="background:#0284c7;color:#fff;border:0;border-radius:10px;padding:9px;font-size:12px;font-weight:800;cursor:pointer;">📝 Salin Teks + Link</button>
+      </div>
+    </div>
+    <div style="font-size:10.5px;color:#94a3b8;line-height:1.4;text-align:center;">Di HP Android Chrome, tombol <b>Bagikan Flyer + Link</b> langsung melampirkan gambar flyer &amp; teks promosi ke WhatsApp. Jika belum otomatis terlampir, cukup tekan <b>Simpan Flyer PNG</b> lalu kirim bareng teks yang disalin.</div>
+  </div>`;
+
+  document.body.appendChild(overlay);
+  const canvas = document.getElementById('tmFlyerCanvas');
+  drawToolFlyerCanvas(canvas, t);
+
+  const close = () => overlay.remove();
+  document.getElementById('tmFlyerClose').onclick = close;
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+
+  const fileName = 'flyer-' + t.id + '.png';
+  document.getElementById('tmFlyerDownload').onclick = () => {
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      toast('✅ Flyer PNG disimpan ke HP!');
+    }, 'image/png');
+  };
+
+  document.getElementById('tmFlyerCopyTxt').onclick = () => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(shareText).then(() => toast('✅ Teks promosi + link referral disalin!')).catch(() => fallbackCopyRef(shareText));
+    } else {
+      fallbackCopyRef(shareText);
+    }
+  };
+
+  document.getElementById('tmFlyerShareWA').onclick = () => {
+    canvas.toBlob(async blob => {
+      try {
+        if (blob && navigator.share && typeof File !== 'undefined') {
+          const file = new File([blob], fileName, { type: 'image/png' });
+          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: t.name, text: shareText });
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+      // Fallback: download flyer image + open WhatsApp with persuasive referral text
+      if (blob) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fileName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      }
+      toast('ℹ️ Flyer disimpan! Lampirkan gambarnya di chat WA.');
+      setTimeout(() => {
+        window.open(`https://wa.me/?text=${encodeURIComponent(shareText)}`, '_blank');
+      }, 350);
+    }, 'image/png');
+  };
 }
 
 function shareToolWa(toolId, ev){
@@ -590,7 +1111,8 @@ function mountToolRefShareBar(toolId, t, host){
     html += `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
       <div style="font-size:11.5px;color:#e0f2fe;line-height:1.3;">📲 <b>Kirim Link Pratinjau Referral</b>${myRef ? ` <span style="color:#7dd3fc;">(ID: ${myRef})</span>` : ' <span style="color:#cbd5e1;">(Login untuk otomatis pakai ID referral Anda)</span>'}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" onclick="shareToolWa('${t.id}', event)" style="background:#16a34a;color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">📲 Kirim WA</button>
+        <button type="button" onclick="openToolFlyerModal('${t.id}', event)" style="background:#d4af37;color:#0b1630;border:0;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap;">🖼️ Flyer + WA</button>
+        <button type="button" onclick="shareToolWa('${t.id}', event)" style="background:#16a34a;color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">📲 WA</button>
         <button type="button" onclick="copyToolRefLink('${t.id}', event)" style="background:#0284c7;color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap;">🔗 Salin Link</button>
       </div>
     </div>`;
@@ -606,8 +1128,9 @@ function renderHub(){
     const owned = isToolOwned(t.id);
     const shareRow = SHAREABLE_APP_IDS.has(t.id)
       ? `<div style="display:flex;gap:5px;margin-top:7px;padding-top:7px;border-top:1px solid rgba(148,163,184,0.2);">
-          <button type="button" onclick="shareToolWa('${t.id}', event)" style="flex:1;background:#16a34a;color:#fff;border:0;border-radius:7px;padding:6px 4px;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;">📲 WA</button>
-          <button type="button" onclick="copyToolRefLink('${t.id}', event)" style="flex:1;background:#0284c7;color:#fff;border:0;border-radius:7px;padding:6px 4px;font-size:10.5px;font-weight:800;cursor:pointer;white-space:nowrap;">🔗 Link Ref</button>
+          <button type="button" onclick="openToolFlyerModal('${t.id}', event)" style="flex:1.15;background:#d4af37;color:#0b1630;border:0;border-radius:7px;padding:6px 3px;font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap;">🖼️ Flyer</button>
+          <button type="button" onclick="shareToolWa('${t.id}', event)" style="flex:0.85;background:#16a34a;color:#fff;border:0;border-radius:7px;padding:6px 3px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;">📲 WA</button>
+          <button type="button" onclick="copyToolRefLink('${t.id}', event)" style="flex:1;background:#0284c7;color:#fff;border:0;border-radius:7px;padding:6px 3px;font-size:10px;font-weight:800;cursor:pointer;white-space:nowrap;">🔗 Ref</button>
         </div>`
       : '';
     return `<div class="tool-tile" onclick="openTool('${t.id}')">
