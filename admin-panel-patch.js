@@ -4939,7 +4939,12 @@
      ===================================================================== */
   (function initDailyVisitorLogs() {
     function getTodayKey() {
-      return new Date().toISOString().slice(0, 10);
+      // Gunakan waktu lokal perangkat (WIB) agar tepat lewat jam 00:00 tanggal otomatis berganti
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
     function getDeviceLabel() {
