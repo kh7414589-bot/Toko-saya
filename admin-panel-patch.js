@@ -4484,6 +4484,399 @@
     }, 1500);
   })();
 
+
+  /* =========================================================
+     FIREBASE QUOTA GUARD (AUTO-LOCK SAAT QUOTA EXCEEDED)
+     - Deteksi otomatis error resource-exhausted / Quota exceeded
+       dari Firestore (get/onSnapshot/add/set/update/delete)
+       maupun unhandledrejection.
+     - Simpan status kunci di localStorage sampai jam reset harian
+       Firestore (00:00 Pacific Time = 15:00 WIB musim dingin /
+       14:00 WIB musim panas).
+     - Blokir semua aksi transaksi & registrasi/daftar user baru
+       saat kuota habis dan tampilkan informasi otomatis + hitung mundur.
+     - Otomatis terbuka lagi begitu waktu reset tercapai.
+     ========================================================= */
+  (function initFirebaseQuotaGuard() {
+    const LS_KEY = 'tm_firebase_quota_lock_v1';
+    const BANNER_ID = 'tmQuotaLockBanner';
+    const MODAL_ID = 'tmQuotaLockModal';
+    let _patchedFirestore = false;
+    let _wrappedFns = {};
+
+    function isQuotaError(err) {
+      if (!err) return false;
+      const code = String(err.code || '').toLowerCase();
+      const msg = String(err.message || err.toString() || '').toLowerCase();
+      return (
+        code === 'resource-exhausted' ||
+        code.indexOf('resource-exhausted') >= 0 ||
+        msg.indexOf('quota exceeded') >= 0 ||
+        msg.indexOf('resource-exhausted') >= 0 ||
+        msg.indexOf('resource exhausted') >= 0
+      );
+    }
+
+    function getNextQuotaResetTs() {
+      // Firestore Spark reset setiap pukul 00:00 America/Los_Angeles (PT)
+      // Musim dingin (PST, Nov-Mar): 08:00 UTC = 15:00 WIB
+      // Musim panas (PDT, Mar-Nov): 07:00 UTC = 14:00 WIB
+      const now = new Date();
+      try {
+        const ptStr = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/Los_Angeles',
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', second: '2-digit',
+          hour12: false
+        }).format(now);
+        const m = ptStr.match(/(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{2}):(\d{2}):(\d{2})/);
+        if (m) {
+          const month = parseInt(m[1], 10);
+          const day = parseInt(m[2], 10);
+          const year = parseInt(m[3], 10);
+          const hour = parseInt(m[4], 10) % 24;
+          const min = parseInt(m[5], 10);
+          const sec = parseInt(m[6], 10);
+          // Hitung sisa detik menuju 00:00 PT berikutnya
+          const elapsedSec = hour * 3600 + min * 60 + sec;
+          const remainMs = Math.max(60000, (86400 - elapsedSec) * 1000 + 30000);
+          return Date.now() + remainMs;
+        }
+      } catch (e) {}
+      // Fallback UTC+7 -> pukul 15:00 WIB berikutnya
+      const wibMs = Date.now() + 7 * 3600 * 1000;
+      const wib = new Date(wibMs);
+      let targetWib = Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate(), 15, 0, 30);
+      if (wibMs >= targetWib) targetWib += 86400 * 1000;
+      return targetWib - 7 * 3600 * 1000;
+    }
+
+    function formatWibTime(ts) {
+      try {
+        return new Date(ts).toLocaleString('id-ID', {
+          timeZone: 'Asia/Jakarta',
+          day: '2-digit', month: 'short',
+          hour: '2-digit', minute: '2-digit'
+        }).replace('.', ':') + ' WIB';
+      } catch (e) {
+        return '15:00 WIB';
+      }
+    }
+
+    function formatCountdown(ts) {
+      const diff = Math.max(0, Number(ts || 0) - Date.now());
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      if (h > 0) return `${h} jam ${m} menit lagi`;
+      if (m > 0) return `${m} menit ${s} detik lagi`;
+      return `${s} detik lagi`;
+    }
+
+    function getLock() {
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || !data.lockedUntil) return null;
+        if (Date.now() >= Number(data.lockedUntil)) {
+          localStorage.removeItem(LS_KEY);
+          removeBanner();
+          return null;
+        }
+        return data;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setLock(customUntilTs, reasonText) {
+      const until = customUntilTs || getNextQuotaResetTs();
+      const data = {
+        lockedUntil: until,
+        detectedAt: Date.now(),
+        reason: reasonText || 'quota-exceeded'
+      };
+      try { localStorage.setItem(LS_KEY, JSON.stringify(data)); } catch (e) {}
+      renderBanner(data);
+      return data;
+    }
+
+    function clearLock() {
+      try { localStorage.removeItem(LS_KEY); } catch (e) {}
+      removeBanner();
+      const m = document.getElementById(MODAL_ID);
+      if (m) m.style.display = 'none';
+    }
+
+    function removeBanner() {
+      const b = document.getElementById(BANNER_ID);
+      if (b && b.parentNode) b.parentNode.removeChild(b);
+    }
+
+    function renderBanner(lock) {
+      if (!lock) { removeBanner(); return; }
+      let b = document.getElementById(BANNER_ID);
+      if (!b) {
+        b = document.createElement('div');
+        b.id = BANNER_ID;
+        b.style.cssText = [
+          'position:fixed', 'top:0', 'left:0', 'right:0', 'z-index:999999',
+          'background:linear-gradient(90deg,#7f1d1d,#b91c1c,#991b1b)',
+          'color:#fef2f2', 'padding:10px 14px', 'font-family:system-ui,-apple-system,sans-serif',
+          'font-size:12px', 'line-height:1.4', 'box-shadow:0 4px 16px rgba(0,0,0,0.35)',
+          'border-bottom:2px solid #fbbf24', 'display:flex', 'align-items:center',
+          'justify-content:space-between', 'gap:10px'
+        ].join(';');
+        (document.body || document.documentElement).appendChild(b);
+      }
+      const jamPulih = formatWibTime(lock.lockedUntil);
+      const sisa = formatCountdown(lock.lockedUntil);
+      b.innerHTML =
+        `<div style="flex:1;min-width:0;">` +
+          `<div style="font-weight:900;color:#fde68a;font-size:12.5px;">⏸️ Kuota Harian Sistem Sedang Penuh</div>` +
+          `<div>Transaksi &amp; registrasi link sementara dijeda. Otomatis pulih sekitar <b>${jamPulih}</b> (${sisa}).</div>` +
+        `</div>` +
+        `<button type="button" id="tmQuotaBannerDetailBtn" style="flex-shrink:0;background:#fde68a;color:#7f1d1d;border:none;border-radius:8px;padding:6px 10px;font-weight:800;font-size:11px;cursor:pointer;">Info</button>`;
+      const btn = document.getElementById('tmQuotaBannerDetailBtn');
+      if (btn) btn.onclick = () => showModal(lock, 'aktivitas ini');
+    }
+
+    function showModal(lock, actionLabel) {
+      if (!lock) return;
+      let m = document.getElementById(MODAL_ID);
+      if (!m) {
+        m = document.createElement('div');
+        m.id = MODAL_ID;
+        m.style.cssText = 'position:fixed;inset:0;z-index:1000000;background:rgba(15,23,42,0.72);display:none;align-items:center;justify-content:center;padding:16px;';
+        (document.body || document.documentElement).appendChild(m);
+      }
+      const jamPulih = formatWibTime(lock.lockedUntil);
+      const sisa = formatCountdown(lock.lockedUntil);
+      const isAdm = (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'admin');
+      m.innerHTML = `
+        <div style="background:#0f172a;color:#f8fafc;border:2px solid #fbbf24;border-radius:16px;max-width:380px;width:100%;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.5);font-family:system-ui,-apple-system,sans-serif;text-align:center;">
+          <div style="font-size:36px;line-height:1;">⏳</div>
+          <div style="font-size:16px;font-weight:900;color:#fde68a;margin-top:8px;">Kuota Harian Sistem Sedang Habis</div>
+          <div style="font-size:12.5px;color:#e2e8f0;margin-top:8px;line-height:1.5;">
+            Mohon maaf, <b>${actionLabel || 'transaksi dan registrasi'}</b> untuk sementara tidak dapat diproses karena kuota harian database gratis sudah mencapai batas.
+          </div>
+          <div style="background:#1e293b;border:1px solid #334155;border-radius:12px;padding:10px;margin-top:12px;font-size:12px;">
+            <div style="color:#94a3b8;">Estimasi pulih otomatis:</div>
+            <div style="color:#34d399;font-weight:900;font-size:14px;margin-top:2px;">${jamPulih}</div>
+            <div style="color:#cbd5e1;font-size:11.5px;margin-top:2px;">(${sisa})</div>
+          </div>
+          <div style="font-size:11.5px;color:#cbd5e1;margin-top:10px;line-height:1.45;">
+            Silakan lakukan transaksi atau pendaftaran/kirim link kembali saat kuota sudah pulih ya. Saldo dan data Anda tetap aman.
+          </div>
+          <div style="display:flex;gap:8px;margin-top:14px;justify-content:center;">
+            <button type="button" id="tmQuotaModalCloseBtn" style="flex:1;background:linear-gradient(90deg,#f59e0b,#eab308);color:#0f172a;border:none;border-radius:10px;padding:10px;font-weight:900;font-size:13px;cursor:pointer;">Mengerti</button>
+            ${isAdm ? '<button type="button" id="tmQuotaModalUnlockBtn" style="background:#334155;color:#f8fafc;border:1px solid #64748b;border-radius:10px;padding:10px 12px;font-weight:800;font-size:11.5px;cursor:pointer;">Buka Kunci (Admin)</button>' : ''}
+          </div>
+        </div>
+      `;
+      m.style.display = 'flex';
+      const closeBtn = document.getElementById('tmQuotaModalCloseBtn');
+      if (closeBtn) closeBtn.onclick = () => { m.style.display = 'none'; };
+      const unlockBtn = document.getElementById('tmQuotaModalUnlockBtn');
+      if (unlockBtn) unlockBtn.onclick = () => { clearLock(); };
+    }
+
+    function handleDetectedError(err, sourceLabel) {
+      if (!isQuotaError(err)) return false;
+      const existing = getLock();
+      const lock = existing || setLock(getNextQuotaResetTs(), sourceLabel || 'quota-exceeded');
+      renderBanner(lock);
+      if (!existing) showModal(lock, 'transaksi dan pendaftaran');
+      return true;
+    }
+
+    // 1) Deteksi global promise rejection / runtime error
+    window.addEventListener('unhandledrejection', (ev) => {
+      if (ev && ev.reason && handleDetectedError(ev.reason, 'unhandledrejection')) {
+        // biarkan banner & modal tampil
+      }
+    });
+    window.addEventListener('error', (ev) => {
+      if (ev && (ev.error || ev.message)) {
+        handleDetectedError(ev.error || { message: ev.message }, 'window-error');
+      }
+    });
+
+    // 2) Patch Firestore SDK compat prototype agar semua error quota langsung tertangkap
+    function patchFirestorePrototypes() {
+      if (_patchedFirestore) return;
+      try {
+        if (typeof firebase === 'undefined' || !firebase.firestore) return;
+        const dbObj = typeof db !== 'undefined' && db ? db : firebase.firestore();
+        if (!dbObj || typeof dbObj.collection !== 'function') return;
+        const sampleCol = dbObj.collection('__tm_quota_probe__');
+        const sampleDoc = sampleCol.doc('__probe__');
+        const colProto = Object.getPrototypeOf(sampleCol);
+        const queryProto = Object.getPrototypeOf(colProto);
+        const docProto = Object.getPrototypeOf(sampleDoc);
+
+        [colProto, queryProto].forEach((proto) => {
+          if (!proto || proto.__tmQuotaWrapped) return;
+          proto.__tmQuotaWrapped = true;
+          if (typeof proto.get === 'function') {
+            const origGet = proto.get;
+            proto.get = function () {
+              return origGet.apply(this, arguments).catch((e) => {
+                handleDetectedError(e, 'firestore-get');
+                throw e;
+              });
+            };
+          }
+          if (typeof proto.onSnapshot === 'function') {
+            const origSnap = proto.onSnapshot;
+            proto.onSnapshot = function () {
+              const args = Array.prototype.slice.call(arguments);
+              // Jika ada callback error sebagai argumen ke-2 atau observer object
+              if (args.length >= 2 && typeof args[1] === 'function') {
+                const origErrCb = args[1];
+                args[1] = function (e) {
+                  handleDetectedError(e, 'firestore-snapshot');
+                  return origErrCb.apply(this, arguments);
+                };
+              } else if (args.length >= 1 && args[0] && typeof args[0] === 'object' && typeof args[0].next === 'function') {
+                const obs = Object.assign({}, args[0]);
+                const origErrCb = obs.error;
+                obs.error = function (e) {
+                  handleDetectedError(e, 'firestore-snapshot');
+                  if (typeof origErrCb === 'function') return origErrCb.apply(this, arguments);
+                };
+                args[0] = obs;
+              } else if (args.length === 1 && typeof args[0] === 'function') {
+                args.push(function (e) { handleDetectedError(e, 'firestore-snapshot'); });
+              }
+              return origSnap.apply(this, args);
+            };
+          }
+        });
+
+        if (colProto && !colProto.__tmQuotaAddWrapped && typeof colProto.add === 'function') {
+          colProto.__tmQuotaAddWrapped = true;
+          const origAdd = colProto.add;
+          colProto.add = function () {
+            if (getLock()) {
+              const lock = getLock();
+              showModal(lock, 'penyimpanan transaksi/data');
+              return Promise.reject(Object.assign(new Error('Quota exceeded'), { code: 'resource-exhausted' }));
+            }
+            return origAdd.apply(this, arguments).catch((e) => {
+              handleDetectedError(e, 'firestore-add');
+              throw e;
+            });
+          };
+        }
+
+        if (docProto && !docProto.__tmQuotaDocWrapped) {
+          docProto.__tmQuotaDocWrapped = true;
+          ['get', 'set', 'update', 'delete'].forEach((mName) => {
+            if (typeof docProto[mName] !== 'function') return;
+            const orig = docProto[mName];
+            docProto[mName] = function () {
+              if (mName !== 'get' && getLock()) {
+                const lock = getLock();
+                showModal(lock, 'transaksi atau pendaftaran');
+                return Promise.reject(Object.assign(new Error('Quota exceeded'), { code: 'resource-exhausted' }));
+              }
+              return orig.apply(this, arguments).catch((e) => {
+                handleDetectedError(e, 'firestore-doc-' + mName);
+                throw e;
+              });
+            };
+          });
+        }
+
+        _patchedFirestore = true;
+      } catch (e) {}
+    }
+
+    // 3) Bungkus fungsi transaksi & registrasi/kirim link agar langsung menolak dengan popup ramah saat terkunci
+    const GUARDED_ACTIONS = [
+      { name: 'checkout', label: 'transaksi belanja produk' },
+      { name: 'ajukanPenarikan', label: 'pengajuan penarikan saldo' },
+      { name: 'ajukanTopupQris', label: 'pengajuan top up QRIS' },
+      { name: 'ajukanPpob', label: 'transaksi PPOB (Pulsa/Data/Token/Tagihan)' },
+      { name: 'transferSaldoAntarUser', label: 'transfer saldo antar user' },
+      { name: 'submitWarungOrder', label: 'pesanan Warung Online' },
+      { name: 'ajukanEwallet', label: 'transaksi e-Wallet' },
+      { name: 'beliKalender2027', label: 'pembelian Kalender 2027' },
+      { name: 'beliKartuUcapan', label: 'pembelian Kartu Ucapan' },
+      { name: 'beliLinkedStudioProduct', label: 'pembelian produk Studio Digital' },
+      { name: 'beliDigitalTool', label: 'pembelian alat digital' },
+      { name: 'daftarkanUser', label: 'pendaftaran user baru' },
+      { name: 'daftarMandiriViaLink', label: 'registrasi melalui link afiliator' }
+    ];
+
+    function wrapGuardedActions() {
+      GUARDED_ACTIONS.forEach(({ name, label }) => {
+        if (_wrappedFns[name]) return;
+        const orig = window[name];
+        if (typeof orig !== 'function') return;
+        if (orig.__tmQuotaGuarded) { _wrappedFns[name] = true; return; }
+        const wrapped = function () {
+          const lock = getLock();
+          if (lock) {
+            showModal(lock, label);
+            return;
+          }
+          try {
+            const res = orig.apply(this, arguments);
+            if (res && typeof res.catch === 'function') {
+              return res.catch((err) => {
+                if (handleDetectedError(err, name)) return;
+                throw err;
+              });
+            }
+            return res;
+          } catch (err) {
+            if (handleDetectedError(err, name)) return;
+            throw err;
+          }
+        };
+        wrapped.__tmQuotaGuarded = true;
+        window[name] = wrapped;
+        _wrappedFns[name] = true;
+      });
+    }
+
+    // 4) Inisialisasi & refresh countdown setiap 15 detik + auto-unlock otomatis
+    patchFirestorePrototypes();
+    wrapGuardedActions();
+    const initialLock = getLock();
+    if (initialLock) renderBanner(initialLock);
+
+    setInterval(() => {
+      patchFirestorePrototypes();
+      wrapGuardedActions();
+      const lock = getLock();
+      if (lock) {
+        renderBanner(lock);
+      } else {
+        removeBanner();
+      }
+    }, 5000);
+
+    // Expose utilitas kontrol manual / pengujian untuk Admin
+    global.TMQuotaGuard = {
+      isLocked: () => !!getLock(),
+      getLock,
+      lockUntilReset: (reason) => {
+        const l = setLock(getNextQuotaResetTs(), reason || 'manual-admin');
+        showModal(l, 'transaksi dan pendaftaran');
+        return l;
+      },
+      unlock: () => { clearLock(); return true; },
+      showNotice: (label) => {
+        const l = getLock();
+        if (l) showModal(l, label || 'transaksi dan pendaftaran');
+      }
+    };
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
