@@ -272,7 +272,10 @@
   <div id="hubView" class="panel no-print">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
       <h2 style="margin:0;">🧰 Katalog Studio Produk Digital Non-PPOB</h2>
-      <a id="tmPdfCatalogBtn" href="./katalog-aplikasi-toko-modern-a4.pdf" target="_blank" rel="noopener noreferrer" style="display:none;background:linear-gradient(135deg,#d4af37,#f6d56f);color:#0b1630;border-radius:9px;padding:7px 12px;font-size:11.5px;font-weight:900;text-decoration:none;white-space:nowrap;box-shadow:0 4px 12px rgba(212,175,55,0.28);">📥 Katalog PDF (Afiliator)</a>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button id="tmAdminStudioBtn" type="button" onclick="openAdminStudioEditor(currentToolId || '')" style="display:none;background:#10b981;color:#052e23;border:0;border-radius:9px;padding:7px 12px;font-size:11.5px;font-weight:900;cursor:pointer;white-space:nowrap;">⚙️ Edit Isi (Admin Gratis)</button>
+        <a id="tmPdfCatalogBtn" href="./katalog-aplikasi-toko-modern-a4.pdf" target="_blank" rel="noopener noreferrer" style="display:none;background:linear-gradient(135deg,#d4af37,#f6d56f);color:#0b1630;border-radius:9px;padding:7px 12px;font-size:11.5px;font-weight:900;text-decoration:none;white-space:nowrap;box-shadow:0 4px 12px rgba(212,175,55,0.28);">📥 Katalog PDF (Afiliator)</a>
+      </div>
     </div>
     <p style="font-size:12px;color:var(--muted);margin:0 0 12px;">Pilih alat siap pakai untuk UMKM, warung, acara, sekolah, &amp; konten harian langsung dari HP Android.</p>
     <div id="hubGrid" class="grid-tools"></div>
@@ -420,12 +423,18 @@ function updateAccessUI(){
     const isLoggedIn = !window.__TM_STANDALONE_TOOL__ && (isAdmin || !!(currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)));
     pdfBtn.style.display = isLoggedIn ? 'inline-flex' : 'none';
   }
+  const admEditBtn = document.getElementById('tmAdminStudioBtn');
+  if (admEditBtn) {
+    admEditBtn.style.display = (!window.__TM_STANDALONE_TOOL__ && isAdmin) ? 'inline-flex' : 'none';
+  }
   const badge = document.getElementById('accessBadge');
   const notice = document.getElementById('previewNotice');
   const host = document.getElementById('toolHost');
   if (!currentToolId){
     badge.className = 'badge ' + (isAdmin ? 'badge-ok' : 'badge-preview');
-    badge.textContent = isAdmin ? '✅ Akses Admin Penuh' : '🧰 Pilih Tool Digital';
+    badge.textContent = isAdmin ? '⚙️ Admin Gratis • Edit Isi' : '🧰 Pilih Tool Digital';
+    badge.style.cursor = isAdmin ? 'pointer' : 'default';
+    badge.onclick = isAdmin ? () => openAdminStudioEditor('') : null;
     notice.classList.add('hidden');
     if (host) host.classList.remove('preview-locked');
     return;
@@ -433,7 +442,9 @@ function updateAccessUI(){
   const owned = isToolOwned(currentToolId);
   if (owned){
     badge.className = 'badge badge-ok';
-    badge.textContent = isAdmin ? '✅ Aktif Penuh (Admin)' : '✅ Aktif Penuh';
+    badge.textContent = isAdmin ? '⚙️ Admin Gratis • Edit Tool Ini' : '✅ Aktif Penuh';
+    badge.style.cursor = isAdmin ? 'pointer' : 'default';
+    badge.onclick = isAdmin ? () => openAdminStudioEditor(currentToolId) : null;
     notice.classList.add('hidden');
     if (host) {
       host.classList.remove('preview-locked');
@@ -1149,7 +1160,7 @@ function renderHub(){
       </div>
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-          <span class="pr">${isAdmin ? 'GRATIS (Admin)' : rupiah(t.price)}</span>
+          <span class="pr" ${isAdmin ? `onclick="event.stopPropagation();openAdminStudioEditor('${t.id}')" title="Ketuk untuk edit isi produk ini" style="cursor:pointer;text-decoration:underline dotted;"` : ''}>${isAdmin ? 'GRATIS (Admin) ✏️' : rupiah(t.price)}</span>
           <span class="badge ${owned?'badge-ok':'badge-preview'}">${isAdmin ? 'Admin Bebas' : (owned?'Aktif':'Pratinjau')}</span>
         </div>
         ${shareRow}
@@ -11313,6 +11324,239 @@ function openTool(id){
   setTimeout(_syncNow, 80);
   setTimeout(_syncNow, 600);
   setTimeout(_syncNow, 1800);
+})();
+</script>
+
+
+<script>
+// ===== UNIFIED ADMIN CMS EDITOR FOR STUDIO DIGITAL (FIREBASE SYNCED) =====
+(function(){
+  const OVR_URL = 'https://qmc-baru-default-rtdb.asia-southeast1.firebasedatabase.app/studioOverrides';
+  const ORIG_DEFAULTS = {};
+  window._tmStudioOverrides = window._tmStudioOverrides || {};
+
+  function snapshotDefaults(){
+    if (typeof TOOLS === 'undefined' || !Array.isArray(TOOLS)) return;
+    TOOLS.forEach(t => {
+      if (!ORIG_DEFAULTS[t.id]) {
+        ORIG_DEFAULTS[t.id] = { ico: t.ico, name: t.name, desc: t.desc, price: t.price };
+      }
+    });
+  }
+
+  function applyOverrides(ovrMap){
+    snapshotDefaults();
+    window._tmStudioOverrides = ovrMap && typeof ovrMap === 'object' ? ovrMap : {};
+    if (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS)) {
+      TOOLS.forEach(t => {
+        const d = ORIG_DEFAULTS[t.id] || {};
+        const o = window._tmStudioOverrides[t.id];
+        t.ico = (o && o.ico) ? o.ico : d.ico;
+        t.name = (o && o.name) ? o.name : d.name;
+        t.desc = (o && o.desc) ? o.desc : d.desc;
+        t.price = (o && typeof o.price === 'number' && !isNaN(o.price)) ? o.price : d.price;
+        t._adminExtraHtml = (o && o.extraNote) ? String(o.extraNote) : '';
+        t._adminHidden = !!(o && o.hidden);
+      });
+    }
+    if (typeof renderHub === 'function' && document.getElementById('hubGrid')) {
+      renderHub();
+    }
+    mountAdminExtraNote();
+  }
+
+  function mountAdminExtraNote(){
+    const host = document.getElementById('toolHost');
+    if (!host) return;
+    const old = document.getElementById('tmAdminExtraBanner');
+    if (old) old.remove();
+    if (!window.currentToolId || typeof TOOLS === 'undefined') return;
+    const t = TOOLS.find(x => x.id === currentToolId);
+    if (!t || !t._adminExtraHtml) return;
+    const esc = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const div = document.createElement('div');
+    div.id = 'tmAdminExtraBanner';
+    div.className = 'panel no-print';
+    div.style.cssText = 'background:linear-gradient(135deg,#0f254d,#132b56);border:1.5px solid #d4af37;border-radius:12px;padding:11px 13px;margin-bottom:10px;font-size:12px;color:#f1f5f9;line-height:1.5;white-space:pre-wrap;';
+    div.innerHTML = `<div style="font-size:11.5px;font-weight:900;color:#f6d56f;margin-bottom:4px;">📢 Info &amp; Pembaruan Produk</div><div>${esc(t._adminExtraHtml)}</div>`;
+    const refBar = document.getElementById('tmRefShareBar');
+    if (refBar && refBar.nextSibling) host.insertBefore(div, refBar.nextSibling);
+    else host.insertBefore(div, host.firstChild);
+  }
+
+  async function loadOverrides(){
+    if (window.__TM_STANDALONE_TOOL__) return;
+    try {
+      const res = await fetch(OVR_URL + '.json?v=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && typeof data === 'object') applyOverrides(data);
+    } catch(_){}
+  }
+
+  window.openAdminStudioEditor = function(preselectId){
+    if (typeof isAdmin === 'undefined' || !isAdmin) {
+      if (typeof toast === 'function') toast('Khusus Admin!', true);
+      return;
+    }
+    snapshotDefaults();
+    const old = document.getElementById('tmAdminEditModal');
+    if (old) old.remove();
+
+    const optionsHtml = (typeof TOOLS !== 'undefined' ? TOOLS : []).map(t =>
+      `<option value="${t.id}" ${t.id === preselectId ? 'selected' : ''}>${t.ico || '📱'} ${t.name}</option>`
+    ).join('');
+
+    const overlay = document.createElement('div');
+    overlay.id = 'tmAdminEditModal';
+    overlay.className = 'no-print';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,0.88);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;';
+    overlay.innerHTML = `<div style="background:#0f172a;border:1.5px solid #d4af37;border-radius:16px;max-width:480px;width:100%;padding:15px;max-height:94vh;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,0.65);color:#f8fafc;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+        <div style="font-size:14.5px;font-weight:900;color:#f6d56f;">⚙️ Mode Admin Gratis — Edit Isi Studio Digital</div>
+        <button type="button" id="admEdClose" style="background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:11px;color:#cbd5e1;margin-bottom:10px;line-height:1.4;">Perubahan langsung tersimpan ke Firebase dan otomatis tampil di <b>semua HP pengguna</b> tanpa upload ulang ke GitHub.</div>
+
+      <label style="display:block;font-size:11px;color:#fde68a;font-weight:700;margin-bottom:3px;">Pilih Produk / Aplikasi</label>
+      <select id="admEdSelect" style="width:100%;margin:0 0 10px;background:#1e293b;color:#f8fafc;border:1px solid #475569;border-radius:9px;padding:9px;">${optionsHtml}</select>
+
+      <div style="display:grid;grid-template-columns:80px 1fr;gap:8px;margin-bottom:8px;">
+        <div>
+          <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Ikon</label>
+          <input id="admEdIco" type="text" style="width:100%;margin:0;text-align:center;">
+        </div>
+        <div>
+          <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Harga Jual/Modal (Rp)</label>
+          <input id="admEdPrice" type="number" min="0" step="500" style="width:100%;margin:0;">
+        </div>
+      </div>
+
+      <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Nama Produk</label>
+      <input id="admEdName" type="text" style="width:100%;margin:0 0 8px;">
+
+      <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Deskripsi Singkat (tampil di kartu &amp; flyer)</label>
+      <textarea id="admEdDesc" rows="2" style="width:100%;margin:0 0 8px;border-radius:9px;padding:8px 10px;background:#1e293b;color:#f8fafc;border:1px solid #334155;font-size:12.5px;"></textarea>
+
+      <label style="display:block;font-size:11px;color:#cbd5e1;margin-bottom:3px;">Isi Tambahan / Catatan / Materi Update (tampil di dalam aplikasi)</label>
+      <textarea id="admEdExtra" rows="4" placeholder="Tulis tambahan panduan, pengumuman, link pendukung, atau perubahan isi aplikasi..." style="width:100%;margin:0 0 10px;border-radius:9px;padding:8px 10px;background:#1e293b;color:#f8fafc;border:1px solid #334155;font-size:12.5px;"></textarea>
+
+      <div id="admEdBraHint" style="display:none;margin-bottom:10px;padding:9px 11px;border-radius:9px;background:rgba(212,175,55,0.14);border:1px solid rgba(212,175,55,0.5);font-size:11.5px;color:#fde68a;">
+        🎧 Untuk upload/edit file MP3 atau MP4 → MP3 <b>Bonus Audio BRA</b>, buka produk <b>Rahasia Rezeki Tak Terduga</b> lalu ketuk tombol <b>Bonus Audio BRA</b>.
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:7px;">
+        <button type="button" id="admEdSave" style="width:100%;background:#10b981;color:#052e23;border:0;border-radius:10px;padding:11px;font-size:13px;font-weight:900;cursor:pointer;">💾 Simpan &amp; Tayangkan ke Semua HP</button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+          <button type="button" id="admEdReset" style="background:#334155;color:#f8fafc;border:0;border-radius:9px;padding:9px;font-size:11.5px;font-weight:800;cursor:pointer;">↩️ Reset Default</button>
+          <button type="button" id="admEdOpen" style="background:#0284c7;color:#fff;border:0;border-radius:9px;padding:9px;font-size:11.5px;font-weight:800;cursor:pointer;">👁 Buka Produk</button>
+        </div>
+      </div>
+      <div id="admEdStatus" style="font-size:11.5px;color:#93c5fd;margin-top:7px;text-align:center;"></div>
+    </div>`;
+
+    document.body.appendChild(overlay);
+    const sel = document.getElementById('admEdSelect');
+    const fIco = document.getElementById('admEdIco');
+    const fPrice = document.getElementById('admEdPrice');
+    const fName = document.getElementById('admEdName');
+    const fDesc = document.getElementById('admEdDesc');
+    const fExtra = document.getElementById('admEdExtra');
+    const statusEl = document.getElementById('admEdStatus');
+    const braHint = document.getElementById('admEdBraHint');
+
+    function fillFields(id){
+      const t = (typeof TOOLS !== 'undefined' ? TOOLS : []).find(x => x.id === id);
+      const o = (window._tmStudioOverrides && window._tmStudioOverrides[id]) || {};
+      if (!t) return;
+      fIco.value = o.ico || t.ico || '';
+      fPrice.value = (typeof o.price === 'number' ? o.price : t.price) || 0;
+      fName.value = o.name || t.name || '';
+      fDesc.value = o.desc || t.desc || '';
+      fExtra.value = o.extraNote || '';
+      if (braHint) braHint.style.display = id === 'magnet_uang' ? 'block' : 'none';
+      if (statusEl) statusEl.textContent = '';
+    }
+    fillFields(sel.value);
+    sel.onchange = () => fillFields(sel.value);
+
+    const close = () => overlay.remove();
+    document.getElementById('admEdClose').onclick = close;
+    overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+
+    document.getElementById('admEdOpen').onclick = () => {
+      const id = sel.value;
+      close();
+      if (typeof openTool === 'function') openTool(id);
+    };
+
+    document.getElementById('admEdSave').onclick = async () => {
+      const id = sel.value;
+      const payload = {
+        ico: (fIco.value || '').trim(),
+        name: (fName.value || '').trim(),
+        desc: (fDesc.value || '').trim(),
+        price: Number(fPrice.value) || 0,
+        extraNote: (fExtra.value || '').trim(),
+        updatedAt: Date.now()
+      };
+      if (!payload.name) {
+        if (statusEl) statusEl.textContent = 'Nama produk tidak boleh kosong.';
+        return;
+      }
+      if (statusEl) statusEl.textContent = 'Menyimpan ke server...';
+      try {
+        if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          await db.ref('studioOverrides/' + id).set(payload);
+        } else {
+          const r = await fetch(OVR_URL + '/' + encodeURIComponent(id) + '.json', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+        }
+        const nextMap = Object.assign({}, window._tmStudioOverrides);
+        nextMap[id] = payload;
+        applyOverrides(nextMap);
+        if (statusEl) statusEl.textContent = '✅ Tersimpan & langsung aktif di semua HP!';
+        if (typeof toast === 'function') toast('✅ Isi produk berhasil diperbarui!');
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '❌ Gagal simpan: ' + (err && err.message ? err.message : err);
+      }
+    };
+
+    document.getElementById('admEdReset').onclick = async () => {
+      const id = sel.value;
+      if (!confirm('Kembalikan produk ini ke tampilan & teks default bawaan?')) return;
+      try {
+        if (typeof db !== 'undefined' && db && typeof db.ref === 'function') {
+          await db.ref('studioOverrides/' + id).remove();
+        } else {
+          await fetch(OVR_URL + '/' + encodeURIComponent(id) + '.json', { method: 'DELETE' });
+        }
+        const nextMap = Object.assign({}, window._tmStudioOverrides);
+        delete nextMap[id];
+        applyOverrides(nextMap);
+        fillFields(id);
+        if (statusEl) statusEl.textContent = '↩️ Produk dikembalikan ke default.';
+        if (typeof toast === 'function') toast('↩️ Dikembalikan ke default!');
+      } catch (err) {
+        if (statusEl) statusEl.textContent = '❌ Gagal reset.';
+      }
+    };
+  };
+
+  // Load overrides on startup & whenever a tool opens
+  setTimeout(loadOverrides, 400);
+  const origOpenTool = window.openTool;
+  if (typeof origOpenTool === 'function') {
+    window.openTool = function(){
+      const res = origOpenTool.apply(this, arguments);
+      setTimeout(mountAdminExtraNote, 80);
+      return res;
+    };
+  }
 })();
 </script>
 
