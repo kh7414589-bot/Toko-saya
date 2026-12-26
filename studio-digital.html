@@ -5933,10 +5933,13 @@ function mountPabrikAplikasi(host){
 
     const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="${col}"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="96" font-weight="900" font-family="sans-serif">${initial}</text></svg>`;
     const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(iconSvg)));
+    const _appSlug = String(nm || b.title || safeId || 'app').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, 50) || safeId;
     const manifestObj = {
+      id: '/' + _appSlug + '.html',
       name: nm || b.title,
       short_name: (nm || b.title).slice(0, 14),
-      start_url: '.',
+      start_url: './' + _appSlug + '.html',
+      scope: './',
       display: 'standalone',
       background_color: '#0b1220',
       theme_color: col,
