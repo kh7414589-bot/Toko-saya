@@ -360,6 +360,7 @@ function isUserObjAdmin(u){
 }
 
 function isToolOwned(toolId){
+  if (window.__TM_STANDALONE_TOOL__) return toolId === window.__TM_STANDALONE_TOOL__;
   if (isAdmin) return true;
   if (!currentUserData) return false;
   if (isUserObjAdmin(currentUserData)) return true;
@@ -442,6 +443,7 @@ function updateAccessUI(){
 }
 
 async function verifyAccess(){
+  if (window.__TM_STANDALONE_TOOL__) return;
   try {
     const raw = localStorage.getItem('session');
     if (raw) {
@@ -6163,6 +6165,7 @@ function exportCsv(){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render();});
 render();
 <\/script>
+
 </body>
 </html>`;
   }
@@ -7825,14 +7828,16 @@ function openTool(id){
   MOUNTERS[id](host);
   updateAccessUI();
   if (window._setInstallForTool) window._setInstallForTool(isToolOwned(id) ? t : null);
+  if (window._mountStandalonePublisherBar) window._mountStandalonePublisherBar(id, t, host);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
 (async function init(){
   await verifyAccess();
-  const qTool = getQuery('tool');
-  const qTitle = (getQuery('title') || '').trim();
-  const isSolo = getQuery('solo') === '1';
+  const _builtStandalone = window.__TM_STANDALONE_TOOL__ && MOUNTERS[window.__TM_STANDALONE_TOOL__] ? String(window.__TM_STANDALONE_TOOL__) : '';
+  const qTool = _builtStandalone || getQuery('tool');
+  const qTitle = (_builtStandalone ? String(window.__TM_STANDALONE_TITLE__ || '') : (getQuery('title') || '')).trim();
+  const isSolo = !!_builtStandalone || getQuery('solo') === '1';
   const isStandaloneApp = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
   const _soloMode = (isSolo || isStandaloneApp) && qTool && MOUNTERS[qTool];
   if (_soloMode) {
@@ -7859,6 +7864,7 @@ function openTool(id){
         document.title = qTitle;
       }
       // Pastikan tautan kembali ke Studio/Toko Modern tidak tampil saat mode mandiri
+      document.getElementById('previewNotice')?.classList.add('hidden');
       document.querySelectorAll('#toolHost a[href*="index.html"], #toolHost a[href*="studio-digital.html"]').forEach(a => { a.style.display = 'none'; });
     }
   } else showHub();
@@ -8221,5 +8227,127 @@ function openTool(id){
   loadLogoImage(cfg.dataUrl);
 })();
 </script>
+
+<script>
+(function(){
+  // Daftar 22 produk Studio Digital yang bersifat APLIKASI / GENERATOR (bisa dijual & diterbitkan mandiri).
+  // Produk informasi/resep/ebook/audio (resep_minuman, resep_kue_jajanan, info_loker_medan,
+  // resep_kecantikan, magnet_uang, resep_makanan_murah, obat_tradisional, audio_penarik_rezeki)
+  // dan pabrik_aplikasi (sudah punya tombol terbit sendiri) sengaja dikecualikan.
+  const TM_PUBLISHABLE_APPS = new Set([
+    'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
+    'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
+    'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
+    'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
+    'catatan_terapis','daftar_arisan','buku_hutang'
+  ]);
+
+  function escHtml(s){
+    return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  window._mountStandalonePublisherBar = function(toolId, toolObj, hostEl){
+    if (!hostEl) return;
+    const old = document.getElementById('tmSoloPubBar');
+    if (old) old.remove();
+    // Jangan tampilkan di dalam aplikasi mandiri yang sudah diterbitkan / mode solo
+    if (window.__TM_STANDALONE_TOOL__ || document.documentElement.getAttribute('data-tm-solo') === '1') return;
+    if (!TM_PUBLISHABLE_APPS.has(toolId)) return;
+    if (typeof isToolOwned !== 'function' || !isToolOwned(toolId)) return;
+
+    const bar = document.createElement('div');
+    bar.id = 'tmSoloPubBar';
+    bar.className = 'no-print';
+    bar.style.cssText = 'background:linear-gradient(135deg,#0f172a,#1e293b);border:1.5px solid #22c55e;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,0.28);';
+    const defTitle = String((toolObj && toolObj.name) || 'Aplikasi Usaha').trim();
+    bar.innerHTML = `
+      <div style="font-size:12.5px;font-weight:900;color:#86efac;margin-bottom:4px;">🌐 Jadikan Aplikasi Mandiri Online (Siap Jual)</div>
+      <div style="font-size:11px;color:#cbd5e1;line-height:1.4;margin-bottom:8px;">Terbitkan tool ini menjadi link aplikasi sendiri tanpa menu Studio Digital &amp; tanpa login Toko Modern.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="text" id="tmSoloPubTitle" value="${escHtml(defTitle)}" maxlength="60" placeholder="Judul aplikasi buatan Anda..." style="flex:1;min-width:180px;padding:9px 11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#f8fafc;font-size:12.5px;">
+        <button type="button" id="tmSoloPubBtn" class="btn btn-green" style="font-weight:900;white-space:nowrap;padding:10px 14px;">🚀 Terbitkan Online</button>
+      </div>
+      <div id="tmSoloPubRes" class="hidden" style="margin-top:9px;background:#020617;border:1px solid #22c55e;border-radius:10px;padding:10px;font-size:11.5px;color:#e2e8f0;line-height:1.45;"></div>
+    `;
+    hostEl.insertBefore(bar, hostEl.firstChild);
+
+    const btn = bar.querySelector('#tmSoloPubBtn');
+    const inp = bar.querySelector('#tmSoloPubTitle');
+    const res = bar.querySelector('#tmSoloPubRes');
+
+    btn.onclick = async () => {
+      const customTitle = (inp.value || '').trim() || defTitle;
+      const slug = customTitle.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, 50) || toolId;
+
+      btn.disabled = true;
+      btn.textContent = '⏳ Menerbitkan...';
+      res.classList.remove('hidden');
+      res.style.borderColor = '#38bdf8';
+      res.innerHTML = '⏳ Menyiapkan aplikasi mandiri <b>' + escHtml(customTitle) + '</b> dan menerbitkan ke link online...';
+
+      try {
+        // Ambil HTML bersih terbaru agar tidak membawa sesi/data akun user saat ini
+        const srcRes = await fetch('./studio-digital.html', { cache: 'no-store' });
+        if (!srcRes.ok) throw new Error('Gagal membaca template aplikasi (' + srcRes.status + ')');
+        let rawHtml = await srcRes.text();
+
+        // Injeksi flag aplikasi mandiri tepat setelah <head>
+        const injectTag =
+          '<' + 'script>' +
+          'window.__TM_STANDALONE_TOOL__=' + JSON.stringify(toolId) + ';' +
+          'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(customTitle) + ';' +
+          '</' + 'script>' +
+          '<link rel="manifest" href="./' + slug + '.webmanifest">';
+
+        // Pastikan <title> memakai judul buatan user
+        rawHtml = rawHtml.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escHtml(customTitle) + '</title>');
+        // Ganti manifest bawaan jika ada
+        rawHtml = rawHtml.replace(/<link\s+rel=["']manifest["'][^>]*>/ig, '');
+        if (/<head[^>]*>/i.test(rawHtml)) {
+          rawHtml = rawHtml.replace(/<head[^>]*>/i, (m) => m + '\n' + injectTag);
+        } else {
+          rawHtml = injectTag + rawHtml;
+        }
+
+        const r = await fetch('/api/publish-app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slug, title: customTitle, html: rawHtml, allowOverwrite: false })
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok || !data || !data.ok) {
+          throw new Error((data && data.error) || ('Gagal menerbitkan (status ' + r.status + ')'));
+        }
+        const url = String(data.url || '');
+        const waMsg = 'Halo! Aplikasi *' + customTitle + '* Anda sudah online & siap dipakai.\n\nBuka di Chrome lalu ketuk titik tiga (⋮) → Install aplikasi:\n' + url;
+        res.style.borderColor = '#22c55e';
+        res.innerHTML =
+          '<div style="color:#86efac;font-weight:900;font-size:12.5px;">✅ "' + escHtml(customTitle) + '" Berhasil Online Mandiri!</div>' +
+          '<div style="margin-top:3px;color:#cbd5e1;">Tunggu ±15–45 detik → ketuk <b>Buka Link</b> → titik tiga (<b>⋮</b>) di Chrome → <b>Install aplikasi / Tambahkan ke layar utama</b>:</div>' +
+          '<div style="margin-top:6px;padding:7px 9px;background:#0f172a;border:1px solid #334155;border-radius:8px;word-break:break-all;color:#fde68a;font-weight:700;">' + escHtml(url) + '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
+            '<a href="' + escHtml(url) + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
+            '<button type="button" class="btn btn-gold btn-sm" id="tmSoloCopyBtn">📋 Salin Link</button>' +
+            '<a href="https://wa.me/?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">💬 Kirim WA</a>' +
+          '</div>';
+        const cb = res.querySelector('#tmSoloCopyBtn');
+        if (cb) cb.onclick = async () => {
+          try { await navigator.clipboard.writeText(url); if (typeof toast === 'function') toast('📋 Link aplikasi tersalin!'); } catch(_) { prompt('Salin link ini:', url); }
+        };
+        if (typeof toast === 'function') toast('✅ "' + customTitle + '" berhasil diterbitkan online!');
+      } catch (err) {
+        const msg = (err && err.message) || String(err);
+        res.style.borderColor = '#ef4444';
+        res.innerHTML = '<div style="color:#fca5a5;font-weight:800;">⚠️ ' + escHtml(msg) + '</div>';
+        if (typeof toast === 'function') toast('⚠️ ' + msg);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🚀 Terbitkan Online';
+      }
+    };
+  };
+})();
+</script>
+
 </body>
 </html>
