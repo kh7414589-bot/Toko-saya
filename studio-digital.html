@@ -564,7 +564,6 @@ function mountToolRefShareBar(toolId, t, host){
   const old = document.getElementById('tmRefShareBar');
   if (old) old.remove();
   if (window.__TM_STANDALONE_TOOL__ || /toko-modern-apps/i.test(window.location.hostname || '')) return;
-  if (document.documentElement.getAttribute('data-tm-solo') === '1') return;
 
   const isShareableApp = SHAREABLE_APP_IDS.has(toolId);
   const owned = isToolOwned(toolId);
@@ -8514,6 +8513,9 @@ function openTool(id){
         const curT = TOOLS.find(x => x.id === currentToolId);
         if (hostEl && curT && !document.getElementById('tmSoloPubBar')) {
           window._mountStandalonePublisherBar(currentToolId, curT, hostEl);
+        }
+        if (hostEl && curT && !document.getElementById('tmRefShareBar') && typeof mountToolRefShareBar === 'function') {
+          mountToolRefShareBar(currentToolId, curT, hostEl);
         }
       }
     } catch(_){}
