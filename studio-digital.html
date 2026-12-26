@@ -6282,10 +6282,10 @@ render();
         resBox.style.borderColor = '#22c55e';
         resBox.innerHTML =
           '<div style="color:#86efac;font-weight:900;font-size:13px;">✅ "' + safeNm + '" Berhasil Online!</div>' +
-          '<div style="margin-top:4px;font-size:11px;color:#cbd5e1;">Tunggu ±15–45 detik → ketuk <b>Buka Link</b> → ketuk titik tiga (<b>⋮</b>) di Chrome → pilih <b>Tambahkan ke layar utama / Install aplikasi</b>:</div>' +
+          '<div class="tm-ready-note" style="margin-top:4px;font-size:11px;color:#fde68a;">⏳ Sedang menayangkan ke server...</div>' +
           '<div style="margin-top:6px;padding:7px 9px;background:#020617;border:1px solid #334155;border-radius:8px;word-break:break-all;font-size:11.5px;color:#fde68a;font-weight:700;">' + safeUrl + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
-            '<a href="' + safeUrl + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
+            '<a href="' + safeUrl + '" target="_blank" rel="noopener" id="paOpenLiveLink" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
             '<button type="button" class="btn btn-gold btn-sm" id="paCopyLiveUrlBtn">📋 Salin Link</button>' +
             '<a href="' + waHref + '" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">💬 Kirim WA</a>' +
           '</div>';
@@ -6296,7 +6296,8 @@ render();
       }
       const lm = host.querySelector('#paLiveModal');
       if (lm) lm.classList.add('hidden');
-      toast('✅ Aplikasi "' + nm + '" berhasil diterbitkan online!');
+      if (window._startPublishReadyCountdown) window._startPublishReadyCountdown(resBox, url, '#paOpenLiveLink');
+      toast('✅ "' + nm + '" diterbitkan! Tunggu 15 dtk lalu Buka Link.');
     } catch (err) {
       const msg = (err && err.message) || String(err);
       if (resBox) {
@@ -8242,6 +8243,40 @@ function openTool(id){
     'catatan_terapis','daftar_arisan','buku_hutang'
   ]);
 
+
+  function _startPublishReadyCountdown(containerEl, url, linkBtnSelector){
+    if (!containerEl || !url) return;
+    const btn = containerEl.querySelector(linkBtnSelector);
+    const note = containerEl.querySelector('.tm-ready-note');
+    if (!btn) return;
+    let left = 15;
+    const origTxt = '🌐 Buka Link';
+    btn.style.opacity = '0.65';
+    btn.style.pointerEvents = 'none';
+    const tick = () => {
+      if (!document.body.contains(btn)) return;
+      if (left <= 0) {
+        btn.style.opacity = '1';
+        btn.style.pointerEvents = 'auto';
+        btn.textContent = origTxt;
+        if (note) {
+          note.style.color = '#86efac';
+          note.innerHTML = '✅ <b>Link sudah siap!</b> Ketuk <b>Buka Link</b> → titik tiga (<b>⋮</b>) di Chrome → <b>Instal / Tambahkan ke layar utama</b>:';
+        }
+        return;
+      }
+      btn.textContent = '⏳ Siap dalam ' + left + ' dtk...';
+      if (note) {
+        note.style.color = '#fde68a';
+        note.innerHTML = '⏳ Sedang menayangkan ke server (otomatis siap dalam <b>' + left + ' detik</b> agar tidak muncul 404):';
+      }
+      left -= 1;
+      setTimeout(tick, 1000);
+    };
+    tick();
+  }
+  window._startPublishReadyCountdown = _startPublishReadyCountdown;
+
   function escHtml(s){
     return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   }
@@ -8323,10 +8358,10 @@ function openTool(id){
         res.style.borderColor = '#22c55e';
         res.innerHTML =
           '<div style="color:#86efac;font-weight:900;font-size:12.5px;">✅ "' + escHtml(customTitle) + '" Berhasil Online Mandiri!</div>' +
-          '<div style="margin-top:3px;color:#cbd5e1;">Tunggu ±15–45 detik → ketuk <b>Buka Link</b> → titik tiga (<b>⋮</b>) di Chrome → <b>Install aplikasi / Tambahkan ke layar utama</b>:</div>' +
+          '<div class="tm-ready-note" style="margin-top:3px;color:#fde68a;">⏳ Sedang menayangkan ke server...</div>' +
           '<div style="margin-top:6px;padding:7px 9px;background:#0f172a;border:1px solid #334155;border-radius:8px;word-break:break-all;color:#fde68a;font-weight:700;">' + escHtml(url) + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
-            '<a href="' + escHtml(url) + '" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
+            '<a href="' + escHtml(url) + '" target="_blank" rel="noopener" id="tmSoloOpenLink" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
             '<button type="button" class="btn btn-gold btn-sm" id="tmSoloCopyBtn">📋 Salin Link</button>' +
             '<a href="https://wa.me/?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">💬 Kirim WA</a>' +
           '</div>';
@@ -8334,7 +8369,8 @@ function openTool(id){
         if (cb) cb.onclick = async () => {
           try { await navigator.clipboard.writeText(url); if (typeof toast === 'function') toast('📋 Link aplikasi tersalin!'); } catch(_) { prompt('Salin link ini:', url); }
         };
-        if (typeof toast === 'function') toast('✅ "' + customTitle + '" berhasil diterbitkan online!');
+        if (window._startPublishReadyCountdown) window._startPublishReadyCountdown(res, url, '#tmSoloOpenLink');
+        if (typeof toast === 'function') toast('✅ "' + customTitle + '" diterbitkan! Tunggu 15 dtk lalu Buka Link.');
       } catch (err) {
         const msg = (err && err.message) || String(err);
         res.style.borderColor = '#ef4444';
