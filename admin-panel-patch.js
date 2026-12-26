@@ -4908,6 +4908,294 @@
     };
   })();
 
+  /* =====================================================================
+     DAFTAR PENGUNJUNG HARI INI (Log Identitas + Modal Admin Klik Kartu)
+     ===================================================================== */
+  (function initDailyVisitorLogs() {
+    function getTodayKey() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function getDeviceLabel() {
+      const ua = (navigator.userAgent || '').toLowerCase();
+      if (/android/.test(ua)) return 'Android';
+      if (/iphone|ipad|ipod/.test(ua)) return 'iPhone / iPad';
+      if (/windows/.test(ua)) return 'Windows PC';
+      if (/macintosh|mac os/.test(ua)) return 'Mac';
+      return 'Perangkat Lain';
+    }
+
+    function getDeviceVisitorId() {
+      try {
+        let vid = localStorage.getItem('tm_device_vid');
+        if (!vid) {
+          vid = 'd_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+          localStorage.setItem('tm_device_vid', vid);
+        }
+        return vid;
+      } catch (e) {
+        return 'd_anon';
+      }
+    }
+
+    function getActiveUserObj() {
+      return global.currentUser || (typeof currentUser !== 'undefined' ? currentUser : null) || null;
+    }
+
+    function getUrlRef() {
+      try {
+        const sp = new URLSearchParams(window.location.search || '');
+        return (sp.get('ref') || sp.get('sponsor') || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function normalizeWaHref(phone) {
+      let s = String(phone || '').replace(/[^\d]/g, '');
+      if (!s) return '';
+      if (s.startsWith('0')) s = '62' + s.slice(1);
+      else if (s.startsWith('8')) s = '62' + s;
+      return 'https://wa.me/' + s;
+    }
+
+    let lastLoggedSig = '';
+    async function logVisitorIdentity() {
+      const db = getDb();
+      if (!db) return;
+      if (global.TMQuotaGuard && global.TMQuotaGuard.isLocked()) return;
+
+      const today = getTodayKey();
+      const u = getActiveUserObj();
+      const uid = u ? String(u.id || u.uid || u.userId || '').trim() : '';
+      const uname = u ? String(u.name || u.nama || '').trim() : '';
+      const uphone = u ? String(u.phone || u.hp || u.wa || '').trim() : '';
+      const urole = u ? String(u.role || 'User').trim() : 'Tamu';
+
+      const docKey = uid ? ('u_' + uid.replace(/[^a-zA-Z0-9_-]/g, '_')) : getDeviceVisitorId();
+      const sig = `${today}|${docKey}|${uname ? '1' : '0'}`;
+      if (lastLoggedSig === sig) return;
+
+      const storeKey = `tm_vlog_${today}_${docKey}`;
+      try {
+        const prev = localStorage.getItem(storeKey);
+        if (prev === (uname ? 'user' : 'guest')) {
+          lastLoggedSig = sig;
+          return;
+        }
+      } catch (e) {}
+
+      try {
+        const ref = db.collection('visitors').doc(today).collection('logs').doc(docKey);
+        const now = Date.now();
+        const urlRef = getUrlRef();
+        const payload = {
+          visitorKey: docKey,
+          userId: uid,
+          name: uname || 'Pengunjung / Tamu',
+          phone: uphone,
+          role: urole,
+          isLoggedIn: !!uid,
+          device: getDeviceLabel(),
+          lastSeen: now,
+          date: today
+        };
+        if (urlRef) payload.ref = urlRef;
+
+        const snap = await ref.get().catch(() => null);
+        if (!snap || !snap.exists) {
+          payload.firstSeen = now;
+          payload.visits = 1;
+          await ref.set(payload, { merge: true });
+        } else {
+          await ref.set(payload, { merge: true });
+        }
+
+        lastLoggedSig = sig;
+        try {
+          localStorage.setItem(storeKey, uname ? 'user' : 'guest');
+        } catch (e) {}
+      } catch (e) {
+        // Diamkan agar tidak mengganggu alur utama pengguna
+      }
+    }
+
+    function ensureVisitorModal() {
+      let m = document.getElementById('tmVisitorLogModal');
+      if (m) return m;
+      m = document.createElement('div');
+      m.id = 'tmVisitorLogModal';
+      m.style.cssText = 'position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:100001;display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;';
+      m.innerHTML = `
+        <div style="width:100%;max-width:480px;max-height:88vh;display:flex;flex-direction:column;background:#0f172a;color:#f8fafc;border:2px solid #38bdf8;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.6);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(135deg,#0284c7,#1d4ed8);">
+            <div>
+              <h3 style="margin:0;font-size:15px;font-weight:900;color:#fff;">👥 Daftar Pengunjung</h3>
+              <div id="tmVlSub" style="font-size:11px;color:#dbeafe;margin-top:2px;">Memuat data pengunjung...</div>
+            </div>
+            <button type="button" id="tmVlClose" style="background:rgba(15,23,42,0.45);color:#fff;border:0;border-radius:8px;padding:6px 11px;font-weight:900;cursor:pointer;">✕</button>
+          </div>
+          <div style="padding:10px 12px;background:#1e293b;border-bottom:1px solid #334155;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="tmVlDate" type="date" style="flex:1;padding:7px 9px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+              <button type="button" id="tmVlRefresh" style="background:#0ea5e9;color:#fff;border:0;border-radius:8px;padding:7px 12px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap;">🔄 Muat Ulang</button>
+            </div>
+            <input id="tmVlSearch" type="text" placeholder="Cari nama, no. HP, ID, atau perangkat..." style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12px;">
+            <div id="tmVlSummary" style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px;font-weight:700;"></div>
+          </div>
+          <div id="tmVlBody" style="padding:10px 12px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      `;
+      document.body.appendChild(m);
+      m.querySelector('#tmVlClose').onclick = () => { m.style.display = 'none'; };
+      m.addEventListener('click', (e) => { if (e.target === m) m.style.display = 'none'; });
+      return m;
+    }
+
+    let currentLogsCache = [];
+    let currentCounterCount = 0;
+
+    function renderVisitorList(filterText) {
+      const body = document.getElementById('tmVlBody');
+      const sum = document.getElementById('tmVlSummary');
+      if (!body || !sum) return;
+
+      const totalLogged = currentLogsCache.length;
+      const loginCount = currentLogsCache.filter(v => v.isLoggedIn || (v.userId && String(v.userId).trim() !== '')).length;
+      const guestCount = totalLogged - loginCount;
+
+      sum.innerHTML = `
+        <span style="background:#0284c7;color:#fff;padding:3px 8px;border-radius:99px;">Counter: ${currentCounterCount}</span>
+        <span style="background:#059669;color:#fff;padding:3px 8px;border-radius:99px;">Tercatat: ${totalLogged}</span>
+        <span style="background:#7c3aed;color:#fff;padding:3px 8px;border-radius:99px;">User Login: ${loginCount}</span>
+        <span style="background:#475569;color:#fff;padding:3px 8px;border-radius:99px;">Tamu: ${guestCount}</span>
+      `;
+
+      const q = String(filterText || '').trim().toLowerCase();
+      const filtered = !q ? currentLogsCache : currentLogsCache.filter(v => {
+        const blob = `${v.name || ''} ${v.phone || ''} ${v.userId || ''} ${v.role || ''} ${v.device || ''} ${v.ref || ''}`.toLowerCase();
+        return blob.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        body.innerHTML = `
+          <div style="text-align:center;color:#94a3b8;padding:24px 12px;font-size:12.5px;line-height:1.5;">
+            ${totalLogged === 0
+              ? 'Belum ada identitas pengunjung yang tercatat pada tanggal ini.<br><span style="font-size:11px;color:#64748b;">Catatan: pengunjung lama sebelum fitur ini dipasang hanya tercatat sebagai angka total (Counter).</span>'
+              : 'Tidak ada pengunjung yang cocok dengan pencarian.'}
+          </div>
+        `;
+        return;
+      }
+
+      body.innerHTML = filtered.map(v => {
+        const isUser = !!(v.isLoggedIn || (v.userId && String(v.userId).trim() !== ''));
+        const roleLabel = v.role || (isUser ? 'User' : 'Tamu');
+        const badgeBg = roleLabel.toLowerCase().includes('admin')
+          ? '#ef4444'
+          : (roleLabel.toLowerCase().includes('agen') ? '#f59e0b' : (isUser ? '#10b981' : '#64748b'));
+        const badgeColor = (roleLabel.toLowerCase().includes('agen') || isUser) && !roleLabel.toLowerCase().includes('admin') ? '#0f172a' : '#fff';
+        const waUrl = normalizeWaHref(v.phone);
+        const timeStr = fmtTime(v.lastSeen || v.firstSeen || 0);
+        return `
+          <div style="background:#1e293b;border:1px solid #334155;border-left:4px solid ${badgeBg};border-radius:10px;padding:9px 11px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div style="font-size:13px;font-weight:900;color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(v.name || 'Pengunjung / Tamu')}</div>
+              <span style="background:${badgeBg};color:${badgeColor};font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;white-space:nowrap;">${esc(roleLabel)}</span>
+            </div>
+            <div style="font-size:11.5px;color:#cbd5e1;margin-top:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              <span>🕒 ${esc(timeStr)}</span>
+              <span>📱 ${esc(v.device || '-')}</span>
+              ${v.userId ? `<span>🆔 ${esc(v.userId)}</span>` : ''}
+            </div>
+            <div style="font-size:11.5px;color:#94a3b8;margin-top:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+              ${v.phone
+                ? (waUrl
+                    ? `<a href="${waUrl}" target="_blank" rel="noopener" style="color:#34d399;font-weight:800;text-decoration:none;">💬 ${esc(v.phone)}</a>`
+                    : `<span>📞 ${esc(v.phone)}</span>`)
+                : '<span>Belum ada No. WA (Tamu)</span>'}
+              ${v.ref ? `<span style="color:#38bdf8;">🔗 Ref: ${esc(v.ref)}</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadVisitorLogs(dateKey) {
+      const db = getDb();
+      const body = document.getElementById('tmVlBody');
+      const sub = document.getElementById('tmVlSub');
+      if (!db || !body) return;
+      if (sub) sub.textContent = `Tanggal: ${dateKey}`;
+      body.innerHTML = '<div style="text-align:center;color:#fde68a;padding:24px 10px;font-size:12.5px;">⏳ Memuat daftar pengunjung...</div>';
+
+      try {
+        const [countDoc, logSnap] = await Promise.all([
+          db.collection('visitors').doc(dateKey).get().catch(() => null),
+          db.collection('visitors').doc(dateKey).collection('logs').orderBy('lastSeen', 'desc').limit(150).get().catch(() => null)
+        ]);
+        currentCounterCount = (countDoc && countDoc.exists) ? Number(countDoc.data().count || 0) : 0;
+        currentLogsCache = (logSnap && !logSnap.empty)
+          ? logSnap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }))
+          : [];
+        const searchVal = (document.getElementById('tmVlSearch')?.value || '');
+        renderVisitorList(searchVal);
+      } catch (e) {
+        body.innerHTML = `<div style="text-align:center;color:#fca5a5;padding:20px 10px;font-size:12px;">Gagal memuat data: ${esc(e && e.message ? e.message : String(e))}</div>`;
+      }
+    }
+
+    function openVisitorLogModal(dateOverride) {
+      if (!isAdminUser()) {
+        alert('Fitur ini khusus Admin.');
+        return;
+      }
+      const m = ensureVisitorModal();
+      const dateInput = m.querySelector('#tmVlDate');
+      const searchInput = m.querySelector('#tmVlSearch');
+      const refreshBtn = m.querySelector('#tmVlRefresh');
+      const targetDate = dateOverride || getTodayKey();
+      dateInput.value = targetDate;
+      searchInput.value = '';
+      m.style.display = 'flex';
+
+      dateInput.onchange = () => loadVisitorLogs(dateInput.value || getTodayKey());
+      refreshBtn.onclick = () => loadVisitorLogs(dateInput.value || getTodayKey());
+      searchInput.oninput = () => renderVisitorList(searchInput.value);
+
+      loadVisitorLogs(targetDate);
+    }
+
+    function patchVisitorTodayCard() {
+      const valEl = document.getElementById('admVisitorToday');
+      if (!valEl) return;
+      const card = valEl.closest('.stat');
+      if (!card || card.dataset.tmVisitorWired === '1') return;
+      card.dataset.tmVisitorWired = '1';
+      card.style.cursor = 'pointer';
+      card.title = 'Klik untuk melihat daftar pengunjung hari ini';
+
+      if (!card.querySelector('.tm-visitor-hint')) {
+        const hint = document.createElement('div');
+        hint.className = 'tm-visitor-hint';
+        hint.style.cssText = 'font-size:11px;font-weight:700;opacity:0.92;margin-top:4px;text-decoration:underline;cursor:pointer;';
+        hint.textContent = '👆 Lihat pengunjung';
+        card.appendChild(hint);
+      }
+
+      card.addEventListener('click', () => openVisitorLogModal());
+    }
+
+    // Jalankan pencatatan & pemasangan klik kartu secara aman
+    setTimeout(() => { logVisitorIdentity(); patchVisitorTodayCard(); }, 1200);
+    setInterval(() => {
+      patchVisitorTodayCard();
+      logVisitorIdentity();
+    }, 5000);
+
+    global.TMVisitorLog = { open: openVisitorLogModal, logNow: logVisitorIdentity };
+  })();
+
   global.TMKomisiHistory = { open: openKomisiHistoryModal };
 
   global.TMAdminPanel = {
