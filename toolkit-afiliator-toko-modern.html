@@ -978,6 +978,27 @@ body > section.sec:nth-of-type(9) { background: linear-gradient(135deg, #e0f2fe 
     </div>
   </section>
 
+  <section id="tmToolkitCatalogCard" style="display:none;margin:22px 0 6px;padding:18px 20px;border-radius:14px;background:linear-gradient(135deg,#0b1630 0%,#162b56 100%);border:2px solid #d4af37;color:#f8fafc;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:220px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#f6d56f;margin-bottom:4px;">Khusus Afiliator Terdaftar</div>
+        <h3 style="margin:0 0 6px;font-size:18px;color:#f8fafc;">📘 Katalog 26 Aplikasi Siap Jual (PDF A4)</h3>
+        <p style="margin:0;font-size:13px;line-height:1.5;color:#cbd5e1;">Panduan lengkap fungsi tiap aplikasi, cara terbitkan online &amp; install di HP pembeli, target pasar, modal afiliator, dan saran harga jual. <strong style="color:#fde68a;">Internal saja — jangan dikirim langsung ke calon pembeli</strong> (kirimkan flyer &amp; link pratinjau referral dari Studio Digital).</p>
+      </div>
+      <a href="./katalog-aplikasi-toko-modern-a4.pdf" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;background:linear-gradient(135deg,#d4af37,#f6d56f);color:#0b1630;font-weight:900;font-size:13.5px;text-decoration:none;border-radius:10px;white-space:nowrap;">📥 Buka / Unduh PDF</a>
+    </div>
+  </section>
+  <script>
+  (function(){
+    try {
+      var s = JSON.parse(localStorage.getItem('session') || 'null');
+      var ok = !!(s && typeof s === 'object' && (s.id || s.uid || s.userId || s.role === 'admin' || s.isAdmin));
+      var el = document.getElementById('tmToolkitCatalogCard');
+      if (el && ok) el.style.display = 'block';
+    } catch(e){}
+  })();
+  </script>
+
   <footer class="doc-foot">
     <span>Toko Modern Affiliate · <span class="inline-code">tokomodern.vercel.app</span></span>
     <span>Panduan internal briefing afiliator · Seluruh angka mengikuti aturan aktif sistem Toko Modern</span>
