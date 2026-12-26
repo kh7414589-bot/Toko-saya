@@ -16,6 +16,8 @@
     { "src": "gemini_generated_video_8242d39b.mp4", "use": "@vercel/static" },
     { "src": "sw.js", "use": "@vercel/static" },
     { "src": "katalog-aplikasi-toko-modern-a4.pdf", "use": "@vercel/static" },
+    { "src": "bra-audios.json", "use": "@vercel/static" },
+    { "src": "bra-audio/*", "use": "@vercel/static" },
     { "src": "api/*.js", "use": "@vercel/node" }
   ],
   "routes": [
