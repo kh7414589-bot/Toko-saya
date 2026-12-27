@@ -812,6 +812,40 @@
     text-decoration: underline !important;
   }
 
+
+  /* === POLISH FINAL: HALO USER, NO HP, BRAND & MISI KE-1 / KE-2 JELAS === */
+  #userGreet, #userGreet * {
+    color: #0b1f4d !important;
+    -webkit-text-fill-color: #0b1f4d !important;
+    font-weight: 900 !important;
+    text-shadow: none !important;
+  }
+  .luxury-brand-label {
+    color: #7c4a03 !important;
+    -webkit-text-fill-color: #7c4a03 !important;
+    font-weight: 900 !important;
+    text-shadow: none !important;
+  }
+  #userPhone, #userPhone * {
+    color: #334155 !important;
+    font-weight: 700 !important;
+  }
+  #misiKsdLiveBadge {
+    background: #0b1f4d !important;
+    color: #fde68a !important;
+    border: 1.5px solid #c9972c !important;
+    font-weight: 800 !important;
+  }
+  #misi2StatusBadge {
+    background: #0b1f4d !important;
+    color: #ffffff !important;
+    border: 1px solid #c9972c !important;
+  }
+  #misi1ProgressLine {
+    color: #7c4a03 !important;
+    font-weight: 800 !important;
+  }
+
   /* === PERTAHANKAN TAMPILAN LOGIN TETAP BIRU ASLI === */
   #pageLogin {
     background: linear-gradient(160deg, #0b1630 0%, #132a52 60%, #1d4ed8 100%) !important;
@@ -1148,7 +1182,7 @@
       </div>
 
       <!-- MISI KE-1 -->
-      <div style="background:rgba(15,23,42,0.58);border:1px solid rgba(251,191,36,0.45);border-radius:12px;padding:11px;margin-bottom:10px;">
+      <div style="background:#ffffff;border:1.5px solid #c9972c;box-shadow:0 3px 10px rgba(11,31,77,0.08);border-radius:12px;padding:11px;margin-bottom:10px;">
         <button type="button" onclick="openMisi1Daftar()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13px;padding:11px 12px;border-radius:10px;border:none;box-shadow:0 4px 12px rgba(245,158,11,0.35);cursor:pointer;text-align:center;">
           🚀 MISI KE-1 = BANGUN SYSTEM BISNIS GRATIS
         </button>
@@ -1161,7 +1195,7 @@
       </div>
 
       <!-- MISI KE-2 -->
-      <div style="background:rgba(15,23,42,0.58);border:1px solid rgba(56,189,248,0.45);border-radius:12px;padding:11px;">
+      <div style="background:#ffffff;border:1.5px solid #0b1f4d;box-shadow:0 3px 10px rgba(11,31,77,0.08);border-radius:12px;padding:11px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
           <span style="font-size:12px;font-weight:800;color:#7dd3fc;">⚡ Status Bulan Ini</span>
           <span id="misi2StatusBadge" style="font-size:11px;font-weight:800;background:#334155;color:#e2e8f0;padding:2px 8px;border-radius:999px;">Memuat...</span>
