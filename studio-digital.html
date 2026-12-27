@@ -447,6 +447,7 @@ function isToolOwned(toolId){
   if (isAdmin) return true;
   if (!currentUserData) return false;
   if (isUserObjAdmin(currentUserData)) return true;
+  if (currentUserData.freeAllDigital === true) return true;
   const tool = TOOLS.find(t=>t.id===toolId);
   if (!tool) return false;
   return !!currentUserData[tool.flag];
@@ -563,7 +564,7 @@ async function verifyAccess(){
     } catch(e){}
   }
   updateAccessUI();
-  if (isAdmin && document.getElementById('hubGrid')) renderHub();
+  if ((isAdmin || (currentUserData && currentUserData.freeAllDigital === true)) && document.getElementById('hubGrid')) renderHub();
 }
 
 function goBack(){
@@ -1341,7 +1342,7 @@ function renderHub(){
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
           <span class="pr" ${isAdmin ? `onclick="event.stopPropagation();openAdminStudioEditor('${t.id}')" title="Ketuk untuk edit isi produk ini" style="cursor:pointer;text-decoration:underline dotted;"` : ''}>${isAdmin ? 'GRATIS (Admin) ✏️' : rupiah(t.price)}</span>
-          <span class="badge ${owned?'badge-ok':'badge-preview'}">${isAdmin ? 'Admin Bebas' : (owned?'Aktif':'Pratinjau')}</span>
+          <span class="badge ${owned?'badge-ok':'badge-preview'}">${isAdmin ? 'Admin Bebas' : (currentUserData && currentUserData.freeAllDigital === true ? 'VIP Gratis' : (owned?'Aktif':'Pratinjau'))}</span>
         </div>
         ${shareRow}
       </div>
