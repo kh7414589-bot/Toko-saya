@@ -500,7 +500,7 @@
             </div>
           `;
         }).join('')
-      : '<div style="text-align:center;color:#86efac;background:#052e16;border:1px solid #16a34a;border-radius:10px;padding:12px;font-size:12px;font-weight:700;margin-bottom:10px;">✅ Tidak ada pengajuan produk yang menunggu verifikasi.</div>';
+      : '<div style="text-align:center;color:#064e3b;background:#ecfdf5;border:1.5px solid #16a34a;border-radius:10px;padding:12px;font-size:12px;font-weight:700;margin-bottom:10px;">✅ Tidak ada pengajuan produk yang menunggu verifikasi.</div>';
 
     const doneHtml = doneList.length
       ? `
@@ -672,7 +672,7 @@
             </div>
             <div style="color:#f8fafc;margin-bottom:3px;">${itemsTxt}</div>
             <div>Pembeli: <b>${esc(o.buyerName || '-')}</b> · WA: <a href="${esc(waHref(waLink))}" style="color:#7dd3fc;">${esc(o.buyerPhone || '-')}</a></div>
-            <div>Total: <b style="color:#6ee7b7;">${fmtRp(o.totalBayar || o.sellTotal || 0)}</b> ${o.freeShippingApplied || Number(o.shippingFee || 0) === 0 ? '<span style="color:#86efac;font-size:10.5px;">(Free Ongkir)</span>' : `<span style="color:#94a3b8;font-size:10.5px;">(Ongkir ${fmtRp(o.shippingFee)})</span>`}</div>
+            <div>Total: <b style="color:#6ee7b7;">${fmtRp(o.totalBayar || o.sellTotal || 0)}</b> ${o.freeShippingApplied || Number(o.shippingFee || 0) === 0 ? '<span style="color:#064e3b;font-size:10.5px;">(Free Ongkir)</span>' : `<span style="color:#94a3b8;font-size:10.5px;">(Ongkir ${fmtRp(o.shippingFee)})</span>`}</div>
             ${o.buyerAddress ? `<div style="color:#cbd5e1;">Alamat: ${esc(o.buyerAddress)}</div>` : ''}
             ${o.note ? `<div style="color:#fde68a;font-size:11px;">Catatan: ${esc(o.note)}</div>` : ''}
             <div style="color:#94a3b8;font-size:10.5px;margin-bottom:4px;">Waktu: ${fmtTime(o.createdAt)} · Saldo Utama</div>
@@ -3766,7 +3766,7 @@
             </div>
             <div style="display:flex;justify-content:space-between;gap:6px;margin-top:2px;font-size:10.5px;color:#cbd5e1;">
               <span>${esc(r.sub)}</span>
-              <span style="font-weight:700;color:#86efac;">${esc(r.st)}</span>
+              <span style="font-weight:700;color:#064e3b;">${esc(r.st)}</span>
             </div>
           </div>
         `;
