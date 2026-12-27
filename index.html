@@ -708,6 +708,80 @@
     border: 1px solid rgba(245, 208, 115, 0.7) !important;
   }
 
+
+  /* === REVISI PRESISI: MENU APLIKASI PUTIH BERBINGKAI & PANEL VERIFIKASI ADMIN JELAS === */
+  .menu-app-box {
+    background: #ffffff !important;
+    border: 2px solid #c9972c !important;
+    box-shadow: 0 4px 18px rgba(11, 31, 77, 0.10), inset 0 0 0 2px rgba(245, 208, 115, 0.42) !important;
+    border-radius: 18px !important;
+    color: #0f172a !important;
+  }
+  .menu-app-title {
+    color: #0b1f4d !important;
+    font-weight: 900 !important;
+    text-shadow: none !important;
+  }
+  /* Panel Verifikasi Admin & semua modal gelap patch -> Putih bersih + Header Navy + Teks tajam */
+  #tmAdminPanelModal > div,
+  #tmKomisiHistoryModal > div,
+  #tmVisitorLogModal > div {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 2.5px solid #c9972c !important;
+    box-shadow: 0 20px 55px rgba(11, 31, 77, 0.35) !important;
+  }
+  #tmAdminPanelModal > div > div:first-child,
+  #tmKomisiHistoryModal > div > div:first-child,
+  #tmVisitorLogModal > div > div:first-child {
+    background: linear-gradient(90deg, #0b1f4d, #163370) !important;
+    border-bottom: 2px solid #c9972c !important;
+  }
+  #tmAdminPanelModal > div > div:first-child *,
+  #tmKomisiHistoryModal > div > div:first-child *,
+  #tmVisitorLogModal > div > div:first-child * {
+    color: #ffffff !important;
+  }
+  #tmAdminPanelModal [style*="background:#0f172a"],
+  #tmAdminPanelModal [style*="background: #0f172a"],
+  #tmAdminPanelModal [style*="background:#0b1224"],
+  #tmAdminPanelModal [style*="background: #0b1224"],
+  #tmAdminPanelModal [style*="background:#111c36"],
+  #tmAdminPanelModal [style*="background:#1e293b"],
+  #tmAdminPanelModal [style*="background:rgba(15,23,42"],
+  #tmAdminPanelModal [style*="background:rgba(2,6,23"],
+  #tmAdminPanelModal [style*="background:rgba(30,41,59"],
+  #tmKomisiHistoryModal [style*="background:#0b1224"],
+  #tmKomisiHistoryModal [style*="background:#111c36"] {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+  #tmAdminPanelModal > div > div:not(:first-child) *:not(button):not(.btn):not(a),
+  #tmKomisiHistoryModal > div > div:not(:first-child) *:not(button):not(.btn):not(a) {
+    color: #0f172a !important;
+    text-shadow: none !important;
+  }
+  #tmAdminPanelModal > div > div:not(:first-child) a,
+  #tmKomisiHistoryModal > div > div:not(:first-child) a {
+    color: #0369a1 !important;
+    font-weight: 800 !important;
+  }
+  #tmAdminPanelModal span[style*="border-radius:99"],
+  #tmAdminPanelModal span[style*="border-radius: 99"] {
+    color: #0f172a !important;
+    font-weight: 800 !important;
+  }
+  #tmAdminPanelModal button, #tmAdminPanelModal button *,
+  #tmKomisiHistoryModal button, #tmKomisiHistoryModal button * {
+    color: #ffffff !important;
+  }
+  #tmAdmClose, #tmKhClose {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+  }
+
   /* === PERTAHANKAN TAMPILAN LOGIN TETAP BIRU ASLI === */
   #pageLogin {
     background: linear-gradient(160deg, #0b1630 0%, #132a52 60%, #1d4ed8 100%) !important;
