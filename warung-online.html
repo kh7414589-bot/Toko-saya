@@ -991,7 +991,7 @@ function renderShop(){
         </div>
         <div class="pcard-share-row">
           <button type="button" class="btn-chat" title="Chat Penjual" onclick="openChatFromProduct('${p.id}')">💬 Chat</button>
-          <button type="button" class="btn-wa" onclick="shareProductWA('${p.id}')">📲 WA</button>
+          <button type="button" class="btn-wa" onclick="openShareMenu('${p.id}')">📲 WA / Share ke Medsos</button>
           <button type="button" class="btn-copy-link" title="Salin link produk" onclick="copyProductLink('${p.id}')">🔗</button>
         </div>
       </div>
@@ -1775,7 +1775,7 @@ function renderAdminProducts(){
       Modal ${rp(p.modalPrice)} • Jual ${rp(p.sellPrice)} • Laba <b>${rp(Math.max(0,(p.sellPrice||0)-(p.modalPrice||0)))}</b> • Stok ${p.stock}
     </div>
     <div style="display:flex;gap:6px;">
-      <button class="btn btn-green btn-sm" onclick="shareProductWA('${p.id}')">📲 WA</button>
+      <button class="btn btn-green btn-sm" onclick="openShareMenu('${p.id}')">📲 WA / Medsos</button>
       <button class="btn btn-blue btn-sm" onclick="editWarungProduct('${p.id}')">Edit</button>
       <button class="btn btn-red btn-sm" onclick="deleteWarungProduct('${p.id}')">Hapus</button>
     </div>
@@ -1901,6 +1901,78 @@ function shareProductWA(pid){
   if (!p) return toast('Produk tidak ditemukan.');
   const txt = buildProductShareText(p);
   window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+}
+
+function openShareMenu(pid){
+  const p = products.find(x => x.id === pid);
+  if (!p) return toast('Produk tidak ditemukan.');
+  const existing = document.getElementById('woShareModal');
+  if (existing) existing.remove();
+  const txt = buildProductShareText(p);
+  const link = getProductUrl(pid);
+  const wrap = document.createElement('div');
+  wrap.id = 'woShareModal';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(4,10,24,0.78);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center;padding:12px;';
+  wrap.innerHTML = `
+    <div style="width:100%;max-width:440px;background:linear-gradient(160deg,#0b1630,#132a52);border:1.5px solid #d4af37;border-radius:18px;padding:16px;color:#fff;box-shadow:0 16px 48px rgba(0,0,0,0.6);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:15px;font-weight:800;color:#f6d56f;">🚀 Share ke WA & Medsos</div>
+        <button id="woShareClose" type="button" style="border:none;background:rgba(255,255,255,0.12);color:#fff;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:pointer;">✕</button>
+      </div>
+      <div style="font-size:12px;color:#cbd5e1;margin-bottom:12px;line-height:1.4;">
+        <b style="color:#fff;">${esc(p.name)}</b><br>
+        <span style="color:#34d399;font-weight:700;">✅ BISA COD</span> • Lengkap link referral pribadi Anda
+      </div>
+      <div style="display:flex;flex-direction:column;gap:9px;">
+        <button id="woDoWA" type="button" style="width:100%;padding:12px;border-radius:12px;border:none;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;">📲 Kirim ke WhatsApp</button>
+        <button id="woDoMedsos" type="button" style="width:100%;padding:12px;border-radius:12px;border:1px solid #38bdf8;background:linear-gradient(135deg,#0284c7,#1d4ed8);color:#fff;font-weight:800;font-size:13.5px;cursor:pointer;">🌐 Share ke Medsos (IG / FB / TikTok / dll.)</button>
+        <button id="woDoCopy" type="button" style="width:100%;padding:11px;border-radius:12px;border:1px solid #d4af37;background:rgba(212,175,55,0.14);color:#fde68a;font-weight:700;font-size:13px;cursor:pointer;">📋 Salin Teks & Link Referral</button>
+        <a href="./studio-digital.html?tool=promosi_dagangan" style="display:block;text-align:center;text-decoration:none;width:100%;padding:11px;border-radius:12px;border:1px solid rgba(52,211,153,0.45);background:rgba(16,185,129,0.15);color:#a7f3d0;font-weight:700;font-size:12.5px;">🎨 Buat Flyer HD 9:16 di Studio Digital</a>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  wrap.addEventListener('click', (e) => { if (e.target === wrap) close(); });
+  wrap.querySelector('#woShareClose').addEventListener('click', close);
+  wrap.querySelector('#woDoWA').addEventListener('click', () => {
+    close();
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+  });
+  wrap.querySelector('#woDoMedsos').addEventListener('click', async () => {
+    if (navigator.share) {
+      try {
+        const shareData = { title: p.name || 'Produk Warung Online', text: txt, url: link };
+        const imgUrl = (Array.isArray(p.images) && p.images[0]) || p.imageUrl || p.photoUrl || '';
+        if (imgUrl && navigator.canShare) {
+          try {
+            const resp = await fetch(imgUrl, { mode: 'cors' });
+            const blob = await resp.blob();
+            const ext = (blob.type && blob.type.includes('png')) ? 'png' : 'jpg';
+            const file = new File([blob], `produk-${pid}.${ext}`, { type: blob.type || 'image/jpeg' });
+            if (navigator.canShare({ files: [file] })) shareData.files = [file];
+          } catch (_) {}
+        }
+        await navigator.share(shareData);
+        close();
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    try { await navigator.clipboard.writeText(txt); } catch (_) {}
+    toast('📋 Teks & link disalin! Tinggal tempel di IG / FB / TikTok.');
+    close();
+  });
+  wrap.querySelector('#woDoCopy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(txt);
+      toast('📋 Teks promosi & link referral disalin!');
+    } catch (_) {
+      prompt('Salin teks promosi:', txt);
+    }
+    close();
+  });
 }
 
 function copyProductLink(pid){
