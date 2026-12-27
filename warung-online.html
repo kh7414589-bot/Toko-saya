@@ -1890,6 +1890,7 @@ function buildProductShareText(p){
     : '';
   return `🛒 *${p.name}*\n` +
     `🏪 ${toko} (${kota})\n` +
+    `✅ *BISA COD* (Bayar di Tempat)\n` +
     `⚖️ Berat: ${Number(p.weightGram || 250)}g / pcs` + vidLine + descLine +
     healthNote +
     `\n\nLihat harga, ketuk *📄 Deskripsi Lengkap* & pesan langsung di:\n${link}`;
@@ -1921,7 +1922,7 @@ function buildAllProductsShareText(){
     `${idx + 1}. *${p.name}* — *${rp(p.sellPrice)}* (${Number(p.weightGram||250)}g)\n   ${getProductUrl(p.id)}`
   ).join('\n\n');
   return `🛒 *KATALOG WARUNG ONLINE — TOKO MODERN*\n` +
-    `Pesan langsung pakai Saldo Utama (aman & tanpa COD):\n\n` +
+    `✅ *BISA COD* (Bayar di Tempat) atau pakai Saldo Utama:\n\n` +
     lines +
     `\n\nLihat semua produk:\n${base}`;
 }
