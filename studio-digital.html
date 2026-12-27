@@ -92,13 +92,62 @@
     display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;
   }
   .tool-tile{
-    background:rgba(30,41,59,0.75);
-    border:1px solid rgba(245,158,11,0.28);
-    border-radius:14px;padding:12px;cursor:pointer;
-    display:flex;flex-direction:column;justify-content:space-between;gap:6px;
+    background:linear-gradient(165deg,rgba(15,23,42,0.94),rgba(30,41,59,0.88));
+    border:1px solid rgba(212,175,55,0.34);
+    border-radius:16px;padding:10px;cursor:pointer;
+    display:flex;flex-direction:column;justify-content:space-between;gap:8px;
+    box-shadow:0 8px 22px rgba(0,0,0,0.35);
+    transition:transform .16s ease, border-color .16s ease, box-shadow .16s ease;
   }
-  .tool-tile:hover{border-color:var(--gold);}
+  .tool-tile:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:0 12px 26px rgba(212,175,55,0.18);}
   .tool-tile .ico{font-size:24px;}
+  .tool-logo-banner{
+    position:relative;
+    width:100%;
+    height:96px;
+    border-radius:12px;
+    overflow:hidden;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:8px;
+    border:1px solid rgba(255,255,255,0.22);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.28), 0 6px 14px rgba(0,0,0,0.32);
+  }
+  .tool-logo-banner::before{
+    content:'';
+    position:absolute;inset:-40% -20% auto auto;
+    width:110px;height:110px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,0.28),transparent 70%);
+    pointer-events:none;
+  }
+  .tool-logo-banner::after{
+    content:'';
+    position:absolute;left:0;right:0;bottom:0;height:36%;
+    background:linear-gradient(to top,rgba(0,0,0,0.42),transparent);
+    pointer-events:none;
+  }
+  .tool-logo-badge{
+    position:relative;z-index:2;
+    width:54px;height:54px;border-radius:16px;
+    display:flex;align-items:center;justify-content:center;
+    font-size:30px;line-height:1;
+    background:rgba(255,255,255,0.18);
+    border:1.5px solid rgba(255,255,255,0.48);
+    backdrop-filter:blur(6px);
+    box-shadow:0 6px 16px rgba(0,0,0,0.35), inset 0 1px 1px rgba(255,255,255,0.4);
+  }
+  .tool-logo-tag{
+    position:relative;z-index:2;
+    margin-top:5px;
+    padding:2px 8px;border-radius:999px;
+    font-size:8.5px;font-weight:900;letter-spacing:0.08em;
+    text-transform:uppercase;
+    background:rgba(0,0,0,0.48);
+    color:#fff;
+    border:1px solid rgba(255,255,255,0.26);
+  }
   @keyframes tmTitleBlink{
     0%, 100%{opacity:1; text-shadow:0 0 8px currentColor, 0 1px 2px rgba(0,0,0,0.85);}
     50%{opacity:0.72; text-shadow:0 0 2px currentColor, 0 1px 2px rgba(0,0,0,0.85);}
@@ -1230,10 +1279,49 @@ function mountToolRefShareBar(toolId, t, host){
   host.insertBefore(bar, host.firstChild);
 }
 
+const TOOL_LOGO_THEMES = {
+  poster_promo:         { g:'linear-gradient(135deg,#9a3412,#f97316)', tag:'DESAIN PROMO',    ico:'🏷️' },
+  menu_digital:         { g:'linear-gradient(135deg,#7c2d12,#d97706)', tag:'KULINER & CAFE',  ico:'🍽️' },
+  nota_digital:         { g:'linear-gradient(135deg,#0f172a,#0284c7)', tag:'KASIR & NOTA',    ico:'🧾' },
+  stiker_label:         { g:'linear-gradient(135deg,#4c1d95,#9333ea)', tag:'LABEL PAKET',     ico:'📦' },
+  undangan_digital:     { g:'linear-gradient(135deg,#831843,#ec4899)', tag:'UNDANGAN ACARA',  ico:'💌' },
+  twibbon:              { g:'linear-gradient(135deg,#1e3a8a,#3b82f6)', tag:'BINGKAI FOTO',    ico:'🖼️' },
+  kolase_slideshow:     { g:'linear-gradient(135deg,#581c87,#db2777)', tag:'FOTO & VIDEO',    ico:'🎞️' },
+  sertifikat:           { g:'linear-gradient(135deg,#713f12,#eab308)', tag:'PIAGAM RESMI',    ico:'🏆' },
+  cv_lamaran:           { g:'linear-gradient(135deg,#0f172a,#334155)', tag:'KARIER & KERJA',  ico:'📄' },
+  kasir_pembukuan:      { g:'linear-gradient(135deg,#064e3b,#10b981)', tag:'KEUANGAN UMKM',   ico:'💰' },
+  kalkulator_hpp:       { g:'linear-gradient(135deg,#134e4a,#14b8a6)', tag:'HITUNG MODAL',    ico:'🧮' },
+  jadwal_planner:       { g:'linear-gradient(135deg,#1e40af,#06b6d4)', tag:'PLANNER HARIAN',  ico:'🗓️' },
+  doa_harian:           { g:'linear-gradient(135deg,#065f46,#d4af37)', tag:'DOA & DZIKIR',    ico:'🤲' },
+  kalender_konten:      { g:'linear-gradient(135deg,#6d28d9,#f43f5e)', tag:'IDE KONTEN',      ico:'✍️' },
+  kartu_nama_qr:        { g:'linear-gradient(135deg,#0b1630,#d4af37)', tag:'KONTAK & QR',     ico:'💳' },
+  resep_minuman:        { g:'linear-gradient(135deg,#0369a1,#22d3ee)', tag:'IDE MINUMAN',     ico:'🧋' },
+  weton_online:         { g:'linear-gradient(135deg,#1e1b4b,#6366f1)', tag:'WETON & REZEKI',  ico:'🌙' },
+  resep_kue_jajanan:    { g:'linear-gradient(135deg,#9a3412,#fbbf24)', tag:'KUE & JAJANAN',   ico:'🧁' },
+  info_loker_medan:     { g:'linear-gradient(135deg,#1e3a5f,#0ea5e9)', tag:'INFO LOKER',      ico:'💼' },
+  resep_kecantikan:     { g:'linear-gradient(135deg,#9d174d,#f472b6)', tag:'PERAWATAN ALAMI', ico:'✨' },
+  magnet_uang:          { g:'linear-gradient(135deg,#0b1630,#b4881e)', tag:'E-BOOK & BRA',    ico:'🧲' },
+  aneka_templete:       { g:'linear-gradient(135deg,#701a75,#e879f9)', tag:'TEMPLATE DESAIN', ico:'🎨' },
+  resep_makanan_murah:  { g:'linear-gradient(135deg,#7f1d1d,#f59e0b)', tag:'MENU HEMAT',      ico:'🍛' },
+  doorsmeer:            { g:'linear-gradient(135deg,#0c4a6e,#06b6d4)', tag:'CUCI KENDARAAN',  ico:'🚗' },
+  pabrik_aplikasi:      { g:'linear-gradient(135deg,#1e1b4b,#0ea5e9)', tag:'32 APP BUILDER',  ico:'🏭' },
+  obat_tradisional:     { g:'linear-gradient(135deg,#14532d,#22c55e)', tag:'HERBAL ALAMI',    ico:'🌿' },
+  audio_penarik_rezeki: { g:'linear-gradient(135deg,#064e3b,#d4af37)', tag:'AUDIO AFIRMASI',  ico:'🎧' },
+  catatan_uang_harian:  { g:'linear-gradient(135deg,#047857,#34d399)', tag:'CATATAN KAS',     ico:'📒' },
+  catatan_terapis:      { g:'linear-gradient(135deg,#0f766e,#2dd4bf)', tag:'DATA PASIEN',     ico:'💆' },
+  daftar_arisan:        { g:'linear-gradient(135deg,#4338ca,#a855f7)', tag:'ARISAN & IURAN',  ico:'🎲' },
+  buku_hutang:          { g:'linear-gradient(135deg,#1e293b,#f59e0b)', tag:'HUTANG & KASBON', ico:'🤝' },
+  surat_jalan:          { g:'linear-gradient(135deg,#075985,#38bdf8)', tag:'EKSPEDISI',       ico:'🚚' },
+  rental_kendaraan:     { g:'linear-gradient(135deg,#111827,#ef4444)', tag:'RENTAL ARMADA',   ico:'🚘' },
+  kas_jalan_armada:     { g:'linear-gradient(135deg,#1e293b,#10b981)', tag:'UANG JALAN',      ico:'🛣️' },
+  promosi_dagangan:     { g:'linear-gradient(135deg,#0b1630,#10b981)', tag:'PROMO MEDSOS',    ico:'🚀' }
+};
+
 function renderHub(){
   const grid = document.getElementById('hubGrid');
   grid.innerHTML = TOOLS.map(t => {
     const owned = isToolOwned(t.id);
+    const lt = TOOL_LOGO_THEMES[t.id] || { g:'linear-gradient(135deg,#0b1630,#334155)', tag:'APLIKASI', ico:t.ico };
     const shareRow = true
       ? `<div style="display:flex;gap:5px;margin-top:7px;padding-top:7px;border-top:1px solid rgba(148,163,184,0.2);">
           <button type="button" onclick="openToolFlyerModal('${t.id}', event)" style="flex:1.15;background:#d4af37;color:#0b1630;border:0;border-radius:7px;padding:6px 3px;font-size:10px;font-weight:900;cursor:pointer;white-space:nowrap;">🖼️ Flyer</button>
@@ -1243,7 +1331,10 @@ function renderHub(){
       : '';
     return `<div class="tool-tile" onclick="openTool('${t.id}')">
       <div>
-        <div class="ico">${t.ico}</div>
+        <div class="tool-logo-banner" style="background:${lt.g};">
+          <div class="tool-logo-badge">${t.ico || lt.ico}</div>
+          <div class="tool-logo-tag">${lt.tag}</div>
+        </div>
         <div class="nm">${t.name}</div>
         <div style="font-size:10px;color:#94a3b8;margin-top:3px;">${t.desc}</div>
       </div>
