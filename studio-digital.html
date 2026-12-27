@@ -363,6 +363,104 @@
   button span, a.btn span {
     color: inherit !important;
   }
+
+  /* === BINGKAI KELILING LUXURY EMAS & KONTRAS TINGGI (ANTI-SAMAR) === */
+  body {
+    border: 4px solid #b8860b !important;
+    outline: 2px solid #f5d073 !important;
+    outline-offset: -8px !important;
+    box-shadow: inset 0 0 0 6px #ffffff, inset 0 0 0 8px rgba(184, 134, 11, 0.55) !important;
+    min-height: 100vh !important;
+    box-sizing: border-box !important;
+  }
+  .card:not(#pageLogin .card), .panel:not(#loginBox), .box, .modal-box, .tool-tile, .pcard, .ocard, #hubView {
+    border: 1.5px solid #c9972c !important;
+    box-shadow: 0 4px 14px rgba(11, 31, 77, 0.08), inset 0 0 0 1px rgba(245, 208, 115, 0.4) !important;
+    border-radius: 16px !important;
+  }
+  /* Hilangkan SEMUA tulisan kuning/pucat/samar di background putih */
+  [style*="color:#facc15"], [style*="color: #facc15"],
+  [style*="color:#fde68a"], [style*="color: #fde68a"],
+  [style*="color:#fef08a"], [style*="color: #fef08a"],
+  [style*="color:#f6d56f"], [style*="color: #f6d56f"],
+  [style*="color:#fbbf24"], [style*="color: #fbbf24"],
+  [style*="color:#eab308"], [style*="color: #eab308"],
+  [style*="color:gold"], [style*="color:#d4af37"], [style*="color:var(--gold"],
+  .pr, .badge-preview {
+    color: #7c4a03 !important;
+    text-shadow: none !important;
+  }
+  /* Paksa teks abu-abu/biru muda yang samar menjadi gelap tegas */
+  [style*="color:#94a3b8"], [style*="color:#cbd5e1"], [style*="color:#dbeafe"],
+  [style*="color:#bae6fd"], [style*="color:#a7f3d0"], [style*="color:#e2e8f0"],
+  [style*="color:#e0f2fe"], [style*="color:#bfdbfe"], [style*="color:#f8fafc"],
+  [style*="color:#fff"]:not(button):not(.btn):not(.tool-logo-banner):not(.tool-logo-badge):not(.tool-logo-tag),
+  .muted, small, .pcard-meta, .pcard-desc {
+    color: #1e293b !important;
+  }
+  /* Jaga warna teks putih tetap tajam di dalam tombol, login biru, dan banner logo */
+  button, button *, a.btn, a.btn *,
+  #pageLogin, #pageLogin *, #loginBox, #loginBox *,
+  .tool-logo-banner, .tool-logo-banner *, .tool-logo-badge, .tool-logo-tag,
+  .badge-ok, .badge-done {
+    color: #ffffff !important;
+  }
+  /* Khusus input di background putih tetap gelap jelas */
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+    color: #0f172a !important;
+    background: #ffffff !important;
+    border: 1.5px solid #94a3b8 !important;
+  }
+  #loginBox input {
+    background: #0b1630 !important;
+    color: #f8fafc !important;
+    border: 1px solid #38bdf8 !important;
+  }
+  /* Pastikan teks judul kartu Studio Digital biru navy tegas */
+  .tool-tile .nm {
+    color: #0b1f4d !important;
+    font-weight: 900 !important;
+    animation: none !important;
+  }
+  .badge-preview {
+    background: #fef3c7 !important;
+    border: 1px solid #b45309 !important;
+    color: #7c2d12 !important;
+    font-weight: 800 !important;
+  }
+  .badge-ok, .badge-done {
+    background: #047857 !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+  }
+  /* Mini SVG app preview framing inside logo banners */
+  .tool-logo-banner {
+    height: 112px !important;
+    padding: 0 !important;
+    border: 1.5px solid rgba(201, 151, 44, 0.75) !important;
+  }
+  .tool-app-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .tool-logo-badge {
+    width: 48px !important;
+    height: 48px !important;
+    font-size: 26px !important;
+    z-index: 3 !important;
+  }
+  .tool-logo-tag {
+    z-index: 3 !important;
+    font-size: 8.5px !important;
+    padding: 2px 9px !important;
+    background: rgba(11, 31, 77, 0.88) !important;
+    border: 1px solid rgba(245, 208, 115, 0.7) !important;
+  }
+
 </style>
 
 </head>
@@ -1420,6 +1518,29 @@ const TOOL_LOGO_THEMES = {
   promosi_dagangan:     { g:'linear-gradient(135deg,#0b1630,#10b981)', tag:'PROMO MEDSOS',    ico:'🚀' }
 };
 
+function getToolAppSvg(id){
+  const map = {
+    poster_promo: '<rect x="14" y="14" width="66" height="84" rx="8" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.55)"/><rect x="22" y="24" width="50" height="28" rx="4" fill="rgba(255,255,255,.28)"/><rect x="22" y="60" width="38" height="6" rx="3" fill="#fff"/><rect x="22" y="72" width="50" height="5" rx="2.5" fill="rgba(255,255,255,.65)"/><rect x="146" y="20" width="40" height="20" rx="10" fill="rgba(255,255,255,.35)"/>',
+    menu_digital: '<rect x="18" y="16" width="58" height="80" rx="7" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.5)"/><line x1="28" y1="34" x2="66" y2="34" stroke="#fff" stroke-width="4" stroke-linecap="round"/><line x1="28" y1="50" x2="60" y2="50" stroke="rgba(255,255,255,.7)" stroke-width="3.5" stroke-linecap="round"/><line x1="28" y1="64" x2="64" y2="64" stroke="rgba(255,255,255,.7)" stroke-width="3.5" stroke-linecap="round"/><circle cx="165" cy="52" r="24" fill="rgba(255,255,255,.16)" stroke="rgba(255,255,255,.5)" stroke-dasharray="5 4"/>',
+    nota_digital: '<path d="M22 14h52v82l-9-6-9 6-8-6-9 6-9-6-8 6V14z" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.55)"/><line x1="30" y1="34" x2="66" y2="34" stroke="#fff" stroke-width="3.5"/><line x1="30" y1="48" x2="60" y2="48" stroke="rgba(255,255,255,.7)" stroke-width="3"/><line x1="30" y1="62" x2="66" y2="62" stroke="#34d399" stroke-width="4"/>',
+    kasir_pembukuan: '<rect x="18" y="66" width="16" height="30" rx="4" fill="rgba(255,255,255,.45)"/><rect x="40" y="48" width="16" height="48" rx="4" fill="rgba(255,255,255,.7)"/><rect x="62" y="28" width="16" height="68" rx="4" fill="#fde047"/><polyline points="18,62 48,42 72,22" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>',
+    catatan_uang_harian: '<rect x="18" y="64" width="16" height="32" rx="4" fill="rgba(255,255,255,.45)"/><rect x="40" y="46" width="16" height="50" rx="4" fill="#fde047"/><rect x="62" y="30" width="16" height="66" rx="4" fill="#fff"/>',
+    kalkulator_hpp: '<rect x="16" y="16" width="58" height="80" rx="8" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.55)"/><rect x="24" y="26" width="42" height="16" rx="4" fill="rgba(255,255,255,.8)"/><circle cx="32" cy="56" r="5" fill="#fff"/><circle cx="45" cy="56" r="5" fill="#fff"/><circle cx="58" cy="56" r="5" fill="#fde047"/><circle cx="32" cy="72" r="5" fill="#fff"/><circle cx="45" cy="72" r="5" fill="#fff"/><circle cx="58" cy="72" r="5" fill="#34d399"/>',
+    audio_penarik_rezeki: '<rect x="16" y="46" width="7" height="22" rx="3.5" fill="rgba(255,255,255,.7)"/><rect x="28" y="32" width="7" height="50" rx="3.5" fill="#fff"/><rect x="40" y="40" width="7" height="34" rx="3.5" fill="#fde047"/><rect x="153" y="40" width="7" height="34" rx="3.5" fill="#fde047"/><rect x="165" y="28" width="7" height="58" rx="3.5" fill="#fff"/><rect x="177" y="48" width="7" height="18" rx="3.5" fill="rgba(255,255,255,.7)"/>',
+    magnet_uang: '<rect x="16" y="46" width="7" height="22" rx="3.5" fill="#f6d56f"/><rect x="28" y="30" width="7" height="54" rx="3.5" fill="#fff"/><rect x="40" y="38" width="7" height="38" rx="3.5" fill="#34d399"/><rect x="152" y="18" width="34" height="76" rx="6" fill="rgba(255,255,255,.15)" stroke="#f6d56f" stroke-width="2"/><line x1="158" y1="36" x2="180" y2="36" stroke="#f6d56f" stroke-width="3"/><line x1="158" y1="48" x2="176" y2="48" stroke="#fff" stroke-width="2.5"/>',
+    surat_jalan: '<path d="M12 72 Q65 24 120 62 T188 30" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="3.5" stroke-dasharray="7 5"/><circle cx="16" cy="70" r="6" fill="#fde047"/><circle cx="184" cy="32" r="6" fill="#34d399"/>',
+    kas_jalan_armada: '<path d="M12 78 Q65 26 120 66 T188 34" fill="none" stroke="#34d399" stroke-width="4" stroke-dasharray="8 5"/><circle cx="18" cy="74" r="6" fill="#fff"/><circle cx="182" cy="36" r="6" fill="#fde047"/>',
+    rental_kendaraan: '<rect x="14" y="20" width="60" height="40" rx="8" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.5)"/><rect x="128" y="64" width="58" height="28" rx="6" fill="rgba(255,255,255,.18)" stroke="#fde047"/><line x1="136" y1="78" x2="178" y2="78" stroke="#fff" stroke-width="3"/>',
+    kartu_nama_qr: '<rect x="16" y="22" width="46" height="46" rx="6" fill="rgba(255,255,255,.22)" stroke="#fff" stroke-width="2"/><rect x="23" y="29" width="12" height="12" fill="#fff"/><rect x="43" y="29" width="12" height="12" fill="#fff"/><rect x="23" y="49" width="12" height="12" fill="#fff"/><rect x="43" y="49" width="12" height="12" fill="#f6d56f"/>',
+    promosi_dagangan: '<rect x="14" y="16" width="54" height="82" rx="10" fill="rgba(255,255,255,.16)" stroke="#34d399" stroke-width="2"/><circle cx="41" cy="40" r="14" fill="rgba(255,255,255,.3)"/><rect x="24" y="62" width="34" height="6" rx="3" fill="#fff"/><rect x="24" y="74" width="34" height="10" rx="5" fill="#34d399"/><circle cx="164" cy="36" r="16" fill="rgba(255,255,255,.18)" stroke="#f6d56f" stroke-width="2"/><circle cx="164" cy="74" r="16" fill="rgba(255,255,255,.18)" stroke="#38bdf8" stroke-width="2"/>',
+    jadwal_planner: '<rect x="16" y="18" width="60" height="72" rx="8" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.55)"/><rect x="16" y="18" width="60" height="18" rx="6" fill="rgba(255,255,255,.35)"/><rect x="25" y="44" width="10" height="10" rx="2" fill="#fff"/><rect x="41" y="44" width="10" height="10" rx="2" fill="#fde047"/><rect x="57" y="44" width="10" height="10" rx="2" fill="#fff"/><rect x="25" y="60" width="10" height="10" rx="2" fill="#fff"/><rect x="41" y="60" width="10" height="10" rx="2" fill="#34d399"/>',
+    kalender_konten: '<rect x="16" y="18" width="60" height="72" rx="8" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.55)"/><rect x="24" y="44" width="12" height="12" rx="3" fill="#fde047"/><rect x="40" y="44" width="12" height="12" rx="3" fill="#fff"/><rect x="56" y="44" width="12" height="12" rx="3" fill="#34d399"/>',
+    pabrik_aplikasi: '<rect x="14" y="20" width="30" height="30" rx="7" fill="rgba(255,255,255,.25)"/><rect x="14" y="58" width="30" height="30" rx="7" fill="#38bdf8" opacity=".6"/><rect x="156" y="20" width="30" height="30" rx="7" fill="#fde047" opacity=".65"/><rect x="156" y="58" width="30" height="30" rx="7" fill="rgba(255,255,255,.25)"/>'
+  };
+  const fallback = '<circle cx="28" cy="28" r="24" fill="rgba(255,255,255,.14)"/><circle cx="176" cy="84" r="30" fill="rgba(255,255,255,.12)"/><rect x="16" y="72" width="44" height="6" rx="3" fill="rgba(255,255,255,.4)"/><rect x="16" y="84" width="28" height="5" rx="2.5" fill="rgba(255,255,255,.28)"/>';
+  return `<svg class="tool-app-svg" viewBox="0 0 200 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${map[id] || fallback}</svg>`;
+}
+
 function renderHub(){
   const grid = document.getElementById('hubGrid');
   grid.innerHTML = TOOLS.map(t => {
@@ -1435,6 +1556,7 @@ function renderHub(){
     return `<div class="tool-tile" onclick="openTool('${t.id}')">
       <div>
         <div class="tool-logo-banner" style="background:${lt.g};">
+          ${getToolAppSvg(t.id)}
           <div class="tool-logo-badge">${t.ico || lt.ico}</div>
           <div class="tool-logo-tag">${lt.tag}</div>
         </div>
