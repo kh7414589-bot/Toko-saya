@@ -264,203 +264,81 @@
 
 </style>
 
+
 <style id="tmNavyWhiteTheme">
-  /* === TEMA PUTIH BERSIH & TOMBOL BIRU NAVY (TOMBOL MERAH DIPERTAHANKAN) === */
-  :root {
-    --bg: #ffffff !important;
-    --bg2: #f8fafc !important;
-    --card: #f8fafc !important;
-    --text: #0f172a !important;
-    --txt: #0f172a !important;
-    --muted: #475569 !important;
-    --navy: #0b1f4d;
-    --navy2: #163370;
-  }
-  html, body {
-    background: #ffffff !important;
-    background-image: none !important;
-    color: #0f172a !important;
-  }
-  header, .topbar, .top-bar, .nav, .card, .panel, .box, .modal-box, .tool-tile, .pcard, .ocard, .small-list-item, #hubView, #toolHost > div > div {
+  /* === HUB STUDIO DIGITAL PUTIH BERSIH, TAPI ISI APLIKASI (#toolHost) KEMBALI SEPERTI SEMULA === */
+  body {
     background: #ffffff !important;
     color: #0f172a !important;
-    border-color: #cbd5e1 !important;
   }
-  .card, .panel, .box, .tool-tile, .pcard, .ocard {
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
-  }
-  h1, h2, h3, h4, h5, label, strong, b, .nm, .pcard-title, #topTitle, #tmKhTitle {
-    color: #0f172a !important;
-  }
-  p, small, span, .muted, .pcard-meta, .pcard-desc {
-    color: inherit;
-  }
-  /* Input / Select / Textarea rapi & mudah dibaca */
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
-  select, textarea {
+  .topbar, header {
     background: #ffffff !important;
-    color: #0f172a !important;
-    border: 1px solid #cbd5e1 !important;
+    color: #0b1f4d !important;
+    border-bottom: 2px solid #c9972c !important;
   }
-  input::placeholder, textarea::placeholder {
-    color: #64748b !important;
+  #topTitle {
+    color: #0b1f4d !important;
+    text-shadow: none !important;
   }
-  /* Semua tombol -> Biru Navy dengan tulisan putih jelas */
-  button:not(.danger):not(.btn-red):not(.btn-danger):not(.bg-red):not([data-keep-color="1"]):not([style*="#dc2626"]):not([style*="#ef4444"]):not([style*="#b91c1c"]):not([style*="rgb(220"]):not([style*="rgb(239"]),
-  a.btn:not(.danger):not(.btn-red):not(.btn-danger):not([style*="#dc2626"]):not([style*="#ef4444"]) {
+  .topbar button, header button {
     background: linear-gradient(135deg, #0b1f4d, #163370) !important;
     color: #ffffff !important;
     border: 1px solid #091a3f !important;
-    text-shadow: none !important;
   }
-  button:not(.danger):not(.btn-red):not(.btn-danger):not(.bg-red):hover {
-    filter: brightness(1.08);
-  }
-  /* Pertahankan tombol MERAH tetap merah & terbaca jelas */
-  button.danger, button.btn-red, button.btn-danger, a.btn.danger, a.btn-red,
-  button[style*="#dc2626"], button[style*="#ef4444"], button[style*="#b91c1c"],
-  button[style*="rgb(220"], button[style*="rgb(239"] {
-    background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
-    color: #ffffff !important;
-    border: 1px solid #991b1b !important;
-  }
-  /* Pertahankan banner logo penuh Studio Digital tetap berwarna menarik */
-  .tool-logo-banner, .tool-logo-badge, .tool-logo-tag {
-    color: #ffffff !important;
-  }
-  .tool-logo-banner * {
-    border-color: rgba(255,255,255,0.35);
-  }
-  /* Hilangkan efek kedip/pudar teks judul di background putih agar sangat mudah dibaca */
-  .tool-tile .nm {
-    color: #0b1f4d !important;
-    animation: none !important;
-    text-shadow: none !important;
-  }
-  /* Pastikan tombol close/tutup tetap kontras */
-  #tmKhClose, #woShareClose {
-    background: #0b1f4d !important;
-    color: #ffffff !important;
-  }
-
-  /* Pastikan teks terang lama berubah gelap agar kontras tinggi di background putih */
-  #toolHost div:not(.tool-logo-banner):not(.tool-logo-badge):not(.tool-logo-tag),
-  #toolHost span:not(.badge),
-  #toolHost label,
-  #toolHost p,
-  .pcard div,
-  .pcard span:not(.badge) {
-    color: #0f172a;
-  }
-  #toolHost button, #toolHost button *,
-  .pcard button, .pcard button * {
-    color: #ffffff !important;
-  }
-  .tool-logo-banner, .tool-logo-banner *, .tool-logo-badge, .tool-logo-tag {
-    color: #ffffff !important;
-  }
-  /* Jaga badge & label warna putih tetap jelas di atas tombol navy */
-  button span, a.btn span {
-    color: inherit !important;
-  }
-
-  /* === BINGKAI KELILING LUXURY EMAS & KONTRAS TINGGI (ANTI-SAMAR) === */
-  body {
-    border: none !important;
-    outline: none !important;
-    outline-offset: 0 !important;
-    box-shadow: none !important;
-    min-height: 100vh !important;
-    box-sizing: border-box !important;
-  }
-  .card:not(#pageLogin .card), .panel:not(#loginBox), .box, .modal-box, .tool-tile, .pcard, .ocard, #hubView {
-    border: 1.5px solid #c9972c !important;
-    box-shadow: 0 4px 14px rgba(11, 31, 77, 0.08), inset 0 0 0 1px rgba(245, 208, 115, 0.4) !important;
-    border-radius: 16px !important;
-  }
-  /* Hilangkan SEMUA tulisan kuning/pucat/samar di background putih */
-  [style*="color:#facc15"], [style*="color: #facc15"],
-  [style*="color:#fde68a"], [style*="color: #fde68a"],
-  [style*="color:#fef08a"], [style*="color: #fef08a"],
-  [style*="color:#f6d56f"], [style*="color: #f6d56f"],
-  [style*="color:#fbbf24"], [style*="color: #fbbf24"],
-  [style*="color:#eab308"], [style*="color: #eab308"],
-  [style*="color:gold"], [style*="color:#d4af37"], [style*="color:var(--gold"],
-  .pr, .badge-preview {
-    color: #7c4a03 !important;
-    text-shadow: none !important;
-  }
-  /* Paksa teks abu-abu/biru muda yang samar menjadi gelap tegas */
-  [style*="color:#94a3b8"], [style*="color:#cbd5e1"], [style*="color:#dbeafe"],
-  [style*="color:#bae6fd"], [style*="color:#a7f3d0"], [style*="color:#e2e8f0"],
-  [style*="color:#e0f2fe"], [style*="color:#bfdbfe"], [style*="color:#f8fafc"],
-  [style*="color:#fff"]:not(button):not(.btn):not(.tool-logo-banner):not(.tool-logo-badge):not(.tool-logo-tag),
-  .muted, small, .pcard-meta, .pcard-desc {
-    color: #1e293b !important;
-  }
-  /* Jaga warna teks putih tetap tajam di dalam tombol, login biru, dan banner logo */
-  button, button *, a.btn, a.btn *,
-  #pageLogin, #pageLogin *, #loginBox, #loginBox *,
-  .tool-logo-banner, .tool-logo-banner *, .tool-logo-badge, .tool-logo-tag,
-  .badge-ok, .badge-done {
-    color: #ffffff !important;
-  }
-  /* Khusus input di background putih tetap gelap jelas */
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
-    color: #0f172a !important;
+  #hubView {
     background: #ffffff !important;
-    border: 1.5px solid #94a3b8 !important;
+    color: #0f172a !important;
   }
-  #loginBox input {
-    background: #0b1630 !important;
-    color: #f8fafc !important;
-    border: 1px solid #38bdf8 !important;
+  #hubView .tool-tile {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #c9972c !important;
+    box-shadow: 0 4px 14px rgba(11, 31, 77, 0.08) !important;
   }
-  /* Pastikan teks judul kartu Studio Digital biru navy tegas */
-  .tool-tile .nm {
+  #hubView .tool-tile .nm {
     color: #0b1f4d !important;
     font-weight: 900 !important;
     animation: none !important;
+    text-shadow: none !important;
   }
-  .badge-preview {
+  #hubView .tool-tile .pr {
+    color: #7c4a03 !important;
+  }
+  #hubView .tool-tile div[style*="color:#94a3b8"] {
+    color: #334155 !important;
+  }
+  #hubView .tool-tile button {
+    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    color: #ffffff !important;
+    border: 1px solid #091a3f !important;
+  }
+  #hubView .badge-preview {
     background: #fef3c7 !important;
-    border: 1px solid #b45309 !important;
     color: #7c2d12 !important;
-    font-weight: 800 !important;
+    border: 1px solid #b45309 !important;
   }
-  .badge-ok, .badge-done {
+  #hubView .badge-ok {
     background: #047857 !important;
     color: #ffffff !important;
-    font-weight: 800 !important;
   }
-  /* Mini SVG app preview framing inside logo banners */
   .tool-logo-banner {
     height: 112px !important;
-    padding: 0 !important;
     border: 1.5px solid rgba(201, 151, 44, 0.75) !important;
   }
   .tool-app-svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    z-index: 1;
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
   }
-  .tool-logo-badge {
-    width: 48px !important;
-    height: 48px !important;
-    font-size: 26px !important;
-    z-index: 3 !important;
+  .tool-logo-badge { width: 48px !important; height: 48px !important; font-size: 26px !important; z-index: 3 !important; }
+  .tool-logo-tag { z-index: 3 !important; font-size: 8.5px !important; padding: 2px 9px !important; background: rgba(11, 31, 77, 0.88) !important; border: 1px solid rgba(245, 208, 115, 0.7) !important; color: #fff !important; }
+  /* Saat masuk ke dalam aplikasi (#toolHost): kembalikan nuansa gelap sapphire-gold asli agar seluruh teks, angka, dan komponen terbaca sempurna seperti semula */
+  #toolHost {
+    background: radial-gradient(circle at top, #1e293b 0%, #0f172a 55%, #020617 100%) !important;
+    color: #f8fafc !important;
+    border-radius: 16px !important;
+    padding: 12px !important;
+    margin-top: 8px !important;
+    box-shadow: 0 10px 30px rgba(2, 6, 23, 0.25) !important;
   }
-  .tool-logo-tag {
-    z-index: 3 !important;
-    font-size: 8.5px !important;
-    padding: 2px 9px !important;
-    background: rgba(11, 31, 77, 0.88) !important;
-    border: 1px solid rgba(245, 208, 115, 0.7) !important;
-  }
-
 </style>
 
 </head>
