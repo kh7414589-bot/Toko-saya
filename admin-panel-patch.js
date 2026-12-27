@@ -3965,22 +3965,46 @@
       if (!db) return;
       listenersActive = true;
 
+      const MAX_SOUND_AGE_MS = 10 * 60 * 1000;
+      const listenerStartMs = Date.now();
+      const parseTs = (v) => {
+        if (!v) return 0;
+        if (typeof v === 'number') return v;
+        if (typeof v === 'object' && typeof v.toMillis === 'function') return v.toMillis();
+        const p = Date.parse(String(v));
+        return Number.isFinite(p) ? p : 0;
+      };
+      const isFresh = (d) => {
+        const ts = parseTs(d && (d.createdAt || d.timestamp || d.paidAt));
+        if (!ts) return false;
+        return ts >= (listenerStartMs - MAX_SOUND_AGE_MS) && (Date.now() - ts) <= MAX_SOUND_AGE_MS;
+      };
+
       const watchCol = (colName, isAlert, isQualifying) => {
         let initialDone = false;
-        const seen = new Set();
+        const seenKey = 'tm_sound_seen_' + colName;
+        let seen = new Set();
+        try { seen = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]')); } catch (_) {}
+        const saveSeen = () => {
+          try { localStorage.setItem(seenKey, JSON.stringify(Array.from(seen).slice(-120))); } catch (_) {}
+        };
         try {
           db.collection(colName).orderBy('createdAt', 'desc').limit(8).onSnapshot(snap => {
+            const fromCache = !!(snap.metadata && snap.metadata.fromCache);
             let hasNew = false;
+            let changed = false;
             snap.docs.forEach(d => {
               const data = d.data() || {};
               if (!isQualifying(data)) return;
               if (!seen.has(d.id)) {
                 seen.add(d.id);
-                if (initialDone) hasNew = true;
+                changed = true;
+                if (initialDone && !fromCache && isFresh(data)) hasNew = true;
               }
             });
-            if (initialDone && hasNew) playChime(isAlert);
-            initialDone = true;
+            if (changed) saveSeen();
+            if (initialDone && !fromCache && hasNew) playChime(isAlert);
+            if (!fromCache) initialDone = true;
           }, () => {});
         } catch (_) {}
       };
