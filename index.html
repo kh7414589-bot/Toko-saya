@@ -676,6 +676,10 @@
     <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;color:#0369a1;margin:6px 0 4px;cursor:pointer;">
       <input id="admEditUserPayKsd" type="checkbox" style="width:auto;margin:0;"> Pindahkan/cairkan KSD Rp 10.000 ke Pendaftar baru
     </label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin:8px 0 10px;padding:9px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #34d399;color:#065f46;font-weight:700;cursor:pointer;">
+      <input id="admEditUserFreeDigital" type="checkbox" style="width:auto;margin:0;accent-color:#10b981;">
+      🎁 Bebaskan Semua Produk Studio Digital (GRATIS Akses Penuh)
+    </label>
     <p style="font-size:11px;color:#64748b;margin:2px 0 10px;">ℹ️ Posisi chain (Parent) tetap utuh tidak berubah. Ubah <b>Pendaftar</b> hanya jika user salah tercatat pemilik linknya.</p>
     <div id="admEditUserMsg" style="margin-bottom:8px;"></div>
     <div style="display:flex;gap:8px;">
@@ -6950,6 +6954,8 @@ function openAdminEditUserModal(uid){
   }
   const payChk = document.getElementById('admEditUserPayKsd');
   if(payChk) payChk.checked = false;
+  const freeDigChk = document.getElementById('admEditUserFreeDigital');
+  if(freeDigChk) freeDigChk.checked = !!(u.freeAllDigital === true);
   const msg = document.getElementById('admEditUserMsg'); if(msg) msg.innerHTML = '';
   document.getElementById('adminEditUserModal')?.classList.remove('hidden');
 }
@@ -6983,10 +6989,12 @@ async function saveAdminEditUser(){
     }
   }
 
+  const freeAllDigital = !!document.getElementById('admEditUserFreeDigital')?.checked;
   const updatePayload = {
     name: newName,
     phone: normNewPhone,
-    role: newRole
+    role: newRole,
+    freeAllDigital
   };
   if(regChanged){
     updatePayload.registeredBy = newRegBy;
