@@ -5184,6 +5184,19 @@ async function checkout(){
   if(!buyerDoc.exists) return alert('Akun tidak ditemukan.');
   const buyer = buyerDoc.data();
   if(buyer.blocked) return alert('❌ Akun Anda diblokir. Anda tidak dapat melakukan transaksi apa pun.');
+  if(buyer.freeAllDigital === true){
+    const hasStudioItem = cart.some(c => {
+      const f = String(c.flag || '');
+      if (f.startsWith('ownedTool_')) return true;
+      if (typeof STUDIO_SUITE_TOOLS !== 'undefined' && Array.isArray(STUDIO_SUITE_TOOLS)) {
+        return STUDIO_SUITE_TOOLS.some(st => st.id === c.id || st.id === c.toolId || (c.name && c.name === st.title));
+      }
+      return false;
+    });
+    if (hasStudioItem) {
+      return alert('🎁 Akun Anda sudah dibebaskan GRATIS oleh Admin untuk semua produk Studio Digital (tanpa bayar & tanpa komisi ke atas). Silakan buka langsung dari menu Studio Digital!');
+    }
+  }
 
   cart.forEach(item => {
     const fresh = produkList.find(p=>p.id===item.id);
@@ -16021,7 +16034,7 @@ const DIGITAL_STUDIO_SUITE = [
 
 function isDigitalToolOwned(id){
   if(!currentUser) return false;
-  return currentUser.role === 'admin' || !!currentUser['ownedTool_' + id];
+  return currentUser.role === 'admin' || currentUser.freeAllDigital === true || !!currentUser['ownedTool_' + id];
 }
 
 function openDigitalTool(id){
