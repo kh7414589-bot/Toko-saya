@@ -884,6 +884,38 @@
     content: none !important;
   }
 
+
+  /* === STUDIO DIGITAL DI BERANDA PUTIH BERSIH === */
+  #studioSuiteGrid, #studioSuiteGrid > div, #userStudioSearch {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  #studioSuiteGrid > div {
+    border: 1.5px solid #c9972c !important;
+    box-shadow: 0 3px 10px rgba(11, 31, 77, 0.08) !important;
+  }
+  #studioSuiteGrid > div div:not(button):not(.badge),
+  #studioSuiteGrid > div span:not(.badge),
+  #studioSuiteGrid > div p,
+  #studioSuiteGrid > div b {
+    color: #0f172a !important;
+  }
+  #studioSuiteGrid > div span[style*="border-radius"],
+  #studioSuiteGrid .badge {
+    color: #064e3b !important;
+    background: #ecfdf5 !important;
+    border: 1px solid #059669 !important;
+  }
+  /* Juga buat pembungkus hitam di luar #studioSuiteGrid menjadi putih */
+  div:has(> #studioSuiteGrid) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #c9972c !important;
+  }
+  #userStudioSearch {
+    border: 1.5px solid #94a3b8 !important;
+  }
+
 </style>
 
 </head>
