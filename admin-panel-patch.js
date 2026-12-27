@@ -1039,20 +1039,20 @@
     m.id = 'tmKomisiHistoryModal';
     m.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100dvh;box-sizing:border-box;z-index:100005;background:rgba(2,6,23,0.88);display:none;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;';
     m.innerHTML = `
-      <div style="width:100%;max-width:500px;max-height:90vh;display:flex;flex-direction:column;background:#0f172a;color:#f8fafc;border:2px solid #f59e0b;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.68);">
-        <div style="padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
-          <div>
-            <div id="tmKhTitle" style="font-size:15px;font-weight:900;color:#fde68a;">📊 Riwayat Komisi</div>
-            <div id="tmKhSub" style="font-size:11px;color:#cbd5e1;">Rincian sumber komisi Anda</div>
+      <div style="width:100%;max-width:500px;max-height:88dvh;display:flex;flex-direction:column;background:#0f172a;color:#f8fafc;border:2px solid #f59e0b;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.68);">
+        <div style="flex-shrink:0;padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div style="min-width:0;">
+            <div id="tmKhTitle" style="font-size:15px;font-weight:900;color:#fde68a;line-height:1.25;">📊 Riwayat Komisi</div>
+            <div id="tmKhSub" style="font-size:11px;color:#cbd5e1;line-height:1.35;margin-top:2px;">Rincian sumber komisi Anda</div>
           </div>
-          <button type="button" id="tmKhClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:5px 11px;font-weight:800;cursor:pointer;">✕</button>
+          <button type="button" id="tmKhClose" style="flex-shrink:0;background:#334155;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:800;cursor:pointer;">✕</button>
         </div>
-        <div id="tmKhTabs" style="display:flex;gap:6px;padding:9px 12px;background:#0b1224;border-bottom:1px solid #1e293b;overflow-x:auto;"></div>
-        <div id="tmKhTotalBar" style="padding:8px 14px;background:#111c36;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+        <div id="tmKhTabs" style="flex-shrink:0;display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:#0b1224;border-bottom:1px solid #1e293b;align-items:center;"></div>
+        <div id="tmKhTotalBar" style="flex-shrink:0;padding:8px 14px;background:#111c36;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
           <span style="color:#cbd5e1;">Total ditampilkan</span>
           <b id="tmKhTotalVal" style="color:#6ee7b7;font-size:13.5px;">Rp 0</b>
         </div>
-        <div id="tmKhBody" style="padding:12px;overflow-y:auto;flex:1;"></div>
+        <div id="tmKhBody" style="padding:12px;overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;"></div>
       </div>
     `;
     document.body.appendChild(m);
@@ -1087,7 +1087,7 @@
     tabsEl.innerHTML = tabs.map(t => {
       const active = khCurrentFilter === t.key;
       const cnt = t.key === 'all' ? khEntriesCache.length : khEntriesCache.filter(e => e.kind === t.key).length;
-      return `<button type="button" data-kh-tab="${t.key}" style="white-space:nowrap;border-radius:99px;padding:6px 11px;font-size:11px;font-weight:800;cursor:pointer;border:${active ? '0' : '1px solid #475569'};background:${active ? t.col : '#1e293b'};color:${active ? '#0f172a' : '#e2e8f0'};">${t.label} (${cnt})</button>`;
+      return `<button type="button" data-kh-tab="${t.key}" style="flex-shrink:0;white-space:nowrap;border-radius:99px;padding:6px 10px;font-size:11px;font-weight:800;line-height:1.2;cursor:pointer;border:${active ? '0' : '1px solid #475569'};background:${active ? t.col : '#1e293b'};color:${active ? '#0f172a' : '#e2e8f0'};">${t.label} (${cnt})</button>`;
     }).join('');
     tabsEl.querySelectorAll('[data-kh-tab]').forEach(btn => {
       btn.onclick = () => {
