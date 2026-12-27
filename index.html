@@ -6468,25 +6468,53 @@ function startAdminRealtimeListeners(){
     if(komisiTotalEl) komisiTotalEl.textContent = rupiah((d.komisiAfiliasi||0) + (d.komisiReferral||0));
   }, err => console.warn('adminSaldo snapshot error', err));
 
+  const MAX_NOTIF_AGE_MS = 10 * 60 * 1000; // Hanya notif transaksi <= 10 menit terakhir
+  const adminListenerStartMs = Date.now();
+  const parseTxTs = (v) => {
+    if (!v) return 0;
+    if (typeof v === 'number') return v;
+    if (typeof v === 'object' && typeof v.toMillis === 'function') return v.toMillis();
+    const p = Date.parse(String(v));
+    return Number.isFinite(p) ? p : 0;
+  };
+  const isFreshTx = (data) => {
+    const ts = parseTxTs(data && (data.createdAt || data.timestamp || data.paidAt));
+    if (!ts) return false;
+    return ts >= (adminListenerStartMs - MAX_NOTIF_AGE_MS) && (Date.now() - ts) <= MAX_NOTIF_AGE_MS;
+  };
+  const loadSeenSet = (key) => {
+    try { return new Set(JSON.parse(localStorage.getItem(key) || '[]')); } catch (_) { return new Set(); }
+  };
+  const saveSeenSet = (key, setObj) => {
+    try { localStorage.setItem(key, JSON.stringify(Array.from(setObj).slice(-250))); } catch (_) {}
+  };
+
   if(adminOrdersUnsub) adminOrdersUnsub();
   let ordersInitDone = false;
-  const seenOrderIds = new Set();
+  const seenOrderIds = loadSeenSet('tm_seen_orders_v1');
   adminOrdersUnsub = db.collection('orders').onSnapshot(snap => {
     liveAdminCache.orders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const fromCache = !!(snap.metadata && snap.metadata.fromCache);
     if(!ordersInitDone){
       snap.docs.forEach(d => seenOrderIds.add(d.id));
-      ordersInitDone = true;
-    } else {
+      saveSeenSet('tm_seen_orders_v1', seenOrderIds);
+      if(!fromCache) ordersInitDone = true;
+    } else if(!fromCache) {
+      let addedAny = false;
       snap.docChanges().forEach(change => {
         if(change.type === 'added' && !seenOrderIds.has(change.doc.id)){
           seenOrderIds.add(change.doc.id);
+          addedAny = true;
           const o = change.doc.data() || {};
-          const buyer = o.userName || o.buyerName || 'Pelanggan';
-          const itemsSummary = (o.items || []).map(i => `${i.qty||1}x ${i.name}`).join(', ') || 'Produk';
-          const total = rupiah(o.total || o.totalHarga || 0);
-          triggerTxAlert('order', '🛒 Transaksi Baru Masuk!', `${buyer} belanja ${itemsSummary} (${total})`);
+          if(isFreshTx(o)){
+            const buyer = o.userName || o.buyerName || 'Pelanggan';
+            const itemsSummary = (o.items || []).map(i => `${i.qty||1}x ${i.name}`).join(', ') || 'Produk';
+            const total = rupiah(o.total || o.totalHarga || 0);
+            triggerTxAlert('order', '🛒 Transaksi Baru Masuk!', `${buyer} belanja ${itemsSummary} (${total})`);
+          }
         }
       });
+      if(addedAny) saveSeenSet('tm_seen_orders_v1', seenOrderIds);
     }
     renderAdminLiveInbox();
     const rekapTab = document.getElementById('tabAdminRekap');
@@ -6495,22 +6523,27 @@ function startAdminRealtimeListeners(){
 
   if(adminWithdrawalsUnsub) adminWithdrawalsUnsub();
   let withdrawInitDone = false;
-  const seenWithdrawIds = new Set();
+  const seenWithdrawIds = loadSeenSet('tm_seen_withdraws_v1');
   adminWithdrawalsUnsub = db.collection('withdrawals').onSnapshot(snap => {
     liveAdminCache.withdrawals = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const fromCache = !!(snap.metadata && snap.metadata.fromCache);
     if(!withdrawInitDone){
       snap.docs.forEach(d => seenWithdrawIds.add(d.id));
-      withdrawInitDone = true;
-    } else {
+      saveSeenSet('tm_seen_withdraws_v1', seenWithdrawIds);
+      if(!fromCache) withdrawInitDone = true;
+    } else if(!fromCache) {
+      let addedAny = false;
       snap.docChanges().forEach(change => {
         if(change.type === 'added' && !seenWithdrawIds.has(change.doc.id)){
           seenWithdrawIds.add(change.doc.id);
+          addedAny = true;
           const w = change.doc.data() || {};
-          if((w.status || 'pending') === 'pending'){
+          if((w.status || 'pending') === 'pending' && isFreshTx(w)){
             triggerTxAlert('withdraw', '📤 Permintaan Tarik Saldo!', `${w.userName || 'Afiliator'} mengajukan tarik ${rupiah(w.amount || 0)}`);
           }
         }
       });
+      if(addedAny) saveSeenSet('tm_seen_withdraws_v1', seenWithdrawIds);
     }
     renderAdminLiveInbox();
     const tarikTab = document.getElementById('tabAdminTarik');
@@ -6519,22 +6552,27 @@ function startAdminRealtimeListeners(){
 
   if(adminTopupsUnsub) adminTopupsUnsub();
   let topupsInitDone = false;
-  const seenTopupIds = new Set();
+  const seenTopupIds = loadSeenSet('tm_seen_topups_v1');
   adminTopupsUnsub = db.collection('topups').onSnapshot(snap => {
     liveAdminCache.topups = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const fromCache = !!(snap.metadata && snap.metadata.fromCache);
     if(!topupsInitDone){
       snap.docs.forEach(d => seenTopupIds.add(d.id));
-      topupsInitDone = true;
-    } else {
+      saveSeenSet('tm_seen_topups_v1', seenTopupIds);
+      if(!fromCache) topupsInitDone = true;
+    } else if(!fromCache) {
+      let addedAny = false;
       snap.docChanges().forEach(change => {
         if(change.type === 'added' && !seenTopupIds.has(change.doc.id)){
           seenTopupIds.add(change.doc.id);
+          addedAny = true;
           const t = change.doc.data() || {};
-          if((t.status || 'pending') === 'pending'){
+          if((t.status || 'pending') === 'pending' && isFreshTx(t)){
             triggerTxAlert('topup', '💳 Permintaan Top Up QRIS!', `${t.userName || 'Afiliator'} kirim bukti top up ${rupiah(t.amount || 0)}`);
           }
         }
       });
+      if(addedAny) saveSeenSet('tm_seen_topups_v1', seenTopupIds);
     }
     renderAdminLiveInbox();
     const saldoTab = document.getElementById('tabAdminSaldo');
@@ -6543,23 +6581,28 @@ function startAdminRealtimeListeners(){
 
   if(adminPpobUnsub) adminPpobUnsub();
   let ppobInitDone = false;
-  const seenPpobIds = new Set();
+  const seenPpobIds = loadSeenSet('tm_seen_ppob_v1');
   adminPpobUnsub = db.collection('ppobOrders').onSnapshot(snap => {
     liveAdminCache.ppobOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const fromCache = !!(snap.metadata && snap.metadata.fromCache);
     if(!ppobInitDone){
       snap.docs.forEach(d => seenPpobIds.add(d.id));
-      ppobInitDone = true;
-    } else {
+      saveSeenSet('tm_seen_ppob_v1', seenPpobIds);
+      if(!fromCache) ppobInitDone = true;
+    } else if(!fromCache) {
+      let addedAny = false;
       snap.docChanges().forEach(change => {
         if(change.type === 'added' && !seenPpobIds.has(change.doc.id)){
           seenPpobIds.add(change.doc.id);
+          addedAny = true;
           const p = change.doc.data() || {};
-          if((p.status || 'Pending') === 'Pending'){
+          if((p.status || 'Pending') === 'Pending' && isFreshTx(p)){
             const jenis = p.type === 'pln' ? 'Token PLN' : 'Pulsa';
             triggerTxAlert('ppob', `📱 Permintaan ${jenis} Baru!`, `${p.userName || 'Afiliator'} pesan ${p.productName || jenis} ke ${p.targetNumber} (${rupiah(p.harga||0)})`);
           }
         }
       });
+      if(addedAny) saveSeenSet('tm_seen_ppob_v1', seenPpobIds);
     }
     renderAdminLiveInbox();
     const ppobTab = document.getElementById('tabAdminPpob');
