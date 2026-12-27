@@ -782,6 +782,36 @@
     border: 1px solid rgba(255, 255, 255, 0.5) !important;
   }
 
+
+  /* === REVISI FINAL: HILANGKAN BAYANGAN BIRU MENU & KOTAK SALDO/KOMISI BIRU NAVY === */
+  .tabbar button, .tabbar button.active, .tabbar button:hover, .tabbar button:focus {
+    box-shadow: none !important;
+    outline: none !important;
+    text-shadow: none !important;
+  }
+  .tabbar button.active {
+    border: 2px solid #c9972c !important;
+    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    color: #ffffff !important;
+  }
+  /* Semua kotak Saldo, Komisi, Pengunjung & Total User -> Biru Navy Seragam */
+  .stat, .stat.dark, .stat.green, .stat.orange, .stat.purple, .stat.blue, .stat.gold, .stat.red, .stat.teal {
+    background: linear-gradient(135deg, #0b1f4d 0%, #163370 100%) !important;
+    color: #ffffff !important;
+    border: 1.5px solid #c9972c !important;
+    box-shadow: 0 4px 12px rgba(11, 31, 77, 0.18) !important;
+    border-radius: 14px !important;
+  }
+  .stat .v, .stat .l, .stat span, .stat small, .stat b, .stat div {
+    color: #ffffff !important;
+    text-shadow: none !important;
+  }
+  .stat a, .stat [onclick], .stat .stat-link {
+    color: #fde68a !important;
+    font-weight: 800 !important;
+    text-decoration: underline !important;
+  }
+
   /* === PERTAHANKAN TAMPILAN LOGIN TETAP BIRU ASLI === */
   #pageLogin {
     background: linear-gradient(160deg, #0b1630 0%, #132a52 60%, #1d4ed8 100%) !important;
