@@ -388,6 +388,104 @@
   button span, a.btn span {
     color: inherit !important;
   }
+  
+  /* === BINGKAI KELILING LUXURY EMAS & KONTRAS TINGGI (ANTI-SAMAR) === */
+  body {
+    border: 4px solid #b8860b !important;
+    outline: 2px solid #f5d073 !important;
+    outline-offset: -8px !important;
+    box-shadow: inset 0 0 0 6px #ffffff, inset 0 0 0 8px rgba(184, 134, 11, 0.55) !important;
+    min-height: 100vh !important;
+    box-sizing: border-box !important;
+  }
+  .card:not(#pageLogin .card), .panel:not(#loginBox), .box, .modal-box, .tool-tile, .pcard, .ocard, #hubView {
+    border: 1.5px solid #c9972c !important;
+    box-shadow: 0 4px 14px rgba(11, 31, 77, 0.08), inset 0 0 0 1px rgba(245, 208, 115, 0.4) !important;
+    border-radius: 16px !important;
+  }
+  /* Hilangkan SEMUA tulisan kuning/pucat/samar di background putih */
+  [style*="color:#facc15"], [style*="color: #facc15"],
+  [style*="color:#fde68a"], [style*="color: #fde68a"],
+  [style*="color:#fef08a"], [style*="color: #fef08a"],
+  [style*="color:#f6d56f"], [style*="color: #f6d56f"],
+  [style*="color:#fbbf24"], [style*="color: #fbbf24"],
+  [style*="color:#eab308"], [style*="color: #eab308"],
+  [style*="color:gold"], [style*="color:#d4af37"], [style*="color:var(--gold"],
+  .pr, .badge-preview {
+    color: #7c4a03 !important;
+    text-shadow: none !important;
+  }
+  /* Paksa teks abu-abu/biru muda yang samar menjadi gelap tegas */
+  [style*="color:#94a3b8"], [style*="color:#cbd5e1"], [style*="color:#dbeafe"],
+  [style*="color:#bae6fd"], [style*="color:#a7f3d0"], [style*="color:#e2e8f0"],
+  [style*="color:#e0f2fe"], [style*="color:#bfdbfe"], [style*="color:#f8fafc"],
+  [style*="color:#fff"]:not(button):not(.btn):not(.tool-logo-banner):not(.tool-logo-badge):not(.tool-logo-tag),
+  .muted, small, .pcard-meta, .pcard-desc {
+    color: #1e293b !important;
+  }
+  /* Jaga warna teks putih tetap tajam di dalam tombol, login biru, dan banner logo */
+  button, button *, a.btn, a.btn *,
+  #pageLogin, #pageLogin *, #loginBox, #loginBox *,
+  .tool-logo-banner, .tool-logo-banner *, .tool-logo-badge, .tool-logo-tag,
+  .badge-ok, .badge-done {
+    color: #ffffff !important;
+  }
+  /* Khusus input di background putih tetap gelap jelas */
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+    color: #0f172a !important;
+    background: #ffffff !important;
+    border: 1.5px solid #94a3b8 !important;
+  }
+  #loginBox input {
+    background: #0b1630 !important;
+    color: #f8fafc !important;
+    border: 1px solid #38bdf8 !important;
+  }
+  /* Pastikan teks judul kartu Studio Digital biru navy tegas */
+  .tool-tile .nm {
+    color: #0b1f4d !important;
+    font-weight: 900 !important;
+    animation: none !important;
+  }
+  .badge-preview {
+    background: #fef3c7 !important;
+    border: 1px solid #b45309 !important;
+    color: #7c2d12 !important;
+    font-weight: 800 !important;
+  }
+  .badge-ok, .badge-done {
+    background: #047857 !important;
+    color: #ffffff !important;
+    font-weight: 800 !important;
+  }
+  /* Mini SVG app preview framing inside logo banners */
+  .tool-logo-banner {
+    height: 112px !important;
+    padding: 0 !important;
+    border: 1.5px solid rgba(201, 151, 44, 0.75) !important;
+  }
+  .tool-app-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .tool-logo-badge {
+    width: 48px !important;
+    height: 48px !important;
+    font-size: 26px !important;
+    z-index: 3 !important;
+  }
+  .tool-logo-tag {
+    z-index: 3 !important;
+    font-size: 8.5px !important;
+    padding: 2px 9px !important;
+    background: rgba(11, 31, 77, 0.88) !important;
+    border: 1px solid rgba(245, 208, 115, 0.7) !important;
+  }
+
   /* === PERTAHANKAN KOTAK LOGIN WARUNG ONLINE TETAP BIRU ASLI === */
   #loginBox, #loginBox.panel {
     background: linear-gradient(165deg, #0f1e3d, #173061) !important;
