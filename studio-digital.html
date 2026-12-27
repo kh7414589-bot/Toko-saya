@@ -364,6 +364,7 @@ const TOOLS = [
   { id:'surat_jalan', ico:'🚚', name:'Surat Jalan & Bukti Pengiriman', price:20000, flag:'ownedTool_surat_jalan', desc:'Nota pengiriman 2 akses (Owner & Kurir), foto awal, TTD digital penerima, foto serah terima, GPS & rekap rute.' },
   { id:'rental_kendaraan', ico:'🚘', name:'Rental Mobil & Motor Pro', price:25000, flag:'ownedTool_rental_kendaraan', desc:'Katalog foto/video armada, jadwal kosong/sold out, harga lepas kunci & driver 24 jam, logo usaha, DP/panjar, foto jaminan & BBM.' },
   { id:'kas_jalan_armada', ico:'🛣️', name:'Kas Jalan Armada Pro', price:20000, flag:'ownedTool_kas_jalan_armada', desc:'Kelola uang jalan driver (2 akses: Owner & Driver), catat BBM/tol/parkir/makan + foto struk bukti, hitung sisa/reimburse & rekap CSV.' },
+  { id:'promosi_dagangan', ico:'🚀', name:'Studio Promosi Dagangan Aman', price:15000, flag:'ownedTool_promosi_dagangan', desc:'Filter dagangan legal/aman medsos + template flyer modern + caption otomatis siap share ke Story WA, IG, FB & TikTok.' },
 ];
 
 const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
@@ -541,7 +542,7 @@ const SHAREABLE_APP_IDS = new Set([
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
   'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi'
+  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan'
 ]);
 
 function getMyRefCode(){
@@ -565,6 +566,13 @@ function buildToolReferralUrl(toolId){
 }
 
 const TOOL_FLYER_META = {
+  promosi_dagangan: {
+    cat: 'STUDIO PROMOSI MEDSOS',
+    hook: 'Bikin Flyer & Caption Dagangan Aman Siap Sebar ke WA, IG, FB & TikTok!',
+    target: 'Pelaku UMKM, Pedagang Online, Warung & Reseller Semua Produk Legal',
+    accent: '#34d399',
+    points: ['Filter otomatis cegah kata terlarang & rawan suspend medsos', '5 template modern + ukuran 9:16, 4:5 & 1:1 otomatis', 'Upload foto produk, buat caption & bagikan langsung dari HP']
+  },
   magnet_uang: {
     cat: 'E-BOOK & AUDIO EKSLUSIF',
     hook: 'Buka Rahasia Rezeki Tak Terduga + Bonus Audio BRA!',
@@ -10779,7 +10787,619 @@ function mountKasJalanArmada(host){
   render();
 }
 
+
+// =========================================================================
+// STUDIO PROMOSI DAGANGAN AMAN (Filter Legal + Flyer HD + Caption Medsos)
+// =========================================================================
+function mountPromosiDagangan(host){
+  const SAFETY_RULES = [
+    { words: ['judi','slot','gacor','togel','kasino','casino','poker','betting','taruhan','maxwin','zeus'], label: 'Perjudian', tip: 'Dilarang di seluruh medsos & hukum.' },
+    { words: ['narkoba','sabu','ganja','ekstasi','pil koplo','psikotropika','miras','alkohol ilegal'], label: 'Zat Terlarang', tip: 'Produk terlarang & melanggar kebijakan.' },
+    { words: ['senjata api','senpi','amunisi','bahan peledak','petasan ilegal'], label: 'Senjata & Bahan Berbahaya', tip: 'Dilarang dipromosikan di medsos.' },
+    { words: ['pinjol ilegal','dana talangan ilegal','uang cepat tanpa syarat','investasi bodong','money game','skema ponzi','cepat kaya'], label: 'Keuangan Berisiko', tip: 'Ganti dengan penjelasan produk/jasa yang jelas & transparan.' },
+    { words: ['mlm','multi level','downline','upline','tutup poin','rekrut member'], label: 'Kata Sensitif Rekrutmen', tip: 'Hindari kata rekrutmen agar tidak terkena pembatasan jangkauan.' },
+    { words: ['pasti sembuh','100% sembuh','obat dewa','menyembuhkan kanker','dijamin berhasil','zero risiko','tanpa risiko','garansi uang kembali 100%'], label: 'Klaim Berlebihan', tip: 'Gunakan kalimat realistis: "membantu", "terbukti nyaman", atau "aman dicoba".' },
+    { words: ['kw super','replica','palsu','bajakan','akun curian','data pribadi'], label: 'Barang Tiruan / Hak Cipta', tip: 'Promosikan produk asli/resmi untuk keamanan akun.' }
+  ];
+
+  const THEMES = {
+    sapphire: { name: 'Luxe Sapphire Gold', bg1:'#081226', bg2:'#132a52', card:'rgba(255,255,255,0.08)', border:'#d4af37', title:'#ffffff', accent:'#f6d56f', sub:'#cfe0ff', pillBg:'#34d399', pillTxt:'#052e16', btnBg:'#d4af37', btnTxt:'#0b1630' },
+    minimal:  { name: 'Clean Minimalis',    bg1:'#f8fafc', bg2:'#e2e8f0', card:'#ffffff', border:'#cbd5e1', title:'#0f172a', accent:'#ea580c', sub:'#475569', pillBg:'#0f172a', pillTxt:'#ffffff', btnBg:'#ea580c', btnTxt:'#ffffff' },
+    emerald:  { name: 'Fresh Emerald',      bg1:'#06382b', bg2:'#0e5a44', card:'rgba(255,255,255,0.10)', border:'#6ee7b7', title:'#ffffff', accent:'#fcd34d', sub:'#d1fae5', pillBg:'#fcd34d', pillTxt:'#064e3b', btnBg:'#34d399', btnTxt:'#022c22' },
+    sunset:   { name: 'Sunset Promo',       bg1:'#431407', bg2:'#9a3412', card:'rgba(255,255,255,0.10)', border:'#fdba74', title:'#ffffff', accent:'#fde047', sub:'#ffedd5', pillBg:'#ffffff', pillTxt:'#7c2d12', btnBg:'#fde047', btnTxt:'#431407' },
+    midnight: { name: 'Modern Midnight',    bg1:'#09090b', bg2:'#1e1b4b', card:'rgba(255,255,255,0.08)', border:'#38bdf8', title:'#f8fafc', accent:'#38bdf8', sub:'#cbd5e1', pillBg:'#a78bfa', pillTxt:'#1e1b4b', btnBg:'#38bdf8', btnTxt:'#082f49' }
+  };
+
+  const CATS = [
+    { id:'kuliner',  ico:'🍽️', label:'Kuliner / Makanan',   tags:'#kulinerindonesia #makananenak #jajanansehat #umkmkuliner #ordersekarang' },
+    { id:'fashion',  ico:'👗', label:'Fashion & Pakaian',    tags:'#fashionterkini #ootdindonesia #bajumurah #gayaharian #tokoonline' },
+    { id:'digital',  ico:'📱', label:'Produk Digital',       tags:'#produkdigital #aplikasibisnis #kerjadarirumah #umkmdigital #praktis' },
+    { id:'beauty',   ico:'✨', label:'Perawatan & Kosmetik', tags:'#skincareindonesia #perawatandiri #cantikalami #rekomendasiproduk' },
+    { id:'warung',   ico:'🛒', label:'Warung / Sembako',     tags:'#kebutuhanharian #belanjahemat #warungonline #belanjadarirumah #cod' },
+    { id:'jasa',     ico:'🛠️', label:'Jasa & Servis',        tags:'#jasaterpercaya #servisprofesional #solusicepat #pelayananramah' },
+    { id:'gadget',   ico:'🎧', label:'Elektronik & Aksesori',tags:'#aksesorishp #gadgetmurah #rekomendasigadget #promohemat' },
+    { id:'craft',    ico:'🎁', label:'Kerajinan & Hadiah',   tags:'#handmadeindonesia #kadowisuda #kadounik #kerajinantangan' }
+  ];
+
+  const SIZES = {
+    story:  { label:'9:16 Story (WA / IG / TikTok / FB)', w:1080, h:1920 },
+    feed:   { label:'4:5 Feed (IG & Facebook)',           w:1080, h:1350 },
+    square: { label:'1:1 Katalog (Status WA / Feed)',     w:1080, h:1080 }
+  };
+
+  const state = {
+    cat: 'kuliner',
+    theme: 'sapphire',
+    size: 'story',
+    platform: 'wa',
+    tone: 'santai',
+    title: 'Paket Nasi Ayam Geprek Komplit',
+    price: 'Rp 18.000',
+    badge: 'PROMO HARI INI',
+    desc: 'Ayam crispy sambal bawang segar + nasi pulen + lalapan. Dibuat dadakan, bersih & siap antar!',
+    cta: 'Pesan Sekarang via Chat!',
+    contact: '',
+    cod: true,
+    refLink: '',
+    sourceType: 'manual',
+    selectedId: '',
+    photoDataUrl: ''
+  };
+  let photoImg = null;
+  let warungCache = [];
+  let warungLoaded = false;
+
+  const getWarungRefUrl = (pid) => {
+    const base = window.location.origin + window.location.pathname.replace(/[^/]*$/, '') + 'warung-online.html';
+    const ref = (typeof getMyRefCode === 'function') ? getMyRefCode() : '';
+    let u = `${base}?produk=${encodeURIComponent(pid)}`;
+    if (ref) u += `&ref=${encodeURIComponent(ref)}`;
+    return u;
+  };
+
+  host.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div style="background:linear-gradient(135deg,#0b1630,#132a52);border:1px solid #d4af37;border-radius:16px;padding:14px;color:#fff;">
+        <div style="font-size:17px;font-weight:800;color:#f6d56f;">🚀 Studio Promosi Dagangan Aman</div>
+        <div style="font-size:12.5px;color:#dbeafe;margin-top:4px;line-height:1.45;">
+          Cocok untuk <b>semua dagangan legal & halal</b>. Otomatis memfilter kata rawan suspend, membuat poster HD modern, dan menyiapkan caption siap sebar ke <b>Story WA, IG, FB & TikTok</b>.
+        </div>
+      </div>
+
+      <div id="pdSafetyBox" style="border-radius:12px;padding:11px 13px;font-size:12.5px;line-height:1.45;font-weight:600;"></div>
+
+      <div style="background:#101c36;border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#e2e8f0;">
+        <div style="font-weight:800;color:#f6d56f;font-size:13.5px;">1. Pilih Produk & Foto</div>
+
+        <label style="font-size:12px;color:#34d399;font-weight:700;">Ambil Produk Otomatis (dengan Link Referral Pribadi)
+          <select id="pdSourceType" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #10b981;background:#071f1a;color:#ecfdf5;font-weight:700;">
+            <option value="manual">✍️ Produk Sendiri (Ketik Bebas / Semua Dagangan Legal)</option>
+            <option value="digital">📱 Semua Produk Digital (Studio Digital)</option>
+            <option value="warung">🛒 Semua Produk Warung Online (BISA COD)</option>
+          </select>
+        </label>
+
+        <div id="pdPickerWrap" style="display:none;flex-direction:column;gap:6px;">
+          <label style="font-size:12px;color:#f6d56f;">Pilih Item yang Mau Dipromosikan
+            <select id="pdItemPicker" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #d4af37;background:#0b1630;color:#fff;"></select>
+          </label>
+          <div id="pdRefBox" style="font-size:11px;color:#a7f3d0;background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.4);border-radius:9px;padding:7px 9px;word-break:break-all;"></div>
+        </div>
+
+        <label style="font-size:12px;color:#cbd5e1;">Kategori Dagangan (Legal/Umum)
+          <select id="pdCat" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+            ${CATS.map(c=>`<option value="${c.id}">${c.ico} ${c.label}</option>`).join('')}
+          </select>
+        </label>
+
+        <label style="font-size:12px;color:#cbd5e1;">Upload Foto Produk (dari Galeri HP)
+          <input id="pdPhoto" type="file" accept="image/*" style="width:100%;margin-top:4px;padding:7px;border-radius:10px;border:1px dashed #64748b;background:#0b1630;color:#e2e8f0;font-size:12px;">
+        </label>
+
+        <label style="font-size:12px;color:#cbd5e1;">Nama Produk / Jasa
+          <input id="pdTitle" type="text" value="${state.title}" placeholder="Contoh: Kue Bolu Pandan Lembut" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+        </label>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="font-size:12px;color:#cbd5e1;">Harga / Promo (opsional)
+            <input id="pdPrice" type="text" value="${state.price}" placeholder="Rp 25.000" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+          </label>
+          <label style="font-size:12px;color:#cbd5e1;">Label Atas
+            <input id="pdBadge" type="text" value="${state.badge}" placeholder="PROMO HARI INI" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+          </label>
+        </div>
+
+        <label style="font-size:12px;color:#cbd5e1;">Keunggulan / Keterangan Singkat
+          <textarea id="pdDesc" rows="2" placeholder="Ceritakan kelebihan produk Anda..." style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;font-family:inherit;">${state.desc}</textarea>
+        </label>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="font-size:12px;color:#cbd5e1;">Ajakan / CTA
+            <input id="pdCta" type="text" value="${state.cta}" placeholder="Pesan Sekarang!" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+          </label>
+          <label style="font-size:12px;color:#cbd5e1;">Kontak WA / Akun (opsional)
+            <input id="pdContact" type="text" value="" placeholder="Contoh: @tokoku / 08xx" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+          </label>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#34d399;font-weight:700;cursor:pointer;">
+          <input id="pdCod" type="checkbox" checked style="width:17px;height:17px;accent-color:#10b981;">
+          Tampilkan Badge "✅ BISA COD (Bayar di Tempat)"
+        </label>
+      </div>
+
+      <div style="background:#101c36;border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#e2e8f0;">
+        <div style="font-weight:800;color:#f6d56f;font-size:13.5px;">2. Template Modern & Ukuran Platform</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="font-size:12px;color:#cbd5e1;">Template Desain
+            <select id="pdTheme" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+              ${Object.entries(THEMES).map(([k,v])=>`<option value="${k}">${v.name}</option>`).join('')}
+            </select>
+          </label>
+          <label style="font-size:12px;color:#cbd5e1;">Ukuran Posting
+            <select id="pdSize" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+              ${Object.entries(SIZES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+
+        <div style="text-align:center;background:#070e1d;border-radius:12px;padding:10px;border:1px solid #1e293b;">
+          <canvas id="pdCanvas" style="max-width:100%;max-height:460px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.45);"></canvas>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="pdShareBtn" type="button" style="padding:11px;border-radius:11px;border:none;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-weight:800;font-size:13px;cursor:pointer;">🚀 Bagikan Langsung</button>
+          <button id="pdDownloadBtn" type="button" style="padding:11px;border-radius:11px;border:1px solid #d4af37;background:linear-gradient(135deg,#d4af37,#b4881e);color:#0b1630;font-weight:800;font-size:13px;cursor:pointer;">⬇️ Unduh Poster HD</button>
+        </div>
+        <div style="font-size:11px;color:#94a3b8;line-height:1.4;text-align:center;">
+          💡 Ketuk <b>Bagikan Langsung</b> → pilih <b>Story WA / IG / FB / TikTok</b> di menu HP Anda. (Sistem medsos mewajibkan 1 ketukan konfirmasi pengguna sebelum tayang.)
+        </div>
+      </div>
+
+      <div style="background:#101c36;border:1px solid rgba(212,175,55,0.35);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;color:#e2e8f0;">
+        <div style="font-weight:800;color:#f6d56f;font-size:13.5px;">3. Generator Bahasa Promosi Otomatis</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <label style="font-size:12px;color:#cbd5e1;">Platform Tujuan
+            <select id="pdPlatform" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+              <option value="wa">📲 WhatsApp / Story WA</option>
+              <option value="ig">📸 Instagram (Story / Feed)</option>
+              <option value="fb">📘 Facebook</option>
+              <option value="tiktok">🎵 TikTok</option>
+            </select>
+          </label>
+          <label style="font-size:12px;color:#cbd5e1;">Gaya Bahasa
+            <select id="pdTone" style="width:100%;margin-top:4px;padding:9px 10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#fff;">
+              <option value="santai">😊 Santai & Akrab</option>
+              <option value="elegan">✨ Elegan & Meyakinkan</option>
+              <option value="promo">🔥 Promo Terbatas</option>
+              <option value="edukatif">💡 Soft Selling</option>
+            </select>
+          </label>
+        </div>
+        <textarea id="pdCaption" rows="7" style="width:100%;padding:10px;border-radius:10px;border:1px solid #334155;background:#0b1630;color:#f8fafc;font-family:inherit;font-size:12.5px;line-height:1.45;"></textarea>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="pdCopyBtn" type="button" style="padding:10px;border-radius:10px;border:1px solid #38bdf8;background:#0c4a6e;color:#e0f2fe;font-weight:700;font-size:12.5px;cursor:pointer;">📋 Salin Caption</button>
+          <button id="pdWaBtn" type="button" style="padding:10px;border-radius:10px;border:none;background:#16a34a;color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;">📲 Kirim ke WA</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const $ = (id) => host.querySelector('#' + id);
+
+  function checkSafety(){
+    const blob = `${state.title} ${state.desc} ${state.badge} ${state.cta} ${state.price}`.toLowerCase();
+    const hits = [];
+    SAFETY_RULES.forEach(rule => {
+      const found = rule.words.filter(w => blob.includes(w));
+      if (found.length) hits.push({ label: rule.label, found, tip: rule.tip });
+    });
+    const box = $('pdSafetyBox');
+    if (!hits.length) {
+      box.style.background = 'rgba(16,185,129,0.16)';
+      box.style.border = '1px solid #34d399';
+      box.style.color = '#a7f3d0';
+      box.innerHTML = '✅ <b>AMAN DIPOSTING:</b> Tidak ditemukan kata atau jenis dagangan terlarang/rawan suspend medsos.';
+    } else {
+      box.style.background = 'rgba(239,68,68,0.16)';
+      box.style.border = '1px solid #f87171';
+      box.style.color = '#fecaca';
+      box.innerHTML = '⚠️ <b>PERLU REVISI SEBELUM POSTING:</b><br>' + hits.map(h =>
+        `• <b>${h.label}</b> (terdeteksi: "${h.found.join('", "')}") — ${h.tip}`
+      ).join('<br>');
+    }
+    return hits.length === 0;
+  }
+
+  function buildCaption(){
+    const cat = CATS.find(c=>c.id===state.cat) || CATS[0];
+    const pLine = state.price ? `💰 Harga: *${state.price}*\n` : '';
+    const cLine = state.cod ? `✅ *BISA COD* (Bayar di Tempat)\n` : '';
+    const rLine = state.refLink ? `\n🔗 Cek & Pesan Langsung:\n${state.refLink}` : '';
+    const kLine = state.contact ? `\n📲 Order / Info: ${state.contact}` : '';
+    const clean = (t) => state.platform === 'wa' ? t : t.replace(/\*/g, '');
+
+    let head = '';
+    if (state.tone === 'santai') head = `Hai teman-teman! ${cat.ico} Lagi cari *${state.title}* yang kualitasnya mantap?`;
+    else if (state.tone === 'elegan') head = `Hadir untuk Anda: *${state.title}* ${cat.ico}\nPilihan tepat yang mengutamakan kualitas dan kenyamanan.`;
+    else if (state.tone === 'promo') head = `🔥 *${state.badge || 'PROMO SPESIAL'}*!\n*${state.title}* siap langsung dipesan hari ini!`;
+    else head = `Tahukah Anda? Memilih *${state.title}* yang tepat bisa menghemat waktu dan lebih tenang setiap hari. ${cat.ico}`;
+
+    const body = `${head}\n\n${state.desc}\n\n${pLine}${cLine}\n👉 ${state.cta}${rLine}${kLine}`;
+    const tags = (state.platform === 'ig' || state.platform === 'tiktok' || state.platform === 'fb')
+      ? `\n\n${cat.tags} #bisnislegal #produkaman`
+      : '';
+    $('pdCaption').value = clean(body + tags);
+  }
+
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+  }
+
+  function wrapLines(ctx, text, maxW, maxLines){
+    const words = String(text||'').trim().split(/\s+/).filter(Boolean);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW && cur) {
+        lines.push(cur);
+        cur = w;
+        if (lines.length >= maxLines - 1) break;
+      } else cur = test;
+    }
+    if (cur && lines.length < maxLines) lines.push(cur);
+    return lines;
+  }
+
+  function drawCanvas(){
+    const sz = SIZES[state.size] || SIZES.story;
+    const th = THEMES[state.theme] || THEMES.sapphire;
+    const cat = CATS.find(c=>c.id===state.cat) || CATS[0];
+    const cv = $('pdCanvas');
+    cv.width = sz.w;
+    cv.height = sz.h;
+    const ctx = cv.getContext('2d');
+    const W = sz.w, H = sz.h;
+    const isStory = state.size === 'story';
+    const isSq = state.size === 'square';
+
+    // Gradient background
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, th.bg1);
+    g.addColorStop(1, th.bg2);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle geometric glows
+    const rad = ctx.createRadialGradient(W*0.85, H*0.14, 30, W*0.85, H*0.14, W*0.55);
+    rad.addColorStop(0, th.accent + '33');
+    rad.addColorStop(1, 'transparent');
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Outer frame
+    const pad = isStory ? 54 : 44;
+    ctx.strokeStyle = th.border + '66';
+    ctx.lineWidth = 3;
+    roundRect(ctx, pad/2, pad/2, W - pad, H - pad, 34);
+    ctx.stroke();
+
+    // Top badge pill
+    const badgeTxt = (state.badge || 'PROMO HARI INI').toUpperCase();
+    ctx.font = `800 ${isSq ? 28 : 32}px system-ui, sans-serif`;
+    const bw = Math.min(W - 140, ctx.measureText(badgeTxt).width + 76);
+    const by = isStory ? 88 : (isSq ? 58 : 68);
+    ctx.fillStyle = th.border;
+    roundRect(ctx, (W - bw)/2, by, bw, 62, 31);
+    ctx.fill();
+    ctx.fillStyle = th.btnTxt;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeTxt, W/2, by + 32);
+
+    // Photo frame
+    const photoY = by + (isStory ? 96 : (isSq ? 82 : 90));
+    const photoW = W - (isSq ? 240 : 140);
+    const photoH = isStory ? 760 : (isSq ? 410 : 520);
+    const photoX = (W - photoW)/2;
+    ctx.save();
+    roundRect(ctx, photoX, photoY, photoW, photoH, 32);
+    ctx.fillStyle = th.card;
+    ctx.fill();
+    ctx.strokeStyle = th.border;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.clip();
+    if (photoImg) {
+      const ir = photoImg.width / photoImg.height;
+      const fr = photoW / photoH;
+      let dw = photoW, dh = photoH, dx = photoX, dy = photoY;
+      if (ir > fr) { dw = photoH * ir; dx = photoX - (dw - photoW)/2; }
+      else { dh = photoW / ir; dy = photoY - (dh - photoH)/2; }
+      ctx.drawImage(photoImg, dx, dy, dw, dh);
+    } else {
+      ctx.font = `${isSq ? 140 : 180}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cat.ico, W/2, photoY + photoH/2 - 18);
+      ctx.font = '700 28px system-ui, sans-serif';
+      ctx.fillStyle = th.sub;
+      ctx.fillText('Upload foto produk Anda', W/2, photoY + photoH/2 + (isSq ? 110 : 130));
+    }
+    ctx.restore();
+
+    // COD floating badge on photo
+    if (state.cod) {
+      const cw = 250, ch = 56;
+      const cx = photoX + 24, cy = photoY + 24;
+      ctx.fillStyle = th.pillBg;
+      roundRect(ctx, cx, cy, cw, ch, 28);
+      ctx.fill();
+      ctx.fillStyle = th.pillTxt;
+      ctx.font = '900 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('✅ BISA COD', cx + cw/2, cy + ch/2 + 1);
+    }
+
+    // Product Title
+    let curY = photoY + photoH + (isStory ? 84 : (isSq ? 56 : 70));
+    ctx.fillStyle = th.title;
+    ctx.font = `900 ${isStory ? 64 : (isSq ? 46 : 54)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    const titleLines = wrapLines(ctx, (state.title || 'Nama Produk Anda').toUpperCase(), W - 120, 2);
+    titleLines.forEach(line => {
+      ctx.fillText(line, W/2, curY);
+      curY += isStory ? 74 : (isSq ? 54 : 62);
+    });
+
+    // Price pill
+    if (state.price) {
+      curY += 14;
+      ctx.font = `900 ${isStory ? 52 : (isSq ? 40 : 44)}px system-ui, sans-serif`;
+      const pw = Math.min(W - 180, ctx.measureText(state.price).width + 90);
+      ctx.fillStyle = th.accent;
+      roundRect(ctx, (W - pw)/2, curY - 38, pw, isStory ? 86 : 72, 43);
+      ctx.fill();
+      ctx.fillStyle = th.btnTxt;
+      ctx.fillText(state.price, W/2, curY + (isStory ? 6 : 0));
+      curY += isStory ? 96 : (isSq ? 66 : 78);
+    } else {
+      curY += 20;
+    }
+
+    // Description
+    ctx.fillStyle = th.sub;
+    ctx.font = `500 ${isStory ? 34 : (isSq ? 26 : 30)}px system-ui, sans-serif`;
+    const descLines = wrapLines(ctx, state.desc || '', W - 150, isSq ? 2 : 3);
+    descLines.forEach(line => {
+      ctx.fillText(line, W/2, curY);
+      curY += isStory ? 48 : (isSq ? 36 : 42);
+    });
+
+    // Bottom CTA button
+    const btnH = isStory ? 104 : 84;
+    const btnW = W - 160;
+    const btnY = H - (isStory ? 210 : (isSq ? 140 : 165));
+    ctx.fillStyle = th.btnBg;
+    roundRect(ctx, (W - btnW)/2, btnY, btnW, btnH, btnH/2);
+    ctx.fill();
+    ctx.fillStyle = th.btnTxt;
+    ctx.font = `900 ${isStory ? 40 : 32}px system-ui, sans-serif`;
+    ctx.fillText(state.cta || 'Pesan Sekarang!', W/2, btnY + btnH/2 + 2);
+
+    // Optional contact / referral footer
+    ctx.fillStyle = th.sub;
+    ctx.font = `700 ${isStory ? 26 : 22}px system-ui, sans-serif`;
+    const footTxt = state.contact
+      ? `📲 ${state.contact}`
+      : (state.refLink ? '🔗 Link pesanan resmi tersedia di caption' : `✨ ${cat.label} • Aman & Siap Order`);
+    ctx.fillText(footTxt, W/2, btnY + btnH + (isStory ? 54 : 38));
+  }
+
+  function refreshAll(){
+    checkSafety();
+    buildCaption();
+    drawCanvas();
+  }
+
+  ['pdCat','pdTitle','pdPrice','pdBadge','pdDesc','pdCta','pdContact','pdTheme','pdSize','pdPlatform','pdTone'].forEach(id => {
+    const el = $(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      state[id.replace('pd','').toLowerCase()] = el.value;
+      refreshAll();
+    });
+    el.addEventListener('change', () => {
+      state[id.replace('pd','').toLowerCase()] = el.value;
+      refreshAll();
+    });
+  });
+
+  $('pdCod').addEventListener('change', (e) => {
+    state.cod = e.target.checked;
+    refreshAll();
+  });
+
+  $('pdPhoto').addEventListener('change', (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => { photoImg = img; drawCanvas(); };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $('pdDownloadBtn').addEventListener('click', () => {
+    const cv = $('pdCanvas');
+    const a = document.createElement('a');
+    a.href = cv.toDataURL('image/png');
+    a.download = `promosi-${(state.title||'dagangan').toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,28)}-${state.size}.png`;
+    a.click();
+    if (typeof toast === 'function') toast('✅ Poster HD berhasil diunduh!');
+  });
+
+  $('pdShareBtn').addEventListener('click', async () => {
+    const caption = $('pdCaption').value || '';
+    const cv = $('pdCanvas');
+    cv.toBlob(async (blob) => {
+      if (!blob) return;
+      const file = new File([blob], `promosi-${state.size}.png`, { type: 'image/png' });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: state.title || 'Promosi Dagangan', text: caption, files: [file] });
+          return;
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+      // Fallback: copy caption + download image
+      try { await navigator.clipboard.writeText(caption); } catch(_) {}
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `promosi-${state.size}.png`;
+      a.click();
+      if (typeof toast === 'function') toast('📋 Poster diunduh & caption disalin! Tinggal upload ke WA/IG/FB/TikTok.');
+    }, 'image/png');
+  });
+
+  $('pdCopyBtn').addEventListener('click', async () => {
+    const txt = $('pdCaption').value;
+    try {
+      await navigator.clipboard.writeText(txt);
+      if (typeof toast === 'function') toast('📋 Caption berhasil disalin!');
+    } catch (_) {
+      prompt('Salin caption promosi:', txt);
+    }
+  });
+
+  $('pdWaBtn').addEventListener('click', () => {
+    const txt = $('pdCaption').value;
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank');
+  });
+
+  // === QUICK PICKER: SEMUA PRODUK DIGITAL & WARUNG ONLINE ===
+  function syncInputFields(){
+    $('pdTitle').value = state.title || '';
+    $('pdPrice').value = state.price || '';
+    $('pdBadge').value = state.badge || '';
+    $('pdDesc').value = state.desc || '';
+    $('pdCta').value = state.cta || '';
+    $('pdCod').checked = !!state.cod;
+    $('pdCat').value = state.cat || 'kuliner';
+    const refBox = $('pdRefBox');
+    if (refBox) {
+      refBox.innerHTML = state.refLink
+        ? `🔗 <b>Link Referral Pribadi Anda:</b><br>${state.refLink}`
+        : 'ℹ️ Belum ada link referral (mode produk bebas).';
+    }
+  }
+
+  function applySelectedItem(){
+    const type = state.sourceType;
+    const id = $('pdItemPicker').value;
+    state.selectedId = id;
+    if (type === 'digital') {
+      const t = (typeof TOOLS !== 'undefined' ? TOOLS : []).find(x => x.id === id);
+      if (!t) return;
+      const m = (typeof TOOL_FLYER_META !== 'undefined' && TOOL_FLYER_META[t.id]) ? TOOL_FLYER_META[t.id] : null;
+      state.cat = 'digital';
+      state.title = t.name;
+      state.price = (typeof rupiah === 'function') ? rupiah(t.price) : ('Rp ' + Number(t.price||0).toLocaleString('id-ID'));
+      state.badge = m ? m.cat : 'APLIKASI DIGITAL';
+      state.desc = m
+        ? `${m.hook} ${(m.points||[]).slice(0,2).join(' • ')}.`
+        : (t.desc || 'Aplikasi digital praktis siap pakai langsung dari HP.');
+      state.cta = 'Coba Pratinjau Gratis & Pesan Sekarang!';
+      state.cod = false;
+      state.refLink = (typeof buildToolReferralUrl === 'function') ? buildToolReferralUrl(t.id) : `${window.location.origin}${window.location.pathname}?tool=${encodeURIComponent(t.id)}&preview=1`;
+      photoImg = null;
+      syncInputFields();
+      refreshAll();
+    } else if (type === 'warung') {
+      const wp = warungCache.find(x => x.id === id);
+      if (!wp) return;
+      state.cat = 'warung';
+      state.title = wp.name || 'Produk Warung Online';
+      state.price = wp.sellPrice ? ('Rp ' + Math.round(Number(wp.sellPrice)).toLocaleString('id-ID')) : '';
+      state.badge = 'WARUNG ONLINE • BISA COD';
+      state.desc = String(wp.description || 'Produk pilihan siap kirim ke seluruh Indonesia. Praktis & terpercaya!').slice(0, 180);
+      state.cta = 'Pesan Sekarang — BISA COD!';
+      state.cod = true;
+      state.refLink = getWarungRefUrl(wp.id);
+      syncInputFields();
+      const imgUrl = (Array.isArray(wp.images) && wp.images[0]) || wp.imageUrl || wp.photoUrl || '';
+      if (imgUrl) {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => { photoImg = im; drawCanvas(); };
+        im.onerror = () => { photoImg = null; drawCanvas(); };
+        im.src = imgUrl;
+      } else {
+        photoImg = null;
+      }
+      refreshAll();
+    }
+  }
+
+  async function loadPickerItems(){
+    const type = $('pdSourceType').value;
+    state.sourceType = type;
+    const wrap = $('pdPickerWrap');
+    const picker = $('pdItemPicker');
+    if (type === 'manual') {
+      wrap.style.display = 'none';
+      state.refLink = '';
+      syncInputFields();
+      refreshAll();
+      return;
+    }
+    wrap.style.display = 'flex';
+    if (type === 'digital') {
+      const list = (typeof TOOLS !== 'undefined' ? TOOLS : []);
+      picker.innerHTML = list.map(t => `<option value="${t.id}">${t.ico} ${t.name}</option>`).join('');
+      applySelectedItem();
+    } else if (type === 'warung') {
+      picker.innerHTML = `<option value="">⏳ Memuat produk Warung Online...</option>`;
+      if (!warungLoaded && typeof db !== 'undefined' && db) {
+        try {
+          const snap = await db.collection('warungProducts').get();
+          warungCache = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.active !== false);
+          warungLoaded = true;
+        } catch (err) {
+          console.warn('warungProducts load err:', err);
+        }
+      }
+      if (!warungCache.length) {
+        picker.innerHTML = `<option value="">(Belum ada produk Warung Online aktif)</option>`;
+        state.refLink = '';
+        syncInputFields();
+        refreshAll();
+        return;
+      }
+      picker.innerHTML = warungCache.map(wp => `<option value="${wp.id}">🛒 ${wp.name || 'Produk'} (${wp.sellPrice ? 'Rp ' + Math.round(Number(wp.sellPrice)).toLocaleString('id-ID') : ''})</option>`).join('');
+      applySelectedItem();
+    }
+  }
+
+  $('pdSourceType').addEventListener('change', loadPickerItems);
+  $('pdItemPicker').addEventListener('change', applySelectedItem);
+
+  refreshAll();
+}
+
 const MOUNTERS = {
+  promosi_dagangan: mountPromosiDagangan,
   poster_promo: mountPosterPromo,
   menu_digital: mountMenuDigital,
   nota_digital: mountNotaDigital,
