@@ -7216,8 +7216,49 @@ async function hapusUser(uid){
       await cDoc.ref.update(upd);
     }
 
+    // Normalisasi nomor WA user yang dihapus agar tidak lagi menerima WA Motivasi Harian
+    const _norm62 = (raw) => {
+      let d = String(raw || '').replace(/\D/g, '');
+      if (!d) return '';
+      if (d.startsWith('0')) d = '62' + d.slice(1);
+      else if (d.startsWith('8')) d = '62' + d;
+      return d;
+    };
+    const deletedPhone62 = _norm62(target && target.phone);
+
+    // Hapus dokumen user utama
     await db.collection('users').doc(uid).delete();
-    alert(`✅ ${label} dihapus. Saldo & komisi terkait telah ditarik kembali ke posisi awal.`);
+
+    // Bersihkan dokumen duplikat di koleksi 'users' yang punya No. WA sama (jika ada)
+    let extraDupCount = 0;
+    if (deletedPhone62) {
+      try {
+        const allUsersSnap = await db.collection('users').get();
+        for (const uDoc of allUsersSnap.docs) {
+          if (uDoc.id === uid) continue;
+          const uData = uDoc.data() || {};
+          if (uData.role === 'admin') continue;
+          if (_norm62(uData.phone) === deletedPhone62) {
+            await uDoc.ref.delete();
+            extraDupCount++;
+          }
+        }
+      } catch (dupErr) {
+        console.warn('cleanup dup user phone err', dupErr);
+      }
+      // Masukkan ke daftar blokir WA Motivasi Harian agar nomor tidak pernah terkirim lagi
+      try {
+        await db.collection('settings').doc('waMotivasi').set({
+          blockedPhones: firebase.firestore.FieldValue.arrayUnion(deletedPhone62)
+        }, { merge: true });
+      } catch (blkErr) {
+        console.warn('waMotivasi blockedPhones err', blkErr);
+      }
+    }
+
+    const dupInfo = extraDupCount > 0 ? ` (+${extraDupCount} akun duplikat WA sama ikut dibersihkan)` : '';
+    const waInfo = deletedPhone62 ? '\nNomor WA tersebut juga otomatis diblokir dari broadcast Motivasi Harian.' : '';
+    alert(`✅ ${label} dihapus${dupInfo}. Saldo & komisi terkait telah ditarik kembali ke posisi awal.${waInfo}`);
     await loadAdmin();
   }catch(e){
     alert('Gagal menghapus user: ' + e.message);
