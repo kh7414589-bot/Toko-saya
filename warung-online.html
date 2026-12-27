@@ -486,6 +486,55 @@
     border: 1px solid rgba(245, 208, 115, 0.7) !important;
   }
 
+
+  /* === REVISI PRESISI: PERJELAS SEMUA TULISAN DI WARUNG ONLINE === */
+  header, header *, .topbar, .topbar *, .top-bar, .top-bar * {
+    text-shadow: none !important;
+  }
+  header h1, header h2, header .title, .topbar .title, .top-bar .title,
+  header span[style*="color:#"], header div[style*="color:#"],
+  header [style*="color:var(--gold"], header [style*="color:gold"] {
+    color: #0b1f4d !important;
+    font-weight: 900 !important;
+  }
+  header button, header button *, .topbar button, .topbar button * {
+    color: #ffffff !important;
+  }
+  /* Perjelas kotak Komisi Jual / Chain & tautan Lihat riwayat */
+  .pcard [style*="color:#6ee7b7"],
+  .pcard [style*="color:#34d399"],
+  .pcard [style*="color:#a7f3d0"],
+  .pcard [style*="color:#10b981"],
+  [style*="color:#6ee7b7"],
+  [style*="color:#34d399"] {
+    color: #064e3b !important;
+    font-weight: 800 !important;
+  }
+  .pcard [style*="rgba(16,185,129"] {
+    background: #ecfdf5 !important;
+    border: 1.5px solid #059669 !important;
+    color: #064e3b !important;
+  }
+  .pcard a, .pcard [style*="color:#38bdf8"], .pcard [style*="color:#7dd3fc"], .pcard [style*="color:#bae6fd"],
+  a[onclick*="Komisi"], span[onclick*="Komisi"], div[onclick*="Komisi"], button[onclick*="riwayat"] {
+    color: #0369a1 !important;
+    font-weight: 800 !important;
+    text-decoration: underline !important;
+  }
+  .pcard button, .pcard button * {
+    color: #ffffff !important;
+    text-decoration: none !important;
+  }
+  .pcard-title, .pcard-price, .pcard h3, .pcard b {
+    color: #0b1f4d !important;
+  }
+  .pcard-meta, .pcard-desc, .pcard p {
+    color: #1e293b !important;
+  }
+  .badge.b-done, .pcard .badge {
+    color: #ffffff !important;
+  }
+
   /* === PERTAHANKAN KOTAK LOGIN WARUNG ONLINE TETAP BIRU ASLI === */
   #loginBox, #loginBox.panel {
     background: linear-gradient(165deg, #0f1e3d, #173061) !important;
