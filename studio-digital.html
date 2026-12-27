@@ -501,6 +501,7 @@ const TOOLS = [
   { id:'rental_kendaraan', ico:'🚘', name:'Rental Mobil & Motor Pro', price:25000, flag:'ownedTool_rental_kendaraan', desc:'Katalog foto/video armada, jadwal kosong/sold out, harga lepas kunci & driver 24 jam, logo usaha, DP/panjar, foto jaminan & BBM.' },
   { id:'kas_jalan_armada', ico:'🛣️', name:'Kas Jalan Armada Pro', price:20000, flag:'ownedTool_kas_jalan_armada', desc:'Kelola uang jalan driver (2 akses: Owner & Driver), catat BBM/tol/parkir/makan + foto struk bukti, hitung sisa/reimburse & rekap CSV.' },
   { id:'promosi_dagangan', ico:'🚀', name:'Studio Promosi Dagangan Aman', price:15000, flag:'ownedTool_promosi_dagangan', desc:'Filter dagangan legal/aman medsos + template flyer modern + caption otomatis siap share ke Story WA, IG, FB & TikTok.' },
+  { id:'manajemen_organisasi', ico:'🏛️', name:'Aplikasi Manajemen Organisasi Pro', price:20000, flag:'ownedTool_manajemen_organisasi', desc:'3 halaman akses PIN (Ketua, Sekretaris, Bendahara), multi-pengurus dengan kontrol izin input, anggota, surat, notulensi, iuran & rekap kas per kegiatan.' },
 ];
 
 const rupiah = n => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
@@ -679,7 +680,7 @@ const SHAREABLE_APP_IDS = new Set([
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
   'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan'
+  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan','manajemen_organisasi'
 ]);
 
 function getMyRefCode(){
@@ -703,6 +704,13 @@ function buildToolReferralUrl(toolId){
 }
 
 const TOOL_FLYER_META = {
+  manajemen_organisasi: {
+    cat: 'MANAJEMEN ORGANISASI',
+    hook: 'Kelola Organisasi Rapi & Transparan dalam 1 Aplikasi (Ketua, Sekretaris & Bendahara)!',
+    target: 'Pengurus Komunitas, Ormas, Karang Taruna, DKM, Yayasan & Koperasi',
+    accent: '#38bdf8',
+    points: ['3 akses PIN terpisah: Ketua, Sekretaris & Bendahara (bisa >1 orang)', 'Ketua bebas mengatur pengurus mana yang boleh input data', 'Lengkap anggota, surat, notulensi rapat, iuran & rekap kas per kegiatan']
+  },
   promosi_dagangan: {
     cat: 'STUDIO PROMOSI MEDSOS',
     hook: 'Bikin Flyer & Caption Dagangan Aman Siap Sebar ke WA, IG, FB & TikTok!',
@@ -1402,7 +1410,8 @@ const TOOL_LOGO_THEMES = {
   surat_jalan:          { g:'linear-gradient(135deg,#075985,#38bdf8)', tag:'EKSPEDISI',       ico:'🚚' },
   rental_kendaraan:     { g:'linear-gradient(135deg,#111827,#ef4444)', tag:'RENTAL ARMADA',   ico:'🚘' },
   kas_jalan_armada:     { g:'linear-gradient(135deg,#1e293b,#10b981)', tag:'UANG JALAN',      ico:'🛣️' },
-  promosi_dagangan:     { g:'linear-gradient(135deg,#0b1630,#10b981)', tag:'PROMO MEDSOS',    ico:'🚀' }
+  promosi_dagangan:     { g:'linear-gradient(135deg,#0b1630,#10b981)', tag:'PROMO MEDSOS',    ico:'🚀' },
+  manajemen_organisasi: { g:'linear-gradient(135deg,#1b3b7a,#0284c7)', tag:'3 AKSES PENGURUS',ico:'🏛️' }
 };
 
 function getToolAppSvg(id){
@@ -1422,6 +1431,7 @@ function getToolAppSvg(id){
     promosi_dagangan: '<rect x="14" y="16" width="54" height="82" rx="10" fill="rgba(255,255,255,.16)" stroke="#34d399" stroke-width="2"/><circle cx="41" cy="40" r="14" fill="rgba(255,255,255,.3)"/><rect x="24" y="62" width="34" height="6" rx="3" fill="#fff"/><rect x="24" y="74" width="34" height="10" rx="5" fill="#34d399"/><circle cx="164" cy="36" r="16" fill="rgba(255,255,255,.18)" stroke="#f6d56f" stroke-width="2"/><circle cx="164" cy="74" r="16" fill="rgba(255,255,255,.18)" stroke="#38bdf8" stroke-width="2"/>',
     jadwal_planner: '<rect x="16" y="18" width="60" height="72" rx="8" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.55)"/><rect x="16" y="18" width="60" height="18" rx="6" fill="rgba(255,255,255,.35)"/><rect x="25" y="44" width="10" height="10" rx="2" fill="#fff"/><rect x="41" y="44" width="10" height="10" rx="2" fill="#fde047"/><rect x="57" y="44" width="10" height="10" rx="2" fill="#fff"/><rect x="25" y="60" width="10" height="10" rx="2" fill="#fff"/><rect x="41" y="60" width="10" height="10" rx="2" fill="#34d399"/>',
     kalender_konten: '<rect x="16" y="18" width="60" height="72" rx="8" fill="rgba(255,255,255,.18)" stroke="rgba(255,255,255,.55)"/><rect x="24" y="44" width="12" height="12" rx="3" fill="#fde047"/><rect x="40" y="44" width="12" height="12" rx="3" fill="#fff"/><rect x="56" y="44" width="12" height="12" rx="3" fill="#34d399"/>',
+    manajemen_organisasi: '<circle cx="38" cy="36" r="12" fill="rgba(255,255,255,.35)"/><path d="M18 72c0-11 9-18 20-18s20 7 20 18" fill="rgba(255,255,255,.22)"/><circle cx="162" cy="36" r="12" fill="#fde047" opacity=".7"/><path d="M142 72c0-11 9-18 20-18s20 7 20 18" fill="rgba(255,255,255,.22)"/><rect x="74" y="16" width="52" height="8" rx="4" fill="#34d399"/>',
     pabrik_aplikasi: '<rect x="14" y="20" width="30" height="30" rx="7" fill="rgba(255,255,255,.25)"/><rect x="14" y="58" width="30" height="30" rx="7" fill="#38bdf8" opacity=".6"/><rect x="156" y="20" width="30" height="30" rx="7" fill="#fde047" opacity=".65"/><rect x="156" y="58" width="30" height="30" rx="7" fill="rgba(255,255,255,.25)"/>'
   };
   const fallback = '<circle cx="28" cy="28" r="24" fill="rgba(255,255,255,.14)"/><circle cx="176" cy="84" r="30" fill="rgba(255,255,255,.12)"/><rect x="16" y="72" width="44" height="6" rx="3" fill="rgba(255,255,255,.4)"/><rect x="16" y="84" width="28" height="5" rx="2.5" fill="rgba(255,255,255,.28)"/>';
@@ -11621,7 +11631,497 @@ function mountPromosiDagangan(host){
   refreshAll();
 }
 
+
+// =========================================================================
+// APLIKASI MANAJEMEN ORGANISASI PRO (Ketua • Sekretaris • Bendahara)
+// =========================================================================
+function mountManajemenOrganisasi(host){
+  const KEY = 'tm_org_pro_v1';
+  const defaultState = {
+    orgName: 'Organisasi Maju Bersama',
+    ketuaName: 'Ketua Umum',
+    ketuaPin: '1234',
+    officers: [
+      { id:'off_sek1', name:'Sekretaris Utama', phone:'081200000001', pin:'1111', role:'sekretaris', canInput:true },
+      { id:'off_ben1', name:'Bendahara Utama',  phone:'081200000002', pin:'2222', role:'bendahara',  canInput:true }
+    ],
+    members: [],
+    letters: [],
+    events: [],
+    ledger: []
+  };
+
+  let data = defaultState;
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) data = Object.assign({}, defaultState, JSON.parse(raw));
+  } catch(_) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(_) {} };
+
+  let session = null; // { role:'ketua'|'sekretaris'|'bendahara', name, id, canInput }
+  let activeSubTab = 'ringkasan';
+
+  const esc = (v) => String(v||'').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const rp = (n) => 'Rp ' + Math.round(Number(n||0)).toLocaleString('id-ID');
+  const normPhone = (p) => String(p||'').replace(/\D/g,'');
+  const uid = (p) => p + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  const today = () => new Date().toISOString().slice(0,10);
+
+  function getTotals(){
+    const masuk = data.ledger.filter(x=>x.kind==='masuk').reduce((a,b)=>a+(Number(b.amount)||0),0);
+    const keluar = data.ledger.filter(x=>x.kind==='keluar').reduce((a,b)=>a+(Number(b.amount)||0),0);
+    const byActivity = {};
+    data.ledger.forEach(x => {
+      const k = (x.activity || 'Umum / Operasional').trim();
+      if (!byActivity[k]) byActivity[k] = { masuk:0, keluar:0 };
+      if (x.kind === 'masuk') byActivity[k].masuk += Number(x.amount)||0;
+      else byActivity[k].keluar += Number(x.amount)||0;
+    });
+    return { masuk, keluar, saldo: masuk - keluar, byActivity };
+  }
+
+  function exportLedgerCsv(){
+    const rows = [['Tanggal','Jenis','Kategori','Kegiatan','Anggota','Nominal','Keterangan']];
+    data.ledger.forEach(x => rows.push([x.date, x.kind, x.category, x.activity, x.memberName||'', x.amount, x.note||'']));
+    const csv = rows.map(r => r.map(c => `"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8;' }));
+    a.download = `kas-${data.orgName.toLowerCase().replace(/[^a-z0-9]+/g,'-')}-${today()}.csv`;
+    a.click();
+    if (typeof toast === 'function') toast('✅ CSV Buku Kas berhasil diunduh!');
+  }
+
+  function shareWaSummary(){
+    const t = getTotals();
+    const msg =
+      `🏛️ *LAPORAN ${data.orgName.toUpperCase()}*\n` +
+      `📅 Tanggal: ${today()}\n\n` +
+      `👥 Anggota Aktif: *${data.members.filter(m=>m.status!=='Nonaktif').length}* (Total ${data.members.length})\n` +
+      `📨 Arsip Surat: *${data.letters.length}*\n` +
+      `🗓️ Agenda/Rapat: *${data.events.length}*\n\n` +
+      `💰 *RINGKASAN KEUANGAN*\n` +
+      `• Pemasukan: *${rp(t.masuk)}*\n` +
+      `• Pengeluaran: *${rp(t.keluar)}*\n` +
+      `• *Saldo Kas Akhir: ${rp(t.saldo)}*`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+
+  function render(){
+    if (!session) {
+      host.innerHTML = `
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="background:linear-gradient(135deg,#0b1f4d,#1b3b7a);border:1.5px solid #d4af37;border-radius:16px;padding:15px;color:#fff;text-align:center;">
+            <div style="font-size:20px;font-weight:900;color:#fde68a;">🏛️ ${esc(data.orgName)}</div>
+            <div style="font-size:12px;color:#dbeafe;margin-top:4px;">Aplikasi Manajemen Organisasi • 3 Halaman Akses PIN</div>
+          </div>
+
+          <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;color:#f8fafc;">
+            <div style="font-size:13.5px;font-weight:800;color:#fde68a;margin-bottom:8px;">👑 Masuk sebagai Ketua</div>
+            <div style="display:flex;gap:8px;">
+              <input id="orgKetuaPin" type="password" inputmode="numeric" placeholder="PIN Ketua (default: 1234)" style="flex:1;padding:10px;border-radius:10px;border:1px solid #475569;background:#020617;color:#fff;">
+              <button id="orgLoginKetuaBtn" type="button" style="padding:10px 16px;border-radius:10px;border:0;background:#d4af37;color:#0b1630;font-weight:900;cursor:pointer;">Masuk</button>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:6px;">Ketua bisa mendaftarkan Sekretaris & Bendahara lebih dari 1 orang dan memilih siapa yang boleh input data.</div>
+          </div>
+
+          <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;color:#f8fafc;">
+            <div style="font-size:13.5px;font-weight:800;color:#7dd3fc;margin-bottom:8px;">📝 / 💰 Masuk Sekretaris atau Bendahara</div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <input id="orgOffPhone" type="tel" placeholder="No. HP terdaftar (mis: 081200000001)" style="width:100%;padding:10px;border-radius:10px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;">
+              <input id="orgOffPin" type="password" inputmode="numeric" placeholder="PIN (contoh default: 1111 Sekr / 2222 Bend)" style="width:100%;padding:10px;border-radius:10px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;">
+              <button id="orgLoginOffBtn" type="button" style="padding:11px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-weight:900;cursor:pointer;">Masuk Pengurus</button>
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:6px;">Akun demo siap coba: Sekr <b>081200000001</b> (PIN <b>1111</b>) • Bend <b>081200000002</b> (PIN <b>2222</b>).</div>
+          </div>
+        </div>
+      `;
+      host.querySelector('#orgLoginKetuaBtn').onclick = () => {
+        const pin = (host.querySelector('#orgKetuaPin').value||'').trim();
+        if (pin !== String(data.ketuaPin)) return toast && toast('❌ PIN Ketua salah!', true);
+        session = { role:'ketua', name:data.ketuaName, id:'ketua', canInput:true };
+        activeSubTab = 'ringkasan';
+        render();
+      };
+      host.querySelector('#orgLoginOffBtn').onclick = () => {
+        const ph = normPhone(host.querySelector('#orgOffPhone').value);
+        const pin = (host.querySelector('#orgOffPin').value||'').trim();
+        const found = data.officers.find(o => normPhone(o.phone) === ph && String(o.pin) === pin);
+        if (!found) return toast && toast('❌ No. HP atau PIN pengurus tidak ditemukan!', true);
+        session = { role:found.role, name:found.name, id:found.id, canInput:!!found.canInput };
+        activeSubTab = found.role === 'sekretaris' ? 'anggota' : 'kas';
+        render();
+      };
+      return;
+    }
+
+    const t = getTotals();
+    const roleLabel = session.role === 'ketua' ? '👑 KETUA' : (session.role === 'sekretaris' ? '📝 SEKRETARIS' : '💰 BENDAHARA');
+    const canEdit = session.role === 'ketua' || !!session.canInput;
+
+    const topBar = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:linear-gradient(135deg,#0b1f4d,#1b3b7a);border:1.5px solid #d4af37;border-radius:14px;padding:11px 13px;color:#fff;margin-bottom:10px;">
+        <div>
+          <div style="font-size:14.5px;font-weight:900;color:#fde68a;">🏛️ ${esc(data.orgName)}</div>
+          <div style="font-size:11.5px;color:#dbeafe;">${roleLabel} • <b>${esc(session.name)}</b> ${session.role!=='ketua' ? (canEdit ? '• <span style="color:#6ee7b7;">✅ Boleh Input</span>' : '• <span style="color:#fca5a5;">👁️ Hanya Lihat</span>') : ''}</div>
+        </div>
+        <button id="orgLogoutBtn" type="button" style="background:#dc2626;color:#fff;border:0;border-radius:8px;padding:7px 11px;font-size:11.5px;font-weight:800;cursor:pointer;">Keluar</button>
+      </div>
+    `;
+
+    let tabs = [];
+    if (session.role === 'ketua') {
+      tabs = [
+        { k:'ringkasan', l:'📊 Semua Rekap' },
+        { k:'pengurus',  l:'👥 Pengurus & Izin' },
+        { k:'anggota',   l:'🧑‍🤝‍🧑 Anggota' },
+        { k:'kas',       l:'💰 Keuangan' },
+        { k:'pengaturan',l:'⚙️ Profil' }
+      ];
+    } else if (session.role === 'sekretaris') {
+      tabs = [
+        { k:'anggota',   l:'👥 Anggota Baru' },
+        { k:'surat',     l:'📨 Surat Masuk/Keluar' },
+        { k:'agenda',    l:'🗓️ Agenda & Notulensi' }
+      ];
+    } else {
+      tabs = [
+        { k:'kas',       l:'💰 Input Kas / Iuran' },
+        { k:'rekap_keg', l:'📊 Rekap per Kegiatan' },
+        { k:'cek_iuran', l:'✅ Cek Iuran Anggota' }
+      ];
+    }
+
+    const tabBar = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+      ${tabs.map(tb => `<button type="button" data-otab="${tb.k}" style="padding:8px 11px;border-radius:9px;font-size:11.5px;font-weight:800;cursor:pointer;border:${activeSubTab===tb.k?'1.5px solid #fde68a':'1px solid #475569'};background:${activeSubTab===tb.k?'#1b3b7a':'#0f172a'};color:#fff;">${tb.l}</button>`).join('')}
+    </div>`;
+
+    let body = '';
+
+    if (activeSubTab === 'ringkasan') {
+      body = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:11px;color:#fff;"><div style="font-size:11px;color:#bae6fd;">Anggota Aktif</div><div style="font-size:20px;font-weight:900;">${data.members.filter(m=>m.status!=='Nonaktif').length}</div></div>
+          <div style="background:#0f172a;border:1px solid #d4af37;border-radius:12px;padding:11px;color:#fff;"><div style="font-size:11px;color:#fde68a;">Pengurus (Input Aktif)</div><div style="font-size:20px;font-weight:900;">${data.officers.length} (${data.officers.filter(o=>o.canInput).length})</div></div>
+          <div style="background:#0f172a;border:1px solid #10b981;border-radius:12px;padding:11px;color:#fff;"><div style="font-size:11px;color:#6ee7b7;">Total Pemasukan</div><div style="font-size:16px;font-weight:900;">${rp(t.masuk)}</div></div>
+          <div style="background:#0f172a;border:1px solid #f87171;border-radius:12px;padding:11px;color:#fff;"><div style="font-size:11px;color:#fca5a5;">Total Pengeluaran</div><div style="font-size:16px;font-weight:900;">${rp(t.keluar)}</div></div>
+        </div>
+        <div style="background:linear-gradient(135deg,#064e3b,#047857);border:1.5px solid #fde68a;border-radius:12px;padding:12px;color:#fff;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+          <div><div style="font-size:11.5px;color:#d1fae5;">Saldo Kas Bersih Organisasi</div><div style="font-size:21px;font-weight:900;">${rp(t.saldo)}</div></div>
+          <div style="font-size:11px;text-align:right;">Surat: <b>${data.letters.length}</b><br>Agenda: <b>${data.events.length}</b></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+          <button id="orgShareWaBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#16a34a;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">📲 Share Laporan WA</button>
+          <button id="orgCsvBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">⬇️ Unduh CSV Kas</button>
+        </div>
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:11px;color:#f8fafc;">
+          <div style="font-size:12.5px;font-weight:800;color:#fde68a;margin-bottom:6px;">📈 Perkembangan Kegiatan Terakhir</div>
+          ${data.events.length ? data.events.slice(0,5).map(e => `<div style="padding:6px 0;border-bottom:1px solid #1e293b;font-size:12px;"><b>${esc(e.title)}</b> • ${esc(e.date)} (${esc(e.status||'Terjadwal')})<div style="color:#94a3b8;font-size:11px;">${esc(e.notes||'Belum ada notulensi')}</div></div>`).join('') : '<div style="font-size:12px;color:#94a3b8;">Belum ada kegiatan tercatat.</div>'}
+        </div>
+      `;
+    } else if (activeSubTab === 'pengurus') {
+      body = `
+        <div style="background:#0f172a;border:1px solid #d4af37;border-radius:12px;padding:12px;color:#fff;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:8px;">➕ Daftarkan Sekretaris / Bendahara Baru</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <input id="ofName" placeholder="Nama lengkap pengurus" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <input id="ofPhone" type="tel" placeholder="No. HP (untuk login)" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+              <input id="ofPin" type="text" inputmode="numeric" placeholder="PIN (mis: 4321)" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;align-items:center;">
+              <select id="ofRole" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+                <option value="sekretaris">📝 Sekretaris</option>
+                <option value="bendahara">💰 Bendahara</option>
+              </select>
+              <label style="font-size:11.5px;display:flex;align-items:center;gap:6px;cursor:pointer;"><input id="ofCanInput" type="checkbox" checked> Boleh Input Data</label>
+            </div>
+            <button id="ofAddBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#10b981;color:#052e16;font-weight:900;cursor:pointer;">💾 Simpan Pengurus</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          ${data.officers.map(o => `
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:11px;padding:10px;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div style="font-size:12px;">
+                <b>${esc(o.name)}</b> <span style="background:#1b3b7a;color:#fde68a;padding:2px 6px;border-radius:6px;font-size:10px;">${o.role.toUpperCase()}</span><br>
+                <span style="color:#94a3b8;">HP: ${esc(o.phone)} • PIN: <b>${esc(o.pin)}</b></span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" data-toggle-of="${o.id}" style="padding:6px 9px;border-radius:7px;border:0;font-size:10.5px;font-weight:800;cursor:pointer;background:${o.canInput?'#059669':'#475569'};color:#fff;">${o.canInput?'✅ Boleh Input':'👁️ Hanya Lihat'}</button>
+                <button type="button" data-del-of="${o.id}" style="padding:6px 9px;border-radius:7px;border:0;font-size:10.5px;font-weight:800;cursor:pointer;background:#dc2626;color:#fff;">Hapus</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } else if (activeSubTab === 'anggota') {
+      body = `
+        ${!canEdit ? '<div style="background:#7f1d1d;color:#fecaca;padding:9px;border-radius:9px;font-size:12px;margin-bottom:9px;">👁️ Mode Hanya Lihat — Ketua belum mengaktifkan izin input data untuk akun Anda.</div>' : `
+        <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:12px;color:#fff;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:800;color:#7dd3fc;margin-bottom:8px;">➕ Daftarkan Anggota Baru</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <input id="memName" placeholder="Nama lengkap anggota" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <input id="memPhone" type="tel" placeholder="No. WA Anggota" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+              <input id="memDiv" placeholder="Bidang / Alamat" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            </div>
+            <button id="memAddBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-weight:900;cursor:pointer;">💾 Tambah Anggota</button>
+          </div>
+        </div>`}
+        <div style="font-size:12px;color:#fde68a;font-weight:800;margin-bottom:6px;">Daftar Anggota (${data.members.length})</div>
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${data.members.length ? data.members.map(m => `
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px 11px;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div style="font-size:12px;"><b>${esc(m.name)}</b><br><span style="color:#94a3b8;font-size:11px;">${esc(m.phone||'-')} • ${esc(m.division||'Umum')} • Gabung ${esc(m.joinDate||'')}</span></div>
+              ${canEdit ? `<button type="button" data-del-mem="${m.id}" style="background:#dc2626;color:#fff;border:0;border-radius:7px;padding:5px 8px;font-size:10.5px;cursor:pointer;">Hapus</button>` : ''}
+            </div>
+          `).join('') : '<div style="font-size:12px;color:#94a3b8;">Belum ada anggota terdaftar.</div>'}
+        </div>
+      `;
+    } else if (activeSubTab === 'surat') {
+      body = `
+        ${!canEdit ? '<div style="background:#7f1d1d;color:#fecaca;padding:9px;border-radius:9px;font-size:12px;margin-bottom:9px;">👁️ Mode Hanya Lihat.</div>' : `
+        <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:12px;color:#fff;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:800;color:#7dd3fc;margin-bottom:8px;">📨 Arsip Surat Masuk / Keluar</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <select id="ltType" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+                <option value="Masuk">📥 Surat Masuk</option>
+                <option value="Keluar">📤 Surat Keluar</option>
+              </select>
+              <input id="ltDate" type="date" value="${today()}" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            </div>
+            <input id="ltNo" placeholder="Nomor Surat (mis: 012/ORG/XII/2026)" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <input id="ltParty" placeholder="Asal / Tujuan Surat" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <input id="ltSubj" placeholder="Perihal / Ringkasan isi surat" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <button id="ltAddBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-weight:900;cursor:pointer;">💾 Simpan Arsip Surat</button>
+          </div>
+        </div>`}
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${data.letters.length ? data.letters.map(l => `
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px 11px;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div style="font-size:12px;"><b>${l.type==='Masuk'?'📥':'📤'} ${esc(l.subject)}</b><br><span style="color:#94a3b8;font-size:11px;">No: ${esc(l.no||'-')} • ${esc(l.party||'-')} • ${esc(l.date)}</span></div>
+              ${canEdit ? `<button type="button" data-del-lt="${l.id}" style="background:#dc2626;color:#fff;border:0;border-radius:7px;padding:5px 8px;font-size:10.5px;cursor:pointer;">Hapus</button>` : ''}
+            </div>
+          `).join('') : '<div style="font-size:12px;color:#94a3b8;">Belum ada arsip surat.</div>'}
+        </div>
+      `;
+    } else if (activeSubTab === 'agenda') {
+      body = `
+        ${!canEdit ? '<div style="background:#7f1d1d;color:#fecaca;padding:9px;border-radius:9px;font-size:12px;margin-bottom:9px;">👁️ Mode Hanya Lihat.</div>' : `
+        <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:12px;color:#fff;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:800;color:#7dd3fc;margin-bottom:8px;">🗓️ Agenda Kegiatan & Notulensi Rapat</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <input id="evTitle" placeholder="Nama Rapat / Kegiatan" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <input id="evDate" type="date" value="${today()}" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+              <input id="evLoc" placeholder="Lokasi / Aula" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            </div>
+            <textarea id="evNotes" rows="2" placeholder="Notulensi / hasil keputusan rapat..." style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;font-family:inherit;"></textarea>
+            <button id="evAddBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#0284c7;color:#fff;font-weight:900;cursor:pointer;">💾 Simpan Agenda / Notulensi</button>
+          </div>
+        </div>`}
+        <div style="display:flex;flex-direction:column;gap:7px;">
+          ${data.events.length ? data.events.map(e => `
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px 11px;color:#f8fafc;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <b style="font-size:12.5px;">${esc(e.title)}</b>
+                ${canEdit ? `<button type="button" data-del-ev="${e.id}" style="background:#dc2626;color:#fff;border:0;border-radius:7px;padding:4px 8px;font-size:10px;cursor:pointer;">Hapus</button>` : ''}
+              </div>
+              <div style="color:#94a3b8;font-size:11px;margin:2px 0;">📅 ${esc(e.date)} • 📍 ${esc(e.loc||'-')}</div>
+              <div style="color:#e2e8f0;font-size:11.5px;">${esc(e.notes||'-')}</div>
+            </div>
+          `).join('') : '<div style="font-size:12px;color:#94a3b8;">Belum ada agenda / notulensi.</div>'}
+        </div>
+      `;
+    } else if (activeSubTab === 'kas') {
+      body = `
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px;">
+          <div style="background:#064e3b;border-radius:10px;padding:8px;color:#fff;text-align:center;"><div style="font-size:10px;color:#a7f3d0;">Masuk</div><div style="font-size:12.5px;font-weight:900;">${rp(t.masuk)}</div></div>
+          <div style="background:#7f1d1d;border-radius:10px;padding:8px;color:#fff;text-align:center;"><div style="font-size:10px;color:#fecaca;">Keluar</div><div style="font-size:12.5px;font-weight:900;">${rp(t.keluar)}</div></div>
+          <div style="background:#1b3b7a;border:1px solid #d4af37;border-radius:10px;padding:8px;color:#fff;text-align:center;"><div style="font-size:10px;color:#fde68a;">Saldo</div><div style="font-size:12.5px;font-weight:900;">${rp(t.saldo)}</div></div>
+        </div>
+        ${!canEdit ? '<div style="background:#7f1d1d;color:#fecaca;padding:9px;border-radius:9px;font-size:12px;margin-bottom:9px;">👁️ Mode Hanya Lihat.</div>' : `
+        <div style="background:#0f172a;border:1px solid #10b981;border-radius:12px;padding:12px;color:#fff;margin-bottom:10px;">
+          <div style="font-size:13px;font-weight:800;color:#6ee7b7;margin-bottom:8px;">💰 Input Uang Masuk / Keluar</div>
+          <div style="display:flex;flex-direction:column;gap:7px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <select id="txKind" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+                <option value="masuk">➕ Pemasukan</option>
+                <option value="keluar">➖ Pengeluaran</option>
+              </select>
+              <input id="txDate" type="date" value="${today()}" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            </div>
+            <select id="txCat" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+              <option value="Iuran Anggota">Iuran Anggota</option>
+              <option value="Non-Iuran / Donasi">Non-Iuran / Donasi</option>
+              <option value="Penghasilan Lain">Penghasilan Lain / Usaha</option>
+              <option value="Biaya Kegiatan">Biaya Kegiatan</option>
+              <option value="Operasional / Konsumsi">Operasional / Konsumsi</option>
+            </select>
+            <select id="txMem" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+              <option value="">-- Pilih Anggota (opsional untuk Iuran) --</option>
+              ${data.members.map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('')}
+            </select>
+            <input id="txAct" placeholder="Nama Kegiatan (mis: Bakti Sosial / Rapat Bulanan)" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <input id="txAmt" type="number" inputmode="numeric" placeholder="Nominal (Rp)" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <input id="txNote" placeholder="Keterangan tambahan" style="padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;">
+            <button id="txAddBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#10b981;color:#052e16;font-weight:900;cursor:pointer;">💾 Simpan Transaksi Kas</button>
+          </div>
+        </div>`}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <button id="orgShareWaBtn" type="button" style="padding:9px;border-radius:9px;border:0;background:#16a34a;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">📲 Kirim Rekap WA</button>
+          <button id="orgCsvBtn" type="button" style="padding:9px;border-radius:9px;border:0;background:#0284c7;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">⬇️ Ekspor CSV</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          ${data.ledger.length ? data.ledger.map(x => `
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px 11px;color:#f8fafc;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div style="font-size:11.5px;">
+                <b style="color:${x.kind==='masuk'?'#6ee7b7':'#fca5a5'};">${x.kind==='masuk'?'+':'−'} ${rp(x.amount)}</b> • ${esc(x.category)}<br>
+                <span style="color:#cbd5e1;">Kegiatan: ${esc(x.activity||'Umum')} ${x.memberName?'• '+esc(x.memberName):''}</span><br>
+                <span style="color:#94a3b8;font-size:10.5px;">${esc(x.date)} ${x.note?'• '+esc(x.note):''}</span>
+              </div>
+              ${canEdit ? `<button type="button" data-del-tx="${x.id}" style="background:#dc2626;color:#fff;border:0;border-radius:7px;padding:5px 8px;font-size:10px;cursor:pointer;">Hapus</button>` : ''}
+            </div>
+          `).join('') : '<div style="font-size:12px;color:#94a3b8;">Belum ada transaksi kas.</div>'}
+        </div>
+      `;
+    } else if (activeSubTab === 'rekap_keg') {
+      const entries = Object.entries(t.byActivity);
+      body = `<div style="display:flex;flex-direction:column;gap:8px;">
+        ${entries.length ? entries.map(([name, val]) => `
+          <div style="background:#0f172a;border:1px solid #d4af37;border-radius:11px;padding:11px;color:#fff;">
+            <div style="font-size:13px;font-weight:900;color:#fde68a;">📌 ${esc(name)}</div>
+            <div style="font-size:12px;margin-top:4px;display:flex;justify-content:space-between;">
+              <span style="color:#6ee7b7;">Masuk: ${rp(val.masuk)}</span>
+              <span style="color:#fca5a5;">Keluar: ${rp(val.keluar)}</span>
+              <b>Sisa: ${rp(val.masuk - val.keluar)}</b>
+            </div>
+          </div>
+        `).join('') : '<div style="font-size:12px;color:#94a3b8;">Belum ada rekap kegiatan.</div>'}
+      </div>`;
+    } else if (activeSubTab === 'cek_iuran') {
+      body = `<div style="display:flex;flex-direction:column;gap:7px;">
+        ${data.members.length ? data.members.map(m => {
+          const paid = data.ledger.filter(x => x.kind==='masuk' && x.category==='Iuran Anggota' && x.memberName===m.name).reduce((a,b)=>a+(Number(b.amount)||0),0);
+          return `<div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:9px 11px;color:#fff;display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:12px;"><b>${esc(m.name)}</b><br><span style="color:#94a3b8;font-size:11px;">${esc(m.phone||'-')}</span></div>
+            <span style="padding:4px 9px;border-radius:99px;font-size:11px;font-weight:800;background:${paid>0?'#059669':'#7f1d1d'};color:#fff;">${paid>0?'✅ '+rp(paid):'Belum Bayar'}</span>
+          </div>`;
+        }).join('') : '<div style="font-size:12px;color:#94a3b8;">Belum ada anggota terdaftar oleh Sekretaris.</div>'}
+      </div>`;
+    } else if (activeSubTab === 'pengaturan') {
+      body = `
+        <div style="background:#0f172a;border:1px solid #d4af37;border-radius:12px;padding:12px;color:#fff;display:flex;flex-direction:column;gap:8px;">
+          <div style="font-size:13px;font-weight:800;color:#fde68a;">⚙️ Profil & PIN Ketua</div>
+          <label style="font-size:11.5px;">Nama Organisasi<input id="cfgOrgName" value="${esc(data.orgName)}" style="width:100%;margin-top:4px;padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;"></label>
+          <label style="font-size:11.5px;">Nama Ketua<input id="cfgKetuaName" value="${esc(data.ketuaName)}" style="width:100%;margin-top:4px;padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;"></label>
+          <label style="font-size:11.5px;">PIN Ketua<input id="cfgKetuaPin" value="${esc(data.ketuaPin)}" style="width:100%;margin-top:4px;padding:9px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;"></label>
+          <button id="cfgSaveBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:#d4af37;color:#0b1630;font-weight:900;cursor:pointer;">💾 Simpan Pengaturan</button>
+        </div>
+      `;
+    }
+
+    host.innerHTML = topBar + tabBar + body;
+
+    host.querySelector('#orgLogoutBtn').onclick = () => { session = null; render(); };
+    host.querySelectorAll('[data-otab]').forEach(btn => btn.onclick = () => { activeSubTab = btn.getAttribute('data-otab'); render(); });
+    const waBtn = host.querySelector('#orgShareWaBtn'); if (waBtn) waBtn.onclick = shareWaSummary;
+    const csvBtn = host.querySelector('#orgCsvBtn'); if (csvBtn) csvBtn.onclick = exportLedgerCsv;
+
+    // Bindings
+    const ofAdd = host.querySelector('#ofAddBtn');
+    if (ofAdd) ofAdd.onclick = () => {
+      const name = host.querySelector('#ofName').value.trim();
+      const phone = host.querySelector('#ofPhone').value.trim();
+      const pin = host.querySelector('#ofPin').value.trim();
+      const role = host.querySelector('#ofRole').value;
+      const canInput = host.querySelector('#ofCanInput').checked;
+      if (!name || !phone || !pin) return toast && toast('Lengkapi nama, no. HP & PIN!', true);
+      data.officers.unshift({ id:uid('off'), name, phone, pin, role, canInput });
+      save(); render();
+    };
+    host.querySelectorAll('[data-toggle-of]').forEach(btn => btn.onclick = () => {
+      const o = data.officers.find(x=>x.id===btn.getAttribute('data-toggle-of'));
+      if (o) { o.canInput = !o.canInput; save(); render(); }
+    });
+    host.querySelectorAll('[data-del-of]').forEach(btn => btn.onclick = () => {
+      data.officers = data.officers.filter(x=>x.id!==btn.getAttribute('data-del-of'));
+      save(); render();
+    });
+
+    const memAdd = host.querySelector('#memAddBtn');
+    if (memAdd) memAdd.onclick = () => {
+      const name = host.querySelector('#memName').value.trim();
+      if (!name) return toast && toast('Isi nama anggota!', true);
+      data.members.unshift({ id:uid('mem'), name, phone:host.querySelector('#memPhone').value.trim(), division:host.querySelector('#memDiv').value.trim()||'Umum', joinDate:today(), status:'Aktif' });
+      save(); render();
+    };
+    host.querySelectorAll('[data-del-mem]').forEach(btn => btn.onclick = () => {
+      data.members = data.members.filter(x=>x.id!==btn.getAttribute('data-del-mem'));
+      save(); render();
+    });
+
+    const ltAdd = host.querySelector('#ltAddBtn');
+    if (ltAdd) ltAdd.onclick = () => {
+      const subject = host.querySelector('#ltSubj').value.trim();
+      if (!subject) return toast && toast('Isi perihal surat!', true);
+      data.letters.unshift({ id:uid('lt'), type:host.querySelector('#ltType').value, date:host.querySelector('#ltDate').value, no:host.querySelector('#ltNo').value.trim(), party:host.querySelector('#ltParty').value.trim(), subject });
+      save(); render();
+    };
+    host.querySelectorAll('[data-del-lt]').forEach(btn => btn.onclick = () => {
+      data.letters = data.letters.filter(x=>x.id!==btn.getAttribute('data-del-lt'));
+      save(); render();
+    });
+
+    const evAdd = host.querySelector('#evAddBtn');
+    if (evAdd) evAdd.onclick = () => {
+      const title = host.querySelector('#evTitle').value.trim();
+      if (!title) return toast && toast('Isi nama rapat/kegiatan!', true);
+      data.events.unshift({ id:uid('ev'), title, date:host.querySelector('#evDate').value, loc:host.querySelector('#evLoc').value.trim(), notes:host.querySelector('#evNotes').value.trim(), status:'Selesai' });
+      save(); render();
+    };
+    host.querySelectorAll('[data-del-ev]').forEach(btn => btn.onclick = () => {
+      data.events = data.events.filter(x=>x.id!==btn.getAttribute('data-del-ev'));
+      save(); render();
+    });
+
+    const txAdd = host.querySelector('#txAddBtn');
+    if (txAdd) txAdd.onclick = () => {
+      const amount = Number(host.querySelector('#txAmt').value||0);
+      if (amount <= 0) return toast && toast('Masukkan nominal > 0!', true);
+      data.ledger.unshift({
+        id:uid('tx'),
+        kind:host.querySelector('#txKind').value,
+        date:host.querySelector('#txDate').value,
+        category:host.querySelector('#txCat').value,
+        memberName:host.querySelector('#txMem').value,
+        activity:host.querySelector('#txAct').value.trim()||'Umum / Operasional',
+        amount,
+        note:host.querySelector('#txNote').value.trim()
+      });
+      save(); render();
+    };
+    host.querySelectorAll('[data-del-tx]').forEach(btn => btn.onclick = () => {
+      data.ledger = data.ledger.filter(x=>x.id!==btn.getAttribute('data-del-tx'));
+      save(); render();
+    });
+
+    const cfgSave = host.querySelector('#cfgSaveBtn');
+    if (cfgSave) cfgSave.onclick = () => {
+      data.orgName = host.querySelector('#cfgOrgName').value.trim() || data.orgName;
+      data.ketuaName = host.querySelector('#cfgKetuaName').value.trim() || data.ketuaName;
+      data.ketuaPin = host.querySelector('#cfgKetuaPin').value.trim() || data.ketuaPin;
+      save();
+      if (typeof toast === 'function') toast('✅ Pengaturan organisasi disimpan!');
+      render();
+    };
+  }
+
+  render();
+}
+
 const MOUNTERS = {
+  manajemen_organisasi: mountManajemenOrganisasi,
   promosi_dagangan: mountPromosiDagangan,
   poster_promo: mountPosterPromo,
   menu_digital: mountMenuDigital,
