@@ -263,6 +263,108 @@
   .modal-box{background:#0f172a;border:1px solid rgba(245,158,11,0.45);border-radius:16px;max-width:640px;width:100%;max-height:86vh;overflow:auto;padding:16px;color:#f8fafc;box-shadow:0 18px 48px rgba(0,0,0,0.65);}
 
 </style>
+
+<style id="tmNavyWhiteTheme">
+  /* === TEMA PUTIH BERSIH & TOMBOL BIRU NAVY (TOMBOL MERAH DIPERTAHANKAN) === */
+  :root {
+    --bg: #ffffff !important;
+    --bg2: #f8fafc !important;
+    --card: #f8fafc !important;
+    --text: #0f172a !important;
+    --txt: #0f172a !important;
+    --muted: #475569 !important;
+    --navy: #0b1f4d;
+    --navy2: #163370;
+  }
+  html, body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+  }
+  header, .topbar, .top-bar, .nav, .card, .panel, .box, .modal-box, .tool-tile, .pcard, .ocard, .small-list-item, #hubView, #toolHost > div > div {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+  }
+  .card, .panel, .box, .tool-tile, .pcard, .ocard {
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08) !important;
+  }
+  h1, h2, h3, h4, h5, label, strong, b, .nm, .pcard-title, #topTitle, #tmKhTitle {
+    color: #0f172a !important;
+  }
+  p, small, span, .muted, .pcard-meta, .pcard-desc {
+    color: inherit;
+  }
+  /* Input / Select / Textarea rapi & mudah dibaca */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select, textarea {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+  }
+  input::placeholder, textarea::placeholder {
+    color: #64748b !important;
+  }
+  /* Semua tombol -> Biru Navy dengan tulisan putih jelas */
+  button:not(.danger):not(.btn-red):not(.btn-danger):not(.bg-red):not([data-keep-color="1"]):not([style*="#dc2626"]):not([style*="#ef4444"]):not([style*="#b91c1c"]):not([style*="rgb(220"]):not([style*="rgb(239"]),
+  a.btn:not(.danger):not(.btn-red):not(.btn-danger):not([style*="#dc2626"]):not([style*="#ef4444"]) {
+    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    color: #ffffff !important;
+    border: 1px solid #091a3f !important;
+    text-shadow: none !important;
+  }
+  button:not(.danger):not(.btn-red):not(.btn-danger):not(.bg-red):hover {
+    filter: brightness(1.08);
+  }
+  /* Pertahankan tombol MERAH tetap merah & terbaca jelas */
+  button.danger, button.btn-red, button.btn-danger, a.btn.danger, a.btn-red,
+  button[style*="#dc2626"], button[style*="#ef4444"], button[style*="#b91c1c"],
+  button[style*="rgb(220"], button[style*="rgb(239"] {
+    background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+    color: #ffffff !important;
+    border: 1px solid #991b1b !important;
+  }
+  /* Pertahankan banner logo penuh Studio Digital tetap berwarna menarik */
+  .tool-logo-banner, .tool-logo-badge, .tool-logo-tag {
+    color: #ffffff !important;
+  }
+  .tool-logo-banner * {
+    border-color: rgba(255,255,255,0.35);
+  }
+  /* Hilangkan efek kedip/pudar teks judul di background putih agar sangat mudah dibaca */
+  .tool-tile .nm {
+    color: #0b1f4d !important;
+    animation: none !important;
+    text-shadow: none !important;
+  }
+  /* Pastikan tombol close/tutup tetap kontras */
+  #tmKhClose, #woShareClose {
+    background: #0b1f4d !important;
+    color: #ffffff !important;
+  }
+
+  /* Pastikan teks terang lama berubah gelap agar kontras tinggi di background putih */
+  #toolHost div:not(.tool-logo-banner):not(.tool-logo-badge):not(.tool-logo-tag),
+  #toolHost span:not(.badge),
+  #toolHost label,
+  #toolHost p,
+  .pcard div,
+  .pcard span:not(.badge) {
+    color: #0f172a;
+  }
+  #toolHost button, #toolHost button *,
+  .pcard button, .pcard button * {
+    color: #ffffff !important;
+  }
+  .tool-logo-banner, .tool-logo-banner *, .tool-logo-badge, .tool-logo-tag {
+    color: #ffffff !important;
+  }
+  /* Jaga badge & label warna putih tetap jelas di atas tombol navy */
+  button span, a.btn span {
+    color: inherit !important;
+  }
+</style>
+
 </head>
 <body>
 
