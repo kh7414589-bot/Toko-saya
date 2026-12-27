@@ -99,7 +99,25 @@
   }
   .tool-tile:hover{border-color:var(--gold);}
   .tool-tile .ico{font-size:24px;}
-  .tool-tile .nm{font-size:12px;font-weight:800;color:#f8fafc;line-height:1.3;}
+  @keyframes tmTitleBlink{
+    0%, 100%{opacity:1; text-shadow:0 0 8px currentColor, 0 1px 2px rgba(0,0,0,0.85);}
+    50%{opacity:0.72; text-shadow:0 0 2px currentColor, 0 1px 2px rgba(0,0,0,0.85);}
+  }
+  .tool-tile .nm{
+    font-size:12.5px;
+    font-weight:900;
+    text-transform:uppercase;
+    letter-spacing:0.03em;
+    line-height:1.32;
+    animation:tmTitleBlink 1.35s ease-in-out infinite;
+  }
+  .tool-tile:nth-child(6n+1) .nm{color:#facc15;}
+  .tool-tile:nth-child(6n+2) .nm{color:#38bdf8;}
+  .tool-tile:nth-child(6n+3) .nm{color:#34d399;}
+  .tool-tile:nth-child(6n+4) .nm{color:#f472b6;}
+  .tool-tile:nth-child(6n+5) .nm{color:#fb923c;}
+  .tool-tile:nth-child(6n+6) .nm{color:#c084fc;}
+  #topTitle{text-transform:uppercase;letter-spacing:0.03em;}
   .tool-tile .pr{font-size:11px;color:var(--gold2);font-weight:800;}
   .canvas-box{
     background:#020617;border-radius:14px;padding:10px;
