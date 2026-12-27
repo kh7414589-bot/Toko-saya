@@ -553,6 +553,61 @@
     white-space: nowrap !important;
   }
 
+
+  /* === REVISI SUPER PRESISI WARUNG ONLINE === */
+  .brand-title {
+    color: #0b1f4d !important;
+    -webkit-text-fill-color: #0b1f4d !important;
+    font-size: clamp(13.5px, 4.1vw, 17px) !important;
+    font-weight: 900 !important;
+    letter-spacing: 0.01em !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    padding: 2px 4px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    text-align: center !important;
+    border-bottom: 2.5px solid #c9972c !important;
+  }
+  header button, .topbar button, .top-bar button {
+    padding: 6px 9px !important;
+    font-size: 11.5px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+  /* Semua kotak Komisi / info samar -> Biru Navy solid + tulisan putih tegas */
+  .pcard [style*="rgba(16,185,129"],
+  .pcard [style*="background:#ecfdf5"],
+  .pcard [style*="background: #ecfdf5"],
+  .pcard [style*="background:linear-gradient(135deg,#0b1f4d"] {
+    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    border: 1.5px solid #c9972c !important;
+    color: #ffffff !important;
+    border-radius: 9px !important;
+    padding: 6px 9px !important;
+  }
+  .pcard [style*="rgba(16,185,129"] *,
+  .pcard [style*="background:#ecfdf5"] *,
+  .pcard [style*="background:linear-gradient(135deg,#0b1f4d"] * {
+    color: #ffffff !important;
+  }
+  .pcard [style*="rgba(16,185,129"] a,
+  .pcard [style*="background:linear-gradient(135deg,#0b1f4d"] a,
+  .pcard a[onclick*="Komisi"],
+  .pcard span[onclick*="Komisi"],
+  .pcard div[onclick*="Komisi"],
+  .pcard [style*="Lihat riwayat"] {
+    color: #fde68a !important;
+    font-weight: 800 !important;
+  }
+  /* Badge Video & jumlah foto di atas gambar produk agar selalu terbaca jelas */
+  .pcard .badge, .pimg-wrap span, .pimg-wrap button, .vid-badge, .photo-count {
+    background: rgba(11, 31, 77, 0.92) !important;
+    color: #ffffff !important;
+    border: 1px solid #c9972c !important;
+  }
+
   /* === PERTAHANKAN KOTAK LOGIN WARUNG ONLINE TETAP BIRU ASLI === */
   #loginBox, #loginBox.panel {
     background: linear-gradient(165deg, #0f1e3d, #173061) !important;
@@ -1264,7 +1319,7 @@ function renderShop(){
           const kJual = Math.floor(labaUnit * 0.10);
           const kChain = Math.floor(labaUnit * 0.01);
           if (isMitra && (kJual > 0 || kChain > 0)) {
-            return `<div style="margin:3px 0 4px;padding:4px 7px;border-radius:7px;background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.38);font-size:10.5px;color:#6ee7b7;font-weight:700;line-height:1.35;">💰 Komisi Jual: ${rp(kJual)}/pcs • Chain: ${rp(kChain)}/pcs</div>`;
+            return `<div style="margin:3px 0 4px;padding:4px 7px;border-radius:7px;background:linear-gradient(135deg,#0b1f4d,#163370);border:1.5px solid #c9972c;font-size:11px;color:#ffffff;font-weight:700;line-height:1.35;">💰 Komisi Jual: ${rp(kJual)}/pcs • Chain: ${rp(kChain)}/pcs</div>`;
           }
           if (!isMitra) {
             return `<a href="./index.html" style="display:inline-block;margin:3px 0 4px;font-size:10.5px;color:#fde68a;text-decoration:none;font-weight:700;opacity:0.9;">✨ Mau jadi Afiliator Toko Modern?</a>`;
