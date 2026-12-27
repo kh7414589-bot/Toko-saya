@@ -298,8 +298,8 @@
     --text: #0f172a !important;
     --txt: #0f172a !important;
     --muted: #475569 !important;
-    --navy: #0b1f4d;
-    --navy2: #163370;
+    --navy: #1b3b7a;
+    --navy2: #2753a6;
   }
   html, body {
     background: #ffffff !important;
@@ -333,9 +333,9 @@
   /* Semua tombol -> Biru Navy dengan tulisan putih jelas */
   button:not(.danger):not(.btn-red):not(.btn-danger):not(.bg-red):not([data-keep-color="1"]):not([style*="#dc2626"]):not([style*="#ef4444"]):not([style*="#b91c1c"]):not([style*="rgb(220"]):not([style*="rgb(239"]),
   a.btn:not(.danger):not(.btn-red):not(.btn-danger):not([style*="#dc2626"]):not([style*="#ef4444"]) {
-    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    background: linear-gradient(135deg, #1b3b7a, #2753a6) !important;
     color: #ffffff !important;
-    border: 1px solid #091a3f !important;
+    border: 1px solid #153066 !important;
     text-shadow: none !important;
   }
   button:not(.danger):not(.btn-red):not(.btn-danger):not(.bg-red):hover {
@@ -364,7 +364,7 @@
   }
   /* Pastikan tombol close/tutup tetap kontras */
   #tmKhClose, #woShareClose {
-    background: #0b1f4d !important;
+    background: #1b3b7a !important;
     color: #ffffff !important;
   }
 
@@ -581,7 +581,7 @@
   .pcard [style*="background:#ecfdf5"],
   .pcard [style*="background: #ecfdf5"],
   .pcard [style*="background:linear-gradient(135deg,#0b1f4d"] {
-    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    background: linear-gradient(135deg, #1b3b7a, #2753a6) !important;
     border: 1.5px solid #c9972c !important;
     color: #ffffff !important;
     border-radius: 9px !important;
@@ -611,7 +611,7 @@
 
   /* === POLISH FINAL: BADGE PRODUSEN WARUNG & KOTAK ITEM QTY BIRU NAVY === */
   .badge.b-done {
-    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    background: linear-gradient(135deg, #1b3b7a, #2753a6) !important;
     color: #ffffff !important;
     border: 1px solid #c9972c !important;
     font-weight: 800 !important;
@@ -623,7 +623,7 @@
     font-weight: 800 !important;
   }
   .qtynum {
-    background: linear-gradient(135deg, #0b1f4d, #163370) !important;
+    background: linear-gradient(135deg, #1b3b7a, #2753a6) !important;
     color: #ffffff !important;
     border: 1.5px solid #c9972c !important;
     border-radius: 10px !important;
@@ -685,7 +685,7 @@
     border: 2px solid #c9972c !important;
   }
   #descModal > div > div:first-child {
-    background: linear-gradient(90deg, #0b1f4d, #163370) !important;
+    background: linear-gradient(90deg, #1b3b7a, #2753a6) !important;
     border-bottom: 2px solid #c9972c !important;
   }
   #descModalTitle, #descModalMeta, #descModal > div > div:first-child * {
@@ -1385,7 +1385,7 @@ function renderShop(){
           const kJual = Math.floor(labaUnit * 0.10);
           const kChain = Math.floor(labaUnit * 0.01);
           if (isMitra && (kJual > 0 || kChain > 0)) {
-            return `<div style="margin:3px 0 4px;padding:4px 7px;border-radius:7px;background:linear-gradient(135deg,#0b1f4d,#163370);border:1.5px solid #c9972c;font-size:11px;color:#ffffff;font-weight:700;line-height:1.35;">💰 Komisi Jual: ${rp(kJual)}/pcs • Chain: ${rp(kChain)}/pcs</div>`;
+            return `<div style="margin:3px 0 4px;padding:4px 7px;border-radius:7px;background:linear-gradient(135deg,#1b3b7a,#2753a6);border:1.5px solid #c9972c;font-size:11px;color:#ffffff;font-weight:700;line-height:1.35;">💰 Komisi Jual: ${rp(kJual)}/pcs • Chain: ${rp(kChain)}/pcs</div>`;
           }
           if (!isMitra) {
             return `<a href="./index.html" style="display:inline-block;margin:3px 0 4px;font-size:10.5px;color:#fde68a;text-decoration:none;font-weight:700;opacity:0.9;">✨ Mau jadi Afiliator Toko Modern?</a>`;
