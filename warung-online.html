@@ -391,10 +391,10 @@
   
   /* === BINGKAI KELILING LUXURY EMAS & KONTRAS TINGGI (ANTI-SAMAR) === */
   body {
-    border: 4px solid #b8860b !important;
-    outline: 2px solid #f5d073 !important;
-    outline-offset: -8px !important;
-    box-shadow: inset 0 0 0 6px #ffffff, inset 0 0 0 8px rgba(184, 134, 11, 0.55) !important;
+    border: none !important;
+    outline: none !important;
+    outline-offset: 0 !important;
+    box-shadow: none !important;
     min-height: 100vh !important;
     box-sizing: border-box !important;
   }
@@ -657,6 +657,26 @@
     color: #ffffff !important;
     border: 1px solid #38bdf8 !important;
   }
+
+  /* === BERSIH: HAPUS BINGKAI KELILING LAYAR & BIAS WARNA KUNING === */
+  body {
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+  .luxury-user-header,
+  .card:not(#pageLogin .card) {
+    background-image: none !important;
+  }
+  .luxury-user-header::before,
+  .luxury-user-header::after,
+  .card::before,
+  .card::after {
+    display: none !important;
+    background: none !important;
+    content: none !important;
+  }
+
 </style>
 
 </head>
