@@ -8545,20 +8545,67 @@ document.addEventListener('change', (e) => {
 
 async function uploadVideoChunksToDoc(col, docId, file, progressElId){
   const progEl = document.getElementById(progressElId);
-  if(progEl) progEl.textContent = '⏳ Membaca file video...';
-  const dataUrl = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('Gagal membaca file video'));
-    reader.readAsDataURL(file);
-  });
   const docRef = db.collection(col).doc(docId);
+
+  // 1. Utamakan upload langsung ke Cloudinary (streaming aman untuk HP Android & file MP4 besar)
+  try {
+    if(progEl) progEl.textContent = '⏳ Mengunggah video ke server: 0%';
+    const cloudUrl = await new Promise((resolve, reject) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('upload_preset', 'warung_online');
+      fd.append('folder', 'toko_modern/' + col);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', 'https://api.cloudinary.com/v1_1/akh4oi7a/video/upload', true);
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && progEl) {
+          const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+          progEl.textContent = `⏳ Mengunggah video: ${pct}%`;
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const res = JSON.parse(xhr.responseText);
+            if (res && res.secure_url) return resolve(res.secure_url);
+          } catch(_) {}
+        }
+        reject(new Error('Cloudinary status ' + xhr.status));
+      };
+      xhr.onerror = () => reject(new Error('Koneksi ke server video terputus'));
+      xhr.send(fd);
+    });
+    const oldChunks = await docRef.collection('videoChunks').get().catch(() => null);
+    if (oldChunks) { for (const c of oldChunks.docs) await c.ref.delete().catch(() => {}); }
+    const upd = { hasVideoChunks: false, videoChunkCount: 0, videoUrl: cloudUrl, videoProvider: 'cloudinary' };
+    if (col === 'motivasi' || col === 'freeLinks') upd.videoLink = cloudUrl;
+    await docRef.update(upd);
+    if(progEl) progEl.textContent = '✅ Video berhasil diunggah!';
+    return;
+  } catch (cloudErr) {
+    console.warn('Cloudinary video fallback:', cloudErr && cloudErr.message);
+  }
+
+  // 2. Fallback: baca file per-potongan (file.slice) agar tidak kehabisan memori HP Android
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Video terlalu besar untuk fallback (' + Math.round(file.size / 1048576) + ' MB). Pastikan koneksi internet stabil lalu coba lagi.');
+  }
+  if(progEl) progEl.textContent = '⏳ Membaca file video (mode hemat memori)...';
+  const rawBytes = new Uint8Array(await file.arrayBuffer());
+  const mime = file.type || 'video/mp4';
+  const sliceBytes = Math.floor(VIDEO_CHUNK_LEN * 0.75) - (Math.floor(VIDEO_CHUNK_LEN * 0.75) % 3);
   const oldChunks = await docRef.collection('videoChunks').get();
   for(const c of oldChunks.docs) await c.ref.delete();
 
-  const totalChunks = Math.ceil(dataUrl.length / VIDEO_CHUNK_LEN);
+  const totalChunks = Math.max(1, Math.ceil(rawBytes.length / sliceBytes));
   for(let i = 0; i < totalChunks; i++){
-    const part = dataUrl.slice(i * VIDEO_CHUNK_LEN, (i + 1) * VIDEO_CHUNK_LEN);
+    const sub = rawBytes.subarray(i * sliceBytes, (i + 1) * sliceBytes);
+    let bin = '';
+    for (let j = 0; j < sub.length; j += 0x8000) {
+      bin += String.fromCharCode.apply(null, sub.subarray(j, j + 0x8000));
+    }
+    const b64 = btoa(bin);
+    const part = (i === 0 ? `data:${mime};base64,` : '') + b64;
     await docRef.collection('videoChunks').doc('chunk_' + String(i).padStart(5, '0')).set({ index: i, data: part });
     if(progEl) progEl.textContent = `⏳ Mengunggah video: ${Math.round(((i+1)/totalChunks)*100)}% (${i+1}/${totalChunks})`;
   }
