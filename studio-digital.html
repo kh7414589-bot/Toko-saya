@@ -532,6 +532,13 @@ function isUserObjAdmin(u){
 
 function isToolOwned(toolId){
   if (window.__TM_STANDALONE_TOOL__) return toolId === window.__TM_STANDALONE_TOOL__;
+  try {
+    const _qp = (typeof getQuery === 'function' ? String(getQuery('preview') || '') : '').trim();
+    const _qr = (typeof getQuery === 'function' ? String(getQuery('ref') || '') : '').trim();
+    const _qu = (typeof getQuery === 'function' ? String(getQuery('uid') || '') : '').trim();
+    const _qa = (typeof getQuery === 'function' ? String(getQuery('admin') || '') : '').trim();
+    if (_qp === '1' || _qp === 'true' || window.__TM_FORCE_PREVIEW__ || (_qr && !_qu && !_qa)) return false;
+  } catch(_){}
   if (isAdmin) return true;
   if (!currentUserData) return false;
   if (isUserObjAdmin(currentUserData)) return true;
@@ -12179,6 +12186,10 @@ function openTool(id){
 (async function init(){
   await verifyAccess();
   const _incomingRef = (getQuery('ref') || '').trim();
+  const _incomingPreview = (getQuery('preview') || '').trim();
+  if (_incomingPreview === '1' || _incomingPreview === 'true' || (_incomingRef && !getQuery('uid') && !getQuery('admin'))) {
+    window.__TM_FORCE_PREVIEW__ = true;
+  }
   if (_incomingRef) {
     try { localStorage.setItem('tm_pending_ref', _incomingRef); localStorage.setItem('tm_ref_id', _incomingRef); } catch(e){}
   }
