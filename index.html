@@ -16697,7 +16697,7 @@ function getStudioEffectiveItem(id){
   return {
     id: base.id,
     ico: ov.ico !== undefined && ov.ico !== '' ? ov.ico : base.ico,
-    title: ov.title !== undefined && ov.title !== '' ? ov.title : base.title,
+    title: (ov.title !== undefined && ov.title !== '') ? ov.title : ((ov.name !== undefined && ov.name !== '') ? ov.name : base.title),
     price: (ov.price !== undefined && Number.isFinite(Number(ov.price)) && Number(ov.price) >= 0) ? Number(ov.price) : Number(base.price || 0),
     komisiChain: (ov.komisiChain !== undefined && Number.isFinite(Number(ov.komisiChain)) && Number(ov.komisiChain) >= 0) ? Math.floor(Number(ov.komisiChain)) : (base.komisiChain !== undefined ? Math.floor(Number(base.komisiChain)) : Math.floor(((ov.price !== undefined && Number.isFinite(Number(ov.price)) && Number(ov.price) >= 0) ? Number(ov.price) : Number(base.price || 0)) * 0.01)),
     desc: ov.desc !== undefined && ov.desc !== '' ? ov.desc : (base.desc || '')
@@ -16737,9 +16737,16 @@ async function saveEditStudioItemAdmin(){
   if(!id || !title) return log('Nama/Judul studio tidak boleh kosong.', 'editStudioMsg');
   if(!Number.isFinite(price) || price < 0) return log('Harga tidak valid.', 'editStudioMsg');
   if(!Number.isFinite(komisiChain) || komisiChain < 0) return log('Komisi chain tidak valid.', 'editStudioMsg');
-  const nextEntry = { ico, title, price, komisiChain, desc, updatedAt: Date.now() };
+  const nextEntry = { ico, title, name: title, price, komisiChain, desc, updatedAt: Date.now() };
   try {
     await db.collection('settings').doc('studioOverrides').set({ [id]: nextEntry }, { merge: true });
+    try {
+      fetch('https://qmc-baru-default-rtdb.asia-southeast1.firebasedatabase.app/studioOverrides/' + encodeURIComponent(id) + '.json', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextEntry)
+      }).catch(()=>{});
+    } catch(_){}
     _studioOverridesMap[id] = nextEntry;
     renderStudioSuiteGrid();
     if(currentUser?.role === 'admin') renderAdminStudioVisibility();
@@ -16756,16 +16763,47 @@ async function loadStudioVisibility(){
     const doc = await db.collection('settings').doc('studioVisibility').get();
     _hiddenStudioMap = (doc.exists && doc.data() && doc.data().hiddenIds) ? doc.data().hiddenIds : {};
     _deletedStudioMap = (doc.exists && doc.data() && doc.data().deletedIds) ? doc.data().deletedIds : {};
-    const ovDoc = await db.collection('settings').doc('studioOverrides').get();
-    _studioOverridesMap = (ovDoc.exists && ovDoc.data()) ? ovDoc.data() : {};
+    const _mergeStudioOvr = (fsMap, rtMap) => {
+      const out = Object.assign({}, fsMap && typeof fsMap === 'object' ? fsMap : {});
+      if (rtMap && typeof rtMap === 'object') {
+        Object.keys(rtMap).forEach(k => {
+          const rv = rtMap[k];
+          if (!rv || typeof rv !== 'object') return;
+          const fv = out[k];
+          const rtTs = Number(rv.updatedAt || 0);
+          const fsTs = Number((fv && fv.updatedAt) || 0);
+          if (!fv || rtTs > fsTs) {
+            out[k] = Object.assign({}, fv || {}, rv, {
+              title: (rv.title !== undefined && rv.title !== '') ? rv.title : (rv.name || (fv && fv.title) || ''),
+              name: (rv.name !== undefined && rv.name !== '') ? rv.name : (rv.title || (fv && fv.name) || '')
+            });
+          }
+        });
+      }
+      return out;
+    };
+    const _fetchRtdbOvr = async () => {
+      try {
+        const r = await fetch('https://qmc-baru-default-rtdb.asia-southeast1.firebasedatabase.app/studioOverrides.json?v=' + Date.now(), { cache: 'no-store' });
+        if (!r.ok) return {};
+        const d = await r.json();
+        return (d && typeof d === 'object') ? d : {};
+      } catch(_) { return {}; }
+    };
+    const [ovDoc, rtOvr] = await Promise.all([
+      db.collection('settings').doc('studioOverrides').get(),
+      _fetchRtdbOvr()
+    ]);
+    const fsOvr = (ovDoc.exists && ovDoc.data()) ? ovDoc.data() : {};
+    _studioOverridesMap = _mergeStudioOvr(fsOvr, rtOvr);
     if(!_studioOverridesUnsub){
-      _studioOverridesUnsub = db.collection('settings').doc('studioOverrides').onSnapshot(snap => {
-        if(snap.exists && snap.data()){
-          _studioOverridesMap = snap.data();
-          renderStudioSuiteGrid();
-          if(currentUser?.role === 'admin') renderAdminStudioVisibility();
-          if(typeof renderUserQnaList === 'function') renderUserQnaList();
-        }
+      _studioOverridesUnsub = db.collection('settings').doc('studioOverrides').onSnapshot(async snap => {
+        const curFs = (snap.exists && snap.data()) ? snap.data() : {};
+        const curRt = await _fetchRtdbOvr();
+        _studioOverridesMap = _mergeStudioOvr(curFs, curRt);
+        renderStudioSuiteGrid();
+        if(currentUser?.role === 'admin') renderAdminStudioVisibility();
+        if(typeof renderUserQnaList === 'function') renderUserQnaList();
       }, () => {});
     }
     renderStudioSuiteGrid();
