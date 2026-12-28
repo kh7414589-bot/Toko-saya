@@ -989,6 +989,19 @@
   #userStudioSearch {
     border: 1.5px solid #94a3b8 !important;
   }
+  #admStudioVisGrid > div {
+    background: #ffffff !important;
+    border-color: #c9972c !important;
+  }
+  #admStudioVisGrid > div div:not(button),
+  #admStudioVisGrid > div b {
+    color: #0b1f4d !important;
+  }
+  #admStudioSearch {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1.5px solid #94a3b8 !important;
+  }
 
 </style>
 
@@ -16921,17 +16934,17 @@ function renderAdminStudioVisibility(){
       .filter(p => !_aKw || (String(p.name||'') + ' ' + String(p.desc||p.description||'') + ' ' + String(p.price||'')).toLowerCase().includes(_aKw))
     : [];
 
-  const restoreBar = deletedCount > 0 ? `<div style="grid-column:1/-1;background:rgba(120,53,15,0.35);border:1px dashed #f59e0b;border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-    <span style="font-size:11px;color:#fde68a;font-weight:700;">🗑️ ${deletedCount} produk Studio Digital sedang disembunyikan/dihapus.</span>
+  const restoreBar = deletedCount > 0 ? `<div style="grid-column:1/-1;background:#fffbeb;border:1.5px dashed #d97706;border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+    <span style="font-size:11px;color:#92400e;font-weight:700;">🗑️ ${deletedCount} produk Studio Digital sedang disembunyikan/dihapus.</span>
     <button type="button" class="small" style="background:#059669;color:#fff;font-size:10px;padding:5px 9px;border-radius:6px;font-weight:800;" onclick="restoreAllDeletedStudioItems()">♻️ Pulihkan Semua</button>
   </div>` : '';
 
   const builtInHTML = all.map(t => {
     const isHid = !!_hiddenStudioMap[t.id];
-    return `<div style="background:${isHid?'rgba(127,29,29,0.45)':'rgba(15,23,42,0.85)'};border:1px solid ${isHid?'#ef4444':'#334155'};border-radius:10px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+    return `<div style="background:${isHid?'#fef2f2':'#ffffff'};border:1.5px solid ${isHid?'#ef4444':'#c9972c'};border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(15,23,42,0.06);">
       <div style="min-width:130px;flex:1;">
-        <div style="font-size:11.5px;font-weight:700;color:#f8fafc;">${t.ico} ${t.title}</div>
-        <div style="font-size:10px;color:#fde68a;font-weight:700;">${rupiah(t.price)} <span style="color:#6ee7b7;">• Chain: ${rupiah(t.komisiChain ?? Math.floor(Number(t.price || 0) * 0.01))}</span></div>
+        <div style="font-size:12px;font-weight:800;color:#0b1f4d;">${t.ico} ${t.title}</div>
+        <div style="font-size:11px;color:#b45309;font-weight:800;">${rupiah(t.price)} <span style="color:#047857;">• Chain: ${rupiah(t.komisiChain ?? Math.floor(Number(t.price || 0) * 0.01))}</span></div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button type="button" class="small" style="white-space:nowrap;font-size:10px;padding:5px 8px;border-radius:6px;background:#f59e0b;color:#0f172a;font-weight:800;" onclick="openEditStudioItemModal('${t.id}')">✏️ Edit</button>
@@ -16943,10 +16956,10 @@ function renderAdminStudioVisibility(){
 
   const linkedHTML = linkedProds.map(p => {
     const isHid = p.status === 'hidden';
-    return `<div style="background:${isHid?'rgba(127,29,29,0.45)':'rgba(15,23,42,0.85)'};border:1px solid ${isHid?'#ef4444':'rgba(245,158,11,0.55)'};border-radius:10px;padding:8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+    return `<div style="background:${isHid?'#fef2f2':'#ffffff'};border:1.5px solid ${isHid?'#ef4444':'#c9972c'};border-radius:12px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;box-shadow:0 2px 8px rgba(15,23,42,0.06);">
       <div style="min-width:130px;flex:1;">
-        <div style="font-size:11.5px;font-weight:700;color:#f8fafc;">🚀 ${String(p.name||'Produk Digital').replace(/</g,'&lt;')}</div>
-        <div style="font-size:10px;color:#fde68a;font-weight:700;">${rupiah(Number(p.price||0))} ${p.link?'<span style="color:#f87171;">• 🔗 Pakai Link</span>':''} ${Array.isArray(p.accessCodes)?`<span style="color:#6ee7b7;">• 🔑 ${p.accessCodes.length} kode</span>`:''}</div>
+        <div style="font-size:12px;font-weight:800;color:#0b1f4d;">🚀 ${String(p.name||'Produk Digital').replace(/</g,'&lt;')}</div>
+        <div style="font-size:11px;color:#b45309;font-weight:800;">${rupiah(Number(p.price||0))} ${p.link?'<span style="color:#dc2626;">• 🔗 Pakai Link</span>':''} ${Array.isArray(p.accessCodes)?`<span style="color:#047857;">• 🔑 ${p.accessCodes.length} kode</span>`:''}</div>
       </div>
       <div style="display:flex;gap:4px;flex-shrink:0;flex-wrap:wrap;">
         <button type="button" class="small" style="white-space:nowrap;font-size:10px;padding:5px 8px;border-radius:6px;background:#f59e0b;color:#0f172a;font-weight:800;" onclick="openEditProduk('${p.id}')">✏️ Edit</button>
@@ -16956,7 +16969,7 @@ function renderAdminStudioVisibility(){
     </div>`;
   }).join('');
 
-  box.innerHTML = restoreBar + ((builtInHTML || linkedHTML) ? (builtInHTML + linkedHTML) : '<p style="font-size:12px;color:#fde68a;grid-column:1/-1;margin:4px 0;">Tidak ada produk yang cocok dengan pencarian.</p>');
+  box.innerHTML = restoreBar + ((builtInHTML || linkedHTML) ? (builtInHTML + linkedHTML) : '<p style="font-size:12px;color:#b45309;font-weight:700;grid-column:1/-1;margin:4px 0;">Tidak ada produk yang cocok dengan pencarian.</p>');
 }
 
 async function toggleHideProduk(id){
