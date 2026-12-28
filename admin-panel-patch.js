@@ -3007,6 +3007,174 @@
     return d;
   }
 
+  async function backfillOrderCommission(db, orderId) {
+    const adminId = (typeof ADMIN_ID !== 'undefined' && ADMIN_ID) ? ADMIN_ID : 'ADMIN';
+    const orderRef = db.collection('orders').doc(orderId);
+    const orderSnap = await orderRef.get();
+    if (!orderSnap.exists) throw new Error('Data transaksi tidak ditemukan.');
+    const ord = orderSnap.data() || {};
+    const price = Math.max(0, Math.floor(Number(ord.total || 0)));
+    if (price <= 0) throw new Error('Nominal transaksi tidak valid.');
+    if (ord.commissionBackfilledAt || ord.komisiAfiliasiTotal > 0 || ord.totalReferralDistributed > 0) {
+      throw new Error('Komisi untuk transaksi ini sudah pernah diproses.');
+    }
+
+    const buyerId = String(ord.userId || '').trim();
+    let buyerName = String(ord.userName || ord.buyerName || buyerId || 'User');
+    let buyerData = {};
+    if (buyerId) {
+      const bSnap = await db.collection('users').doc(buyerId).get().catch(() => null);
+      if (bSnap && bSnap.exists) {
+        buyerData = bSnap.data() || {};
+        buyerName = String(buyerData.name || buyerName);
+      }
+    }
+
+    const parentId = String(buyerData.parentId || '').trim() || adminId;
+    const registrarId = String(buyerData.registeredBy || '').trim() || parentId || adminId;
+    const productName = String(ord.productName || (Array.isArray(ord.items) && ord.items[0] ? (ord.items[0].name || ord.items[0].title) : '') || 'Produk Digital');
+
+    let customChainBonus = 0;
+    try {
+      const ovSnap = await db.collection('settings').doc('studioOverrides').get().catch(() => null);
+      const ovAll = (ovSnap && ovSnap.exists) ? (ovSnap.data() || {}) : {};
+      const tid = String(ord.toolId || '').trim();
+      if (tid && ovAll[tid] && Number(ovAll[tid].komisiChain) > 0) {
+        customChainBonus = Math.floor(Number(ovAll[tid].komisiChain));
+      }
+    } catch (_) {}
+
+    const directComm = Math.floor(price * 0.10);
+    const chainUnit = customChainBonus > 0 ? customChainBonus : Math.floor(price * 0.01);
+
+    // Kumpulkan rantai upline sampai 7 tingkat (diakhiri ADMIN)
+    const chainIds = [];
+    const seen = new Set();
+    let curr = parentId || adminId;
+    let step = 1;
+    while (curr && step <= 7) {
+      if (seen.has(curr)) break;
+      seen.add(curr);
+      chainIds.push(curr);
+      if (curr === adminId) break;
+      const uSnap = await db.collection('users').doc(curr).get().catch(() => null);
+      const uData = (uSnap && uSnap.exists) ? (uSnap.data() || {}) : {};
+      const nextParent = String(uData.parentId || '').trim();
+      curr = nextParent || adminId;
+      step++;
+    }
+    if (!chainIds.length) chainIds.push(adminId);
+
+    const totalChainComm = chainUnit * chainIds.length;
+    const adminNet = Math.max(0, price - directComm - totalChainComm);
+    const nowTs = Date.now();
+    const adminSaldoRef = db.collection('settings').doc('adminSaldo');
+
+    await db.runTransaction(async (tx) => {
+      const freshOrd = await tx.get(orderRef);
+      const fo = freshOrd.exists ? (freshOrd.data() || {}) : {};
+      if (fo.commissionBackfilledAt || fo.komisiAfiliasiTotal > 0 || fo.totalReferralDistributed > 0) {
+        throw new Error('Komisi transaksi ini sudah diproses.');
+      }
+
+      const admSnap = await tx.get(adminSaldoRef);
+      const adm = admSnap.exists ? (admSnap.data() || {}) : {};
+      let admSaldo = Number(adm.saldo || 0) + adminNet;
+      let admKl = Number(adm.komisiAfiliasi || 0);
+      let admChain = Number(adm.komisiReferral || 0);
+
+      // Siapkan bacaan dokumen user unik di luar penulisan
+      const userIdsToRead = Array.from(new Set([registrarId, ...chainIds].filter(id => id && id !== adminId)));
+      const userDocs = {};
+      for (const uid of userIdsToRead) {
+        const ref = db.collection('users').doc(uid);
+        const snap = await tx.get(ref);
+        if (snap.exists) userDocs[uid] = { ref, data: snap.data() || {}, addKl: 0, addChain: 0 };
+      }
+
+      if (registrarId === adminId) {
+        admKl += directComm;
+      } else if (userDocs[registrarId]) {
+        userDocs[registrarId].addKl += directComm;
+      } else {
+        admKl += directComm;
+      }
+
+      for (const cid of chainIds) {
+        if (cid === adminId) {
+          admChain += chainUnit;
+        } else if (userDocs[cid]) {
+          userDocs[cid].addChain += chainUnit;
+        } else {
+          admChain += chainUnit;
+        }
+      }
+
+      // Tulis pembaruan saldo
+      tx.set(adminSaldoRef, {
+        saldo: admSaldo,
+        komisiAfiliasi: admKl,
+        komisiReferral: admChain,
+        updatedAt: nowTs
+      }, { merge: true });
+
+      for (const uid of Object.keys(userDocs)) {
+        const entry = userDocs[uid];
+        const upd = {};
+        if (entry.addKl > 0) upd.komisiAfiliasi = Number(entry.data.komisiAfiliasi || 0) + entry.addKl;
+        if (entry.addChain > 0) upd.komisiReferral = Number(entry.data.komisiReferral || 0) + entry.addChain;
+        if (Object.keys(upd).length) tx.update(entry.ref, upd);
+      }
+
+      tx.update(orderRef, {
+        status: 'paid',
+        komisiAfiliasiTotal: directComm,
+        totalReferralDistributed: totalChainComm,
+        referralBonusPerChain: chainUnit,
+        adminNetPenjualan: adminNet,
+        commissionBackfilledAt: nowTs,
+        commissionBackfilledBy: adminId,
+        productName: productName
+      });
+    });
+
+    // Kirim notifikasi komisi ke setiap penerima
+    const notifBatch = [];
+    notifBatch.push({
+      recipientId: registrarId,
+      type: 'KL',
+      amount: directComm,
+      buyerId,
+      buyerName,
+      productName,
+      orderId,
+      source: 'digital_resell_backfill',
+      createdAt: nowTs
+    });
+    for (const cid of chainIds) {
+      notifBatch.push({
+        recipientId: cid,
+        type: 'Chain',
+        amount: chainUnit,
+        buyerId,
+        buyerName,
+        productName,
+        orderId,
+        source: 'digital_resell_backfill',
+        createdAt: nowTs
+      });
+    }
+    await Promise.all(notifBatch.map(n => db.collection('commissionNotifs').add(n).catch(() => null)));
+
+    return [
+      `✅ Komisi berhasil dinaikkan untuk transaksi ${buyerName} (${fmtRp(price)})!`,
+      `• Komisi Langsung 10%: ${fmtRp(directComm)} → ${registrarId === adminId ? 'Admin' : registrarId}`,
+      `• Komisi Chain (${chainIds.length}× ${fmtRp(chainUnit)}): ${fmtRp(totalChainComm)}`,
+      `• Net Admin Penjualan: ${fmtRp(adminNet)}`,
+      `Notifikasi komisi sudah dikirim ke setiap penerima.`
+    ].join('\n');
+  }
+
   async function runUserMonitorQuery() {
     const uid = (document.getElementById('tmMonUserSelect')?.value || '').trim();
     const resEl = document.getElementById('tmMonResult');
@@ -3092,16 +3260,19 @@
           const ts = Number(x.createdAt || 0);
           if (!inRange(ts)) return;
           cntNon++;
-          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ') : 'Produk Non-PPOB';
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ') : (x.productName || 'Produk Non-PPOB');
+          const priceNum = Number(x.total || 0);
+          const needsCommBackfill = priceNum > 0 && !x.commissionBackfilledAt && !x.komisiAfiliasiTotal && !x.totalReferralDistributed && (x.type === 'digital_resell_license' ? x.status !== 'paid' : x.status === 'success');
           rows.push({
             ts,
             cat: 'Non-PPOB',
             catBg: '#ede9fe',
             catFg: '#6d28d9',
             title: items,
-            amount: fmtRp(x.total || 0),
+            amount: fmtRp(priceNum),
             status: x.status || 'Selesai',
-            detail: x.voucherUsed ? `Pakai KSD ${fmtRp(x.voucherUsed)}` : (x.komisiAfiliasiTotal ? `Komisi KL: ${fmtRp(x.komisiAfiliasiTotal)}` : '')
+            detail: x.voucherUsed ? `Pakai KSD ${fmtRp(x.voucherUsed)}` : (x.komisiAfiliasiTotal ? `Komisi KL: ${fmtRp(x.komisiAfiliasiTotal)}` : (needsCommBackfill ? 'Belum ada komisi tercatat' : '')),
+            orderId: needsCommBackfill ? d.id : ''
           });
         });
       }
@@ -3220,11 +3391,30 @@
               <span style="line-height:1.3;">${r.detail ? esc(r.detail) : ''}</span>
               <span style="font-weight:700;white-space:nowrap;color:#334155;">${esc(r.status)}</span>
             </div>
+            ${r.orderId ? `<div style="margin-top:7px;padding-top:6px;border-top:1px dashed #e2e8f0;display:flex;justify-content:flex-end;"><button type="button" data-tm-backfill-order="${esc(r.orderId)}" style="background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:11px;font-weight:800;cursor:pointer;">💸 Naikkan Komisi</button></div>` : ''}
           </div>
         `;
       }).join('');
 
       resEl.innerHTML = `<div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:8px;">Menampilkan riwayat: <b>${esc(targetName)}</b></div>` + summaryHtml + `<div style="max-height:420px;overflow-y:auto;">${listHtml}</div>`;
+      resEl.querySelectorAll('[data-tm-backfill-order]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const oid = btn.getAttribute('data-tm-backfill-order');
+          if (!oid || btn.disabled) return;
+          btn.disabled = true;
+          const prevTxt = btn.textContent;
+          btn.textContent = '⏳ Memproses...';
+          try {
+            const msg = await backfillOrderCommission(db, oid);
+            if (typeof alert === 'function') alert(msg);
+            await runUserMonitorQuery();
+          } catch (e) {
+            btn.disabled = false;
+            btn.textContent = prevTxt;
+            if (typeof alert === 'function') alert('Gagal memproses komisi: ' + ((e && e.message) || e));
+          }
+        });
+      });
     } catch (err) {
       resEl.innerHTML = `<div style="color:#b91c1c;font-size:12px;">Gagal memuat data: ${esc((err && err.message) || err)}</div>`;
     }
@@ -4499,7 +4689,7 @@
           if (!inRange(ts)) return;
           const amt = Number(x.total || 0);
           totalBelanja += amt;
-          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ') : 'Produk Non-PPOB';
+          const items = Array.isArray(x.items) ? x.items.map(i => `${i.name || i.title || 'Produk'} ×${i.qty || 1}`).join(', ') : (x.productName || 'Produk Non-PPOB');
           rows.push({ ts, cat: 'Non-PPOB', bg: '#ede9fe', fg: '#6d28d9', title: items, amt: fmtRp(amt), st: x.status || 'Berhasil' });
         });
         if (wrgS) wrgS.docs.forEach(d => {
