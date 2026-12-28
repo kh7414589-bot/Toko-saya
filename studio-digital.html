@@ -12758,17 +12758,128 @@ function openTool(id){
                   ['resellCount_' + toolId]: nextCount
                 });
               });
-              await db.collection('orders').add({
+              // Distribusikan komisi sesuai aturan resmi Toko Modern (10% Langsung + 7 Chain 1% / override)
+              const ADM_ID = (typeof ADMIN_ID !== 'undefined' && ADMIN_ID) ? ADMIN_ID : 'ADMIN';
+              const buyerName = uData.name || uData.username || 'Mitra';
+              const prodLabel = 'Lisensi Terbit & Jual Putus: ' + (toolObj.name || toolId);
+              const buyerParentId = uData.parentId || ADM_ID;
+              let registrarId = uData.registeredBy || buyerParentId || ADM_ID;
+              if (registrarId !== ADM_ID) {
+                try {
+                  const rDoc = await db.collection('users').doc(registrarId).get();
+                  if (!rDoc.exists) registrarId = buyerParentId || ADM_ID;
+                } catch(_) { registrarId = buyerParentId || ADM_ID; }
+              }
+              const komisiAfiliasiTotal = Math.floor(price * 0.10);
+              const ovrEntry = (window._tmStudioOverrides && window._tmStudioOverrides[toolId]) || {};
+              const chainRate = (ovrEntry.komisiChain !== undefined && Number.isFinite(Number(ovrEntry.komisiChain)) && Number(ovrEntry.komisiChain) >= 0)
+                ? Math.floor(Number(ovrEntry.komisiChain))
+                : Math.floor(price * 0.01);
+
+              const referralChain = [];
+              let currNode = buyerParentId;
+              let step = 1;
+              while (currNode && step <= 7) {
+                if (currNode === ADM_ID) {
+                  referralChain.push({ id: ADM_ID, step });
+                  break;
+                }
+                try {
+                  const nd = await db.collection('users').doc(currNode).get();
+                  if (!nd.exists) break;
+                  referralChain.push({ id: currNode, step });
+                  currNode = (nd.data() && nd.data().parentId) || ADM_ID;
+                } catch(_) { break; }
+                step++;
+              }
+
+              const referralBonusPerChain = {};
+              let totalReferralDistributed = 0;
+              if (chainRate > 0) {
+                referralChain.forEach(node => {
+                  referralBonusPerChain[node.id] = (referralBonusPerChain[node.id] || 0) + chainRate;
+                  totalReferralDistributed += chainRate;
+                });
+              }
+
+              const adminKomisiAfiliasi = (registrarId === ADM_ID) ? komisiAfiliasiTotal : 0;
+              const adminKomisiReferral = referralBonusPerChain[ADM_ID] || 0;
+              const adminNetPenjualan = Math.max(0, price - komisiAfiliasiTotal - totalReferralDistributed);
+              const nowTs = Date.now();
+
+              const cBatch = db.batch();
+              cBatch.set(db.collection('orders').doc(), {
                 userId: uid,
-                userName: uData.name || uData.username || 'User',
+                userName: buyerName,
+                userPhone: uData.phone || '',
+                items: [{ id: 'resell_' + toolId, name: prodLabel, price, qty: 1, referralPerProduct: chainRate }],
                 type: 'digital_resell_license',
                 toolId,
-                productName: 'Lisensi Terbit & Jual Putus: ' + (toolObj.name || toolId),
+                productName: prodLabel,
                 total: price,
+                totalQty: 1,
+                voucherUsed: 0,
+                cashRequired: price,
+                nonPpobCashRatio: 1,
+                payMethod: 'Saldo Utama',
                 paymentMethod: 'Saldo Utama',
-                status: 'success',
-                createdAt: Date.now()
-              }).catch(() => {});
+                registrarId,
+                komisiAfiliasiTarget: registrarId,
+                komisiAfiliasiTotal,
+                referralBonusPerChain,
+                komisiChainPerItem: chainRate,
+                totalReferralDistributed,
+                adminKomisiAfiliasi,
+                adminKomisiReferral,
+                adminNetPenjualan,
+                status: 'paid',
+                createdAt: nowTs
+              });
+
+              if (registrarId && registrarId !== ADM_ID && komisiAfiliasiTotal > 0) {
+                cBatch.update(db.collection('users').doc(registrarId), {
+                  komisiAfiliasi: firebase.firestore.FieldValue.increment(komisiAfiliasiTotal)
+                });
+              }
+              Object.keys(referralBonusPerChain).forEach(rUid => {
+                if (rUid !== ADM_ID && referralBonusPerChain[rUid] > 0) {
+                  cBatch.update(db.collection('users').doc(rUid), {
+                    komisiReferral: firebase.firestore.FieldValue.increment(referralBonusPerChain[rUid])
+                  });
+                }
+              });
+              const admUpd = { saldo: firebase.firestore.FieldValue.increment(adminNetPenjualan) };
+              if (adminKomisiAfiliasi > 0) admUpd.komisiAfiliasi = firebase.firestore.FieldValue.increment(adminKomisiAfiliasi);
+              if (adminKomisiReferral > 0) admUpd.komisiReferral = firebase.firestore.FieldValue.increment(adminKomisiReferral);
+              cBatch.set(db.collection('settings').doc('adminSaldo'), admUpd, { merge: true });
+
+              // Kirim notifikasi ke SETIAP penerima komisi (tahu dari transaksi siapa!)
+              if (registrarId && komisiAfiliasiTotal > 0) {
+                cBatch.set(db.collection('commissionNotifs').doc(), {
+                  recipientId: registrarId,
+                  amount: komisiAfiliasiTotal,
+                  kind: 'Komisi Penjualan Langsung (10%)',
+                  fromUserId: uid,
+                  fromUserName: buyerName,
+                  productName: prodLabel,
+                  createdAt: nowTs
+                });
+              }
+              Object.keys(referralBonusPerChain).forEach(rUid => {
+                const amt = referralBonusPerChain[rUid] || 0;
+                if (amt > 0) {
+                  cBatch.set(db.collection('commissionNotifs').doc(), {
+                    recipientId: rUid,
+                    amount: amt,
+                    kind: 'Komisi Afiliasi (Chain)',
+                    fromUserId: uid,
+                    fromUserName: buyerName,
+                    productName: prodLabel,
+                    createdAt: nowTs
+                  });
+                }
+              });
+              await cBatch.commit().catch(() => {});
               if (typeof currentUserData !== 'undefined' && currentUserData) {
                 currentUserData.saldoUtama = Math.max(0, curSaldo - price);
                 currentUserData[paidFlag] = true;
