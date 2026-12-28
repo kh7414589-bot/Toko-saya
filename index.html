@@ -1387,7 +1387,7 @@
         </div>
         <div id="studioMainProductBox" style="margin:0 0 12px;">
           <button type="button" onclick="toggleStudioSuiteGrid()" style="width:100%;background:linear-gradient(135deg,#1b3b7a 0%,#2753a6 100%);border:1.5px solid #f59e0b;border-radius:14px;padding:15px 14px;color:#ffffff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;box-shadow:0 6px 16px rgba(27,59,122,0.22);">
-            <span id="studioSuiteHeaderTitle" style="font-weight:900;font-size:14.5px;line-height:1.3;color:#ffffff;">🧰 36 STUDIO PRODUK DIGITAL NON-PPOB</span>
+            <span id="studioSuiteHeaderTitle" style="font-weight:900;font-size:14.5px;line-height:1.3;color:#ffffff;">🧰 36 STUDIO PRODUK DIGITAL NON-PPOB (GRATIS DENGAN SALDO KSD)</span>
             <span style="font-size:11.5px;color:#e2e8f0;font-weight:600;line-height:1.35;">Produk utama siap pakai • Beli pakai Komisi Saldo Digital (KSD) atau Saldo Utama</span>
             <span id="studioSuiteArrow" style="margin-top:2px;display:inline-flex;align-items:center;gap:4px;background:#f59e0b;color:#0b1f4d;font-weight:900;font-size:12px;padding:6px 14px;border-radius:999px;">▼ Ketuk untuk Buka Semua</span>
           </button>
@@ -16595,7 +16595,7 @@ function renderStudioSuiteGrid(){
     const rangeTxt = allPrices.length
       ? ` (${rupiah(Math.min(...allPrices))} – ${rupiah(Math.max(...allPrices))})`
       : '';
-    hdr.textContent = `🧰 ${totalCount} STUDIO PRODUK DIGITAL NON-PPOB${rangeTxt}`;
+    hdr.textContent = `🧰 ${totalCount} STUDIO PRODUK DIGITAL NON-PPOB (GRATIS DENGAN SALDO KSD)`;
   }
   if(totalCount === 0){
     g.innerHTML = '<p style="font-size:12px;color:#94a3b8;">Semua studio sedang disembunyikan oleh Admin.</p>';
