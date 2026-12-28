@@ -5943,6 +5943,33 @@ async function checkout(){
       count++;
     }
     if(count > 0) await batch.commit();
+    // Notifikasi real-time ke setiap penerima komisi dari transaksi ini
+    try {
+      const _nowN = Date.now();
+      const _prodSummary = (cart.map(it => it.name || 'Produk').slice(0, 2).join(', ') + (cart.length > 2 ? ' +' + (cart.length - 2) + ' lainnya' : '')) || 'Transaksi Toko Modern';
+      const _buyerLbl = currentUser.name || currentUser.phone || 'Mitra';
+      if (registrarId && komisiAfiliasiTotal > 0) {
+        db.collection('commissionNotifs').add({
+          recipientId: registrarId, amount: komisiAfiliasiTotal, kind: 'Komisi Penjualan Langsung (10%)',
+          fromUserId: currentUser.id, fromUserName: _buyerLbl, productName: _prodSummary, createdAt: _nowN
+        }).catch(() => {});
+      }
+      Object.keys(referralBonusPerChain).forEach(rUid => {
+        const amt = referralBonusPerChain[rUid] || 0;
+        if (amt > 0) {
+          db.collection('commissionNotifs').add({
+            recipientId: rUid, amount: amt, kind: 'Komisi Afiliasi (Chain)',
+            fromUserId: currentUser.id, fromUserName: _buyerLbl, productName: _prodSummary, createdAt: _nowN
+          }).catch(() => {});
+        }
+      });
+      if (stockistId && komisiOmzetTotal > 0) {
+        db.collection('commissionNotifs').add({
+          recipientId: stockistId, amount: komisiOmzetTotal, kind: 'Komisi Omzet (1%)',
+          fromUserId: currentUser.id, fromUserName: _buyerLbl, productName: _prodSummary, createdAt: _nowN
+        }).catch(() => {});
+      }
+    } catch(_) {}
   }catch(e){ return alert('Checkout gagal: ' + e.message); }
 
   const produkNames = cart.map(c => `${c.name} (${c.qty||1}x)`).join(', ');
@@ -10725,6 +10752,37 @@ function startUserInfoNotifications(){
   watchAdded('flyers', () => '🖼️ Flyer Promosi Baru!', d => d.title || 'Cek flyer promosi terbaru di dashboard.', 'topup');
   watchAdded('freeLinks', () => '🎁 Fasilitas Aplikasi Gratis Baru!', d => d.title || 'Buka menu Fasilitas Gratis sekarang.', 'order');
   watchAdded('dailyDigitalRewards', () => '🎁 Pemenang Saldo Digital Hari Ini!', d => `${d.userName || 'Mitra'} baru saja login dan mendapat Saldo Belanja Digital ${rupiah(d.amount || 0)}!`, 'topup');
+  // Notifikasi real-time komisi masuk per penerima (jelas dari transaksi siapa)
+  try {
+    const _myCommRecipientId = (typeof currentUser !== 'undefined' && currentUser) ? (currentUser.role === 'admin' ? ADMIN_ID : currentUser.id) : '';
+    if (_myCommRecipientId) {
+      const _seenKey = 'tm_seen_comm_notifs_v1_' + _myCommRecipientId;
+      let _seenSet = new Set();
+      try { _seenSet = new Set(JSON.parse(localStorage.getItem(_seenKey) || '[]')); } catch(_) {}
+      const _saveSeen = () => {
+        try { localStorage.setItem(_seenKey, JSON.stringify(Array.from(_seenSet).slice(-150))); } catch(_) {}
+      };
+      db.collection('commissionNotifs').where('recipientId', '==', _myCommRecipientId).onSnapshot(snap => {
+        if (snap.metadata && snap.metadata.fromCache) return;
+        const _now = Date.now();
+        snap.docChanges().forEach(ch => {
+          if (ch.type !== 'added') return;
+          const id = ch.doc.id;
+          const d = ch.doc.data() || {};
+          const ts = Number(d.createdAt || 0);
+          if (_seenSet.has(id)) return;
+          if (!ts || (_now - ts) > 10 * 60 * 1000) { _seenSet.add(id); return; }
+          _seenSet.add(id);
+          _saveSeen();
+          const title = `💸 Komisi Masuk ${rupiah(Number(d.amount || 0))}!`;
+          const body = `${d.kind || 'Komisi'} dari transaksi ${d.fromUserName || 'Mitra'} — ${d.productName || 'Produk Toko Modern'}`;
+          if (typeof pushBroadcastNotif === 'function') pushBroadcastNotif(title, body, 'order');
+          else if (typeof showToastNotif === 'function') showToastNotif(title, body);
+          if (typeof playTxSound === 'function') { try { playTxSound('order'); } catch(_) {} }
+        });
+      }, () => {});
+    }
+  } catch(_) {}
 
   // Watcher khusus Produk Baru (mendeteksi baik saat online live maupun produk baru yang ditambahkan saat user offline)
   let prodNotifInit = false;
@@ -16533,6 +16591,25 @@ async function _beliProdukStudio(cfg){
     if(adminKomisiReferral > 0) adminUpdate.komisiReferral = firebase.firestore.FieldValue.increment(adminKomisiReferral);
     batch.set(db.collection('settings').doc('adminSaldo'), adminUpdate, { merge: true });
     await batch.commit();
+    try {
+      const _nowS = Date.now();
+      const _buyerLblS = currentUser.name || currentUser.phone || 'Mitra';
+      if (isPaidFromSaldoUtama && registrarId && komisiAfiliasiTotal > 0) {
+        db.collection('commissionNotifs').add({
+          recipientId: registrarId, amount: komisiAfiliasiTotal, kind: 'Komisi Penjualan Langsung (10%)',
+          fromUserId: currentUser.id, fromUserName: _buyerLblS, productName: cfg.title || 'Studio Digital', createdAt: _nowS
+        }).catch(() => {});
+      }
+      Object.keys(refPerChain).forEach(rUid => {
+        const amt = refPerChain[rUid] || 0;
+        if (amt > 0) {
+          db.collection('commissionNotifs').add({
+            recipientId: rUid, amount: amt, kind: 'Komisi Afiliasi (Chain)',
+            fromUserId: currentUser.id, fromUserName: _buyerLblS, productName: cfg.title || 'Studio Digital', createdAt: _nowS
+          }).catch(() => {});
+        }
+      });
+    } catch(_) {}
 
     currentUser.saldoUtama = Math.max(0, (buyer.saldoUtama||0) - cashRequired);
     currentUser.saldoVoucherDigital = Math.max(0, (buyer.saldoVoucherDigital||0) - voucherUsed);
