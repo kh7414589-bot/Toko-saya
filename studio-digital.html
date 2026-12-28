@@ -7835,12 +7835,12 @@ function mountMagnetUang(host){
             <span style="font-size:10px;font-weight:700;color:#052e23;background:#34d399;padding:2px 8px;border-radius:99px;white-space:nowrap;">${badgeTxt}${sizeTxt}</span>
           </div>
           ${noteHtml}
-          <audio ${owned ? 'controls' : ''} ${(window.__TM_STANDALONE_TOOL__ || window.__TM_LOCKED_RESELL__ || /toko-modern-apps/i.test(window.location.hostname || '')) ? 'controlsList="nodownload noplaybackrate" disableRemotePlayback oncontextmenu="return false;"' : ''} preload="metadata" src="${_esc(item.url)}" style="width:100%;height:38px;margin-bottom:${owned ? '8px' : '2px'};border-radius:8px;"></audio>
+          <audio ${owned ? 'controls' : ''} ${!isAdmin ? 'controlsList="nodownload noplaybackrate" disableRemotePlayback oncontextmenu="return false;"' : ''} preload="metadata" src="${_esc(item.url)}" style="width:100%;height:38px;margin-bottom:${owned ? '8px' : '2px'};border-radius:8px;"></audio>
           ${owned ? `
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${(window.__TM_STANDALONE_TOOL__ || window.__TM_LOCKED_RESELL__ || /toko-modern-apps/i.test(window.location.hostname || ''))
-              ? '<span style="font-size:10.5px;color:#93c5fd;font-weight:700;">🎧 Putar langsung di aplikasi ini (unduh MP3 dinonaktifkan)</span>'
-              : `<a href="${_esc(item.url)}" target="_blank" rel="noopener noreferrer" download style="background:#d4af37;color:#0b1630;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:800;text-decoration:none;">⬇️ Unduh MP3</a>`}
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            ${isAdmin
+              ? `<a href="${_esc(item.url)}" target="_blank" rel="noopener noreferrer" download style="background:#d4af37;color:#0b1630;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:800;text-decoration:none;">⬇️ Unduh MP3</a>`
+              : '<span style="font-size:10.5px;color:#93c5fd;font-weight:700;">🎧 Putar langsung di aplikasi ini (unduh MP3 dinonaktifkan)</span>'}
             ${isAdmin ? `
             <button type="button" data-bra-edit="${_esc(item.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edit Keterangan</button>
             <button type="button" data-bra-del="${_esc(item.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Hapus</button>` : ''}
@@ -12688,13 +12688,11 @@ function openTool(id){
         return false;
       }
       const uData = snap.data() || {};
-      const pubFlag = 'publishedOnce_' + toolId;
-      if (actionLabel !== 'install' && uData[pubFlag] === true) {
-        if (typeof toast === 'function') toast('🔒 Aplikasi ini sudah diterbitkan & terjual putus. Tidak bisa diduplikat atau diterbitkan ulang.', true);
-        return false;
-      }
       const paidFlag = 'resellPaid_' + toolId;
-      if (uData[paidFlag] === true) {
+      const isPerPublish = (actionLabel === 'publish');
+      // Untuk install APK mandiri pribadi, cukup bayar 1x jika belum pernah bayar.
+      // Untuk Terbitkan Online / Jual Putus ke pihak ke-3, ke-4, dst., wajib bayar harga dasar tiap kali terbit!
+      if (!isPerPublish && uData[paidFlag] === true) {
         if (typeof currentUserData !== 'undefined' && currentUserData) currentUserData[paidFlag] = true;
         return true;
       }
@@ -12718,7 +12716,7 @@ function openTool(id){
           <div style="width:100%;max-width:420px;background:#ffffff;color:#0f172a;border:2px solid #c9972c;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
             <div style="font-size:15px;font-weight:900;color:#0b1f4d;margin-bottom:6px;">💳 Bayar Lisensi Jual Putus</div>
             <div style="font-size:12px;color:#475569;line-height:1.45;margin-bottom:10px;">
-              Untuk ${actText}, Anda perlu membayar <b>harga jual pertama (harga dasar)</b> menggunakan <b>Saldo Utama</b>.
+              Untuk ${actText}, Anda perlu membayar <b>lisensi harga dasar</b> menggunakan <b>Saldo Utama</b>. ${isPerPublish ? 'Setiap penerbitan jual putus baru (pihak ke-3, ke-4, dst.) wajib bayar 1× harga dasar; akses aplikasi pribadi Anda tetap aktif penuh.' : ''}
             </div>
             <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font-size:12.5px;display:flex;flex-direction:column;gap:5px;margin-bottom:10px;">
               <div style="display:flex;justify-content:space-between;gap:8px;"><span>Produk</span><b style="text-align:right;color:#0b1f4d;">${escHtml(toolObj.name || toolId)}</b></div>
@@ -12749,13 +12747,15 @@ function openTool(id){
                 const liveSnap = await tx.get(userRef);
                 if (!liveSnap.exists) throw new Error('Akun tidak ditemukan.');
                 const liveData = liveSnap.data() || {};
-                if (liveData[paidFlag] === true) return;
+                if (!isPerPublish && liveData[paidFlag] === true) return;
                 const liveSaldo = Math.floor(Number(liveData.saldoUtama || 0));
                 if (liveSaldo < price) throw new Error('Saldo Utama tidak mencukupi.');
+                const nextCount = (Number(liveData['resellCount_' + toolId] || 0)) + (isPerPublish ? 1 : 0);
                 tx.update(userRef, {
                   saldoUtama: liveSaldo - price,
                   [paidFlag]: true,
-                  ['resellPaidAt_' + toolId]: Date.now()
+                  ['resellPaidAt_' + toolId]: Date.now(),
+                  ['resellCount_' + toolId]: nextCount
                 });
               });
               await db.collection('orders').add({
@@ -12806,14 +12806,12 @@ function openTool(id){
     const defTitle = String((toolObj && toolObj.name) || 'Aplikasi Usaha').trim();
     const basePrice = Math.max(0, Number((toolObj && toolObj.price) || 0));
     const _isAdm = (typeof isAdmin !== 'undefined' && isAdmin);
-    const alreadyPub = !_isAdm && (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['publishedOnce_' + toolId] === true);
-    const prevPubUrl = (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['publishedUrl_' + toolId]) || '';
-    const alreadyPaid = _isAdm || (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['resellPaid_' + toolId] === true);
-    const feeNote = alreadyPub
-      ? '<span style="color:#fca5a5;font-weight:800;">🔒 Sudah diterbitkan &amp; terjual putus — tidak bisa diduplikat atau diterbitkan ulang.</span>'
-      : (alreadyPaid
-        ? '<span style="color:#86efac;font-weight:800;">✅ Lisensi Terbit &amp; Jual Putus Aktif (1× Terbit Anti-Duplikat)</span>'
-        : '<span style="color:#fde68a;font-weight:800;">💳 Terbitkan / Install APK wajib bayar harga dasar Rp ' + basePrice.toLocaleString('id-ID') + ' (Saldo Utama)</span>');
+    const alreadyPub = false; // Seller boleh jual putus lagi ke pihak ke-4 dst., wajib bayar lisensi harga dasar tiap terbit
+    const resellCount = Number((typeof currentUserData !== 'undefined' && currentUserData && currentUserData['resellCount_' + toolId]) || 0);
+    const prevPubUrl = (typeof currentUserData !== 'undefined' && currentUserData && (currentUserData['lastPublishedUrl_' + toolId] || currentUserData['publishedUrl_' + toolId])) || '';
+    const feeNote = _isAdm
+      ? '<span style="color:#86efac;font-weight:800;">⚙️ Mode Admin Gratis (Bebas Terbitkan)</span>'
+      : ('<span style="color:#fde68a;font-weight:800;">💳 Setiap terbit jual putus wajib bayar harga dasar Rp ' + basePrice.toLocaleString('id-ID') + ' (Saldo Utama). Akses pribadi Anda tetap aktif penuh.' + (resellCount > 0 ? ' • Terbit: ' + resellCount + '×' : '') + '</span>');
     bar.innerHTML = `
       <div style="font-size:12.5px;font-weight:900;color:#86efac;margin-bottom:4px;">🌐 Jadikan Aplikasi Mandiri Online (Siap Jual)</div>
       <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:8px;">Terbitkan tool ini menjadi link aplikasi sendiri tanpa menu Studio Digital &amp; tanpa login Toko Modern.<br>${feeNote}</div>
@@ -12889,22 +12887,15 @@ function openTool(id){
           ).trim();
           if (!(typeof isAdmin !== 'undefined' && isAdmin) && _pubUid && typeof db !== 'undefined' && db && typeof db.collection === 'function') {
             await db.collection('users').doc(_pubUid).update({
-              ['publishedOnce_' + toolId]: true,
-              ['publishedUrl_' + toolId]: url,
-              ['publishedTitle_' + toolId]: customTitle,
-              ['publishedAt_' + toolId]: Date.now()
+              ['lastPublishedUrl_' + toolId]: url,
+              ['lastPublishedTitle_' + toolId]: customTitle,
+              ['lastPublishedAt_' + toolId]: Date.now()
             }).catch(() => {});
             if (typeof currentUserData !== 'undefined' && currentUserData) {
-              currentUserData['publishedOnce_' + toolId] = true;
-              currentUserData['publishedUrl_' + toolId] = url;
-              currentUserData['publishedTitle_' + toolId] = customTitle;
+              currentUserData['lastPublishedUrl_' + toolId] = url;
+              currentUserData['lastPublishedTitle_' + toolId] = customTitle;
+              currentUserData['resellCount_' + toolId] = Number(currentUserData['resellCount_' + toolId] || 0) + 1;
             }
-            btn.disabled = true;
-            btn.textContent = '🔒 Sudah Diterbitkan';
-            btn.style.background = '#475569';
-            btn.style.cursor = 'not-allowed';
-            inp.disabled = true;
-            inp.style.opacity = '0.55';
           }
         } catch(_) {}
         const waMsg = 'Halo! Aplikasi *' + customTitle + '* Anda sudah online & siap dipakai.\n\nBuka di Chrome lalu ketuk titik tiga (⋮) → Install aplikasi:\n' + url;
@@ -12930,16 +12921,8 @@ function openTool(id){
         res.innerHTML = '<div style="color:#fca5a5;font-weight:800;">⚠️ ' + escHtml(msg) + '</div>';
         if (typeof toast === 'function') toast('⚠️ ' + msg);
       } finally {
-        const _lockedNow = !(typeof isAdmin !== 'undefined' && isAdmin) && (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['publishedOnce_' + toolId] === true);
-        if (_lockedNow) {
-          btn.disabled = true;
-          btn.textContent = '🔒 Sudah Diterbitkan';
-          btn.style.background = '#475569';
-          btn.style.cursor = 'not-allowed';
-        } else {
-          btn.disabled = false;
-          btn.textContent = '🚀 Terbitkan Online';
-        }
+        btn.disabled = false;
+        btn.textContent = '🚀 Terbitkan Online';
       }
     };
   };
