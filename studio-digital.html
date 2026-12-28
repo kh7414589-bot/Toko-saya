@@ -463,6 +463,11 @@ let db = null;
 try {
   if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
   db = firebase.firestore();
+  try {
+    if (firebase.auth && !firebase.auth().currentUser) {
+      firebase.auth().signInAnonymously().catch(() => {});
+    }
+  } catch(_) {}
 } catch(e){}
 
 const TOOLS = [
@@ -651,6 +656,9 @@ async function verifyAccess(){
   const lookupId = (currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) || '';
   if (!isAdmin && db && lookupId) {
     try {
+      if (typeof firebase !== 'undefined' && firebase.auth && !firebase.auth().currentUser) {
+        await firebase.auth().signInAnonymously().catch(() => {});
+      }
       const doc = await db.collection('users').doc(lookupId).get();
       if (doc.exists) {
         currentUserData = Object.assign({ id: doc.id }, currentUserData || {}, doc.data());
@@ -12670,6 +12678,9 @@ function openTool(id){
         return false;
       }
 
+      if (typeof firebase !== 'undefined' && firebase.auth && !firebase.auth().currentUser) {
+        await firebase.auth().signInAnonymously().catch(() => {});
+      }
       const userRef = db.collection('users').doc(uid);
       const snap = await userRef.get();
       if (!snap.exists) {
