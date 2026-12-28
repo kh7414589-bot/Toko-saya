@@ -8620,8 +8620,7 @@ async function uploadVideoChunksToDoc(col, docId, file, progressElId){
     });
     const oldChunks = await docRef.collection('videoChunks').get().catch(() => null);
     if (oldChunks) { for (const c of oldChunks.docs) await c.ref.delete().catch(() => {}); }
-    const upd = { hasVideoChunks: false, videoChunkCount: 0, videoUrl: cloudUrl, videoProvider: 'cloudinary' };
-    if (col === 'motivasi' || col === 'freeLinks') upd.videoLink = cloudUrl;
+    const upd = { hasVideoChunks: false, videoChunkCount: 0, videoUrl: cloudUrl, videoLink: cloudUrl, videoProvider: 'cloudinary' };
     await docRef.update(upd);
     if(progEl) progEl.textContent = '✅ Video berhasil diunggah!';
     return;
@@ -8795,6 +8794,21 @@ async function playDocVideo(col, docId, title, fallbackLink){
   </div>`;
   modal.classList.remove('hidden');
   try{
+    // Cek dulu videoUrl / videoLink langsung (mis. hasil upload Cloudinary)
+    const parentDoc = await db.collection(col).doc(docId).get().catch(() => null);
+    if (parentDoc && parentDoc.exists) {
+      const pd = parentDoc.data() || {};
+      const directUrl = pd.videoUrl || pd.videoLink || pd.video || '';
+      if (directUrl && !/^data:/i.test(directUrl)) {
+        if (typeof toEmbedUrl === 'function' && toEmbedUrl(directUrl)) {
+          openVideoModal(directUrl, title);
+          return;
+        }
+        body.innerHTML = `<video src="${directUrl}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
+        attachVideoBufferingEvents(body, directUrl);
+        return;
+      }
+    }
     const chunksSnap = await db.collection(col).doc(docId).collection('videoChunks').get();
     if(!chunksSnap.empty){
       const sorted = chunksSnap.docs.map(d => d.data()).sort((a,b) => a.index - b.index);
