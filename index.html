@@ -965,11 +965,26 @@
     background: #ecfdf5 !important;
     border: 1px solid #059669 !important;
   }
-  /* Juga buat pembungkus hitam di luar #studioSuiteGrid menjadi putih */
-  div:has(> #studioSuiteGrid) {
-    background: #ffffff !important;
-    color: #0f172a !important;
-    border: 1.5px solid #c9972c !important;
+  /* Pembungkus luar #studioSuiteGrid bersih tanpa double bingkai */
+  #studioMainProductBox {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+  }
+  #studioMainProductBox > button {
+    background: linear-gradient(135deg, #1b3b7a 0%, #2753a6 100%) !important;
+    border: 1.5px solid #f59e0b !important;
+    color: #ffffff !important;
+  }
+  #studioMainProductBox > button span {
+    color: #ffffff !important;
+  }
+  #studioMainProductBox #studioSuiteHeaderTitle {
+    color: #ffffff !important;
+  }
+  #studioMainProductBox #studioSuiteArrow {
+    background: #f59e0b !important;
+    color: #0b1f4d !important;
   }
   #userStudioSearch {
     border: 1.5px solid #94a3b8 !important;
