@@ -687,7 +687,7 @@ const SHAREABLE_APP_IDS = new Set([
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
   'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
-  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan','manajemen_organisasi'
+  'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan','manajemen_organisasi','magnet_uang'
 ]);
 
 function getMyRefCode(){
@@ -12318,6 +12318,10 @@ function openTool(id){
     instBtn.onclick = async () => {
       if (!_activeInstallTool) return;
       const t = _activeInstallTool;
+      if (typeof window._ensureResellPaidWithSaldoUtama === 'function') {
+        const ok = await window._ensureResellPaidWithSaldoUtama(t, 'install');
+        if (!ok) return;
+      }
       // Ensure address bar points strictly to THIS single tool in solo mode with user custom title
       const _paInp = document.getElementById('paAppName');
       const _customName = (_paInp && _paInp.value && _paInp.value.trim()) ? _paInp.value.trim().slice(0, 60) : '';
@@ -12599,7 +12603,7 @@ function openTool(id){
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
     'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
     'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada',
-    'promosi_dagangan','manajemen_organisasi'
+    'promosi_dagangan','manajemen_organisasi','magnet_uang'
   ]);
 
 
@@ -12640,12 +12644,145 @@ function openTool(id){
     return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   }
 
+  window._ensureResellPaidWithSaldoUtama = async function(toolObj, actionLabel){
+    try {
+      // Pembeli aplikasi mandiri yang sudah diterbitkan bebas install
+      if (window.__TM_STANDALONE_TOOL__ || /toko-modern-apps/i.test(window.location.hostname || '')) return true;
+      // Admin bebas tanpa potongan saldo
+      if (typeof isAdmin !== 'undefined' && isAdmin) return true;
+      if (!toolObj || !toolObj.id) return false;
+
+      const toolId = String(toolObj.id);
+      if (!TM_PUBLISHABLE_APPS.has(toolId)) return true;
+
+      const uid = String(
+        (typeof currentUserData !== 'undefined' && currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) ||
+        (new URLSearchParams(window.location.search).get('uid') || '')
+      ).trim();
+      if (!uid) {
+        if (typeof toast === 'function') toast('🔒 Silakan login di Toko Modern terlebih dahulu untuk membayar & menerbitkan aplikasi.', true);
+        return false;
+      }
+      if (typeof db === 'undefined' || !db || typeof db.collection !== 'function') {
+        if (typeof toast === 'function') toast('⚠️ Koneksi database belum siap. Coba muat ulang halaman.', true);
+        return false;
+      }
+
+      const userRef = db.collection('users').doc(uid);
+      const snap = await userRef.get();
+      if (!snap.exists) {
+        if (typeof toast === 'function') toast('⚠️ Akun pengguna tidak ditemukan.', true);
+        return false;
+      }
+      const uData = snap.data() || {};
+      const pubFlag = 'publishedOnce_' + toolId;
+      if (actionLabel !== 'install' && uData[pubFlag] === true) {
+        if (typeof toast === 'function') toast('🔒 Aplikasi ini sudah diterbitkan & terjual putus. Tidak bisa diduplikat atau diterbitkan ulang.', true);
+        return false;
+      }
+      const paidFlag = 'resellPaid_' + toolId;
+      if (uData[paidFlag] === true) {
+        if (typeof currentUserData !== 'undefined' && currentUserData) currentUserData[paidFlag] = true;
+        return true;
+      }
+
+      const price = Math.max(0, Math.floor(Number(toolObj.price || 0)));
+      if (price <= 0) return true;
+
+      const curSaldo = Math.max(0, Math.floor(Number(uData.saldoUtama || 0)));
+      const sisa = curSaldo - price;
+      const enough = curSaldo >= price;
+      const rp = n => 'Rp ' + Math.floor(Number(n || 0)).toLocaleString('id-ID');
+      const actText = actionLabel === 'install' ? 'meng-install sebagai APK mandiri' : 'menerbitkan online (jual putus)';
+
+      return await new Promise((resolve) => {
+        const oldM = document.getElementById('tmResellPayModal');
+        if (oldM) oldM.remove();
+        const ov = document.createElement('div');
+        ov.id = 'tmResellPayModal';
+        ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(2,6,23,0.78);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:14px;';
+        ov.innerHTML = `
+          <div style="width:100%;max-width:420px;background:#ffffff;color:#0f172a;border:2px solid #c9972c;border-radius:16px;padding:16px;box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+            <div style="font-size:15px;font-weight:900;color:#0b1f4d;margin-bottom:6px;">💳 Bayar Lisensi Jual Putus</div>
+            <div style="font-size:12px;color:#475569;line-height:1.45;margin-bottom:10px;">
+              Untuk ${actText}, Anda perlu membayar <b>harga jual pertama (harga dasar)</b> menggunakan <b>Saldo Utama</b>.
+            </div>
+            <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:10px 12px;font-size:12.5px;display:flex;flex-direction:column;gap:5px;margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;gap:8px;"><span>Produk</span><b style="text-align:right;color:#0b1f4d;">${escHtml(toolObj.name || toolId)}</b></div>
+              <div style="display:flex;justify-content:space-between;gap:8px;"><span>Biaya (Saldo Utama)</span><b style="color:#b45309;">${rp(price)}</b></div>
+              <div style="display:flex;justify-content:space-between;gap:8px;"><span>Saldo Utama Anda</span><b style="color:${enough ? '#059669' : '#dc2626'};">${rp(curSaldo)}</b></div>
+              ${enough ? `<div style="display:flex;justify-content:space-between;gap:8px;border-top:1px dashed #cbd5e1;padding-top:5px;"><span>Sisa Saldo</span><b style="color:#0b1f4d;">${rp(sisa)}</b></div>` : ''}
+            </div>
+            ${enough ? '' : `<div style="background:#fef2f2;border:1px solid #ef4444;color:#991b1b;font-size:12px;font-weight:700;padding:8px 10px;border-radius:9px;margin-bottom:10px;">⚠️ Saldo Utama kurang ${rp(price - curSaldo)}. Silakan isi Saldo Utama terlebih dahulu di Toko Modern.</div>`}
+            <div id="tmResellPayErr" style="display:none;color:#dc2626;font-size:11.5px;font-weight:700;margin-bottom:8px;"></div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="tmResellPayCancel" style="flex:1;padding:10px;border-radius:10px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a;font-weight:800;cursor:pointer;">Batal</button>
+              <button type="button" id="tmResellPayConfirm" ${enough ? '' : 'disabled'} style="flex:1.6;padding:10px;border-radius:10px;border:0;background:${enough ? 'linear-gradient(135deg,#1b3b7a,#2753a6)' : '#94a3b8'};color:#fff;font-weight:900;cursor:${enough ? 'pointer' : 'not-allowed'};">✅ Bayar ${rp(price)}</button>
+            </div>
+          </div>`;
+        document.body.appendChild(ov);
+
+        const done = (val) => { ov.remove(); resolve(val); };
+        ov.querySelector('#tmResellPayCancel').onclick = () => done(false);
+        ov.addEventListener('click', (e) => { if (e.target === ov) done(false); });
+        const confirmBtn = ov.querySelector('#tmResellPayConfirm');
+        const errEl = ov.querySelector('#tmResellPayErr');
+        if (confirmBtn && enough) {
+          confirmBtn.onclick = async () => {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '⏳ Memproses...';
+            try {
+              await db.runTransaction(async (tx) => {
+                const liveSnap = await tx.get(userRef);
+                if (!liveSnap.exists) throw new Error('Akun tidak ditemukan.');
+                const liveData = liveSnap.data() || {};
+                if (liveData[paidFlag] === true) return;
+                const liveSaldo = Math.floor(Number(liveData.saldoUtama || 0));
+                if (liveSaldo < price) throw new Error('Saldo Utama tidak mencukupi.');
+                tx.update(userRef, {
+                  saldoUtama: liveSaldo - price,
+                  [paidFlag]: true,
+                  ['resellPaidAt_' + toolId]: Date.now()
+                });
+              });
+              await db.collection('orders').add({
+                userId: uid,
+                userName: uData.name || uData.username || 'User',
+                type: 'digital_resell_license',
+                toolId,
+                productName: 'Lisensi Terbit & Jual Putus: ' + (toolObj.name || toolId),
+                total: price,
+                paymentMethod: 'Saldo Utama',
+                status: 'success',
+                createdAt: Date.now()
+              }).catch(() => {});
+              if (typeof currentUserData !== 'undefined' && currentUserData) {
+                currentUserData.saldoUtama = Math.max(0, curSaldo - price);
+                currentUserData[paidFlag] = true;
+              }
+              if (typeof toast === 'function') toast('✅ Pembayaran ' + rp(price) + ' berhasil! Produk siap diterbitkan & di-install.');
+              done(true);
+            } catch (e) {
+              errEl.style.display = 'block';
+              errEl.textContent = '⚠️ ' + ((e && e.message) || String(e));
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = '✅ Bayar ' + rp(price);
+            }
+          };
+        }
+      });
+    } catch (err) {
+      if (typeof toast === 'function') toast('⚠️ Gagal memeriksa Saldo Utama: ' + ((err && err.message) || err), true);
+      return false;
+    }
+  };
+
   window._mountStandalonePublisherBar = function(toolId, toolObj, hostEl){
     if (!hostEl) return;
     const old = document.getElementById('tmSoloPubBar');
     if (old) old.remove();
     // Jangan tampilkan di dalam aplikasi mandiri yang sudah diterbitkan untuk pembeli
-    if (window.__TM_STANDALONE_TOOL__ || /toko-modern-apps/i.test(window.location.hostname || '')) return;
+    if (window.__TM_STANDALONE_TOOL__ || window.__TM_LOCKED_RESELL__ || /toko-modern-apps/i.test(window.location.hostname || '')) return;
     if (!TM_PUBLISHABLE_APPS.has(toolId)) return;
     if (typeof isToolOwned !== 'function' || !isToolOwned(toolId)) return;
 
@@ -12654,13 +12791,24 @@ function openTool(id){
     bar.className = 'no-print';
     bar.style.cssText = 'background:linear-gradient(135deg,#0f172a,#1e293b);border:1.5px solid #22c55e;border-radius:14px;padding:12px;margin-bottom:12px;box-shadow:0 8px 24px rgba(0,0,0,0.28);';
     const defTitle = String((toolObj && toolObj.name) || 'Aplikasi Usaha').trim();
+    const basePrice = Math.max(0, Number((toolObj && toolObj.price) || 0));
+    const _isAdm = (typeof isAdmin !== 'undefined' && isAdmin);
+    const alreadyPub = !_isAdm && (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['publishedOnce_' + toolId] === true);
+    const prevPubUrl = (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['publishedUrl_' + toolId]) || '';
+    const alreadyPaid = _isAdm || (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['resellPaid_' + toolId] === true);
+    const feeNote = alreadyPub
+      ? '<span style="color:#fca5a5;font-weight:800;">🔒 Sudah diterbitkan &amp; terjual putus — tidak bisa diduplikat atau diterbitkan ulang.</span>'
+      : (alreadyPaid
+        ? '<span style="color:#86efac;font-weight:800;">✅ Lisensi Terbit &amp; Jual Putus Aktif (1× Terbit Anti-Duplikat)</span>'
+        : '<span style="color:#fde68a;font-weight:800;">💳 Terbitkan / Install APK wajib bayar harga dasar Rp ' + basePrice.toLocaleString('id-ID') + ' (Saldo Utama)</span>');
     bar.innerHTML = `
       <div style="font-size:12.5px;font-weight:900;color:#86efac;margin-bottom:4px;">🌐 Jadikan Aplikasi Mandiri Online (Siap Jual)</div>
-      <div style="font-size:11px;color:#cbd5e1;line-height:1.4;margin-bottom:8px;">Terbitkan tool ini menjadi link aplikasi sendiri tanpa menu Studio Digital &amp; tanpa login Toko Modern.</div>
+      <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:8px;">Terbitkan tool ini menjadi link aplikasi sendiri tanpa menu Studio Digital &amp; tanpa login Toko Modern.<br>${feeNote}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <input type="text" id="tmSoloPubTitle" value="${escHtml(defTitle)}" maxlength="60" placeholder="Judul aplikasi buatan Anda..." style="flex:1;min-width:180px;padding:9px 11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#f8fafc;font-size:12.5px;">
-        <button type="button" id="tmSoloPubBtn" class="btn btn-green" style="font-weight:900;white-space:nowrap;padding:10px 14px;">🚀 Terbitkan Online</button>
+        <input type="text" id="tmSoloPubTitle" value="${escHtml(defTitle)}" ${alreadyPub ? 'disabled' : ''} maxlength="60" placeholder="Judul aplikasi buatan Anda..." style="flex:1;min-width:180px;padding:9px 11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#f8fafc;font-size:12.5px;${alreadyPub ? 'opacity:0.55;' : ''}">
+        <button type="button" id="tmSoloPubBtn" ${alreadyPub ? 'disabled' : ''} class="btn ${alreadyPub ? '' : 'btn-green'}" style="font-weight:900;white-space:nowrap;padding:10px 14px;${alreadyPub ? 'background:#475569;color:#e2e8f0;cursor:not-allowed;' : ''}">${alreadyPub ? '🔒 Sudah Diterbitkan' : '🚀 Terbitkan Online'}</button>
       </div>
+      ${alreadyPub && prevPubUrl ? `<div style="margin-top:8px;background:#020617;border:1px solid #475569;border-radius:9px;padding:8px;font-size:11px;color:#fde68a;word-break:break-all;">Link aktif Anda: <b>${escHtml(prevPubUrl)}</b><div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;"><a href="${escHtml(prevPubUrl)}" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a></div></div>` : ''}
       <div id="tmSoloPubRes" class="hidden" style="margin-top:9px;background:#020617;border:1px solid #22c55e;border-radius:10px;padding:10px;font-size:11.5px;color:#e2e8f0;line-height:1.45;"></div>
     `;
     hostEl.insertBefore(bar, hostEl.firstChild);
@@ -12670,6 +12818,10 @@ function openTool(id){
     const res = bar.querySelector('#tmSoloPubRes');
 
     btn.onclick = async () => {
+      if (typeof window._ensureResellPaidWithSaldoUtama === 'function') {
+        const paidOk = await window._ensureResellPaidWithSaldoUtama(toolObj, 'publish');
+        if (!paidOk) return;
+      }
       const customTitle = (inp.value || '').trim() || defTitle;
       const slug = customTitle.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, 50) || toolId;
 
@@ -12690,6 +12842,7 @@ function openTool(id){
           '<' + 'script>' +
           'window.__TM_STANDALONE_TOOL__=' + JSON.stringify(toolId) + ';' +
           'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(customTitle) + ';' +
+          'window.__TM_LOCKED_RESELL__=true;' +
           '</' + 'script>' +
           '<link rel="manifest" href="./' + slug + '.webmanifest">';
 
@@ -12703,6 +12856,8 @@ function openTool(id){
           rawHtml = injectTag + rawHtml;
         }
 
+        // Hapus endpoint terbit dari salinan APK pembeli agar tidak bisa diduplikat / diterbitkan ulang
+        rawHtml = rawHtml.replace(/\/api\/publish-app/g, '#disabled-standalone-locked');
         const r = await fetch('/api/publish-app', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -12713,6 +12868,32 @@ function openTool(id){
           throw new Error((data && data.error) || ('Gagal menerbitkan (status ' + r.status + ')'));
         }
         const url = String(data.url || '');
+        // Tandai sudah diterbitkan 1x agar tidak bisa diduplikat / diterbitkan ulang (non-Admin)
+        try {
+          const _pubUid = String(
+            (typeof currentUserData !== 'undefined' && currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) ||
+            (new URLSearchParams(window.location.search).get('uid') || '')
+          ).trim();
+          if (!(typeof isAdmin !== 'undefined' && isAdmin) && _pubUid && typeof db !== 'undefined' && db && typeof db.collection === 'function') {
+            await db.collection('users').doc(_pubUid).update({
+              ['publishedOnce_' + toolId]: true,
+              ['publishedUrl_' + toolId]: url,
+              ['publishedTitle_' + toolId]: customTitle,
+              ['publishedAt_' + toolId]: Date.now()
+            }).catch(() => {});
+            if (typeof currentUserData !== 'undefined' && currentUserData) {
+              currentUserData['publishedOnce_' + toolId] = true;
+              currentUserData['publishedUrl_' + toolId] = url;
+              currentUserData['publishedTitle_' + toolId] = customTitle;
+            }
+            btn.disabled = true;
+            btn.textContent = '🔒 Sudah Diterbitkan';
+            btn.style.background = '#475569';
+            btn.style.cursor = 'not-allowed';
+            inp.disabled = true;
+            inp.style.opacity = '0.55';
+          }
+        } catch(_) {}
         const waMsg = 'Halo! Aplikasi *' + customTitle + '* Anda sudah online & siap dipakai.\n\nBuka di Chrome lalu ketuk titik tiga (⋮) → Install aplikasi:\n' + url;
         res.style.borderColor = '#22c55e';
         res.innerHTML =
@@ -12736,8 +12917,16 @@ function openTool(id){
         res.innerHTML = '<div style="color:#fca5a5;font-weight:800;">⚠️ ' + escHtml(msg) + '</div>';
         if (typeof toast === 'function') toast('⚠️ ' + msg);
       } finally {
-        btn.disabled = false;
-        btn.textContent = '🚀 Terbitkan Online';
+        const _lockedNow = !(typeof isAdmin !== 'undefined' && isAdmin) && (typeof currentUserData !== 'undefined' && currentUserData && currentUserData['publishedOnce_' + toolId] === true);
+        if (_lockedNow) {
+          btn.disabled = true;
+          btn.textContent = '🔒 Sudah Diterbitkan';
+          btn.style.background = '#475569';
+          btn.style.cursor = 'not-allowed';
+        } else {
+          btn.disabled = false;
+          btn.textContent = '🚀 Terbitkan Online';
+        }
       }
     };
   };
