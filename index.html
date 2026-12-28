@@ -1004,78 +1004,46 @@
   }
 
   /* === PUTIH LUXURY: 1. GRUP CHAT === */
-  #groupChatBoxUser {
+  #groupChatBoxUser, #groupChatBoxAdmin {
     background: #f8fafc !important;
     border: 1.5px solid #c9972c !important;
     color: #0f172a !important;
   }
-  #groupChatBoxUser > div {
+  #groupChatBoxUser > div, #groupChatBoxAdmin > div {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  #groupChatBoxUser .tm-chat-bubble-other, #groupChatBoxAdmin .tm-chat-bubble-other {
     background: #ffffff !important;
     border: 1px solid #cbd5e1 !important;
     color: #0f172a !important;
-    box-shadow: 0 2px 6px rgba(15,23,42,0.06) !important;
   }
-  #groupChatBoxUser > div[style*="align-self:flex-end"],
-  #groupChatBoxUser > div[style*="margin-left:auto"] {
+  #groupChatBoxUser .tm-chat-bubble-me, #groupChatBoxAdmin .tm-chat-bubble-me {
     background: #ecfdf5 !important;
     border: 1px solid #10b981 !important;
+    color: #064e3b !important;
   }
-  #groupChatBoxUser > div div,
-  #groupChatBoxUser > div p {
-    color: #0f172a !important;
+  #userFreeLinksList > div {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
   }
-  #groupChatBoxUser > div span[style*="border-radius"] {
-    color: #ffffff !important;
+  #userFreeLinksList .tm-free-card {
+    background: #ffffff !important;
+    border: 1.5px solid #c9972c !important;
+    color: #0b1f4d !important;
+    box-shadow: 0 3px 10px rgba(15,23,42,0.07) !important;
   }
-
-  /* === PUTIH LUXURY: 2. HISTORY TRANSAKSI LENGKAP === */
-  #userTxSummaryBox > div {
-    color: #ffffff !important;
-  }
-  #userTxSummaryBox > div:first-child {
-    background: linear-gradient(135deg, #1b3b7a, #2753a6) !important;
-    border: 1px solid #153066 !important;
-  }
-  #userTxSummaryBox > div:nth-child(2) {
-    background: linear-gradient(135deg, #047857, #059669) !important;
-    border: 1px solid #065f46 !important;
-  }
-  #userTxSummaryBox > div:nth-child(3) {
-    background: linear-gradient(135deg, #991b1b, #b91c1c) !important;
-    border: 1px solid #7f1d1d !important;
+  #userFreeLinksList .tm-free-card .tm-free-title {
+    color: #0b1f4d !important;
   }
   #userTxSummaryBox > div > div {
     color: #ffffff !important;
   }
   #userTxSummaryBox > div:first-child > div:last-child {
     color: #fde68a !important;
-  }
-  #userTxHistoryList > div {
-    background: #ffffff !important;
-    border: 1.5px solid #cbd5e1 !important;
-    color: #0f172a !important;
-    box-shadow: 0 2px 6px rgba(15,23,42,0.06) !important;
-  }
-  #userTxHistoryList > div div:not(.badge) {
-    color: #0f172a !important;
-  }
-
-  /* === PUTIH LUXURY: 3. FASILITAS APLIKASI GRATIS === */
-  #userFreeLinksList > div {
-    background: #ffffff !important;
-    border: 1.5px solid #c9972c !important;
-    color: #0b1f4d !important;
-    box-shadow: 0 3px 10px rgba(15,23,42,0.07) !important;
-  }
-  #userFreeLinksList > div div:not(button),
-  #userFreeLinksList > div h3,
-  #userFreeLinksList > div p {
-    color: #0b1f4d !important;
-  }
-  #userFreeLinksList > div span[style*="border-radius"] {
-    background: #ecfdf5 !important;
-    color: #064e3b !important;
-    border: 1px solid #059669 !important;
   }
 
 </style>
@@ -11112,7 +11080,7 @@ function renderUserFreeLinks(){
       const vidUrl = item.videoLink ? normalizeUrl(item.videoLink) : '';
       const webUrl = item.url ? normalizeUrl(item.url) : '';
       return `
-      <div style="border:1.5px solid #38bdf8;border-radius:12px;padding:14px;background:linear-gradient(135deg,#0f172a,#1e293b);color:#f8fafc;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
+      <div class="tm-free-card" style="border:1.5px solid #c9972c;border-radius:12px;padding:14px;background:#ffffff;color:#0b1f4d;display:flex;flex-direction:column;justify-content:space-between;gap:10px;">
         <div>
           <span class="badge approved" style="margin-bottom:6px;display:inline-block;">🎁 FASILITAS GRATIS &amp; PROMOSI</span>
           ${imgs.length ? `
@@ -11125,10 +11093,10 @@ function renderUserFreeLinks(){
               ` : ''}
             </div>
           ` : ''}
-          <div style="font-size:15px;font-weight:800;color:#fbbf24;">${String(item.title||'Aplikasi Gratis').replace(/</g,'&lt;')}</div>
-          ${item.price ? `<div style="margin-top:5px;display:inline-block;background:#065f46;color:#a7f3d0;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:800;">💰 ${String(item.price).replace(/</g,'&lt;')}</div>` : ''}
-          ${item.address ? `<div style="margin-top:6px;font-size:12px;color:#cbd5e1;">📍 ${String(item.address).replace(/</g,'&lt;')}</div>` : ''}
-          ${item.description ? `<div style="margin-top:6px;font-size:12px;color:#e2e8f0;white-space:pre-line;background:rgba(255,255,255,0.06);padding:8px;border-radius:8px;">${String(item.description).replace(/</g,'&lt;')}</div>` : ''}
+          <div class="tm-free-title" style="font-size:15px;font-weight:800;color:#0b1f4d;">${String(item.title||'Aplikasi Gratis').replace(/</g,'&lt;')}</div>
+          ${item.price ? `<div style="margin-top:5px;display:inline-block;background:#ecfdf5;color:#065f46;border:1px solid #10b981;padding:3px 8px;border-radius:6px;font-size:12px;font-weight:800;">💰 ${String(item.price).replace(/</g,'&lt;')}</div>` : ''}
+          ${item.address ? `<div style="margin-top:6px;font-size:12px;color:#475569;">📍 ${String(item.address).replace(/</g,'&lt;')}</div>` : ''}
+          ${item.description ? `<div style="margin-top:6px;font-size:12px;color:#0f172a;white-space:pre-line;background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:8px;">${String(item.description).replace(/</g,'&lt;')}</div>` : ''}
         </div>
         <div style="display:flex;flex-direction:column;gap:6px;">
           ${webUrl ? `<a href="${webUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;background:linear-gradient(135deg,#10b981,#059669);color:#fff;padding:9px 12px;border-radius:8px;text-decoration:none;font-weight:800;font-size:13px;">🚀 Buka Link / Aplikasi</a>` : ''}
@@ -11409,11 +11377,11 @@ function renderGroupChat(){
         const canDel = currentUser && currentUser.role === 'admin';
         return `
           <div style="display:flex;flex-direction:column;align-items:${isMe?'flex-end':'flex-start'};">
-            <div style="max-width:84%;background:${isMe?'linear-gradient(135deg,#059669,#10b981)':'#1e293b'};border:1px solid ${isMe?'#34d399':'#334155'};color:#f8fafc;border-radius:12px;padding:8px 11px;box-shadow:0 2px 6px rgba(0,0,0,0.2);">
+            <div class="${isMe?'tm-chat-bubble-me':'tm-chat-bubble-other'}" style="max-width:84%;background:${isMe?'#ecfdf5':'#ffffff'};border:1px solid ${isMe?'#10b981':'#cbd5e1'};color:${isMe?'#064e3b':'#0f172a'};border-radius:12px;padding:8px 11px;box-shadow:0 2px 6px rgba(15,23,42,0.06);">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
                 ${roleBadge}
-                <b style="font-size:12px;color:${isMe?'#ecfdf5':'#fbbf24'};">${safeName}</b>
-                <span style="font-size:10px;opacity:.75;">${jam}</span>
+                <b style="font-size:12px;color:${isMe?'#047857':'#b45309'};">${safeName}</b>
+                <span style="font-size:10px;color:#64748b;">${jam}</span>
                 ${canDel ? `<button type="button" onclick="hapusPesanGrupChat('${m.id}')" style="background:none;border:none;color:#fca5a5;font-size:11px;padding:0 2px;cursor:pointer;" title="Hapus pesan">🗑️</button>` : ''}
               </div>
               <div style="font-size:13px;line-height:1.45;word-break:break-word;">${safeText}</div>
@@ -17743,17 +17711,17 @@ function _renderTxSummaryAndList(sumEl, listEl, list){
 
   if (sumEl) {
     sumEl.innerHTML = `
-      <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:8px;text-align:center;">
-        <div style="font-size:10px;color:#94a3b8;font-weight:700;">TOTAL TX</div>
+      <div style="background:linear-gradient(135deg,#1b3b7a,#2753a6);border:1px solid #153066;border-radius:10px;padding:8px;text-align:center;">
+        <div style="font-size:10px;color:#e2e8f0;font-weight:700;">TOTAL TX</div>
         <div style="font-size:14px;color:#fde68a;font-weight:900;">${list.length}</div>
       </div>
-      <div style="background:#064e3b;border:1px solid #10b981;border-radius:10px;padding:8px;text-align:center;">
-        <div style="font-size:10px;color:#a7f3d0;font-weight:700;">MASUK</div>
-        <div style="font-size:12px;color:#ecfdf5;font-weight:900;">${rupiah(totalIn)}</div>
+      <div style="background:linear-gradient(135deg,#047857,#059669);border:1px solid #065f46;border-radius:10px;padding:8px;text-align:center;">
+        <div style="font-size:10px;color:#d1fae5;font-weight:700;">MASUK</div>
+        <div style="font-size:12px;color:#ffffff;font-weight:900;">${rupiah(totalIn)}</div>
       </div>
-      <div style="background:#7f1d1d;border:1px solid #ef4444;border-radius:10px;padding:8px;text-align:center;">
-        <div style="font-size:10px;color:#fecaca;font-weight:700;">KELUAR</div>
-        <div style="font-size:12px;color:#fef2f2;font-weight:900;">${rupiah(totalOut)}</div>
+      <div style="background:linear-gradient(135deg,#991b1b,#b91c1c);border:1px solid #7f1d1d;border-radius:10px;padding:8px;text-align:center;">
+        <div style="font-size:10px;color:#fee2e2;font-weight:700;">KELUAR</div>
+        <div style="font-size:12px;color:#ffffff;font-weight:900;">${rupiah(totalOut)}</div>
       </div>
     `;
   }
@@ -17766,14 +17734,14 @@ function _renderTxSummaryAndList(sumEl, listEl, list){
   listEl.innerHTML = list.map(t => {
     const dt = t.ts ? new Date(t.ts).toLocaleString('id-ID') : '-';
     const isIn = t.dir === 'in';
-    return `<div style="background:#0f172a;border:1px solid #334155;border-radius:11px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+    return `<div style="background:#ffffff;border:1.5px solid #cbd5e1;border-radius:11px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;box-shadow:0 2px 6px rgba(15,23,42,0.06);">
       <div style="min-width:0;flex:1;">
-        <div style="font-size:12.5px;font-weight:800;color:#f8fafc;word-break:break-word;">${t.ico} ${_txEsc(t.title)}</div>
-        <div style="font-size:11px;color:#94a3b8;margin-top:2px;word-break:break-word;">${_txEsc(t.sub || '-')}</div>
+        <div style="font-size:12.5px;font-weight:800;color:#0b1f4d;word-break:break-word;">${t.ico} ${_txEsc(t.title)}</div>
+        <div style="font-size:11px;color:#475569;margin-top:2px;word-break:break-word;">${_txEsc(t.sub || '-')}</div>
         <div style="font-size:10px;color:#64748b;margin-top:3px;">${_txEsc(dt)}</div>
       </div>
       <div style="text-align:right;flex-shrink:0;">
-        <div style="font-size:12.5px;font-weight:900;color:${isIn ? '#34d399' : '#f87171'};margin-bottom:4px;">${isIn ? '+' : '-'}${rupiah(t.amount)}</div>
+        <div style="font-size:12.5px;font-weight:900;color:${isIn ? '#059669' : '#dc2626'};margin-bottom:4px;">${isIn ? '+' : '-'}${rupiah(t.amount)}</div>
         ${_txStatusBadge(t.status)}
       </div>
     </div>`;
