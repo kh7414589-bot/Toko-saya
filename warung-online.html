@@ -795,9 +795,9 @@
   <!-- LOGIN GATE (jika sesi habis saat buka link dari WA) -->
   <div id="loginBox" class="panel hidden">
     <h2>🔐 Masuk Akun Toko Modern</h2>
-    <p style="font-size:12.5px;color:#cbd5e1;margin:0 0 8px;">Masukkan Nomor HP atau ID akun Anda untuk melanjutkan ke halaman pesanan.</p>
-    <label>No. HP atau ID Akun</label>
-    <input id="loginIdInput" placeholder="Contoh: 081234567890 atau ADMIN">
+    <p style="font-size:12.5px;color:#cbd5e1;margin:0 0 8px;">Masukkan Nomor HP / WhatsApp Anda untuk melanjutkan ke halaman pesanan.</p>
+    <label>No. HP / WhatsApp</label>
+    <input id="loginIdInput" type="tel" inputmode="numeric" placeholder="Contoh: 081234567890">
     <div style="margin-top:10px;"><button class="btn btn-gold" onclick="doQuickLogin()">Masuk Sekarang</button></div>
     <div id="loginMsg" style="font-size:12px;color:#f87171;margin-top:8px;"></div>
     <div id="woQuickRegBox" class="hidden" style="margin-top:12px;padding:12px;border-radius:12px;background:rgba(16,185,129,0.12);border:1.5px solid #10b981;">
@@ -1183,25 +1183,16 @@ async function doQuickLogin(){
   msg.style.color = '#f87171';
   msg.textContent = '';
   if (regBox) regBox.classList.add('hidden');
-  if (!raw) { msg.textContent = 'Masukkan No. HP atau ID akun.'; return; }
-  await ensureAuth();
-  if (raw.toUpperCase() === ADMIN_ID) {
-    currentUser = { id: ADMIN_ID, name: 'Admin Pusat', role: 'admin', saldoUtama: 0 };
-    isAdmin = true;
-    localStorage.setItem('session', JSON.stringify(currentUser));
-    document.getElementById('loginBox').classList.add('hidden');
-    await bootApp();
+  const cleanPhone = woNormalizePhone(raw);
+  if (!cleanPhone || cleanPhone.length < 8) {
+    msg.textContent = 'Masukkan nomor HP / WhatsApp yang valid (contoh: 081234567890).';
     return;
   }
-  const cleanPhone = woNormalizePhone(raw);
+  await ensureAuth();
   let found = null;
-  const byId = await db.collection('users').doc(raw).get().catch(() => null);
-  if (byId && byId.exists) found = { id: byId.id, ...byId.data() };
-  if (!found && cleanPhone) {
-    const snap = await db.collection('users').get();
-    const match = snap.docs.find(d => woNormalizePhone(d.data().phone || '') === cleanPhone);
-    if (match) found = { id: match.id, ...match.data() };
-  }
+  const snap = await db.collection('users').get();
+  const match = snap.docs.find(d => woNormalizePhone(d.data().phone || '') === cleanPhone);
+  if (match) found = { id: match.id, ...match.data() };
   if (!found) {
     msg.style.color = '#fde68a';
     msg.textContent = 'Nomor ini belum terdaftar di Toko Modern. Isi Nama Lengkap di bawah untuk Daftar Gratis & langsung lihat produk.';
