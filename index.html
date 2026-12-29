@@ -18955,15 +18955,93 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         status: 'scheduled',
         createdAt: Date.now()
       });
-      alert('✅ Jadwal posting berhasil disimpan!');
+      try {
+        if ('Notification' in window && Notification.permission === 'default') {
+          Notification.requestPermission().catch(() => {});
+        }
+      } catch (_) {}
+      alert('✅ Jadwal posting berhasil disimpan! Notifikasi suara & HP aktif saat jam posting tiba.');
     });
 
     _populateItemSelect();
     _renderScheduleList();
   };
 
-  // Checker pengingat otomatis saat jam posting tiba
-  setInterval(() => {
+  // Audio unlock agar notifikasi suara bisa langsung bunyi di dalam halaman Android/Desktop
+  let _m1AudioCtx = null;
+  function _m1UnlockAudio(){
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!_m1AudioCtx) _m1AudioCtx = new AC();
+      if (_m1AudioCtx.state === 'suspended') _m1AudioCtx.resume().catch(() => {});
+    } catch (_) {}
+  }
+  ['pointerdown', 'touchstart', 'click'].forEach(ev => {
+    document.addEventListener(ev, _m1UnlockAudio, { once: true, passive: true });
+  });
+
+  function _m1PlayPostAlertSound(){
+    try {
+      if (typeof playTxNotificationSound === 'function') {
+        playTxNotificationSound('order', true);
+      }
+    } catch (_) {}
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        if (!_m1AudioCtx) _m1AudioCtx = new AC();
+        if (_m1AudioCtx.state === 'suspended') _m1AudioCtx.resume().catch(() => {});
+        const now = _m1AudioCtx.currentTime;
+        const notes = [880, 1174.66, 1567.98];
+        notes.forEach((freq, idx) => {
+          const osc = _m1AudioCtx.createOscillator();
+          const gain = _m1AudioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+          gain.gain.exponentialRampToValueAtTime(0.26, now + idx * 0.16 + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.28);
+          osc.connect(gain);
+          gain.connect(_m1AudioCtx.destination);
+          osc.start(now + idx * 0.16);
+          osc.stop(now + idx * 0.16 + 0.3);
+        });
+      }
+    } catch (_) {}
+    try {
+      if (navigator && typeof navigator.vibrate === 'function') {
+        navigator.vibrate([260, 120, 260, 120, 320]);
+      }
+    } catch (_) {}
+  }
+
+  function _m1SendBackgroundPostNotif(s){
+    const title = '⏰ Waktunya Posting Medsos!';
+    const body = `${s.itemTitle || 'Produk Pilihan'} → ${(s.platforms||[]).join(', ')}`;
+    const tag = 'tm-m1-post-' + (s.id || Date.now());
+    try {
+      if (typeof showDeviceNotification === 'function') {
+        showDeviceNotification(title, body, tag);
+        return;
+      }
+    } catch (_) {}
+    try {
+      if ('Notification' in window && Notification.permission === 'granted') {
+        const opts = { body, tag, renotify: true, silent: false, requireInteraction: true, vibrate: [260, 120, 260] };
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.ready.then(reg => {
+            if (reg && typeof reg.showNotification === 'function') return reg.showNotification(title, opts);
+            new Notification(title, opts);
+          }).catch(() => { try { new Notification(title, opts); } catch (_) {} });
+        } else {
+          new Notification(title, opts);
+        }
+      }
+    } catch (_) {}
+  }
+
+  function _m1CheckDueSchedules(){
     if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
     if (!_m1Unsub) _startScheduleListener();
     const now = Date.now();
@@ -18971,6 +19049,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       if (s.status === 'posted' || _m1AlertedIds.has(s.id)) return;
       if (s.scheduledAt && now >= s.scheduledAt && now - s.scheduledAt < 3600000) {
         _m1AlertedIds.add(s.id);
+        _m1PlayPostAlertSound();
+        _m1SendBackgroundPostNotif(s);
         let toastBox = document.getElementById('tmM1DueToast');
         if (toastBox) toastBox.remove();
         toastBox = document.createElement('div');
@@ -18988,7 +19068,13 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       }
     });
     _updateMisi1StatsUi();
-  }, 15000);
+  }
+
+  // Checker pengingat otomatis saat jam posting tiba (tetap cek saat kembali ke halaman)
+  setInterval(_m1CheckDueSchedules, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) _m1CheckDueSchedules();
+  });
 })();
 </script>
 
@@ -19005,6 +19091,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
   let _pendingStudio = '';
   let _pendingMotivasi = '';
   let _pendingWarung = '';
+  let _pendingWarungAgenId = '';
   let _autoNavDone = false;
   let _userChoseNormalLogin = false;
 
@@ -19012,12 +19099,40 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const params = new URLSearchParams(location.search);
     _pendingStudio = (params.get('studio') || sessionStorage.getItem('tm_pending_studio_id') || '').trim();
     _pendingMotivasi = (params.get('motivasi') || sessionStorage.getItem('tm_pending_motivasi_id') || '').trim();
-    const isWarung = params.get('tab') === 'warung' || !!params.get('produk');
-    _pendingWarung = isWarung ? (params.get('produk') || 'warung') : (sessionStorage.getItem('tm_pending_warung_tab') || '');
+    const urlWarungId = (params.get('warung') || '').trim();
+    const urlProdukId = (params.get('produk') || '').trim();
+    const isWarung = params.get('tab') === 'warung' || !!urlProdukId || !!urlWarungId;
+    _pendingWarung = isWarung ? (urlProdukId || urlWarungId || 'warung') : (sessionStorage.getItem('tm_pending_warung_tab') || '');
+    _pendingWarungAgenId = urlWarungId || (sessionStorage.getItem('tm_pending_warung_id') || '');
     if (_pendingStudio) sessionStorage.setItem('tm_pending_studio_id', _pendingStudio);
     if (_pendingMotivasi) sessionStorage.setItem('tm_pending_motivasi_id', _pendingMotivasi);
     if (_pendingWarung) sessionStorage.setItem('tm_pending_warung_tab', _pendingWarung);
+    if (_pendingWarungAgenId) sessionStorage.setItem('tm_pending_warung_id', _pendingWarungAgenId);
   } catch (_) {}
+
+  function _forceOpenWarungOnlineTab(){
+    try {
+      const tb = document.getElementById('tabBelanja');
+      const tw = document.getElementById('tabWarungDesa');
+      if (typeof switchTab === 'function') {
+        switchTab('tabWarungDesa');
+      } else {
+        if (tb) tb.classList.add('hidden');
+        if (tw) tw.classList.remove('hidden');
+      }
+      if (typeof setWarungTypeFilter === 'function') {
+        setWarungTypeFilter('online');
+      }
+      if (typeof loadWarungDesaTab === 'function') {
+        loadWarungDesaTab();
+      }
+      if (_pendingWarungAgenId && typeof openWarungStorefront === 'function') {
+        setTimeout(() => {
+          try { openWarungStorefront(_pendingWarungAgenId); } catch (_) {}
+        }, 350);
+      }
+    } catch (_) {}
+  }
 
   function _getProductMeta(){
     if (_pendingStudio) {
@@ -19059,12 +19174,15 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     if (pageLogin) pageLogin.classList.add('hidden');
     if (pageUser) pageUser.classList.remove('hidden');
 
-    if (typeof switchTab === 'function' && !window._tmSoftGateTabSwitched) {
+    if (_pendingWarung) {
+      const twEl = document.getElementById('tabWarungDesa');
+      if (!window._tmSoftGateTabSwitched || (twEl && twEl.classList.contains('hidden'))) {
+        window._tmSoftGateTabSwitched = true;
+        _forceOpenWarungOnlineTab();
+      }
+    } else if (typeof switchTab === 'function' && !window._tmSoftGateTabSwitched) {
       window._tmSoftGateTabSwitched = true;
-      try {
-        if (_pendingWarung) switchTab('tabWarungDesa');
-        else switchTab('tabBelanja');
-      } catch (_) {}
+      try { switchTab('tabBelanja'); } catch (_) {}
     }
 
     const meta = _getProductMeta();
@@ -19152,10 +19270,14 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     }
     if (_pendingWarung) {
       _autoNavDone = true;
-      try { sessionStorage.removeItem('tm_pending_warung_tab'); } catch (_) {}
-      setTimeout(() => {
-        if (typeof switchTab === 'function') switchTab('tabWarungDesa');
-      }, 450);
+      try {
+        sessionStorage.removeItem('tm_pending_warung_tab');
+        sessionStorage.removeItem('tm_pending_warung_id');
+      } catch (_) {}
+      _forceOpenWarungOnlineTab();
+      setTimeout(_forceOpenWarungOnlineTab, 300);
+      setTimeout(_forceOpenWarungOnlineTab, 900);
+      setTimeout(_forceOpenWarungOnlineTab, 1600);
     }
   }
 
