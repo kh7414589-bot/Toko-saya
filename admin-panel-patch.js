@@ -4713,9 +4713,9 @@
           : '';
 
         const headerHtml = `
-          <div style="background:#0f172a;color:#f8fafc;border-radius:10px;padding:9px 11px;margin-bottom:8px;">
-            <div style="font-size:12.5px;font-weight:800;color:#fde68a;">${esc(target.name)} <span style="font-weight:600;color:#cbd5e1;">(Chain ${target.chain})</span></div>
-            <div style="font-size:11.5px;color:#e2e8f0;margin-top:2px;">Total Transaksi: <b>${rows.length}</b> • Nilai Belanja: <b>${fmtRp(totalBelanja)}</b></div>
+          <div style="background:#ffffff;color:#0f172a;border:1.5px solid #cbd5e1;border-left:4px solid #1b3b7a;border-radius:10px;padding:10px 12px;margin-bottom:8px;box-shadow:0 2px 6px rgba(15,23,42,0.06);">
+            <div style="font-size:13px;font-weight:800;color:#1b3b7a;">${esc(target.name)} <span style="font-weight:700;color:#b45309;">(Chain ${target.chain})</span></div>
+            <div style="font-size:12px;color:#334155;margin-top:3px;">Total Transaksi: <b style="color:#0f172a;">${rows.length}</b> • Nilai Belanja: <b style="color:#0f172a;">${fmtRp(totalBelanja)}</b></div>
             ${waBtn}
           </div>
         `;
