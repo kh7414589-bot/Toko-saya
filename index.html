@@ -2302,6 +2302,9 @@
         <input id="mVideoLink" placeholder="https://... (YouTube / MP4)">
         <label>Atau Upload Video dari Galeri (Tanpa Batas MB)</label>
         <input id="mVideoFile" type="file" accept="video/*">
+        <label style="margin-top:8px;display:block;">🎁 Nominal Komisi Saldo Digital / KSD (Rp 2.000 &ndash; Rp 5.000)</label>
+        <input id="mKsdReward" type="number" min="2000" max="5000" step="500" value="2000" placeholder="2000">
+        <div class="hint" style="margin-top:2px;">Diberikan 1&times; kepada user yang menonton video sampai habis (tidak memicu komisi chain).</div>
         <div id="mVideoProgress" class="hint"></div>
         <button class="success" style="margin-top:10px;" onclick="tambahMotivasiAdmin()">➕ Simpan Video Motivasi</button>
         <div id="motivasiMsg"></div>
@@ -8761,16 +8764,27 @@ function openVideoModal(videoSrc, title='🎬 Pemutar Video'){
 }
 
 async function playDocVideo(col, docId, title, fallbackLink){
+  // Wajib terdaftar & login sebagai afiliator sebelum memutar Video Motivasi
+  if (col === 'motivasi' && (typeof currentUser === 'undefined' || !currentUser || !currentUser.id)) {
+    try { sessionStorage.setItem('tm_pending_motivasi_id', String(docId || '')); } catch (_) {}
+    showMotivasiAuthGateModal();
+    return;
+  }
   const modal = document.getElementById('videoModal');
   const body = document.getElementById('videoModalBody');
   const titleEl = document.getElementById('videoModalTitle');
   titleEl.textContent = title || '🎬 Pemutar Video';
   const cacheKey = col + '_' + docId;
 
+  const maybeBindMotivasi = () => {
+    if (col === 'motivasi') _bindMotivasiRewardWatcher(body, docId, title);
+  };
+
   // 1. Cek cache memori (klik kedua langsung muncul tanpa buffering!)
   if(videoMemoryCache[cacheKey]){
     body.innerHTML = `<video src="${videoMemoryCache[cacheKey]}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
     modal.classList.remove('hidden');
+    maybeBindMotivasi();
     return;
   }
 
@@ -8781,6 +8795,7 @@ async function playDocVideo(col, docId, title, fallbackLink){
     videoMemoryCache[cacheKey] = blobUrl;
     body.innerHTML = `<video src="${blobUrl}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
     modal.classList.remove('hidden');
+    maybeBindMotivasi();
     return;
   }
 
@@ -8803,6 +8818,7 @@ async function playDocVideo(col, docId, title, fallbackLink){
         }
         body.innerHTML = `<video src="${directUrl}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video>`;
         attachVideoBufferingEvents(body, directUrl);
+        maybeBindMotivasi();
         return;
       }
     }
@@ -8816,6 +8832,7 @@ async function playDocVideo(col, docId, title, fallbackLink){
       idbSaveVideoBlob(cacheKey, blob);
       body.innerHTML = `<div style="position:relative;">${renderVideoBufferingOverlay('Sedang buffering video...')}<video src="${blobUrl}" preload="auto" controls autoplay playsinline style="width:100%;max-height:70vh;border-radius:10px;background:#000;"></video></div>`;
       attachVideoBufferingEvents(body, blobUrl);
+      maybeBindMotivasi();
       return;
     }
   }catch(e){ console.warn('playDocVideo chunk err', e); }
@@ -8833,12 +8850,253 @@ function closeVideoModal(){
 /* ============================================================
    VIDEO MOTIVASI
    ============================================================ */
+function _getMotivasiKsdAmount(m){
+  const n = Math.floor(Number((m && m.ksdReward) || 2000));
+  if (!Number.isFinite(n) || n < 2000) return 2000;
+  if (n > 5000) return 5000;
+  return n;
+}
+function _fmtIdrNum(n){
+  return Number(n || 0).toLocaleString('id-ID');
+}
+function _watchedMotivasiStorageKey(){
+  const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id : 'anon';
+  return 'tm_watched_motivasi_v1_' + uid;
+}
+function _hasWatchedMotivasi(docId){
+  if (!docId) return false;
+  if (typeof currentUser !== 'undefined' && currentUser && Array.isArray(currentUser.watchedMotivasiIds) && currentUser.watchedMotivasiIds.includes(docId)) return true;
+  try {
+    const raw = JSON.parse(localStorage.getItem(_watchedMotivasiStorageKey()) || '[]');
+    if (Array.isArray(raw) && raw.includes(docId)) return true;
+  } catch (_) {}
+  return false;
+}
+function _markWatchedMotivasiLocal(docId){
+  if (!docId) return;
+  if (typeof currentUser !== 'undefined' && currentUser) {
+    if (!Array.isArray(currentUser.watchedMotivasiIds)) currentUser.watchedMotivasiIds = [];
+    if (!currentUser.watchedMotivasiIds.includes(docId)) currentUser.watchedMotivasiIds.push(docId);
+  }
+  try {
+    const k = _watchedMotivasiStorageKey();
+    const raw = JSON.parse(localStorage.getItem(k) || '[]');
+    const arr = Array.isArray(raw) ? raw : [];
+    if (!arr.includes(docId)) arr.push(docId);
+    localStorage.setItem(k, JSON.stringify(arr));
+  } catch (_) {}
+}
+function getMotivasiShareUrl(docId){
+  const base = location.origin + location.pathname;
+  const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id : '';
+  const params = new URLSearchParams();
+  if (uid) params.set('ref', uid);
+  params.set('motivasi', String(docId || ''));
+  return base + '?' + params.toString();
+}
+function copyMotivasiLink(docId){
+  const url = getMotivasiShareUrl(docId);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => alert('🔗 Link Video Motivasi disalin!\n' + url)).catch(() => prompt('Salin link berikut:', url));
+  } else {
+    prompt('Salin link berikut:', url);
+  }
+}
+function showMotivasiKsdPopup(reward){
+  let box = document.getElementById('tmMotivasiKsdPopup');
+  if (box) box.remove();
+  box = document.createElement('div');
+  box.id = 'tmMotivasiKsdPopup';
+  box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.58);display:flex;align-items:center;justify-content:center;padding:18px;';
+  box.innerHTML = `
+    <div style="background:#ffffff;border:2px solid #d4a024;border-radius:16px;padding:24px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 18px 40px rgba(15,23,42,0.28);">
+      <div style="font-size:38px;margin-bottom:8px;">🎉</div>
+      <div style="font-size:15px;font-weight:800;color:#1b3b7a;line-height:1.45;margin-bottom:10px;">
+        Horeee anda mendapatkan Komisi Saldo Digital Rp. ${_fmtIdrNum(reward)} Cek akun anda
+      </div>
+      <div style="font-size:11.5px;color:#475569;margin-bottom:16px;">
+        Saldo KSD sudah otomatis ditambahkan ke akun Anda dan siap digunakan untuk belanja produk digital.
+      </div>
+      <button type="button" onclick="document.getElementById('tmMotivasiKsdPopup')?.remove()" style="background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;border:none;border-radius:10px;padding:10px 24px;font-size:13px;font-weight:800;cursor:pointer;width:100%;">Tutup</button>
+    </div>
+  `;
+  document.body.appendChild(box);
+}
+function showMotivasiAuthGateModal(){
+  let box = document.getElementById('tmMotivasiAuthGate');
+  if (box) box.remove();
+  box = document.createElement('div');
+  box.id = 'tmMotivasiAuthGate';
+  box.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:18px;';
+  box.innerHTML = `
+    <div style="background:#ffffff;border:2px solid #d4a024;border-radius:16px;padding:22px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 18px 40px rgba(15,23,42,0.28);">
+      <div style="font-size:34px;margin-bottom:8px;">🔒</div>
+      <div style="font-size:15px;font-weight:800;color:#1b3b7a;margin-bottom:8px;">Daftar / Masuk Afiliator Dulu</div>
+      <div style="font-size:12.5px;color:#334155;line-height:1.5;margin-bottom:14px;">
+        Untuk memutar Video Motivasi dan langsung mendapatkan <b>Komisi Saldo Digital (KSD)</b>, silakan daftar atau masuk sebagai afiliator terlebih dahulu.
+      </div>
+      <button type="button" onclick="document.getElementById('tmMotivasiAuthGate')?.remove()" style="background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;border:none;border-radius:10px;padding:10px 20px;font-size:13px;font-weight:800;cursor:pointer;width:100%;">OK, Mengerti</button>
+    </div>
+  `;
+  document.body.appendChild(box);
+}
+function _bindMotivasiRewardWatcher(container, docId, title){
+  if (!container || !docId) return;
+  const video = container.querySelector('video');
+  if (!video) return;
+  const item = (motivasiList || []).find(x => x.id === docId);
+  const reward = _getMotivasiKsdAmount(item);
+  const already = _hasWatchedMotivasi(docId);
+
+  let info = container.querySelector('.tm-motivasi-watch-info');
+  if (!info) {
+    info = document.createElement('div');
+    info.className = 'tm-motivasi-watch-info';
+    info.style.cssText = 'margin-top:8px;padding:8px 10px;border-radius:8px;font-size:11.5px;font-weight:700;text-align:center;';
+    container.appendChild(info);
+  }
+  if (already) {
+    info.style.background = '#dcfce7';
+    info.style.color = '#166534';
+    info.textContent = `✅ KSD Rp. ${_fmtIdrNum(reward)} dari video ini sudah Anda klaim.`;
+    return;
+  }
+  info.style.background = '#fef9c3';
+  info.style.color = '#854d0e';
+  info.textContent = `🎁 Tonton sampai habis untuk mendapatkan KSD Rp. ${_fmtIdrNum(reward)}`;
+
+  let watchedSec = 0;
+  let lastPos = 0;
+  let claiming = false;
+
+  video.addEventListener('timeupdate', () => {
+    const cur = Number(video.currentTime || 0);
+    const delta = cur - lastPos;
+    if (delta > 0 && delta < 3) watchedSec += delta;
+    lastPos = cur;
+  });
+
+  video.addEventListener('ended', async () => {
+    if (claiming || _hasWatchedMotivasi(docId)) return;
+    const dur = Number(video.duration || 0);
+    if (dur > 6 && watchedSec < Math.min(dur * 0.65, dur - 2)) {
+      info.style.background = '#fee2e2';
+      info.style.color = '#991b1b';
+      info.textContent = '⚠️ Video di-skip terlalu cepat. Putar ulang sampai habis agar KSD masuk.';
+      watchedSec = 0;
+      lastPos = 0;
+      return;
+    }
+    claiming = true;
+    info.style.background = '#e0f2fe';
+    info.style.color = '#075985';
+    info.textContent = '⏳ Memproses Komisi Saldo Digital...';
+    try {
+      const ok = await _claimMotivasiKsdReward(docId, title || (item && item.title) || 'Video Motivasi', reward);
+      if (ok) {
+        info.style.background = '#dcfce7';
+        info.style.color = '#166534';
+        info.textContent = `✅ Horeee! KSD Rp. ${_fmtIdrNum(reward)} berhasil masuk ke akun Anda.`;
+        showMotivasiKsdPopup(reward);
+      } else {
+        info.style.background = '#dcfce7';
+        info.style.color = '#166534';
+        info.textContent = `✅ KSD Rp. ${_fmtIdrNum(reward)} dari video ini sudah pernah diklaim.`;
+      }
+    } catch (e) {
+      claiming = false;
+      info.style.background = '#fee2e2';
+      info.style.color = '#991b1b';
+      info.textContent = '⚠️ Gagal mencatat KSD: ' + ((e && e.message) || e);
+    }
+  });
+}
+async function _claimMotivasiKsdReward(docId, title, reward){
+  if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return false;
+  if (_hasWatchedMotivasi(docId)) return false;
+  const uid = currentUser.id;
+  const claimId = `${uid}_${docId}`;
+  const claimRef = db.collection('motivasiRewards').doc(claimId);
+  const userRef = db.collection('users').doc(uid);
+  const nowTs = Date.now();
+  let granted = false;
+
+  await db.runTransaction(async (tx) => {
+    const cSnap = await tx.get(claimRef);
+    if (cSnap.exists) return;
+    const uSnap = await tx.get(userRef);
+    if (!uSnap.exists) return;
+    const u = uSnap.data() || {};
+    const watched = Array.isArray(u.watchedMotivasiIds) ? u.watchedMotivasiIds.slice() : [];
+    if (watched.includes(docId)) return;
+    watched.push(docId);
+    const nextKsd = Number(u.saldoDigital || 0) + Number(reward || 0);
+    // HANYA tambah KSD user — tidak menyentuh komisi chain, KL, maupun adminSaldo
+    tx.update(userRef, {
+      saldoDigital: nextKsd,
+      watchedMotivasiIds: watched
+    });
+    tx.set(claimRef, {
+      userId: uid,
+      motivasiId: docId,
+      title: String(title || 'Video Motivasi'),
+      amount: Number(reward || 0),
+      claimedAt: nowTs
+    });
+    granted = true;
+  });
+
+  _markWatchedMotivasiLocal(docId);
+  if (granted) {
+    currentUser.saldoDigital = Number(currentUser.saldoDigital || 0) + Number(reward || 0);
+    try {
+      await db.collection('transfers').add({
+        userId: uid,
+        toUserId: uid,
+        type: 'motivasi_ksd',
+        walletLabel: 'KSD (Video Motivasi)',
+        direction: 'add',
+        amount: Number(reward || 0),
+        ket: 'Menonton Video Motivasi: ' + String(title || 'Video Motivasi'),
+        createdAt: nowTs
+      });
+    } catch (_) {}
+    if (typeof updateBalances === 'function') updateBalances();
+    renderUserMotivasi();
+  }
+  return granted;
+}
+let _tmPendingMotivasiHandled = false;
+function _checkPendingMotivasiFromUrl(){
+  if (_tmPendingMotivasiHandled) return;
+  let targetId = '';
+  try {
+    const params = new URLSearchParams(location.search);
+    targetId = (params.get('motivasi') || '').trim();
+    if (!targetId) targetId = (sessionStorage.getItem('tm_pending_motivasi_id') || '').trim();
+  } catch (_) {}
+  if (!targetId) return;
+  if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) {
+    try { sessionStorage.setItem('tm_pending_motivasi_id', targetId); } catch (_) {}
+    _tmPendingMotivasiHandled = true;
+    setTimeout(showMotivasiAuthGateModal, 700);
+    return;
+  }
+  const found = (motivasiList || []).find(x => x.id === targetId);
+  if (found) {
+    _tmPendingMotivasiHandled = true;
+    try { sessionStorage.removeItem('tm_pending_motivasi_id'); } catch (_) {}
+    setTimeout(() => playDocVideo('motivasi', found.id, found.title || 'Video Motivasi', found.videoLink || ''), 450);
+  }
+}
+
 function startMotivasiListener(){
   if(motivasiUnsub) motivasiUnsub();
   motivasiUnsub = db.collection('motivasi').onSnapshot(snap => {
     motivasiList = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
     renderUserMotivasi();
     renderAdminMotivasiList();
+    _checkPendingMotivasiFromUrl();
   }, err => console.warn('motivasi error', err));
 }
 
@@ -8848,42 +9106,74 @@ function renderUserMotivasi(){
   if(!sec || !grid) return;
   if(motivasiList.length === 0){ sec.classList.add('hidden'); grid.innerHTML = ''; return; }
   sec.classList.remove('hidden');
-  grid.innerHTML = motivasiList.map(m => `
+  grid.innerHTML = motivasiList.map(m => {
+    const reward = _getMotivasiKsdAmount(m);
+    const done = _hasWatchedMotivasi(m.id);
+    const safeTitle = (m.title||'Video Motivasi').replace(/'/g,"\'");
+    const safeLink = (m.videoLink||'').replace(/'/g,"\'");
+    return `
     <div class="motivasi-card">
       <div>
         <div style="font-size:28px;text-align:center;background:#0f172a;color:#38bdf8;border-radius:8px;padding:18px 0;margin-bottom:8px;">🎬</div>
-        <b style="font-size:13px;">${m.title || 'Video Motivasi'}</b>
+        <b style="font-size:13px;display:block;margin-bottom:6px;">${m.title || 'Video Motivasi'}</b>
+        ${done
+          ? `<div style="font-size:10.5px;font-weight:700;color:#166534;background:#dcfce7;border:1px solid #86efac;border-radius:6px;padding:5px 7px;line-height:1.35;">✅ KSD Rp. ${_fmtIdrNum(reward)} sudah Anda klaim</div>`
+          : `<div style="font-size:10px;font-weight:800;color:#1b3b7a;background:#eff6ff;border:1px solid #93c5fd;border-radius:6px;padding:5px 7px;line-height:1.35;">PUTAR VIDEO SAMPAI HABIS DAN DAPATKAN KOMISI SALDO DIGITAL RP. ${_fmtIdrNum(reward)}</div>`
+        }
       </div>
-      <button class="small" style="background:#0ea5e9;color:#fff;" onclick="playDocVideo('motivasi','${m.id}','${(m.title||'Video Motivasi').replace(/'/g,"\\'")}','${(m.videoLink||'').replace(/'/g,"\\'")}')">▶️ Putar Video</button>
-    </div>
-  `).join('');
+      <div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
+        <button class="small" style="background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;width:100%;" onclick="playDocVideo('motivasi','${m.id}','${safeTitle}','${safeLink}')">▶️ Putar Video</button>
+        <button class="small" style="background:#f1f5f9;color:#1e293b;border:1px solid #cbd5e1;width:100%;" onclick="copyMotivasiLink('${m.id}')">🔗 Salin Link Video</button>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function renderAdminMotivasiList(){
   const el = document.getElementById('adminMotivasiList');
   if(!el) return;
   if(motivasiList.length === 0){ el.innerHTML = '<p style="color:#94a3b8;">Belum ada video motivasi.</p>'; return; }
-  el.innerHTML = motivasiList.map(m => `
-    <div style="border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+  el.innerHTML = motivasiList.map(m => {
+    const reward = _getMotivasiKsdAmount(m);
+    const safeTitle = (m.title||'Video Motivasi').replace(/'/g,"\'");
+    const safeLink = (m.videoLink||'').replace(/'/g,"\'");
+    return `
+    <div style="border:1px solid #e2e8f0;border-radius:8px;padding:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#fff;">
       <div>
         <b>${m.title || 'Video Motivasi'}</b>
         <div style="font-size:11px;color:#64748b;">${m.hasVideoChunks ? '📁 Video Galeri' : (m.videoLink || '-')}</div>
+        <div style="font-size:11px;font-weight:700;color:#15803d;margin-top:3px;">🎁 KSD Tonton Habis: Rp. ${_fmtIdrNum(reward)}</div>
       </div>
-      <div style="display:flex;gap:6px;">
-        <button class="small" style="background:#0ea5e9;color:#fff;" onclick="playDocVideo('motivasi','${m.id}','${(m.title||'Video Motivasi').replace(/'/g,"\\'")}','${(m.videoLink||'').replace(/'/g,"\\'")}')">▶️ Putar</button>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="small" style="background:#1b3b7a;color:#fff;" onclick="playDocVideo('motivasi','${m.id}','${safeTitle}','${safeLink}')">▶️ Putar</button>
+        <button class="small" style="background:#f59e0b;color:#fff;" onclick="editMotivasiKsd('${m.id}', ${reward})">✏️ KSD</button>
+        <button class="small" style="background:#e0f2fe;color:#0369a1;" onclick="copyMotivasiLink('${m.id}')">🔗 Link</button>
         <button class="danger small" onclick="hapusMotivasi('${m.id}')">Hapus</button>
       </div>
-    </div>
-  `).join('');
+    </div>`;
+  }).join('');
+}
+
+async function editMotivasiKsd(id, currentVal){
+  const raw = prompt('Masukkan nominal KSD untuk menonton video sampai habis (Rp 2.000 - Rp 5.000):', String(currentVal || 2000));
+  if (raw === null) return;
+  const val = Math.floor(Number(String(raw).replace(/[^0-9]/g, '')));
+  if (!Number.isFinite(val) || val < 2000 || val > 5000) {
+    return alert('Nominal KSD harus di antara Rp 2.000 sampai Rp 5.000.');
+  }
+  await db.collection('motivasi').doc(id).update({ ksdReward: val });
+  alert('✅ Nominal KSD berhasil diubah menjadi Rp. ' + _fmtIdrNum(val));
 }
 
 async function tambahMotivasiAdmin(){
   const title = (document.getElementById('mTitle')?.value || '').trim();
   const videoLink = (document.getElementById('mVideoLink')?.value || '').trim();
+  const ksdRaw = Math.floor(Number(document.getElementById('mKsdReward')?.value || 2000));
   if(!title) return log('Judul video motivasi wajib diisi.', 'motivasiMsg');
   if(!videoLink && !mVideoFileObj) return log('Isi Link Video atau pilih Video dari Galeri.', 'motivasiMsg');
+  if(!Number.isFinite(ksdRaw) || ksdRaw < 2000 || ksdRaw > 5000) return log('Nominal KSD wajib di antara Rp 2.000 sampai Rp 5.000.', 'motivasiMsg');
   try{
-    const ref = await db.collection('motivasi').add({ title, videoLink, hasVideoChunks: false, createdAt: Date.now() });
+    const ref = await db.collection('motivasi').add({ title, videoLink, ksdReward: ksdRaw, hasVideoChunks: false, createdAt: Date.now() });
     if(mVideoFileObj){
       await uploadVideoChunksToDoc('motivasi', ref.id, mVideoFileObj, 'mVideoProgress');
       mVideoFileObj = null;
@@ -8891,7 +9181,8 @@ async function tambahMotivasiAdmin(){
     document.getElementById('mTitle').value = '';
     document.getElementById('mVideoLink').value = '';
     document.getElementById('mVideoFile').value = '';
-    log('✅ Video motivasi berhasil disimpan.', 'motivasiMsg', 'ok');
+    if(document.getElementById('mKsdReward')) document.getElementById('mKsdReward').value = '2000';
+    log(`✅ Video motivasi berhasil disimpan dengan KSD Rp. ${_fmtIdrNum(ksdRaw)}.`, 'motivasiMsg', 'ok');
   }catch(e){ log('Gagal menyimpan: ' + e.message, 'motivasiMsg'); }
 }
 
