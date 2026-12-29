@@ -18810,18 +18810,16 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const s = _m1Schedules.find(x => x.id === id);
     if (!s) return;
     const text = s.caption || _buildSafeCaption(s.contentType, { title: s.itemTitle, price: 0 }, s.shareUrl || location.origin);
+    // Selalu salin dulu ke clipboard agar untuk Facebook (yang menghapus teks otomatis di Android) tinggal Tempel / Paste!
+    try { await navigator.clipboard.writeText(text); } catch (_) {}
     if (navigator.share) {
       try {
+        alert('📋 Teks promosi & link sudah otomatis disalin!\nKhusus Facebook, jika kolom teks kosong cukup tekan lama lalu pilih Tempel (Paste).');
         await navigator.share({ title: s.itemTitle || 'Toko Modern', text });
         return;
       } catch (_) {}
     }
-    try {
-      await navigator.clipboard.writeText(text);
-      alert('📋 Caption & link aman disalin!\nTempel langsung di medsos pilihan Anda.');
-    } catch (_) {
-      prompt('Salin caption & link berikut:', text);
-    }
+    alert('📋 Caption & link aman disalin!\nTempel langsung di medsos pilihan Anda (Facebook / WA / IG / TikTok).');
   };
 
   window._m1MarkPosted = async function(id){
@@ -19008,6 +19006,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
   let _pendingMotivasi = '';
   let _pendingWarung = '';
   let _autoNavDone = false;
+  let _userChoseNormalLogin = false;
 
   try {
     const params = new URLSearchParams(location.search);
@@ -19020,53 +19019,127 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     if (_pendingWarung) sessionStorage.setItem('tm_pending_warung_tab', _pendingWarung);
   } catch (_) {}
 
-  function _renderRefBanner(){
-    const box = document.getElementById('refSelfRegBox');
-    if (!box || box.classList.contains('hidden')) return;
-    if (!_pendingStudio && !_pendingMotivasi && !_pendingWarung) return;
-
-    let title = '';
-    let desc = '';
-    let thumb = '';
-    let ctaNote = 'Isi Nama & No WhatsApp di bawah (GRATIS) — setelah klik <b>Daftar</b>, produk ini langsung terbuka otomatis!';
-
+  function _getProductMeta(){
     if (_pendingStudio) {
       const arr = (typeof DIGITAL_STUDIO_SUITE !== 'undefined' && Array.isArray(DIGITAL_STUDIO_SUITE)) ? DIGITAL_STUDIO_SUITE : [];
       const t = arr.find(x => x.id === _pendingStudio);
-      title = t ? (`🧰 ${t.name || t.title}`) : '🧰 Produk Studio Digital Pilihan';
-      desc = t ? `${t.desc || 'Siap pakai & bisa dijadikan aplikasi mandiri.'}${t.price > 0 ? ' • Harga dasar ' + _fmtRp(t.price) : ''}` : 'Akses aplikasi digital siap pakai untuk usaha Anda.';
-    } else if (_pendingMotivasi) {
+      return {
+        label: '🧰 Produk Studio Digital',
+        title: t ? (t.name || t.title) : 'Aplikasi Studio Digital Pilihan',
+        desc: t ? `${t.desc || 'Siap pakai & bisa dijadikan aplikasi mandiri.'}${t.price > 0 ? ' • ' + _fmtRp(t.price) : ''}` : 'Akses aplikasi digital siap pakai untuk usaha Anda.',
+        thumb: (t && t.image) || ''
+      };
+    }
+    if (_pendingMotivasi) {
       const arr = (typeof motivasiList !== 'undefined' && Array.isArray(motivasiList)) ? motivasiList : [];
       const m = arr.find(x => x.id === _pendingMotivasi);
-      title = m ? (`🎬 ${m.title || 'Video Motivasi Spesial'}`) : '🎬 Video Motivasi Spesial';
-      desc = 'Tonton sampai habis & langsung dapatkan Komisi Saldo Digital (KSD)!';
-      if (m && typeof _deriveMotivasiThumb === 'function') thumb = _deriveMotivasiThumb(m);
-      ctaNote = 'Isi Nama & No WhatsApp di bawah (GRATIS) — setelah klik <b>Daftar</b>, video langsung diputar!';
-    } else if (_pendingWarung) {
-      title = '🛒 Produk Pilihan Warung Online';
-      desc = 'Belanja kebutuhan harian praktis & aman langsung dari Toko Modern.';
-      ctaNote = 'Isi Nama & No WhatsApp di bawah (GRATIS) — setelah klik <b>Daftar</b>, halaman Warung Online langsung terbuka!';
+      return {
+        label: '🎬 Video Motivasi',
+        title: m ? (m.title || 'Video Motivasi Spesial') : 'Video Motivasi Spesial',
+        desc: 'Tonton sampai habis & langsung dapatkan Komisi Saldo Digital (KSD)!',
+        thumb: (m && typeof _deriveMotivasiThumb === 'function') ? _deriveMotivasiThumb(m) : ''
+      };
+    }
+    return {
+      label: '🛒 Produk Warung Online',
+      title: 'Produk Pilihan Warung Online',
+      desc: 'Belanja kebutuhan harian praktis & aman langsung dari Toko Modern.',
+      thumb: ''
+    };
+  }
+
+  function _showSoftProductPreviewGate(){
+    if (_userChoseNormalLogin) return;
+    if (!_pendingStudio && !_pendingMotivasi && !_pendingWarung) return;
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) return;
+
+    // Tampilkan halaman produk langsung (samar di belakang layar blur) bukan halaman login polos
+    const pageLogin = document.getElementById('pageLogin');
+    const pageUser = document.getElementById('pageUser');
+    if (pageLogin) pageLogin.classList.add('hidden');
+    if (pageUser) pageUser.classList.remove('hidden');
+
+    if (typeof switchTab === 'function' && !window._tmSoftGateTabSwitched) {
+      window._tmSoftGateTabSwitched = true;
+      try {
+        if (_pendingWarung) switchTab('tabWarungDesa');
+        else switchTab('tabBelanja');
+      } catch (_) {}
     }
 
-    let b = document.getElementById('tmRefTargetBanner');
-    if (!b) {
-      b = document.createElement('div');
-      b.id = 'tmRefTargetBanner';
-      b.style.cssText = 'background:#ffffff;color:#0f172a;border:2px solid #d4a024;border-radius:12px;padding:11px 12px;margin-bottom:11px;text-align:left;box-shadow:0 4px 12px rgba(0,0,0,0.22);';
-      box.insertBefore(b, box.firstChild);
+    const meta = _getProductMeta();
+    let gate = document.getElementById('tmSoftProductGate');
+    if (!gate) {
+      gate = document.createElement('div');
+      gate.id = 'tmSoftProductGate';
+      gate.style.cssText = 'position:fixed;inset:0;z-index:99980;background:rgba(11,19,43,0.34);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;';
+      gate.innerHTML = `
+        <div id="tmSoftGateCard" style="background:#ffffff !important;color:#0f172a !important;border:2px solid #c9972c;border-radius:16px;max-width:390px;width:100%;padding:18px 16px;box-shadow:0 20px 50px rgba(2,6,23,0.38);">
+          <div id="tmSoftGateMeta"></div>
+          <div style="font-size:12px;font-weight:800;color:#1b3b7a !important;margin:10px 0 6px;">Isi Nama &amp; No WhatsApp (GRATIS) untuk membuka penuh:</div>
+          <label style="font-size:11px;font-weight:700;color:#334155 !important;display:block;margin-bottom:2px;">Nama Lengkap</label>
+          <input id="tmGateName" placeholder="Nama lengkap Anda" style="width:100%;padding:9px 10px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:7px;background:#fff !important;color:#0f172a !important;box-sizing:border-box;">
+          <label style="font-size:11px;font-weight:700;color:#334155 !important;display:block;margin-bottom:2px;">No WhatsApp</label>
+          <input id="tmGatePhone" type="tel" placeholder="08xxxxxxxxxx" style="width:100%;padding:9px 10px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:10px;background:#fff !important;color:#0f172a !important;box-sizing:border-box;">
+          <button type="button" id="tmGateSubmitBtn" style="width:100%;background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#ffffff !important;border:1px solid #c9972c;border-radius:10px;padding:11px;font-size:13px;font-weight:900;cursor:pointer;">🚀 Buka Produk Gratis Sekarang</button>
+          <div id="tmGateMsg" style="margin-top:7px;font-size:11.5px;color:#b91c1c !important;text-align:center;"></div>
+          <div style="text-align:center;margin-top:10px;">
+            <button type="button" id="tmGateLoginLink" style="background:none;border:none;color:#1d4ed8 !important;font-size:11.5px;font-weight:700;text-decoration:underline;cursor:pointer;">Sudah punya akun? Masuk di sini</button>
+          </div>
+        </div>`;
+      document.body.appendChild(gate);
+
+      document.getElementById('tmGateSubmitBtn').addEventListener('click', async () => {
+        const nm = (document.getElementById('tmGateName').value || '').trim();
+        const ph = (document.getElementById('tmGatePhone').value || '').trim();
+        const msgEl = document.getElementById('tmGateMsg');
+        if (!nm || !ph) {
+          if (msgEl) msgEl.textContent = 'Nama lengkap dan No WhatsApp wajib diisi.';
+          return;
+        }
+        const rn = document.getElementById('refRegName');
+        const rp = document.getElementById('refRegPhone');
+        if (rn) rn.value = nm;
+        if (rp) rp.value = ph;
+        if (msgEl) { msgEl.style.color = '#1b3b7a'; msgEl.textContent = '⏳ Sedang membuka produk...'; }
+        if (typeof daftarMandiriViaLink === 'function') {
+          await daftarMandiriViaLink();
+          const rm = document.getElementById('refRegMsg');
+          if (rm && rm.textContent && (typeof currentUser === 'undefined' || !currentUser || !currentUser.id)) {
+            msgEl.style.color = '#b91c1c';
+            msgEl.textContent = rm.textContent;
+          }
+        }
+      });
+
+      document.getElementById('tmGateLoginLink').addEventListener('click', () => {
+        _userChoseNormalLogin = true;
+        const g = document.getElementById('tmSoftProductGate');
+        if (g) g.remove();
+        if (pageUser) pageUser.classList.add('hidden');
+        if (pageLogin) pageLogin.classList.remove('hidden');
+        if (typeof toggleNormalLoginInRefMode === 'function') {
+          try { toggleNormalLoginInRefMode(); } catch (_) {}
+        }
+      });
     }
-    b.innerHTML = `
-      <div style="font-size:10px;font-weight:800;color:#b45309;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">📌 Anda Membuka Produk:</div>
-      ${thumb ? `<img src="${_esc(thumb)}" alt="" style="width:100%;max-height:140px;object-fit:cover;border-radius:8px;margin-bottom:7px;display:block;">` : ''}
-      <div style="font-size:14px;font-weight:900;color:#1b3b7a;line-height:1.35;">${_esc(title)}</div>
-      <div style="font-size:11.5px;color:#334155;margin-top:3px;line-height:1.4;">${_esc(desc)}</div>
-      <div style="font-size:11px;color:#15803d;font-weight:700;margin-top:7px;padding-top:6px;border-top:1px dashed #cbd5e1;line-height:1.4;">✅ ${ctaNote}</div>
-    `;
+
+    const metaBox = document.getElementById('tmSoftGateMeta');
+    if (metaBox) {
+      metaBox.innerHTML = `
+        <div style="font-size:10.5px;font-weight:800;color:#b45309 !important;text-transform:uppercase;letter-spacing:0.4px;margin-bottom:4px;">${_esc(meta.label)}</div>
+        ${meta.thumb ? `<img src="${_esc(meta.thumb)}" alt="" style="width:100%;max-height:130px;object-fit:cover;border-radius:9px;margin-bottom:7px;display:block;border:1px solid #e2e8f0;">` : ''}
+        <div style="font-size:15px;font-weight:900;color:#1b3b7a !important;line-height:1.3;">${_esc(meta.title)}</div>
+        <div style="font-size:11.5px;color:#334155 !important;margin-top:3px;line-height:1.45;">${_esc(meta.desc)}</div>
+      `;
+    }
   }
 
   function _maybeAutoOpenAfterLogin(){
-    if (_autoNavDone) return;
     if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
+    const g = document.getElementById('tmSoftProductGate');
+    if (g) g.remove();
+    if (_autoNavDone) return;
     if (_pendingStudio) {
       _autoNavDone = true;
       const tid = _pendingStudio;
@@ -19074,7 +19147,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       setTimeout(() => {
         if (typeof openStudioDigital === 'function') openStudioDigital(tid);
         else location.href = `studio-digital.html?tool=${encodeURIComponent(tid)}`;
-      }, 600);
+      }, 450);
       return;
     }
     if (_pendingWarung) {
@@ -19082,14 +19155,14 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       try { sessionStorage.removeItem('tm_pending_warung_tab'); } catch (_) {}
       setTimeout(() => {
         if (typeof switchTab === 'function') switchTab('tabWarungDesa');
-      }, 600);
+      }, 450);
     }
   }
 
   setInterval(() => {
-    _renderRefBanner();
+    _showSoftProductPreviewGate();
     _maybeAutoOpenAfterLogin();
-  }, 800);
+  }, 500);
 })();
 </script>
 
