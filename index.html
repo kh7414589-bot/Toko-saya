@@ -8905,7 +8905,7 @@ function _deriveMotivasiThumb(m){
   return '';
 }
 function getMotivasiShareUrl(docId){
-  const base = location.origin + '/api/share-motivasi';
+  const base = location.origin + '/';
   const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id : '';
   const params = new URLSearchParams();
   if (uid) params.set('ref', uid);
