@@ -1364,16 +1364,23 @@
       </div>
 
       <!-- MISI KE-1 -->
-      <div style="background:#ffffff;border:1.5px solid #c9972c;box-shadow:0 3px 10px rgba(11,31,77,0.08);border-radius:12px;padding:11px;margin-bottom:10px;">
-        <button type="button" onclick="openMisi1Daftar()" style="width:100%;background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-weight:900;font-size:13px;padding:11px 12px;border-radius:10px;border:none;box-shadow:0 4px 12px rgba(245,158,11,0.35);cursor:pointer;text-align:center;">
-          🚀 MISI KE-1 = BANGUN SYSTEM BISNIS GRATIS
+      <div style="background:#ffffff;border:1.5px solid #c9972c;box-shadow:0 3px 10px rgba(11,31,77,0.08);border-radius:12px;padding:12px;margin-bottom:10px;color:#1e293b;">
+        <button type="button" onclick="openMisi1SchedulerModal()" style="width:100%;background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#ffffff;font-weight:900;font-size:13px;padding:11px 12px;border-radius:10px;border:1px solid #c9972c;box-shadow:0 4px 12px rgba(27,59,122,0.28);cursor:pointer;text-align:center;">
+          🚀 MISI KE-1 = JADWAL POSTING &amp; KUMPULKAN KSD
         </button>
-        <div style="font-size:12px;line-height:1.5;color:#e2e8f0;margin-top:8px;">
-          • Dapatkan <b style="color:#fde68a;">KOMISI SALDO DIGITAL (KSD) Rp 10.000</b> setiap user baru daftar &amp; login lewat flyer/link Anda — <b>tidak terbatas</b> (tanpa daftar manual, otomatis tersusun di chain bawah Anda yang masih kosong!).<br>
-          • <b style="color:#7dd3fc;">KSD bisa dipakai belanja apa saja yang Non-PPOB kapan saja</b> dan ambil manfaat produk Non-PPOB.<br>
-          • <b style="color:#fca5a5;">Info Penting (Anti Asal Daftar):</b> Pastikan user baru yang Anda daftarkan <b>login terlebih dahulu</b> menggunakan kode aksesnya, baru Komisi Saldo Digital Rp 10.000 otomatis masuk ke akun Anda.
+        <div style="font-size:12px;line-height:1.55;color:#1e293b;margin-top:9px;">
+          • <b style="color:#1b3b7a;">Daftar GRATIS via Link Referral:</b> Tanpa daftar manual—mitra baru otomatis tersusun di chain bawah Anda.<br>
+          • <b style="color:#b45309;">Tonton &amp; Bagikan Video Motivasi:</b> Dapat <b>KSD Rp 2.000–Rp 5.000/video</b> saat tonton habis + <b>10% KSD</b> saat teman menonton dari link Anda.<br>
+          • <b style="color:#0369a1;">Studio Digital &amp; Warung Online:</b> Jadwalkan posting produk pilihan ke medsos lengkap dengan teks aman &amp; link referral; transaksi <b>Saldo Utama</b> (termasuk terbitkan/jual putus aplikasi) mengalirkan <b>Komisi Langsung 10% &amp; Komisi Chain</b>.<br>
+          • <b style="color:#15803d;">Penarikan Tunai:</b> Saldo &amp; komisi dapat ditarik minimal <b>Rp 50.000</b> tanpa komisi hangus.
         </div>
-        <div id="misi1ProgressLine" style="margin-top:7px;font-size:11px;color:#fde68a;font-weight:700;"></div>
+        <div id="misi1ProgressLine" style="margin-top:8px;font-size:11px;color:#7c4a03;font-weight:700;"></div>
+        <div id="misi1PostStatsLine" style="margin-top:6px;padding:7px 9px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;color:#0f172a;font-weight:700;">
+          📊 Postingan Berhasil: 0 • Terjadwal: 0 • KSD Saya: Rp 0
+        </div>
+        <button type="button" onclick="openMisi1SchedulerModal()" style="width:100%;margin-top:8px;background:#fef9c3;color:#713f12;border:1.5px solid #d4a024;font-weight:800;font-size:12px;padding:9px 10px;border-radius:9px;cursor:pointer;">
+          📅 Atur Jadwal Posting Medsos &amp; Cek Hasil
+        </button>
       </div>
 
       <!-- MISI KE-2 -->
@@ -18588,5 +18595,404 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
   });
 };
 </script>
+
+<script id="tmMisi1SchedulerModule">
+(function(){
+  let _m1Schedules = [];
+  let _m1Unsub = null;
+  let _m1WarungProducts = [];
+  let _m1AlertedIds = new Set();
+
+  function _esc(s){
+    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function _fmtRp(n){
+    return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+  }
+  function _cleanSafeCopy(txt){
+    // Hilangkan kata rawan filter/spam medsos sesuai aturan
+    return String(txt || '')
+      .replace(/\b(level|jaringan|bonus|slot)\b/gi, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+  function _getRefUrl(type, itemId){
+    const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id : '';
+    const base = location.origin + '/';
+    if (type === 'motivasi') {
+      const p = new URLSearchParams();
+      if (uid) p.set('ref', uid);
+      if (itemId) p.set('motivasi', itemId);
+      return base + '?' + p.toString();
+    }
+    if (type === 'warung') {
+      const p = new URLSearchParams();
+      if (uid) p.set('ref', uid);
+      p.set('tab', 'warung');
+      if (itemId) p.set('produk', itemId);
+      return base + '?' + p.toString();
+    }
+    const p = new URLSearchParams();
+    if (uid) p.set('ref', uid);
+    if (itemId) p.set('studio', itemId);
+    return base + '?' + p.toString();
+  }
+
+  async function _ensureWarungProductsLoaded(){
+    if (_m1WarungProducts.length > 0) return _m1WarungProducts;
+    if (typeof db === 'undefined' || !db) return [];
+    try {
+      const s1 = await db.collection('warungProducts').limit(80).get().catch(() => null);
+      if (s1 && !s1.empty) {
+        _m1WarungProducts = s1.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.active !== false);
+      } else {
+        const s2 = await db.collection('products').limit(80).get().catch(() => null);
+        if (s2 && !s2.empty) _m1WarungProducts = s2.docs.map(d => ({ id: d.id, ...d.data() }));
+      }
+    } catch (_) {}
+    return _m1WarungProducts;
+  }
+
+  function _getItemsForType(type){
+    if (type === 'motivasi') {
+      return (typeof motivasiList !== 'undefined' && Array.isArray(motivasiList))
+        ? motivasiList.map(m => ({
+            id: m.id,
+            title: m.title || 'Video Motivasi',
+            media: (typeof _deriveMotivasiThumb === 'function' ? _deriveMotivasiThumb(m) : '') || m.videoLink || '',
+            kind: 'video',
+            price: 0
+          }))
+        : [];
+    }
+    if (type === 'warung') {
+      return _m1WarungProducts.map(w => ({
+        id: w.id,
+        title: w.name || w.title || 'Produk Warung Online',
+        media: w.image || w.photo || w.img || '',
+        kind: 'foto',
+        price: Number(w.price || w.harga || 0)
+      }));
+    }
+    // Studio Digital
+    const arr = (typeof DIGITAL_STUDIO_SUITE !== 'undefined' && Array.isArray(DIGITAL_STUDIO_SUITE)) ? DIGITAL_STUDIO_SUITE : [];
+    return arr.map(t => ({
+      id: t.id,
+      title: t.name || t.title || t.id,
+      media: t.image || '',
+      kind: 'foto',
+      price: Number(t.price || 0)
+    }));
+  }
+
+  function _buildSafeCaption(type, item, url){
+    const safeTitle = _cleanSafeCopy(item ? item.title : 'Produk Pilihan');
+    if (type === 'motivasi') {
+      return _cleanSafeCopy(
+        `Inspirasi hari ini: ${safeTitle}\n\n` +
+        `Tonton video singkat ini sampai habis dan mulai kumpulkan Komisi Saldo Digital (KSD) setelah daftar gratis.\n\n` +
+        `Akses resmi:\n${url}`
+      );
+    }
+    if (type === 'warung') {
+      const priceLine = (item && item.price > 0) ? `Harga terjangkau ${_fmtRp(item.price)}.\n` : '';
+      return _cleanSafeCopy(
+        `Rekomendasi Warung Online: ${safeTitle}\n` +
+        priceLine +
+        `Belanja praktis & aman langsung lewat Toko Modern.\n\n` +
+        `Cek produk di sini:\n${url}`
+      );
+    }
+    const pLine = (item && item.price > 0) ? `Mulai ${_fmtRp(item.price)} — bisa dijadikan aplikasi mandiri siap pakai.\n` : '';
+    return _cleanSafeCopy(
+      `Solusi Digital Praktis: ${safeTitle}\n` +
+      pLine +
+      `Cocok untuk menunjang usaha harian Anda.\n\n` +
+      `Info lengkap & pendaftaran gratis:\n${url}`
+    );
+  }
+
+  function _updateMisi1StatsUi(){
+    const el = document.getElementById('misi1PostStatsLine');
+    if (!el) return;
+    const posted = _m1Schedules.filter(x => x.status === 'posted').length;
+    const scheduled = _m1Schedules.filter(x => x.status !== 'posted').length;
+    const ksd = (typeof currentUser !== 'undefined' && currentUser) ? Number(currentUser.saldoVoucherDigital || 0) : 0;
+    el.textContent = `📊 Postingan Berhasil: ${posted} • Terjadwal: ${scheduled} • KSD Saya: ${_fmtRp(ksd)}`;
+  }
+
+  function _startScheduleListener(){
+    if (typeof db === 'undefined' || !db || typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
+    if (_m1Unsub) { try { _m1Unsub(); } catch (_) {} _m1Unsub = null; }
+    const uid = currentUser.id;
+    _m1Unsub = db.collection('socialPostSchedules').where('userId', '==', uid).onSnapshot(snap => {
+      _m1Schedules = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.scheduledAt || 0) - (b.scheduledAt || 0));
+      _updateMisi1StatsUi();
+      _renderScheduleList();
+    }, () => {});
+  }
+
+  function _renderScheduleList(){
+    const box = document.getElementById('m1SchedListBox');
+    if (!box) return;
+    if (_m1Schedules.length === 0) {
+      box.innerHTML = '<div style="text-align:center;color:#64748b;font-size:12px;padding:12px;background:#f8fafc;border-radius:8px;">Belum ada jadwal posting. Buat jadwal pertama Anda di atas.</div>';
+      return;
+    }
+    const postedCnt = _m1Schedules.filter(x => x.status === 'posted').length;
+    const ksd = (typeof currentUser !== 'undefined' && currentUser) ? Number(currentUser.saldoVoucherDigital || 0) : 0;
+    const summary = `
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;">
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:7px;text-align:center;">
+          <div style="font-size:15px;font-weight:900;color:#1d4ed8;">${_m1Schedules.length}</div>
+          <div style="font-size:10px;color:#1e40af;">Total Jadwal</div>
+        </div>
+        <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:7px;text-align:center;">
+          <div style="font-size:15px;font-weight:900;color:#15803d;">${postedCnt}</div>
+          <div style="font-size:10px;color:#166534;">Berhasil</div>
+        </div>
+        <div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:7px;text-align:center;">
+          <div style="font-size:12.5px;font-weight:900;color:#854d0e;">${_fmtRp(ksd)}</div>
+          <div style="font-size:10px;color:#854d0e;">KSD Saya</div>
+        </div>
+      </div>`;
+    const rows = _m1Schedules.map(s => {
+      const dt = s.scheduledAt ? new Date(s.scheduledAt).toLocaleString('id-ID', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' }) : '-';
+      const plat = Array.isArray(s.platforms) ? s.platforms.join(', ') : (s.platforms || 'WA');
+      const isDone = s.status === 'posted';
+      const badge = isDone
+        ? '<span style="background:#dcfce7;color:#166534;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;">✅ Berhasil</span>'
+        : '<span style="background:#fef9c3;color:#854d0e;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;">⏰ Terjadwal</span>';
+      return `
+        <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:9px 10px;margin-bottom:7px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <b style="font-size:12px;color:#0f172a;">${_esc(s.itemTitle || 'Postingan')}</b>
+            ${badge}
+          </div>
+          <div style="font-size:10.5px;color:#475569;margin-top:3px;">
+            ${_esc(s.contentLabel || s.contentType)} • ${_esc(plat)} • ⏰ ${_esc(dt)}${s.dailyRepeat ? ' • 🔁 Harian' : ''}
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:7px;">
+            <button type="button" onclick="window._m1ShareSchedule('${_esc(s.id)}')" style="flex:1;background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;border:none;border-radius:7px;padding:6px 8px;font-size:11px;font-weight:800;cursor:pointer;">📤 Posting</button>
+            ${!isDone ? `<button type="button" onclick="window._m1MarkPosted('${_esc(s.id)}')" style="background:#16a34a;color:#fff;border:none;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:800;cursor:pointer;">✅ Selesai</button>` : ''}
+            <button type="button" onclick="window._m1DeleteSchedule('${_esc(s.id)}')" style="background:#dc2626;color:#fff;border:none;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:800;cursor:pointer;">Hapus</button>
+          </div>
+        </div>`;
+    }).join('');
+    box.innerHTML = summary + rows;
+  }
+
+  function _populateItemSelect(){
+    const typeSel = document.getElementById('m1TypeSel');
+    const itemSel = document.getElementById('m1ItemSel');
+    const capEl = document.getElementById('m1CaptionInput');
+    if (!typeSel || !itemSel) return;
+    const type = typeSel.value || 'studio';
+    const list = _getItemsForType(type);
+    if (list.length === 0) {
+      itemSel.innerHTML = '<option value="">Belum ada item tersedia</option>';
+      return;
+    }
+    itemSel.innerHTML = list.map(x => `<option value="${_esc(x.id)}">${_esc(x.title)}${x.price > 0 ? ' — ' + _fmtRp(x.price) : ''}</option>`).join('');
+    const first = list[0];
+    if (capEl && first) capEl.value = _buildSafeCaption(type, first, _getRefUrl(type, first.id));
+  }
+
+  function _refreshCaptionPreview(){
+    const type = document.getElementById('m1TypeSel')?.value || 'studio';
+    const itemId = document.getElementById('m1ItemSel')?.value || '';
+    const item = _getItemsForType(type).find(x => x.id === itemId);
+    const capEl = document.getElementById('m1CaptionInput');
+    if (capEl && item) capEl.value = _buildSafeCaption(type, item, _getRefUrl(type, item.id));
+  }
+
+  window._m1ShareSchedule = async function(id){
+    const s = _m1Schedules.find(x => x.id === id);
+    if (!s) return;
+    const text = s.caption || _buildSafeCaption(s.contentType, { title: s.itemTitle, price: 0 }, s.shareUrl || location.origin);
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: s.itemTitle || 'Toko Modern', text });
+        return;
+      } catch (_) {}
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      alert('📋 Caption & link aman disalin!\nTempel langsung di medsos pilihan Anda.');
+    } catch (_) {
+      prompt('Salin caption & link berikut:', text);
+    }
+  };
+
+  window._m1MarkPosted = async function(id){
+    const s = _m1Schedules.find(x => x.id === id);
+    if (!s || typeof db === 'undefined') return;
+    await db.collection('socialPostSchedules').doc(id).update({
+      status: 'posted',
+      postedAt: Date.now()
+    });
+    if (s.dailyRepeat && s.scheduledAt) {
+      const nextTs = Number(s.scheduledAt) + 86400000;
+      await db.collection('socialPostSchedules').add({
+        userId: s.userId,
+        contentType: s.contentType,
+        contentLabel: s.contentLabel,
+        itemId: s.itemId,
+        itemTitle: s.itemTitle,
+        mediaUrl: s.mediaUrl || '',
+        caption: s.caption,
+        shareUrl: s.shareUrl,
+        platforms: s.platforms || ['WhatsApp'],
+        scheduledAt: nextTs,
+        dailyRepeat: true,
+        status: 'scheduled',
+        createdAt: Date.now()
+      });
+    }
+  };
+
+  window._m1DeleteSchedule = async function(id){
+    if (!confirm('Hapus jadwal posting ini?')) return;
+    await db.collection('socialPostSchedules').doc(id).delete();
+  };
+
+  window.openMisi1SchedulerModal = async function(){
+    if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) {
+      alert('Silakan login terlebih dahulu.');
+      return;
+    }
+    await _ensureWarungProductsLoaded();
+    _startScheduleListener();
+    let m = document.getElementById('tmMisi1Modal');
+    if (m) m.remove();
+    const now = new Date(Date.now() + 15 * 60000);
+    const defDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    const defTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+    m = document.createElement('div');
+    m.id = 'tmMisi1Modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:99990;background:rgba(15,23,42,0.62);display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;';
+    m.innerHTML = `
+      <div style="background:#ffffff;border:2px solid #c9972c;border-radius:16px;max-width:440px;width:100%;max-height:92vh;overflow-y:auto;padding:16px;box-shadow:0 20px 44px rgba(15,23,42,0.32);color:#0f172a;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #e2e8f0;padding-bottom:8px;">
+          <b style="font-size:15px;color:#1b3b7a;">📅 Jadwal Posting Medsos — Misi Ke-1</b>
+          <button type="button" onclick="document.getElementById('tmMisi1Modal')?.remove()" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Pilih Jenis Konten</label>
+        <select id="m1TypeSel" style="width:100%;padding:8px;border:1.5px solid #cbd5e1;border-radius:8px;background:#fff;margin-bottom:8px;">
+          <option value="studio">🧰 Produk Studio Digital</option>
+          <option value="motivasi">🎬 Video Motivasi (KSD)</option>
+          <option value="warung">🛒 Produk Warung Online</option>
+        </select>
+
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Pilih Produk / Video</label>
+        <select id="m1ItemSel" style="width:100%;padding:8px;border:1.5px solid #cbd5e1;border-radius:8px;background:#fff;margin-bottom:8px;"></select>
+
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Pilih Medsos Tujuan</label>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:11.5px;">
+          <label style="display:flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:4px 8px;"><input type="checkbox" name="m1Plat" value="WhatsApp" checked> WhatsApp</label>
+          <label style="display:flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:4px 8px;"><input type="checkbox" name="m1Plat" value="Facebook"> Facebook</label>
+          <label style="display:flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:4px 8px;"><input type="checkbox" name="m1Plat" value="Instagram"> Instagram</label>
+          <label style="display:flex;align-items:center;gap:4px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:7px;padding:4px 8px;"><input type="checkbox" name="m1Plat" value="TikTok"> TikTok</label>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+          <div>
+            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:2px;">Tanggal</label>
+            <input id="m1Date" type="date" value="${defDate}" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:2px;">Jam (WIB)</label>
+            <input id="m1Time" type="time" value="${defTime}" style="width:100%;padding:7px;border:1.5px solid #cbd5e1;border-radius:8px;box-sizing:border-box;">
+          </div>
+        </div>
+
+        <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;margin-bottom:8px;">
+          <input id="m1DailyRepeat" type="checkbox"> 🔁 Ulangi otomatis setiap hari pada jam yang sama
+        </label>
+
+        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Teks Postingan Aman + Link Referral</label>
+        <textarea id="m1CaptionInput" rows="4" style="width:100%;padding:8px;border:1.5px solid #cbd5e1;border-radius:8px;font-size:11.5px;box-sizing:border-box;margin-bottom:8px;"></textarea>
+
+        <div style="font-size:10.5px;color:#475569;background:#f0f9ff;border:1px solid #bae6fd;border-radius:8px;padding:7px 9px;margin-bottom:10px;line-height:1.45;">
+          🛡️ <b>Aman untuk Akun Medsos:</b> Teks bebas kata terlarang agar link referral tidak ditolak. Saat jam tayang tiba, aplikasi menampilkan pengingat 1-ketuk untuk langsung posting melalui menu Share resmi HP (tanpa risiko pemblokiran bot).
+        </div>
+
+        <button type="button" id="m1SaveBtn" style="width:100%;background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;border:none;border-radius:10px;padding:10px;font-size:13px;font-weight:900;cursor:pointer;margin-bottom:12px;">💾 Simpan Jadwal Posting</button>
+
+        <div style="font-size:13px;font-weight:800;color:#1b3b7a;margin-bottom:6px;">📊 Hasil &amp; Daftar Jadwal Saya</div>
+        <div id="m1SchedListBox"></div>
+      </div>`;
+    document.body.appendChild(m);
+
+    document.getElementById('m1TypeSel').addEventListener('change', _populateItemSelect);
+    document.getElementById('m1ItemSel').addEventListener('change', _refreshCaptionPreview);
+    document.getElementById('m1SaveBtn').addEventListener('click', async () => {
+      const type = document.getElementById('m1TypeSel').value || 'studio';
+      const itemId = document.getElementById('m1ItemSel').value || '';
+      const item = _getItemsForType(type).find(x => x.id === itemId);
+      const dateStr = document.getElementById('m1Date').value;
+      const timeStr = document.getElementById('m1Time').value || '09:00';
+      const caption = (document.getElementById('m1CaptionInput').value || '').trim();
+      const dailyRepeat = !!document.getElementById('m1DailyRepeat').checked;
+      const platforms = Array.from(document.querySelectorAll('input[name="m1Plat"]:checked')).map(el => el.value);
+      if (!item || !dateStr) return alert('Pilih produk/video dan tanggal jadwal.');
+      if (!platforms.length) return alert('Pilih minimal 1 medsos tujuan.');
+      const ts = new Date(`${dateStr}T${timeStr}:00`).getTime();
+      const labelMap = { studio: 'Studio Digital', motivasi: 'Video Motivasi', warung: 'Warung Online' };
+      const url = _getRefUrl(type, item.id);
+      await db.collection('socialPostSchedules').add({
+        userId: currentUser.id,
+        contentType: type,
+        contentLabel: labelMap[type] || type,
+        itemId: item.id,
+        itemTitle: item.title,
+        mediaUrl: item.media || '',
+        caption: _cleanSafeCopy(caption || _buildSafeCaption(type, item, url)),
+        shareUrl: url,
+        platforms,
+        scheduledAt: Number.isFinite(ts) ? ts : Date.now(),
+        dailyRepeat,
+        status: 'scheduled',
+        createdAt: Date.now()
+      });
+      alert('✅ Jadwal posting berhasil disimpan!');
+    });
+
+    _populateItemSelect();
+    _renderScheduleList();
+  };
+
+  // Checker pengingat otomatis saat jam posting tiba
+  setInterval(() => {
+    if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
+    if (!_m1Unsub) _startScheduleListener();
+    const now = Date.now();
+    _m1Schedules.forEach(s => {
+      if (s.status === 'posted' || _m1AlertedIds.has(s.id)) return;
+      if (s.scheduledAt && now >= s.scheduledAt && now - s.scheduledAt < 3600000) {
+        _m1AlertedIds.add(s.id);
+        let toastBox = document.getElementById('tmM1DueToast');
+        if (toastBox) toastBox.remove();
+        toastBox = document.createElement('div');
+        toastBox.id = 'tmM1DueToast';
+        toastBox.style.cssText = 'position:fixed;bottom:18px;left:12px;right:12px;z-index:99998;background:#ffffff;border:2px solid #c9972c;border-radius:14px;padding:12px 14px;box-shadow:0 12px 30px rgba(15,23,42,0.28);color:#0f172a;';
+        toastBox.innerHTML = `
+          <div style="font-size:12.5px;font-weight:900;color:#1b3b7a;">⏰ Waktunya Posting Medsos!</div>
+          <div style="font-size:11.5px;color:#334155;margin:3px 0 8px;">${_esc(s.itemTitle)} → ${_esc((s.platforms||[]).join(', '))}</div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" onclick="window._m1ShareSchedule('${_esc(s.id)}');document.getElementById('tmM1DueToast')?.remove();" style="flex:1;background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;border:none;border-radius:8px;padding:7px;font-size:11.5px;font-weight:800;cursor:pointer;">📤 Posting Sekarang</button>
+            <button type="button" onclick="window._m1MarkPosted('${_esc(s.id)}');document.getElementById('tmM1DueToast')?.remove();" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:7px 10px;font-size:11.5px;font-weight:800;cursor:pointer;">✅ Selesai</button>
+            <button type="button" onclick="document.getElementById('tmM1DueToast')?.remove()" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:8px;padding:7px 9px;font-size:11.5px;font-weight:800;cursor:pointer;">✕</button>
+          </div>`;
+        document.body.appendChild(toastBox);
+      }
+    });
+    _updateMisi1StatsUi();
+  }, 15000);
+})();
+</script>
+
 </body>
 </html>
