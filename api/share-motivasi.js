@@ -69,8 +69,8 @@ module.exports = async function handler(req, res) {
   if (motivasiId) targetParams.set('motivasi', motivasiId);
   const targetUrl = `${baseUrl}/?${targetParams.toString()}`;
 
-  const ogTitle = `🎬 ${title} — Dapatkan KSD Rp. ${fmtIdr(ksd)}!`;
-  const ogDesc = `Daftar gratis sebagai afiliator Toko Modern, putar video motivasi ini sampai habis, dan langsung dapatkan Komisi Saldo Digital (KSD) Rp. ${fmtIdr(ksd)}!`;
+  const ogTitle = `🎬 ${title} — Dapatkan Komisi Saldo Digital!`;
+  const ogDesc = `Daftar gratis sebagai afiliator Toko Modern, putar video motivasi ini sampai habis, dan langsung dapatkan Komisi Saldo Digital (KSD)!`;
 
   const html = `<!DOCTYPE html>
 <html lang="id">
