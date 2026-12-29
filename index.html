@@ -9041,6 +9041,35 @@ function _bindMotivasiRewardWatcher(container, docId, title){
     }
   });
 }
+// Auto-migrasi saldo KSD yang sempat masuk ke field lama 'saldoDigital' -> 'saldoVoucherDigital'
+async function _migrateLegacySaldoDigitalIfNeeded(){
+  if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id || currentUser.role === 'admin') return;
+  const uid = currentUser.id;
+  try {
+    const ref = db.collection('users').doc(uid);
+    let moved = 0;
+    await db.runTransaction(async (tx) => {
+      const s = await tx.get(ref);
+      if (!s.exists) return;
+      const d = s.data() || {};
+      const legacy = Number(d.saldoDigital || 0);
+      if (legacy > 0) {
+        moved = legacy;
+        tx.update(ref, {
+          saldoVoucherDigital: Number(d.saldoVoucherDigital || 0) + legacy,
+          saldoDigital: 0
+        });
+      }
+    });
+    if (moved > 0) {
+      currentUser.saldoVoucherDigital = Number(currentUser.saldoVoucherDigital || 0) + moved;
+      currentUser.saldoDigital = 0;
+      if (typeof renderDashboard === 'function') renderDashboard();
+      if (typeof updateBalances === 'function') updateBalances();
+    }
+  } catch (_) {}
+}
+
 async function _claimMotivasiKsdReward(docId, title, reward){
   if (typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return false;
   if (_hasWatchedMotivasi(docId)) return false;
@@ -9048,8 +9077,15 @@ async function _claimMotivasiKsdReward(docId, title, reward){
   const claimId = `${uid}_${docId}`;
   const claimRef = db.collection('motivasiRewards').doc(claimId);
   const userRef = db.collection('users').doc(uid);
+  const adminId = (typeof ADMIN_ID !== 'undefined' && ADMIN_ID) ? ADMIN_ID : 'ADMIN';
   const nowTs = Date.now();
+  let linkRefId = '';
+  try {
+    linkRefId = (sessionStorage.getItem('tm_motivasi_ref_' + docId) || sessionStorage.getItem('tm_motivasi_last_ref') || '').trim();
+  } catch (_) {}
   let granted = false;
+  let finalRefId = '';
+  let refKsdAmt = 0;
 
   await db.runTransaction(async (tx) => {
     const cSnap = await tx.get(claimRef);
@@ -9060,17 +9096,48 @@ async function _claimMotivasiKsdReward(docId, title, reward){
     const watched = Array.isArray(u.watchedMotivasiIds) ? u.watchedMotivasiIds.slice() : [];
     if (watched.includes(docId)) return;
     watched.push(docId);
-    const nextKsd = Number(u.saldoDigital || 0) + Number(reward || 0);
-    // HANYA tambah KSD user — tidak menyentuh komisi chain, KL, maupun adminSaldo
-    tx.update(userRef, {
-      saldoDigital: nextKsd,
+
+    // Tentukan penerima 10% KSD dari link referral (prioritas: ?ref= di link video, fallback: registeredBy/parentId)
+    let candRef = linkRefId || '';
+    if (!candRef) {
+      const reg = String(u.registeredBy || '').trim();
+      candRef = (reg && reg !== 'mandiri') ? reg : String(u.parentId || '').trim();
+    }
+    let refDocSnap = null;
+    if (candRef && candRef !== uid && candRef !== adminId) {
+      const rs = await tx.get(db.collection('users').doc(candRef));
+      if (rs.exists) {
+        refDocSnap = rs;
+        finalRefId = candRef;
+        refKsdAmt = Math.floor(Number(reward || 0) * 0.10);
+      }
+    }
+
+    const legacyKsd = Number(u.saldoDigital || 0);
+    const nextKsd = Number(u.saldoVoucherDigital || 0) + legacyKsd + Number(reward || 0);
+    // HANYA tambah saldoVoucherDigital (KSD) — tidak menyentuh komisi chain, KL, maupun adminSaldo
+    const updViewer = {
+      saldoVoucherDigital: nextKsd,
       watchedMotivasiIds: watched
-    });
+    };
+    if (legacyKsd > 0) updViewer.saldoDigital = 0;
+    tx.update(userRef, updViewer);
+
+    if (refDocSnap && refKsdAmt > 0) {
+      const rd = refDocSnap.data() || {};
+      tx.update(refDocSnap.ref, {
+        saldoVoucherDigital: Number(rd.saldoVoucherDigital || 0) + refKsdAmt
+      });
+    }
+
     tx.set(claimRef, {
       userId: uid,
+      userName: String(u.name || currentUser.name || uid),
       motivasiId: docId,
       title: String(title || 'Video Motivasi'),
       amount: Number(reward || 0),
+      referrerId: finalRefId || '',
+      referrerKsd: refKsdAmt || 0,
       claimedAt: nowTs
     });
     granted = true;
@@ -9078,7 +9145,8 @@ async function _claimMotivasiKsdReward(docId, title, reward){
 
   _markWatchedMotivasiLocal(docId);
   if (granted) {
-    currentUser.saldoDigital = Number(currentUser.saldoDigital || 0) + Number(reward || 0);
+    currentUser.saldoVoucherDigital = Number(currentUser.saldoVoucherDigital || 0) + Number(currentUser.saldoDigital || 0) + Number(reward || 0);
+    currentUser.saldoDigital = 0;
     try {
       await db.collection('transfers').add({
         userId: uid,
@@ -9090,7 +9158,21 @@ async function _claimMotivasiKsdReward(docId, title, reward){
         ket: 'Menonton Video Motivasi: ' + String(title || 'Video Motivasi'),
         createdAt: nowTs
       });
+      if (finalRefId && refKsdAmt > 0) {
+        await db.collection('transfers').add({
+          userId: finalRefId,
+          toUserId: finalRefId,
+          fromUserId: uid,
+          type: 'motivasi_ksd_ref',
+          walletLabel: 'KSD (10% Link Video Motivasi)',
+          direction: 'add',
+          amount: refKsdAmt,
+          ket: `10% KSD dari ${currentUser.name || uid} menonton: ${String(title || 'Video Motivasi')}`,
+          createdAt: nowTs
+        });
+      }
     } catch (_) {}
+    if (typeof renderDashboard === 'function') renderDashboard();
     if (typeof updateBalances === 'function') updateBalances();
     renderUserMotivasi();
   }
@@ -9100,9 +9182,15 @@ let _tmPendingMotivasiHandled = false;
 function _checkPendingMotivasiFromUrl(){
   if (_tmPendingMotivasiHandled) return;
   let targetId = '';
+  let refId = '';
   try {
     const params = new URLSearchParams(location.search);
     targetId = (params.get('motivasi') || '').trim();
+    refId = (params.get('ref') || '').trim();
+    if (targetId && refId) {
+      sessionStorage.setItem('tm_motivasi_ref_' + targetId, refId);
+      sessionStorage.setItem('tm_motivasi_last_ref', refId);
+    }
     if (!targetId) targetId = (sessionStorage.getItem('tm_pending_motivasi_id') || '').trim();
   } catch (_) {}
   if (!targetId) return;
@@ -9112,6 +9200,7 @@ function _checkPendingMotivasiFromUrl(){
     setTimeout(showMotivasiAuthGateModal, 700);
     return;
   }
+  _migrateLegacySaldoDigitalIfNeeded();
   const found = (motivasiList || []).find(x => x.id === targetId);
   if (found) {
     _tmPendingMotivasiHandled = true;
@@ -9126,6 +9215,7 @@ function startMotivasiListener(){
     motivasiList = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
     renderUserMotivasi();
     renderAdminMotivasiList();
+    _migrateLegacySaldoDigitalIfNeeded();
     _checkPendingMotivasiFromUrl();
   }, err => console.warn('motivasi error', err));
 }
