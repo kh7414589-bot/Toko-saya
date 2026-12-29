@@ -1501,6 +1501,45 @@
       });
     } catch (_) {}
 
+    // 6a-bis. Reward KSD Video Motivasi (penonton + 10% pengirim link referral)
+    try {
+      const mSnap = await db.collection('motivasiRewards').get().catch(() => null);
+      if (mSnap) mSnap.docs.forEach(doc => {
+        const d = doc.data() || {};
+        const uid = String(d.userId || '').trim();
+        const amt = Number(d.amount || 0);
+        const refId = String(d.referrerId || '').trim();
+        const refAmt = Number(d.referrerKsd || 0);
+        const vTitle = d.title || 'Video Motivasi';
+        const vName = d.userName || userLabel(uid);
+        const ts = d.claimedAt || d.createdAt || 0;
+        if (amt > 0 && (isAdmin || (resolvedMyId && uid === resolvedMyId))) {
+          pushEntry('ksd_mot_' + doc.id, {
+            kind: 'ksd',
+            sign: '+',
+            amount: amt,
+            title: `KSD Video Motivasi — ${vTitle}`,
+            detail: `Tonton sampai habis • Penerima: ${vName}`,
+            recipient: vName,
+            source: 'Video Motivasi',
+            createdAt: ts
+          });
+        }
+        if (refId && refAmt > 0 && (isAdmin || (resolvedMyId && refId === resolvedMyId))) {
+          pushEntry('ksd_mot_ref_' + doc.id, {
+            kind: 'ksd',
+            sign: '+',
+            amount: refAmt,
+            title: `KSD 10% Link Video — ${vTitle}`,
+            detail: `Dari ${vName} menonton sampai habis • Penerima: ${userLabel(refId)}`,
+            recipient: userLabel(refId),
+            source: 'Link Referral Video',
+            createdAt: ts
+          });
+        }
+      });
+    } catch (_) {}
+
     // 6b. PPOB Orders (ppobOrders) & e-Wallet (ewalletOrders) — Komisi 7-Chain (termasuk +Rp 100 Admin puncak chain) & Saldo Utama
     async function _appendPpobAndEwalletHistory(colName, labelPrefix) {
       try {
