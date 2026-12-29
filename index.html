@@ -18628,9 +18628,9 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     if (type === 'warung') {
       const p = new URLSearchParams();
       if (uid) p.set('ref', uid);
-      p.set('tab', 'warung');
       if (itemId) p.set('produk', itemId);
-      return base + '?' + p.toString();
+      const qs = p.toString();
+      return base + 'warung-online.html' + (qs ? ('?' + qs) : '');
     }
     const p = new URLSearchParams();
     if (uid) p.set('ref', uid);
@@ -19101,6 +19101,21 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     _pendingMotivasi = (params.get('motivasi') || sessionStorage.getItem('tm_pending_motivasi_id') || '').trim();
     const urlWarungId = (params.get('warung') || '').trim();
     const urlProdukId = (params.get('produk') || '').trim();
+    const urlRefId = (params.get('ref') || '').trim();
+    // Jika link lama mengarah ke Warung Online (?tab=warung atau ?produk=...), langsung arahkan ke warung-online.html
+    if ((params.get('tab') === 'warung' || !!urlProdukId) && !urlWarungId) {
+      try {
+        sessionStorage.removeItem('tm_pending_warung_tab');
+        sessionStorage.removeItem('tm_pending_warung_id');
+        if (urlRefId) localStorage.setItem('tm_ref_id', urlRefId);
+      } catch (_) {}
+      const wp = new URLSearchParams();
+      if (urlRefId) wp.set('ref', urlRefId);
+      if (urlProdukId) wp.set('produk', urlProdukId);
+      const wqs = wp.toString();
+      location.replace('./warung-online.html' + (wqs ? ('?' + wqs) : ''));
+      return;
+    }
     const isWarung = params.get('tab') === 'warung' || !!urlProdukId || !!urlWarungId;
     _pendingWarung = isWarung ? (urlProdukId || urlWarungId || 'warung') : (sessionStorage.getItem('tm_pending_warung_tab') || '');
     _pendingWarungAgenId = urlWarungId || (sessionStorage.getItem('tm_pending_warung_id') || '');
@@ -19202,7 +19217,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
           <button type="button" id="tmGateSubmitBtn" style="width:100%;background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#ffffff !important;border:1px solid #c9972c;border-radius:10px;padding:11px;font-size:13px;font-weight:900;cursor:pointer;">🚀 Buka Produk Gratis Sekarang</button>
           <div id="tmGateMsg" style="margin-top:7px;font-size:11.5px;color:#b91c1c !important;text-align:center;"></div>
           <div style="text-align:center;margin-top:10px;">
-            <button type="button" id="tmGateLoginLink" style="background:none;border:none;color:#1d4ed8 !important;font-size:11.5px;font-weight:700;text-decoration:underline;cursor:pointer;">Sudah punya akun? Masuk di sini</button>
+            <button type="button" id="tmGateLoginLink" style="background:transparent !important;background-image:none !important;border:none !important;box-shadow:none !important;padding:4px 8px !important;width:auto !important;color:#1b3b7a !important;font-size:12px;font-weight:800;text-decoration:underline;cursor:pointer;">Sudah punya akun? Masuk di sini</button>
           </div>
         </div>`;
       document.body.appendChild(gate);
