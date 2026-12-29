@@ -7240,13 +7240,31 @@ render();
   host.querySelector('#paSearch').oninput = e => { kw = e.target.value; renderGrid(); };
   async function publishCurrentAppOnline(){
     if (!selected) return;
+    if (window.__TM_LOCKED_RESELL__) {
+      toast('🔒 Aplikasi terjual putus tidak dapat diterbitkan ulang.');
+      return;
+    }
     const resBox = host.querySelector('#paPublishResult');
     const pubBtn = host.querySelector('#paPublishOnlineBtn');
     const livePubBtn = host.querySelector('#paLivePublish');
     const nm = host.querySelector('#paAppName').value.trim() || selected.title || 'Aplikasi Usaha';
     const wa = host.querySelector('#paAppWa').value.replace(/[^0-9]/g,'') || '';
     const slug = nm.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, 50) || (selected.id || 'app');
-    const html = currentHtml();
+
+    // Wajib bayar lisensi ulang pakai Saldo Utama setiap terbitkan online (berlaku komisi langsung 10% + chain)
+    if (typeof window._ensureResellPaidWithSaldoUtama === 'function') {
+      const _paToolObj = (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS) && TOOLS.find(x => x.id === 'pabrik_aplikasi'))
+        || { id: 'pabrik_aplikasi', name: 'Pabrik Aplikasi Online — ' + nm, price: Number((selected && selected.price) || 15000) };
+      const _licTool = Object.assign({}, _paToolObj, { name: (_paToolObj.name || 'Pabrik Aplikasi Online') + ' (' + nm + ')' });
+      const okPay = await window._ensureResellPaidWithSaldoUtama(_licTool, 'publish');
+      if (!okPay) return;
+    }
+
+    let html = currentHtml();
+    // Kunci aplikasi hasil terbit agar pembeli tidak bisa duplikat / terbitkan ulang
+    const _lockScript = '<script>window.__TM_LOCKED_RESELL__=true;<\/script>';
+    if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, _lockScript + '</body>');
+    else html += _lockScript;
 
     if (resBox) {
       resBox.classList.remove('hidden');
@@ -12613,7 +12631,13 @@ function openTool(id){
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
     'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
     'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada',
-    'promosi_dagangan','manajemen_organisasi','magnet_uang'
+    'promosi_dagangan','manajemen_organisasi','magnet_uang','pabrik_aplikasi'
+  ]);
+  // Produk informasi statis murni yang tidak wajib bayar lisensi hanya untuk install pribadi.
+  // Saat aksi 'publish' (jual putus / terbitkan online), SEMUA produk lama maupun baru wajib bayar lisensi!
+  const TM_INFO_ONLY_INSTALL_EXEMPT = new Set([
+    'resep_minuman','resep_kue_jajanan','info_loker_medan',
+    'resep_kecantikan','resep_makanan_murah','obat_tradisional','audio_penarik_rezeki'
   ]);
 
 
@@ -12663,7 +12687,10 @@ function openTool(id){
       if (!toolObj || !toolObj.id) return false;
 
       const toolId = String(toolObj.id);
-      if (!TM_PUBLISHABLE_APPS.has(toolId)) return true;
+      // Masa depan otomatis aman:
+      // - Untuk aksi 'publish' (terbitkan online / jual putus): SEMUA produk lama maupun baru WAJIB bayar lisensi Saldo Utama.
+      // - Untuk aksi 'install': wajib bayar lisensi kecuali produk info/resep statis murni.
+      if (actionLabel !== 'publish' && !TM_PUBLISHABLE_APPS.has(toolId) && TM_INFO_ONLY_INSTALL_EXEMPT.has(toolId)) return true;
 
       const uid = String(
         (typeof currentUserData !== 'undefined' && currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) ||
