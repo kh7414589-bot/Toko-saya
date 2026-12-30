@@ -465,23 +465,31 @@
   window.openUserQrisBayarModal = openUserQrisModal;
 
   function injectUserUI() {
-    // 1) Pasang tombol langsung di dalam kartu Saldo Utama (#statSaldo)
+    // 1) Jadikan SELURUH kartu Saldo Utama (#statSaldo) langsung membuka Scan / Bayar QRIS
     const statSaldo = document.getElementById('statSaldo');
-    if (statSaldo && !document.getElementById('btnSaldoBayarQris')) {
+    if (statSaldo) {
       const saldoCard = statSaldo.closest('.stat') || statSaldo.parentElement;
-      if (saldoCard) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'btnSaldoBayarQris';
-        btn.textContent = '📸 Bayar / Scan QRIS';
-        btn.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 10px;border:1.5px solid #fde68a;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(234,88,12,0.35);position:relative;z-index:5;';
-        btn.addEventListener('click', (e) => {
+      if (saldoCard && saldoCard.dataset.tmQbCardBound !== '1') {
+        saldoCard.dataset.tmQbCardBound = '1';
+        saldoCard.style.cursor = 'pointer';
+        // Hapus tulisan lama "Lihat riwayat" jika sempat terpasang
+        saldoCard.querySelectorAll('div, span').forEach(x => {
+          if ((x.textContent || '').includes('Lihat riwayat')) x.remove();
+        });
+        saldoCard.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
           openUserQrisModal();
         }, true);
-        saldoCard.appendChild(btn);
+        if (!saldoCard.querySelector('#btnSaldoBayarQris')) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'btnSaldoBayarQris';
+          btn.textContent = '📸 Ketuk untuk Scan / Bayar QRIS';
+          btn.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 10px;border:1.5px solid #fde68a;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(234,88,12,0.35);position:relative;z-index:5;';
+          saldoCard.appendChild(btn);
+        }
       }
     }
 
