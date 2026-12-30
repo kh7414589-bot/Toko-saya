@@ -19363,6 +19363,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
   const _state = {
     userTab: 'chain',
     adminTab: 'chain',
+    adminAuditQ: '',
+    adminAuditFilter: 'all',
     userOrders: [],
     userNotifs: [],
     userKsd: [],
@@ -19392,6 +19394,13 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
 
   function _esc(s){
     return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function _shortId(id){ const t = String(id||''); return t.length > 10 ? t.slice(0,6) + '…' + t.slice(-3) : (t || '-'); }
+  function _findUserName(id, list){
+    if (!id) return '-';
+    if (id === 'ADMIN') return 'Admin';
+    const found = (list || []).find(x => x && x.id === id);
+    return found ? (found.name || found.phone || _shortId(id)) : _shortId(id);
   }
   function _rp(n){
     return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID') + ',00';
@@ -19536,10 +19545,11 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const kind = String(n.kind || '');
       const amt = Number(n.amount || 0);
       if (amt <= 0) return;
+      const fromLbl = n.fromUserName || n.buyerName || (n.fromUserId ? _shortId(n.fromUserId) : 'Mitra');
       const item = {
         ts: _toMs(n.createdAt),
         title: n.productName || kind || 'Komisi Masuk',
-        sub: `${(n.fromUserName || n.buyerName) ? 'Dari: ' + (n.fromUserName || n.buyerName) + ' • ' : ''}${_fmtDate(n.createdAt)}`,
+        sub: `Sumber: ${kind || 'Komisi'} • Dari: ${fromLbl} • ${_fmtDate(n.createdAt)} • Via: commissionNotifs`,
         amt
       };
       if (/chain|referral/i.test(kind)) chainRows.push(item);
@@ -19575,7 +19585,16 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       if (!isDirectReg) return;
       _seenMisi1.add(b.id);
       const ts = _toMs(b.regDigitalRewardPaidAt || b.firstLoginAt || b.createdAt);
-      ksdRows.push({ ts, title: `Reward KSD Misi Ke-1`, sub: `User baru daftar & login pertama: ${b.name || b.id} • ${_fmtDate(ts)}`, amt: 10000 });
+      const regId = (b.registeredBy && b.registeredBy !== 'mandiri') ? b.registeredBy : '';
+      const parId = b.parentId || '';
+      const isSpill = (regId && parId && regId !== parId);
+      const parName = parId ? (parId === uid ? 'Anda' : _findUserName(parId, _state.userBinaan)) : '-';
+      ksdRows.push({
+        ts,
+        title: `Reward KSD Misi Ke-1${isSpill ? ' (Limpahan)' : ''}`,
+        sub: `User: ${b.name || b.id} (${b.phone || '-'}) • Link: Anda (${_shortId(uid)}) • Chain di bawah: ${parName}${isSpill ? ' • KSD & KPL tetap ke Anda' : ''} • ${_fmtDate(ts)}`,
+        amt: 10000
+      });
     });
 
     // Komisi Chain dari ppobOrders (Pulsa / Paket Data / Token PLN)
@@ -19917,7 +19936,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const item = {
         ts: _toMs(n.createdAt),
         title: `${n.productName || kind} (${n.recipientName || n.recipientId || '-'})`,
-        sub: `Pembeli: ${n.fromUserName || n.buyerName || '-'} • ${_fmtDate(n.createdAt)}`,
+        sub: `Sumber: ${kind || 'Komisi'} • Pembeli: ${n.fromUserName || n.buyerName || '-'} • Penerima ID: ${_shortId(n.recipientId)} • ${_fmtDate(n.createdAt)} • Via: commissionNotifs`,
         amt
       };
       if (/chain|referral/i.test(kind)) chainRows.push(item);
@@ -19925,10 +19944,20 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     });
     users.forEach(u => {
       if (!u || !u.regDigitalRewardPaid) return;
-      const sp = String(u.registeredBy && u.registeredBy !== 'mandiri' ? u.registeredBy : (u.parentId || '')).trim();
+      const regId = (u.registeredBy && u.registeredBy !== 'mandiri') ? String(u.registeredBy).trim() : '';
+      const parId = String(u.parentId || '').trim();
+      const sp = regId || parId;
       if (!sp || sp === 'ADMIN') return;
+      const isSpill = (regId && parId && regId !== parId);
+      const spName = _findUserName(sp, _state.allUsers);
+      const parName = _findUserName(parId, _state.allUsers);
       const ts = _toMs(u.regDigitalRewardPaidAt || u.firstLoginAt || u.createdAt);
-      ksdRows.push({ ts, title: `Reward KSD Misi Ke-1`, sub: `Dari pendaftaran ${u.name || u.id} • ${_fmtDate(ts)}`, amt: 10000 });
+      ksdRows.push({
+        ts,
+        title: `Reward KSD Misi Ke-1 → ${spName}${isSpill ? ' (Limpahan)' : ''}`,
+        sub: `User: ${u.name || u.id} • Link/KSD ke: ${spName} (${_shortId(sp)}) • Chain di bawah: ${parName} (${_shortId(parId)}) • ${_fmtDate(ts)}`,
+        amt: 10000
+      });
     });
     _state.allKsd.forEach(k => {
       const ts = _toMs(k.claimedAt || k.createdAt);
@@ -19981,6 +20010,48 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const bulananHtml = mLabels.map((lbl, idx) => `
       <div class="tm-live-row"><span>${_esc(lbl)}</span><span class="tm-live-in">${_rp(mVals[idx])}</span></div>
     `).join('') + `<div class="tm-live-total">📊 Total Penghasilan: ${_rp(totalBulanan)}</div>`;
+
+    const _aq = String(_state.adminAuditQ || '').trim().toLowerCase();
+    const _af = _state.adminAuditFilter || 'all';
+    const _auditMatches = users.filter(u => {
+      const regId = (u.registeredBy && u.registeredBy !== 'mandiri') ? String(u.registeredBy).trim() : '';
+      const parId = String(u.parentId || '').trim();
+      const isSpill = (regId && parId && regId !== parId);
+      if (_af === 'spill' && !isSpill) return false;
+      if (_af === 'pending_m1' && u.regDigitalRewardPaid) return false;
+      if (!_aq) return true;
+      const spName = _findUserName(regId, _state.allUsers).toLowerCase();
+      const parName = _findUserName(parId, _state.allUsers).toLowerCase();
+      return String(u.name||'').toLowerCase().includes(_aq)
+        || String(u.phone||'').toLowerCase().includes(_aq)
+        || String(u.id||'').toLowerCase().includes(_aq)
+        || spName.includes(_aq)
+        || parName.includes(_aq);
+    }).sort((a,b) => _toMs(b.createdAt) - _toMs(a.createdAt)).slice(0, 25);
+
+    const _auditHtml = _auditMatches.length === 0
+      ? '<div style="font-size:12px;opacity:0.85;padding:8px 0;">Tidak ada user yang cocok.</div>'
+      : _auditMatches.map(u => {
+          const regId = (u.registeredBy && u.registeredBy !== 'mandiri') ? String(u.registeredBy).trim() : '';
+          const parId = String(u.parentId || '').trim();
+          const isSpill = (regId && parId && regId !== parId);
+          const regLbl = regId ? `${_findUserName(regId, _state.allUsers)} (${_shortId(regId)})` : 'Langsung / Mandiri';
+          const parLbl = parId ? `${_findUserName(parId, _state.allUsers)} (${_shortId(parId)})` : '-';
+          const m1Status = u.regDigitalRewardPaid
+            ? `<span style="color:#86efac;font-weight:700;">✅ KSD Misi 1 Cair (${_fmtDate(u.regDigitalRewardPaidAt || u.firstLoginAt)})</span>`
+            : `<span style="color:#fde68a;font-weight:700;">⏳ Belum Login Pertama / Belum Cair</span>`;
+          return `<div style="background:rgba(0,0,0,0.22);border:1px solid ${isSpill ? '#f59e0b' : 'rgba(255,255,255,0.16)'};border-radius:10px;padding:9px 11px;margin-bottom:8px;font-size:11.5px;line-height:1.45;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <b>${_esc(u.name || u.id)}</b>
+              ${isSpill ? '<span style="background:#f59e0b;color:#0b1d3a;font-weight:800;font-size:10px;padding:2px 7px;border-radius:999px;">⚡ Limpahan</span>' : ''}
+            </div>
+            <div style="opacity:0.85;">WA: ${_esc(u.phone || '-')} • ID: <code>${_esc(u.id)}</code> <button type="button" onclick="navigator.clipboard?.writeText('${_esc(u.id)}').then(()=>alert('ID disalin!'))" style="border:none;background:rgba(255,255,255,0.18);color:#fff;border-radius:5px;padding:1px 6px;font-size:10px;cursor:pointer;">Salin</button></div>
+            <div>🔗 <b>Link/Pengajak (KSD &amp; KPL):</b> ${_esc(regLbl)}</div>
+            <div>🌳 <b>Posisi Chain (parentId):</b> ${_esc(parLbl)}</div>
+            <div>${m1Status}</div>
+            <div style="opacity:0.9;margin-top:2px;">Saldo Utama: <b>${_rpShort(u.saldoUtama||0)}</b> • KPL: <b>${_rpShort(u.komisiAfiliasi||0)}</b> • Chain: <b>${_rpShort(u.komisiReferral||0)}</b> • KSD: <b>${_rpShort(u.saldoVoucherDigital||0)}</b></div>
+          </div>`;
+        }).join('');
 
     root.innerHTML = `
       <div class="tm-live-shell">
@@ -20064,6 +20135,17 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
           ${wdHtml}
         </div>
 
+        <div class="tm-live-panel">
+          <h3>🔍 Cek Asal Link &amp; Posisi Chain (Tanpa Buka Firebase)</h3>
+          <input id="tmAdmAuditSearch" type="text" value="${_esc(_state.adminAuditQ)}" oninput="window._tmMkSetAuditQ(this.value)" placeholder="Cari nama, no. WA, ID, atau nama pengajak..." style="width:100%;padding:9px 11px;border-radius:8px;border:1.5px solid #cbd5e1;font-size:12.5px;color:#0f172a;background:#fff;margin-bottom:8px;box-sizing:border-box;">
+          <div class="tm-live-tabs" style="margin-bottom:8px;">
+            <button type="button" class="tm-live-tab ${_af==='all'?'active':''}" onclick="window._tmMkSetAuditFilter('all')">Semua (${users.length})</button>
+            <button type="button" class="tm-live-tab ${_af==='spill'?'active':''}" onclick="window._tmMkSetAuditFilter('spill')">⚡ Limpahan</button>
+            <button type="button" class="tm-live-tab ${_af==='pending_m1'?'active':''}" onclick="window._tmMkSetAuditFilter('pending_m1')">⏳ Misi 1 Belum Cair</button>
+          </div>
+          <div class="tm-live-scroll" style="max-height:320px;">${_auditHtml}</div>
+        </div>
+
         <div class="tm-live-chart">
           <h3>📈 Grafik Penghasilan Bulanan</h3>
           <canvas id="tmMkAdminChart"></canvas>
@@ -20075,6 +20157,18 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
 
   window._tmMkSetAdminTab = function(t){
     _state.adminTab = t;
+    _renderAdmin();
+  };
+  window._tmMkSetAuditQ = function(q){
+    _state.adminAuditQ = q;
+    const el = document.getElementById('tmAdmAuditSearch');
+    const pos = el ? el.selectionStart : q.length;
+    _renderAdmin();
+    const el2 = document.getElementById('tmAdmAuditSearch');
+    if (el2) { el2.focus(); try { el2.setSelectionRange(pos, pos); } catch(e){} }
+  };
+  window._tmMkSetAuditFilter = function(f){
+    _state.adminAuditFilter = f;
     _renderAdmin();
   };
 
@@ -20147,7 +20241,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const curMin = Math.floor(Date.now() / 60000);
       if (currentUser.role === 'admin') {
         _bootAdmin();
-        if (curMin !== _lastAdminMin) { _lastAdminMin = curMin; _renderAdmin(); }
+        if (curMin !== _lastAdminMin) { _lastAdminMin = curMin; if (document.activeElement?.id !== 'tmAdmAuditSearch') _renderAdmin(); }
       } else {
         _bootUser();
         if (curMin !== _lastUserMin) { _lastUserMin = curMin; _renderUser(); }
