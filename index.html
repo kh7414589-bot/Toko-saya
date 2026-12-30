@@ -18895,15 +18895,21 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
         const orderRef = _getDb().collection('qrisBayarOrders').doc(order.id);
         const userRef = _getDb().collection('users').doc(order.userId);
         const replyMessage = prev.value;
+        if (!_isAdminUser()) throw new Error('Akses ditolak: hanya Admin.');
         await _getDb().runTransaction(async tx => {
           const oSnap = await tx.get(orderRef);
           if (!oSnap.exists) throw new Error('Pesanan tidak ditemukan.');
-          if (oSnap.data().status === 'Berhasil') throw new Error('Pesanan sudah diproses sebelumnya.');
+          const oData = oSnap.data() || {};
+          if (oData.status !== 'Menunggu Eksekusi') throw new Error('Pesanan sudah diproses atau ditolak sebelumnya.');
+          const safeNom = Math.round(Number(oData.nominal || 0));
+          const safeFee = Math.max(0, Math.round(Number(oData.biayaAdmin || 0)));
+          const safeCharge = safeNom + safeFee;
+          if (safeNom < 1000 || safeCharge < 1000) throw new Error('Nominal pesanan tidak valid.');
           const uSnap = await tx.get(userRef);
           if (!uSnap.exists) throw new Error('Akun user tidak ditemukan.');
           const curSaldo = Number(uSnap.data().saldoUtama || 0);
-          if (curSaldo < t) throw new Error(`Saldo Utama user tidak cukup (Saldo: ${fmtRp(curSaldo)}, Butuh: ${fmtRp(t)}).`);
-          tx.update(userRef, { saldoUtama: firebase.firestore.FieldValue.increment(-t) });
+          if (curSaldo < safeCharge) throw new Error(`Saldo Utama user tidak cukup (Saldo: ${fmtRp(curSaldo)}, Butuh: ${fmtRp(safeCharge)}).`);
+          tx.update(userRef, { saldoUtama: firebase.firestore.FieldValue.increment(-safeCharge) });
           tx.update(orderRef, {
             status: 'Berhasil',
             nominal: n,
