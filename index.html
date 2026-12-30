@@ -1311,11 +1311,14 @@
       <h1 id="userGreet">Halo</h1>
       <p id="userMeta"></p>
       <div class="stats" id="userStats">
-        <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, bisa ditarik jika mencapai Rp 50.000</div></div>
-        <div class="stat green"><div class="v" id="statKomisiAfiliasi">Rp 0</div><div class="l">KOMISI 10% TRANSAKSI SELAIN PULSA, DATA, TOKEN DARI USER YANG DI DAFTARKAN LANGSUNG</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
-        <div class="stat purple"><div class="v" id="statKomisiReferral">Rp 0</div><div class="l">Komisi Afiliasi (7 Chain)</div><div class="stat-note">🔄 Pindah otomatis ke Saldo Utama setiap awal bulan</div></div>
-        <div class="stat orange hidden" id="statOmzetCard"><div class="v" id="statKomisiOmzet">Rp 0</div><div class="l">Komisi Omzet Agen (1% Laba)</div><div class="stat-note">🏆 1% laba perusahaan jika 1 diagram sempurna (97.655 afiliator), tidak dihitung bulanan</div></div>
-        <div class="stat" style="background:linear-gradient(135deg,#0f172a,#1e3a8a);border:1.5px solid #d4af37;color:#fff;"><div class="v" id="statSaldoVoucherDigital" style="color:#fde68a;">Rp 0</div><div class="l" style="color:#fde68a;">KHUSUS BELANJA PRODUK NON PPOB</div></div>
+        <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, dan penarikan minimal Rp 50.000</div></div>
+        <div class="stat" style="cursor:pointer;background:linear-gradient(135deg,#1b3b7a,#2753a6);border:1.5px solid #d4af37;color:#fff;" onclick="switchTab('tabKomisi')"><div class="v" id="statMesinKomisiQuick" style="color:#fde68a;">Buka Mesin →</div><div class="l" style="color:#ffffff;">⚙️ MESIN KOMISI (UPDATE LIVE)</div><div class="stat-note" style="color:#e2e8f0;">Ketuk untuk pantau Penjualan Langsung, Chain &amp; KSD</div></div>
+        <div class="hidden" aria-hidden="true">
+          <span id="statKomisiAfiliasi">Rp 0</span>
+          <span id="statKomisiReferral">Rp 0</span>
+          <span id="statOmzetCard"><span id="statKomisiOmzet">Rp 0</span></span>
+          <span id="statSaldoVoucherDigital">Rp 0</span>
+        </div>
       </div>
       <div class="luxury-header-divider"></div>
       <div class="luxury-header-actions">
@@ -1414,7 +1417,7 @@
       <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
       <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
       <button data-tab="tabQrisSesama" onclick="switchTab('tabQrisSesama')">📲 QRIS Sesama</button>
-      <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">💰 Komisi & Tarik</button>
+      <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">⚙️ Mesin Komisi</button>
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
         <button data-tab="tabFasilitasGratis" onclick="switchTab('tabFasilitasGratis')">🎁 Fasilitas Gratis</button>
@@ -1890,11 +1893,8 @@
     </div>
 
     <div id="tabKomisi" class="hidden">
-      <div class="card">
-        <h2>Komisi Anda</h2>
-        <div class="msg info" style="margin-bottom:10px;font-size:12px;">🔄 <b>Pindah Otomatis ke Saldo Utama Setiap Awal Bulan:</b> Total komisi Anda (Komisi 10%, Afiliasi 7 Chain, &amp; Omzet Agen) akan otomatis dipindahkan ke <b>Saldo Utama</b> setiap pergantian awal bulan.</div>
-        <div id="komisiList"></div>
-      </div>
+      <div id="tmMesinKomisiUserRoot"></div>
+      <div class="hidden" aria-hidden="true"><div id="komisiList"></div></div>
       <div class="card">
         <h3>📜 Riwayat Pindah Komisi ke Saldo Utama (Awal Bulan)</h3>
         <div id="komisiMoveHistoryList"><p style="color:#94a3b8;font-size:12px;">Memuat riwayat...</p></div>
@@ -2086,7 +2086,7 @@
       <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Agen & User</button>
       <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
-      <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">📊 Rekap & Komisi</button>
+      <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">⚙️ Mesin Komisi</button>
       <button data-tab="tabAdminMasterPulsa" onclick="switchTab('tabAdminMasterPulsa')">⚡ Master Pulsa</button>
       <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
     </div>
@@ -2672,6 +2672,7 @@
     </div>
 
     <div id="tabAdminRekap" class="hidden">
+      <div id="tmMesinKomisiAdminRoot"></div>
       <div class="card" style="background:linear-gradient(145deg,#0f172a,#1e293b);border:1.5px solid #38bdf8;color:#f8fafc;">
         <h2 style="color:#fde68a;border-bottom-color:rgba(245,158,11,0.35);">📊 Papan Monitoring: Produk Terlaris &amp; User Rajin Belanja</h2>
         <div id="adminMonitoringBoard" style="font-size:12px;color:#e2e8f0;">Memuat papan monitoring...</div>
@@ -19300,6 +19301,480 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     _showSoftProductPreviewGate();
     _maybeAutoOpenAfterLogin();
   }, 500);
+})();
+</script>
+
+
+<style id="tmMesinKomisiStyle">
+  .tm-mk-wrap{background:#ffffff;border:1.5px solid #c9972c;border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,23,42,0.08);color:#0f172a;}
+  .tm-mk-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+  .tm-mk-title{font-size:16px;font-weight:900;color:#1b3b7a;margin:0;display:flex;align-items:center;gap:6px;}
+  .tm-mk-live{display:inline-flex;align-items:center;gap:5px;background:#ecfdf5;color:#047857;border:1px solid #10b981;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;}
+  .tm-mk-dot{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;animation:tmMkPulse 1.4s infinite;}
+  @keyframes tmMkPulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .tm-mk-ticker{background:linear-gradient(90deg,#1b3b7a,#2753a6);color:#fde68a;border:1px solid #c9972c;border-radius:9px;padding:7px 10px;font-size:11.5px;font-weight:700;overflow:hidden;white-space:nowrap;margin-bottom:10px;}
+  .tm-mk-ticker span{display:inline-block;padding-left:100%;animation:tmMkScroll 34s linear infinite;}
+  @keyframes tmMkScroll{0%{transform:translateX(0);}100%{transform:translateX(-100%);}}
+  .tm-mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:10px;}
+  .tm-mk-kpi{background:#f8fafc;border:1.5px solid #cbd5e1;border-top:4px solid #1b3b7a;border-radius:12px;padding:10px;text-align:center;}
+  .tm-mk-kpi.gold{border-top-color:#c9972c;background:#fffbeb;}
+  .tm-mk-kpi.green{border-top-color:#059669;background:#ecfdf5;}
+  .tm-mk-kpi .k-lbl{font-size:10.5px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.2px;}
+  .tm-mk-kpi .k-val{font-size:18px;font-weight:900;color:#1b3b7a;margin:4px 0 2px;}
+  .tm-mk-kpi.gold .k-val{color:#b45309;}
+  .tm-mk-kpi.green .k-val{color:#047857;}
+  .tm-mk-kpi .k-sub{font-size:10px;color:#64748b;}
+  .tm-mk-auto{background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid #1b3b7a;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#1e3a8a;margin-bottom:10px;line-height:1.45;}
+  .tm-mk-growth{background:#fff7ed;border:1.5px solid #fdba74;border-left:4px solid #ea580c;border-radius:11px;padding:10px 11px;margin-bottom:10px;color:#7c2d12;font-size:11.5px;line-height:1.45;}
+  .tm-mk-growth.ok{background:#f0fdf4;border-color:#86efac;border-left-color:#16a34a;color:#14532d;}
+  .tm-mk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+  .tm-mk-tab{flex:1;min-width:92px;padding:8px 6px;border-radius:9px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#1b3b7a;font-size:11px;font-weight:800;cursor:pointer;}
+  .tm-mk-tab.active{background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#ffffff;border-color:#c9972c;}
+  .tm-mk-list{border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;max-height:310px;overflow-y:auto;}
+  .tm-mk-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:9px 11px;border-bottom:1px solid #f1f5f9;font-size:11.5px;}
+  .tm-mk-row:last-child{border-bottom:none;}
+  .tm-mk-row .r-main{color:#0f172a;font-weight:700;line-height:1.35;}
+  .tm-mk-row .r-sub{color:#64748b;font-size:10.5px;margin-top:2px;}
+  .tm-mk-row .r-amt{color:#047857;font-weight:900;white-space:nowrap;font-size:12px;}
+  .tm-mk-row .r-amt.ksd{color:#b45309;}
+  .tm-mk-btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+  .tm-mk-btn{flex:1;min-width:130px;border:none;border-radius:9px;padding:8px 10px;font-size:11.5px;font-weight:800;cursor:pointer;text-decoration:none;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:4px;}
+  .tm-mk-btn.wa{background:#16a34a;color:#fff;}
+  .tm-mk-btn.navy{background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;}
+</style>
+
+<script id="tmMesinKomisiModule">
+(function(){
+  const _state = {
+    userTab: 'chain',
+    adminTab: 'chain',
+    userOrders: [],
+    userNotifs: [],
+    userKsd: [],
+    userBinaan: [],
+    allUsers: [],
+    allOrders: [],
+    allKsd: [],
+    allNotifs: [],
+    unsubsUser: [],
+    unsubsAdmin: [],
+    userBootUid: '',
+    adminBooted: false
+  };
+
+  function _esc(s){
+    return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function _rp(n){
+    return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+  }
+  function _fmtTime(ts){
+    if (!ts) return '-';
+    const ms = (typeof ts === 'number') ? ts : (ts && ts.toMillis ? ts.toMillis() : new Date(ts).getTime());
+    if (!Number.isFinite(ms)) return '-';
+    return new Date(ms).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  }
+  function _toMs(ts){
+    if (!ts) return 0;
+    if (typeof ts === 'number') return ts;
+    if (ts && typeof ts.toMillis === 'function') return ts.toMillis();
+    const d = new Date(ts).getTime();
+    return Number.isFinite(d) ? d : 0;
+  }
+  function _monthStartMs(){
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0).getTime();
+  }
+  function _endOfMonthCountdown(){
+    const now = new Date();
+    const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1, 0, 0, 0, 0);
+    const diff = Math.max(0, nextMonthStart.getTime() - now.getTime());
+    const days = Math.floor(diff / 86400000);
+    const hrs = Math.floor((diff % 86400000) / 3600000);
+    const mins = Math.floor((diff % 3600000) / 60000);
+    return `${days} hari ${hrs} jam ${mins} menit`;
+  }
+  function _getRefLink(uid){
+    return `${location.origin}/?ref=${encodeURIComponent(uid || '')}`;
+  }
+  function _waFollowUpUrl(phone, text){
+    const clean = String(phone || '').replace(/\D/g, '').replace(/^0/, '62');
+    if (clean) return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  }
+
+  function _clearUnsubs(list){
+    while (list.length) {
+      const u = list.pop();
+      try { if (typeof u === 'function') u(); } catch (_) {}
+    }
+  }
+
+  // ===== RENDER HELPER FOR ROWS =====
+  function _renderRows(rows, isKsd){
+    if (!rows || rows.length === 0) {
+      return '<div style="padding:16px;text-align:center;font-size:11.5px;color:#64748b;">Belum ada riwayat pada kategori ini.</div>';
+    }
+    return rows.slice(0, 60).map(r => `
+      <div class="tm-mk-row">
+        <div>
+          <div class="r-main">${_esc(r.title)}</div>
+          <div class="r-sub">${_esc(r.sub)}</div>
+        </div>
+        <div class="r-amt ${isKsd ? 'ksd' : ''}">${r.amt >= 0 ? '+' : '-'}${_rp(Math.abs(r.amt))}</div>
+      </div>
+    `).join('');
+  }
+
+  // ===== BUILD USER LISTS =====
+  function _getUserDataLists(){
+    const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id : '';
+    const chainRows = [];
+    const directRows = [];
+    const ksdRows = [];
+
+    // From commissionNotifs
+    _state.userNotifs.forEach(n => {
+      const kind = String(n.kind || '');
+      const amt = Number(n.amount || 0);
+      if (amt <= 0) return;
+      const item = {
+        ts: _toMs(n.createdAt),
+        title: n.productName || kind || 'Komisi Masuk',
+        sub: `${n.buyerName ? 'Dari: ' + n.buyerName + ' • ' : ''}${_fmtTime(n.createdAt)}`,
+        amt
+      };
+      if (/chain|referral/i.test(kind)) chainRows.push(item);
+      else if (/langsung|10%|pendaftar|penjualan/i.test(kind)) directRows.push(item);
+    });
+
+    // From orders (fallback/detail if commissionNotifs absent)
+    _state.userOrders.forEach(o => {
+      const ts = _toMs(o.createdAt);
+      const pName = o.productName || o.type || 'Transaksi Produk';
+      const buyer = o.buyerName || o.userName || '-';
+      if (o.registrarId === uid && Number(o.komisiAfiliasiTotal || 0) > 0) {
+        const dup = directRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === Number(o.komisiAfiliasiTotal));
+        if (!dup) directRows.push({ ts, title: `Penjualan Langsung — ${pName}`, sub: `Pembeli: ${buyer} • ${_fmtTime(ts)}`, amt: Number(o.komisiAfiliasiTotal) });
+      }
+      const refMap = o.referralBonusPerChain || {};
+      if (refMap && Number(refMap[uid] || 0) > 0) {
+        const amt = Number(refMap[uid]);
+        const dup = chainRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === amt);
+        if (!dup) chainRows.push({ ts, title: `Komisi Chain — ${pName}`, sub: `Pembeli: ${buyer} • ${_fmtTime(ts)}`, amt });
+      }
+      if (o.userId === uid && Number(o.voucherUsed || 0) > 0) {
+        ksdRows.push({ ts, title: `Pakai KSD — ${pName}`, sub: `Belanja Non-PPOB • ${_fmtTime(ts)}`, amt: -Number(o.voucherUsed) });
+      }
+    });
+
+    // From motivasiRewards (viewer + 10% referrer KSD)
+    _state.userKsd.forEach(k => {
+      const ts = _toMs(k.createdAt || k.claimedAt);
+      const vid = k.videoTitle || k.title || 'Video Motivasi';
+      if (k.userId === uid && Number(k.reward || 0) > 0) {
+        ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `Tonton sampai selesai • ${_fmtTime(ts)}`, amt: Number(k.reward) });
+      }
+      if (k.referrerId === uid && Number(k.referrerReward || 0) > 0) {
+        ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari tontonan link Anda • ${_fmtTime(ts)}`, amt: Number(k.referrerReward) });
+      }
+    });
+
+    chainRows.sort((a,b) => b.ts - a.ts);
+    directRows.sort((a,b) => b.ts - a.ts);
+    ksdRows.sort((a,b) => b.ts - a.ts);
+    return { chainRows, directRows, ksdRows };
+  }
+
+  function _renderUserMesinKomisi(){
+    const root = document.getElementById('tmMesinKomisiUserRoot');
+    if (!root || typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
+
+    const u = currentUser;
+    const kDirect = Number(u.komisiAfiliasi || 0);
+    const kChain = Number(u.komisiReferral || 0);
+    const kOmzet = (u.role === 'stockist') ? Number(u.komisiOmzet || 0) : 0;
+    const kNonKsdTotal = kDirect + kChain + kOmzet;
+    const ksdSaldo = Number(u.saldoVoucherDigital || 0);
+    const saldoUtama = Number(u.saldoUtama || 0);
+
+    // Quick card value in header
+    const quick = document.getElementById('statMesinKomisiQuick');
+    if (quick) quick.textContent = _rp(kNonKsdTotal);
+
+    const { chainRows, directRows, ksdRows } = _getUserDataLists();
+
+    // Growth check for binaan
+    const mStart = _monthStartMs();
+    const totalBinaan = _state.userBinaan.length;
+    const newBinaanMonth = _state.userBinaan.filter(b => _toMs(b.createdAt) >= mStart).length;
+    const noGrowth = (totalBinaan === 0 || newBinaanMonth === 0);
+    const refLink = _getRefLink(u.id);
+    const followMsg = `Halo kak! Yuk tetap aktif di Toko Modern Affiliate. Daftar gratis pakai link resmi ini: ${refLink}`;
+
+    const tickerItems = [...directRows.slice(0, 3), ...chainRows.slice(0, 3), ...ksdRows.slice(0, 3)]
+      .sort((a,b) => b.ts - a.ts)
+      .map(x => `${x.title}: ${x.amt >= 0 ? '+' : '-'}${_rp(Math.abs(x.amt))}`);
+    const tickerText = tickerItems.length
+      ? tickerItems.join('   •   ')
+      : 'Mesin Komisi aktif memantau real-time setiap saat — mulai bagikan link referral Anda untuk mengalirkan komisi.';
+
+    const activeListHtml = _state.userTab === 'chain'
+      ? _renderRows(chainRows, false)
+      : (_state.userTab === 'direct' ? _renderRows(directRows, false) : _renderRows(ksdRows, true));
+
+    root.innerHTML = `
+      <div class="tm-mk-wrap">
+        <div class="tm-mk-head">
+          <h2 class="tm-mk-title">⚙️ Mesin Komisi</h2>
+          <span class="tm-mk-live"><span class="tm-mk-dot"></span>LIVE • Update Setiap Saat</span>
+        </div>
+        <div class="tm-mk-ticker"><span>${_esc(tickerText)}</span></div>
+
+        <div class="tm-mk-grid">
+          <div class="tm-mk-kpi">
+            <div class="k-lbl">Total Komisi (Selain KSD)</div>
+            <div class="k-val">${_rp(kNonKsdTotal)}</div>
+            <div class="k-sub">Langsung ${_rp(kDirect)} • Chain ${_rp(kChain)}</div>
+          </div>
+          <div class="tm-mk-kpi green">
+            <div class="k-lbl">Saldo Utama Saat Ini</div>
+            <div class="k-val">${_rp(saldoUtama)}</div>
+            <div class="k-sub">Siap transaksi &amp; tarik (min. Rp 50.000)</div>
+          </div>
+          <div class="tm-mk-kpi gold">
+            <div class="k-lbl">Saldo KSD (Non-PPOB)</div>
+            <div class="k-val">${_rp(ksdSaldo)}</div>
+            <div class="k-sub">Khusus belanja produk Non-PPOB</div>
+          </div>
+        </div>
+
+        <div class="tm-mk-auto">
+          🔄 <b>Pindah Otomatis Akhir Bulan:</b> Semua komisi selain KSD (Penjualan Langsung, Chain${kOmzet > 0 ? ', & Omzet' : ''}) otomatis berpindah ke <b>Saldo Utama</b> setiap <b>akhir bulan pukul 00:00</b>.<br>
+          ⏳ Hitung mundur pindah otomatis berikutnya: <b>${_esc(_endOfMonthCountdown())}</b>
+        </div>
+
+        <div class="tm-mk-growth ${noGrowth ? '' : 'ok'}">
+          ${noGrowth
+            ? `<b>⚠️ Belum Ada Pertumbuhan Binaan Bulan Ini</b><br>Total binaan langsung: <b>${totalBinaan} orang</b> • Binaan baru bulan ini: <b>${newBinaanMonth} orang</b>.<br>Yuk lakukan follow up supaya pertumbuhan &amp; komisi Anda terus berjalan!`
+            : `<b>✅ Pertumbuhan Binaan Aktif Bulan Ini</b><br>Total binaan langsung: <b>${totalBinaan} orang</b> • Binaan baru bulan ini: <b>+${newBinaanMonth} orang</b>. Pertahankan dengan follow up rutin!`}
+          <div class="tm-mk-btn-row">
+            <a class="tm-mk-btn wa" href="${_esc(_waFollowUpUrl('', followMsg))}" target="_blank" rel="noopener">📲 Follow Up via WA</a>
+            <button type="button" class="tm-mk-btn navy" onclick="navigator.clipboard?.writeText('${_esc(refLink)}').then(()=>alert('✅ Link referral disalin!'))">🔗 Salin Link Referral</button>
+          </div>
+        </div>
+
+        <div class="tm-mk-tabs">
+          <button type="button" class="tm-mk-tab ${_state.userTab==='chain'?'active':''}" onclick="window._tmMkSetUserTab('chain')">🔗 Komisi Chain (${chainRows.length})</button>
+          <button type="button" class="tm-mk-tab ${_state.userTab==='direct'?'active':''}" onclick="window._tmMkSetUserTab('direct')">💸 Penjualan Langsung (${directRows.length})</button>
+          <button type="button" class="tm-mk-tab ${_state.userTab==='ksd'?'active':''}" onclick="window._tmMkSetUserTab('ksd')">🎫 Riwayat KSD (${ksdRows.length})</button>
+        </div>
+        <div class="tm-mk-list">${activeListHtml}</div>
+      </div>
+    `;
+  }
+
+  window._tmMkSetUserTab = function(t){
+    _state.userTab = t;
+    _renderUserMesinKomisi();
+  };
+
+  function _bootUserListeners(){
+    if (typeof db === 'undefined' || !db || typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
+    if (currentUser.role === 'admin') return;
+    const uid = currentUser.id;
+    if (_state.userBootUid === uid) return;
+    _clearUnsubs(_state.unsubsUser);
+    _state.userBootUid = uid;
+
+    _state.unsubsUser.push(
+      db.collection('commissionNotifs').where('recipientId', '==', uid).limit(80).onSnapshot(snap => {
+        _state.userNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderUserMesinKomisi();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('orders').where('userId', '==', uid).limit(60).onSnapshot(snap => {
+        _state.userOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderUserMesinKomisi();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('motivasiRewards').where('userId', '==', uid).limit(60).onSnapshot(snap => {
+        const own = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const other = _state.userKsd.filter(x => x.userId !== uid);
+        _state.userKsd = [...own, ...other];
+        _renderUserMesinKomisi();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('motivasiRewards').where('referrerId', '==', uid).limit(60).onSnapshot(snap => {
+        const ref = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const other = _state.userKsd.filter(x => x.referrerId !== uid);
+        _state.userKsd = [...other, ...ref];
+        _renderUserMesinKomisi();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('users').where('parentId', '==', uid).limit(200).onSnapshot(snap => {
+        _state.userBinaan = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderUserMesinKomisi();
+      }, () => {})
+    );
+  }
+
+  // ===== ADMIN MESIN KOMISI =====
+  function _renderAdminMesinKomisi(){
+    const root = document.getElementById('tmMesinKomisiAdminRoot');
+    if (!root || typeof currentUser === 'undefined' || !currentUser || currentUser.role !== 'admin') return;
+
+    const users = _state.allUsers.filter(u => u.id !== 'ADMIN' && u.role !== 'admin');
+    const totalDirect = users.reduce((s,u) => s + Number(u.komisiAfiliasi || 0), 0);
+    const totalChain = users.reduce((s,u) => s + Number(u.komisiReferral || 0), 0);
+    const totalKsd = users.reduce((s,u) => s + Number(u.saldoVoucherDigital || 0), 0);
+
+    const mStart = _monthStartMs();
+    const newUsersMonth = users.filter(u => _toMs(u.createdAt) >= mStart).length;
+    const activeParentIds = new Set(users.map(u => u.parentId).filter(Boolean));
+    const usersNoGrowth = users.filter(u => !activeParentIds.has(u.id));
+
+    const chainRows = [];
+    const directRows = [];
+    const ksdRows = [];
+
+    _state.allNotifs.forEach(n => {
+      const kind = String(n.kind || '');
+      const amt = Number(n.amount || 0);
+      if (amt <= 0) return;
+      const item = {
+        ts: _toMs(n.createdAt),
+        title: `${n.productName || kind} (${n.recipientName || n.recipientId || '-'})`,
+        sub: `Pembeli: ${n.buyerName || '-'} • ${_fmtTime(n.createdAt)}`,
+        amt
+      };
+      if (/chain|referral/i.test(kind)) chainRows.push(item);
+      else if (/langsung|10%|pendaftar|penjualan/i.test(kind)) directRows.push(item);
+    });
+
+    _state.allKsd.forEach(k => {
+      const ts = _toMs(k.createdAt || k.claimedAt);
+      const vid = k.videoTitle || k.title || 'Video Motivasi';
+      if (Number(k.reward || 0) > 0) {
+        ksdRows.push({ ts, title: `KSD Penonton — ${vid}`, sub: `User: ${k.userName || k.userId || '-'} • ${_fmtTime(ts)}`, amt: Number(k.reward) });
+      }
+      if (Number(k.referrerReward || 0) > 0) {
+        ksdRows.push({ ts, title: `KSD 10% Pengajak — ${vid}`, sub: `Pengajak: ${k.referrerId || '-'} • ${_fmtTime(ts)}`, amt: Number(k.referrerReward) });
+      }
+    });
+
+    chainRows.sort((a,b) => b.ts - a.ts);
+    directRows.sort((a,b) => b.ts - a.ts);
+    ksdRows.sort((a,b) => b.ts - a.ts);
+
+    const activeListHtml = _state.adminTab === 'chain'
+      ? _renderRows(chainRows, false)
+      : (_state.adminTab === 'direct' ? _renderRows(directRows, false) : _renderRows(ksdRows, true));
+
+    const followListHtml = usersNoGrowth.slice(0, 8).map(u => {
+      const msg = `Halo ${u.name || 'kak'}! Semangat jalankan misi di Toko Modern Affiliate. Yuk bagikan link referral Anda agar binaan & komisi mulai bertumbuh bulan ini.`;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed #fed7aa;">
+        <span style="font-size:11px;color:#7c2d12;"><b>${_esc(u.name || u.id)}</b> (${_esc(u.phone || '-')})</span>
+        <a href="${_esc(_waFollowUpUrl(u.phone, msg))}" target="_blank" rel="noopener" style="background:#16a34a;color:#fff;text-decoration:none;border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:800;white-space:nowrap;">📲 Follow Up</a>
+      </div>`;
+    }).join('');
+
+    root.innerHTML = `
+      <div class="tm-mk-wrap">
+        <div class="tm-mk-head">
+          <h2 class="tm-mk-title">⚙️ Mesin Komisi Pusat (Admin)</h2>
+          <span class="tm-mk-live"><span class="tm-mk-dot"></span>LIVE • Semua User</span>
+        </div>
+        <div class="tm-mk-grid">
+          <div class="tm-mk-kpi">
+            <div class="k-lbl">Total Komisi Langsung</div>
+            <div class="k-val">${_rp(totalDirect)}</div>
+            <div class="k-sub">Berjalan di seluruh user</div>
+          </div>
+          <div class="tm-mk-kpi">
+            <div class="k-lbl">Total Komisi Chain</div>
+            <div class="k-val">${_rp(totalChain)}</div>
+            <div class="k-sub">Berjalan di seluruh user</div>
+          </div>
+          <div class="tm-mk-kpi gold">
+            <div class="k-lbl">Total Saldo KSD</div>
+            <div class="k-val">${_rp(totalKsd)}</div>
+            <div class="k-sub">Non-PPOB semua user</div>
+          </div>
+        </div>
+        <div class="tm-mk-auto">
+          🔄 <b>Pindah Otomatis Akhir Bulan:</b> Semua komisi selain KSD berpindah otomatis ke Saldo Utama masing-masing user setiap <b>akhir bulan pukul 00:00</b>.<br>
+          ⏳ Hitung mundur: <b>${_esc(_endOfMonthCountdown())}</b> • Pendaftar baru bulan ini: <b>+${newUsersMonth} user</b>
+        </div>
+        <div class="tm-mk-growth ${usersNoGrowth.length > 0 ? '' : 'ok'}">
+          ${usersNoGrowth.length > 0
+            ? `<b>⚠️ ${usersNoGrowth.length} User Belum Memiliki Pertumbuhan Binaan</b><br>Berikut daftar teratas untuk di-follow up:` + followListHtml
+            : `<b>✅ Seluruh user sudah memiliki pertumbuhan binaan.</b>`}
+        </div>
+        <div class="tm-mk-tabs">
+          <button type="button" class="tm-mk-tab ${_state.adminTab==='chain'?'active':''}" onclick="window._tmMkSetAdminTab('chain')">🔗 Riwayat Chain (${chainRows.length})</button>
+          <button type="button" class="tm-mk-tab ${_state.adminTab==='direct'?'active':''}" onclick="window._tmMkSetAdminTab('direct')">💸 Penjualan Langsung (${directRows.length})</button>
+          <button type="button" class="tm-mk-tab ${_state.adminTab==='ksd'?'active':''}" onclick="window._tmMkSetAdminTab('ksd')">🎫 Riwayat KSD (${ksdRows.length})</button>
+        </div>
+        <div class="tm-mk-list">${activeListHtml}</div>
+      </div>
+    `;
+  }
+
+  window._tmMkSetAdminTab = function(t){
+    _state.adminTab = t;
+    _renderAdminMesinKomisi();
+  };
+
+  function _bootAdminListeners(){
+    if (typeof db === 'undefined' || !db || typeof currentUser === 'undefined' || !currentUser || currentUser.role !== 'admin') return;
+    if (_state.adminBooted) return;
+    _state.adminBooted = true;
+    _clearUnsubs(_state.unsubsAdmin);
+
+    _state.unsubsAdmin.push(
+      db.collection('users').limit(500).onSnapshot(snap => {
+        _state.allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderAdminMesinKomisi();
+      }, () => {})
+    );
+    _state.unsubsAdmin.push(
+      db.collection('commissionNotifs').orderBy('createdAt', 'desc').limit(120).onSnapshot(snap => {
+        _state.allNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderAdminMesinKomisi();
+      }, () => {
+        db.collection('commissionNotifs').limit(120).onSnapshot(snap => {
+          _state.allNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          _renderAdminMesinKomisi();
+        }, () => {});
+      })
+    );
+    _state.unsubsAdmin.push(
+      db.collection('motivasiRewards').limit(120).onSnapshot(snap => {
+        _state.allKsd = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderAdminMesinKomisi();
+      }, () => {})
+    );
+  }
+
+  let _lastAdminRenderMin = -1;
+  let _lastUserRenderMin = -1;
+  setInterval(() => {
+    if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) {
+      const curMin = Math.floor(Date.now() / 60000);
+      if (currentUser.role === 'admin') {
+        _bootAdminListeners();
+        if (curMin !== _lastAdminRenderMin) { _lastAdminRenderMin = curMin; _renderAdminMesinKomisi(); }
+      } else {
+        _bootUserListeners();
+        if (curMin !== _lastUserRenderMin) { _lastUserRenderMin = curMin; _renderUserMesinKomisi(); }
+      }
+    }
+  }, 1500);
 })();
 </script>
 
