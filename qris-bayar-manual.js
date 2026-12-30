@@ -139,6 +139,8 @@
   function refreshHoursBanner() {
     const b = document.getElementById('qbHoursBanner');
     const btn = document.getElementById('btnAjukanQrisBayar');
+    const balWarn = document.getElementById('qbBalanceWarn');
+    const nomIn = document.getElementById('qbNominal');
     const st = checkOperationalStatus();
     if (b) {
       b.style.background = st.open ? '#dcfce7' : '#fee2e2';
@@ -146,9 +148,37 @@
       b.style.borderColor = st.open ? '#86efac' : '#fca5a5';
       b.innerHTML = st.open ? `🟢 <b>${esc(st.label)}</b>` : `🔴 <b>${esc(st.label)}</b>`;
     }
+
+    const curSaldo = Number((window.currentUser && window.currentUser.saldoUtama) || 0);
+    const nom = Math.max(0, Math.round(Number((nomIn && nomIn.value) || 0)));
+    const fee = Math.round(Number(cfg.biayaAdmin || 0));
+    const total = nom + fee;
+    const minNeed = Math.max(1000, total);
+    const isSaldoKurang = (nom > 0 && curSaldo < total) || (nom === 0 && curSaldo < 1000 + fee);
+
+    if (balWarn) {
+      if (isSaldoKurang) {
+        const kurang = Math.max(0, (nom > 0 ? total : 1000 + fee) - curSaldo);
+        balWarn.style.display = 'block';
+        balWarn.innerHTML = `⚠️ <b>Saldo Utama tidak mencukupi.</b> Saldo Anda: <b>${fmtRp(curSaldo)}</b> • Dibutuhkan: <b>${fmtRp(nom > 0 ? total : minNeed)}</b> (kurang <b>${fmtRp(kurang)}</b>).`;
+      } else {
+        balWarn.style.display = 'none';
+        balWarn.innerHTML = '';
+      }
+    }
+
     if (btn) {
-      btn.disabled = !st.open;
-      btn.style.opacity = st.open ? '1' : '0.55';
+      const blocked = !st.open || isSaldoKurang;
+      btn.disabled = blocked;
+      btn.style.opacity = blocked ? '0.5' : '1';
+      btn.style.cursor = blocked ? 'not-allowed' : 'pointer';
+      if (!st.open) {
+        btn.textContent = '🔴 Sedang Tutup (Di Luar Jam Operasional)';
+      } else if (isSaldoKurang) {
+        btn.textContent = '🚫 Saldo Utama Tidak Mencukupi';
+      } else {
+        btn.textContent = '🚀 Kirim Permintaan Bayar QRIS';
+      }
     }
   }
 
@@ -323,7 +353,8 @@
       <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nama Toko / Keterangan (Opsional)</label>
       <input id="qbMerchant" type="text" placeholder="Contoh: Warung Makan Berkah" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
       <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">3. Nominal Pembayaran (Rp)</label>
-      <input id="qbNominal" type="number" min="1000" placeholder="Contoh: 25000" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
+      <input id="qbNominal" type="number" min="1000" placeholder="Contoh: 25000" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:6px;box-sizing:border-box;">
+      <div id="qbBalanceWarn" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:7px 10px;font-size:11.5px;margin-bottom:8px;"></div>
       <button type="button" id="btnAjukanQrisBayar" style="width:100%;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#0f2447,#1b3b7a);color:#fde68a;font-weight:900;font-size:13.5px;cursor:pointer;">🚀 Kirim Permintaan Bayar QRIS</button>
       <div id="qbMsg" style="margin-top:8px;font-size:12px;"></div>
       <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;">
@@ -341,6 +372,7 @@
       ppobTab.appendChild(card);
     }
 
+    card.querySelector('#qbNominal').oninput = refreshHoursBanner;
     btnHost.querySelector('#btnOpenQrisBayar').onclick = () => {
       card.classList.remove('hidden');
       refreshHoursBanner();
@@ -418,7 +450,6 @@
         msg.innerHTML = `<div style="color:#991b1b;">Gagal: ${esc(e.message)}</div>`;
       } finally {
         refreshHoursBanner();
-        btn.textContent = '🚀 Kirim Permintaan Bayar QRIS';
       }
     };
 
@@ -550,6 +581,7 @@
     listenConfig();
     injectUserUI();
     injectAdminUI();
+    refreshHoursBanner();
     if (window.currentUser && window.currentUser.id) {
       if (window.currentUser.role === 'admin') startAdminListener();
       else startUserListener();
