@@ -2775,8 +2775,8 @@
     <div class="stats">
       <div class="stat dark"><div class="v" id="admSaldoAdmin">Rp 0</div><div class="l">Saldo Penjualan Admin</div></div>
       <div class="stat purple"><div class="v" id="admKomisiAdmin">Rp 0</div><div class="l">Total Komisi Admin</div></div>
-      <div class="stat green"><div class="v" id="admKomisiRefAdmin">Rp 0</div><div class="l">Komisi Afiliasi Admin (7 Chain)</div></div>
-      <div class="stat orange"><div class="v" id="admKomisiAfiAdmin">Rp 0</div><div class="l">Komisi Pendaftar Admin (10%)</div></div>
+      <div class="stat green hidden" aria-hidden="true"><div class="v" id="admKomisiRefAdmin">Rp 0</div><div class="l">Komisi Afiliasi Admin (7 Chain)</div></div>
+      <div class="stat orange hidden" aria-hidden="true"><div class="v" id="admKomisiAfiAdmin">Rp 0</div><div class="l">Komisi Pendaftar Admin (10%)</div></div>
     </div>
 
     <div class="stats">
@@ -20669,6 +20669,11 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const users = _state.allUsers.filter(u => u.id !== 'ADMIN' && u.role !== 'admin');
     const totalDirect = users.reduce((s,u) => s + Number(u.komisiAfiliasi || 0), 0);
     const totalChain = users.reduce((s,u) => s + Number(u.komisiReferral || 0), 0);
+    const adminDirect = Number(_state.adminSaldoDoc.komisiAfiliasi || 0);
+    const adminChain = Number(_state.adminSaldoDoc.komisiReferral || 0);
+    const adminTotalKomisi = adminDirect + adminChain;
+    const grandDirect = totalDirect + adminDirect;
+    const grandChain = totalChain + adminChain;
     const totalKsd = users.reduce((s,u) => s + Number(u.saldoVoucherDigital || 0), 0);
     const totalSaldoUtama = users.reduce((s,u) => s + Number(u.saldoUtama || 0), 0);
     const paidOrders = _state.allOrders.filter(o => {
@@ -20919,9 +20924,12 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         </div>
 
         <div class="tm-live-card berjalan">
-          <div class="tm-live-lbl">⚡ Total Komisi Berjalan (Selain KSD)</div>
-          <div class="tm-live-val">${_rp(totalDirect + totalChain)}</div>
-          <div class="tm-live-info">KPL: <b>${_rpShort(totalDirect)}</b> • Chain: <b>${_rpShort(totalChain)}</b></div>
+          <div class="tm-live-lbl">⚡ Total Komisi Berjalan (Admin + Mitra, Selain KSD)</div>
+          <div class="tm-live-val">${_rp(grandDirect + grandChain)}</div>
+          <div class="tm-live-info" style="margin-top:4px;">
+            <div>👑 <b>Admin: ${_rpShort(adminTotalKomisi)}</b> (KPL: <b>${_rpShort(adminDirect)}</b> • Chain: <b>${_rpShort(adminChain)}</b>)</div>
+            <div>👥 <b>Seluruh Mitra: ${_rpShort(totalDirect + totalChain)}</b> (KPL: <b>${_rpShort(totalDirect)}</b> • Chain: <b>${_rpShort(totalChain)}</b>)</div>
+          </div>
         </div>
 
         <div class="tm-live-card ksd">
