@@ -18940,9 +18940,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
           </div>
         </div>
         <div id="qbPreviewWrap" style="display:none;text-align:center;margin-bottom:8px;"><img id="qbPreviewImg" style="max-width:190px;max-height:190px;border-radius:10px;border:1.5px solid #cbd5e1;"></div>
-        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nama Toko / Keterangan (Opsional)</label>
-        <input id="qbMerchant" type="text" placeholder="Contoh: Warung Makan Berkah" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
-        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">3. Nominal Pembayaran (Rp)</label>
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nominal Pembayaran (Rp)</label>
         <input id="qbNominal" type="number" min="1000" placeholder="Contoh: 25000" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:6px;box-sizing:border-box;">
         <div id="qbBalanceWarn" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:7px 10px;font-size:11.5px;margin-bottom:8px;"></div>
         <button type="button" id="btnAjukanQrisBayar" style="width:100%;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#0f2447,#1b3b7a);color:#fde68a;font-weight:900;font-size:13.5px;cursor:pointer;">🚀 Kirim Permintaan Bayar QRIS</button>
@@ -19025,7 +19023,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       const btn = overlay.querySelector('#btnAjukanQrisBayar');
       btn.disabled = true; btn.textContent = '⏳ Mengirim...';
       try {
-        const merchant = (overlay.querySelector('#qbMerchant').value || '').trim();
+        const merchant = '';
         const docRef = await window.db.collection('qrisBayarOrders').add({
           userId: window.currentUser.id,
           userName: window.currentUser.name || 'Mitra',
@@ -19057,7 +19055,6 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
         selectedQrisDataUrl = '';
         overlay.querySelector('#qbFileInput').value = '';
         overlay.querySelector('#qbPreviewWrap').style.display = 'none';
-        overlay.querySelector('#qbMerchant').value = '';
         overlay.querySelector('#qbNominal').value = '';
         msg.innerHTML = `<div style="color:#166534;font-weight:700;">✅ Permintaan terkirim! Menunggu eksekusi Admin.</div>`;
       } catch (e) {
