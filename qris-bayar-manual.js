@@ -348,11 +348,15 @@
         <div id="qbHoursBanner" style="font-size:11.5px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin-bottom:10px;"></div>
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">1. Scan Kamera / Upload Foto QRIS Tujuan</label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px;">
-          <label for="qbCamInput" style="display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:800;font-size:12px;cursor:pointer;text-align:center;">📸 Scan / Foto QRIS</label>
-          <label for="qbFileInput" style="display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px;border-radius:9px;background:#0f2447;color:#fde68a;font-weight:800;font-size:12px;cursor:pointer;text-align:center;">🖼️ Pilih Galeri</label>
+          <div style="position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:800;font-size:12px;text-align:center;user-select:none;">
+            📸 Scan / Foto QRIS
+            <input id="qbCamInput" type="file" accept="image/*" capture="environment" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:2;font-size:100px;">
+          </div>
+          <div style="position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px;border-radius:9px;background:#0f2447;color:#fde68a;font-weight:800;font-size:12px;text-align:center;user-select:none;">
+            🖼️ Pilih Galeri
+            <input id="qbFileInput" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:2;font-size:100px;">
+          </div>
         </div>
-        <input id="qbCamInput" type="file" accept="image/*" capture="environment" style="display:none;">
-        <input id="qbFileInput" type="file" accept="image/*" style="display:none;">
         <div id="qbPreviewWrap" style="display:none;text-align:center;margin-bottom:8px;"><img id="qbPreviewImg" style="max-width:190px;max-height:190px;border-radius:10px;border:1.5px solid #cbd5e1;"></div>
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nama Toko / Keterangan (Opsional)</label>
         <input id="qbMerchant" type="text" placeholder="Contoh: Warung Makan Berkah" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
