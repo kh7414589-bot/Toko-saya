@@ -1,1014 +1,1037 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Toolkit Afiliator Toko Modern — Panduan Presentasi &amp; Sistem Kerja</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:wght@400;500&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Toolkit Toko Modern — Katalog Presentasi Resmi</title>
 <style>
-/* Balanced + Business Onboarding Guide · Split numeral hero · Alternating split, SVG flow, table, steps, SVG chart, open 2-col benefits, pull quote, scripts · Plus Jakarta Sans + Instrument Serif italic + Google Sans Code · Crisp White + Midnight Navy & Deep Gold · 0px radius · Emphasis: 7 Chain · Signature: 7-Chain Growth Chart · Inline SVG flow + log-scaled bar chart */
-
-:root {
-  --paper: #FFFFFF;
-  --band: #0F172A;
-  --band-ink: #F8FAFC;
-  --band-mute: #CBD5E1;
-  --ink: #0F172A;
-  --ink2: #1E293B;
-  --mute: #475569;
-  --hair: #CBD5E1;
-  --accent: #D97706;
-  --accent-text: #92400E;
-  --accent-2: #1D4ED8;
-  --accent-2-text: #1E40AF;
-  --pad-x: clamp(24px, 9vw, 108px);
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body {
-  margin: 0;
-  padding: 64px var(--pad-x) 88px;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  font-size: 16.5px;
-  line-height: 1.68;
-  -webkit-font-smoothing: antialiased;
-}
-
-.grid-12 {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 24px;
-  align-items: start;
-}
-
-.measure { max-width: 68ch; }
-p { margin: 0 0 18px; color: var(--ink2); }
-p:last-child { margin-bottom: 0; }
-strong { color: var(--ink); font-weight: 700; }
-
-/* Typography */
-h1 {
-  margin: 0 0 20px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 800;
-  font-size: clamp(36px, 5.2vw, 62px);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-  color: var(--ink);
-  text-wrap: pretty;
-}
-
-h2 {
-  margin: 0 0 18px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 800;
-  font-size: clamp(26px, 3.2vw, 38px);
-  line-height: 1.18;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  text-wrap: pretty;
-}
-
-h3 {
-  margin: 0 0 10px;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 700;
-  font-size: 19px;
-  line-height: 1.3;
-  color: var(--ink);
-}
-
-.deck {
-  font-size: clamp(17px, 2vw, 20px);
-  line-height: 1.55;
-  color: var(--mute);
-  max-width: 62ch;
-  margin: 0;
-}
-
-.accent-serif {
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
-  color: var(--accent-text);
-}
-
-/* Hero */
-.hero {
-  padding-bottom: 44px;
-  border-bottom: 2px solid var(--ink);
-}
-.hero-left { grid-column: 1 / span 8; }
-.hero-right {
-  grid-column: 9 / span 4;
-  border-left: 1px solid var(--hair);
-  padding-left: 28px;
-}
-.hero-num {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 800;
-  font-size: clamp(54px, 7vw, 88px);
-  line-height: 0.96;
-  letter-spacing: -0.03em;
-  color: var(--accent-text);
-  margin: 0 0 8px;
-}
-.hero-num-desc {
-  font-size: 15px;
-  line-height: 1.48;
-  color: var(--ink2);
-  margin: 0 0 18px;
-}
-.hero-substat {
-  border-top: 1px solid var(--hair);
-  padding-top: 14px;
-  font-size: 14px;
-  line-height: 1.48;
-  color: var(--mute);
-}
-.hero-substat strong {
-  display: block;
-  font-size: 22px;
-  color: var(--ink);
-  margin-bottom: 2px;
-}
-
-/* Sections */
-.sec { margin-top: 84px; }
-.sec-tight { margin-top: 56px; }
-.rule-top {
-  border-top: 1px solid var(--hair);
-  padding-top: 32px;
-}
-.col-left { grid-column: 1 / span 4; }
-.col-right { grid-column: 5 / span 8; }
-.col-full { grid-column: 1 / -1; }
-
-/* Open 3-column strip */
-.pillars {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
-  margin-top: 24px;
-}
-.pillar {
-  border-top: 3px solid var(--accent);
-  padding-top: 18px;
-}
-.pillar.blue { border-top-color: var(--accent-2); }
-.pillar.navy { border-top-color: var(--ink); }
-.pillar p { font-size: 15.5px; line-height: 1.62; }
-.pillar ul {
-  margin: 10px 0 0;
-  padding-left: 18px;
-  color: var(--ink2);
-  font-size: 14.5px;
-  line-height: 1.58;
-}
-.pillar li { margin-bottom: 6px; }
-
-/* Open 2-column strip */
-.two-col {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
-  margin-top: 24px;
-}
-.two-col-item {
-  border-top: 1px solid var(--hair);
-  padding-top: 18px;
-}
-.two-col-item p { font-size: 15.5px; line-height: 1.62; }
-
-/* Numbered step list */
-.steps {
-  list-style: none;
-  margin: 20px 0 0;
-  padding: 0;
-  counter-reset: step;
-}
-.steps li {
-  position: relative;
-  padding: 18px 0 18px 54px;
-  border-top: 1px solid var(--hair);
-  counter-increment: step;
-}
-.steps li:last-child { border-bottom: 1px solid var(--hair); }
-.steps li::before {
-  content: counter(step);
-  position: absolute;
-  left: 0;
-  top: 16px;
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-size: 34px;
-  line-height: 1;
-  color: var(--accent-text);
-  width: 36px;
-}
-.steps li strong { display: block; font-size: 16.5px; margin-bottom: 4px; color: var(--ink); }
-.steps li span { font-size: 15.5px; color: var(--ink2); display: block; line-height: 1.58; }
-
-/* Open Tables */
-.table-wrap { overflow-x: auto; margin-top: 20px; }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 15px;
-  line-height: 1.5;
-}
-thead th {
-  text-align: left;
-  font-family: 'Google Sans Code', ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--mute);
-  padding: 0 14px 12px 0;
-  border-bottom: 2px solid var(--ink);
-  vertical-align: bottom;
-}
-tbody td {
-  padding: 14px 14px 14px 0;
-  border-bottom: 1px solid var(--hair);
-  color: var(--ink2);
-  vertical-align: top;
-}
-tbody td:last-child, thead th:last-child { padding-right: 0; }
-.num {
-  font-family: 'Google Sans Code', ui-monospace, monospace;
-  font-size: 13.5px;
-  white-space: nowrap;
-  color: var(--ink);
-  font-weight: 500;
-}
-
-/* Figures & Inline SVG */
-figure { margin: 36px 0 0; }
-.fig-title {
-  font-size: 20px;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-  margin: 0 0 14px;
-  text-wrap: pretty;
-}
-figcaption {
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--mute);
-  margin-top: 10px;
-}
-svg text { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
-.svg-mono { font-family: 'Google Sans Code', ui-monospace, monospace; }
-.svg-bar-group rect { transition: opacity 0.15s ease; }
-.svg-bar-group:hover rect { opacity: 0.85; }
-
-/* Full-bleed dark editorial band (max 1) */
-.band {
-  margin: 84px calc(-1 * var(--pad-x)) 0;
-  padding: 58px var(--pad-x);
-  background: var(--band);
-  color: var(--band-ink);
-}
-.band h2 { color: var(--band-ink); }
-.band p { color: var(--band-mute); }
-.band strong { color: #FDE68A; }
-.band-quote {
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(28px, 3.8vw, 44px);
-  line-height: 1.24;
-  color: #FDE68A;
-  margin: 0 0 18px;
-  max-width: 26ch;
-}
-
-/* Pull quote */
-.pullquote {
-  border-left: 4px solid var(--accent);
-  padding: 6px 0 6px 26px;
-  margin: 34px 0 0;
-  max-width: 58ch;
-}
-.pullquote p {
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-style: italic;
-  font-size: clamp(24px, 3vw, 34px);
-  line-height: 1.3;
-  color: var(--ink);
-  margin: 0;
-}
-
-/* Scripts list */
-.script-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 32px;
-  margin-top: 24px;
-}
-.script-item {
-  border-top: 2px solid var(--ink);
-  padding-top: 16px;
-}
-.script-item h3 { margin-bottom: 10px; }
-.script-item blockquote {
-  margin: 0;
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-style: italic;
-  font-size: 20px;
-  line-height: 1.48;
-  color: var(--ink2);
-}
-
-/* Inline emphasis */
-.inline-code {
-  font-family: 'Google Sans Code', ui-monospace, monospace;
-  font-size: 13.5px;
-  color: var(--accent-2-text);
-  white-space: nowrap;
-}
-
-/* Footer note */
-.doc-foot {
-  margin-top: 68px;
-  padding-top: 22px;
-  border-top: 1px solid var(--hair);
-  font-size: 13.5px;
-  color: var(--mute);
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-@media screen and (max-width: 820px) {
-  body { padding: 36px 20px 64px; }
-  .hero-left, .hero-right, .col-left, .col-right { grid-column: 1 / -1; }
-  .hero-right { border-left: none; border-top: 1px solid var(--hair); padding-left: 0; padding-top: 22px; margin-top: 8px; }
-  .pillars, .two-col, .script-list { grid-template-columns: 1fr; gap: 22px; }
-  .band { margin-left: -20px; margin-right: -20px; padding: 44px 20px; }
-  .sec { margin-top: 58px; }
-}
-
-@media print {
-  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
-  :root { --pad-x: 4mm; }
-  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
-  *:not(.img-wrap) { overflow: visible !important; }
-  * { white-space: normal !important; }
-  section, .sec, .sec-s { margin-top: 32px !important; }
-  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
-  thead { display: table-header-group; }
-  tfoot { display: table-row-group; }
-  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
-  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
-  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
-  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
-  .pillars, .two-col, .script-list, .band { break-inside: avoid; }
-  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
-  p { orphans: 3; widows: 3; }
-  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
-}
-
-/* === COOL COLORFUL REFRESHING THEME === */
-body {
-  background: linear-gradient(180deg, #e0f2fe 0%, #ecfeff 20%, #f0fdf4 42%, #f5f3ff 66%, #fff7ed 86%, #e0f2fe 100%) !important;
-  padding-top: 32px !important;
-  padding-bottom: 56px !important;
-}
-
-header.hero {
-  background: linear-gradient(135deg, #dbeafe 0%, #cffafe 48%, #d1fae5 100%);
-  border: 1.5px solid rgba(14, 165, 233, 0.25);
-  border-bottom: 4px solid #0284c7 !important;
-  border-radius: 24px;
-  padding: 40px 36px 38px !important;
-  box-shadow: 0 12px 32px rgba(14, 116, 144, 0.10);
-}
-header.hero .hero-right {
-  border-left-color: rgba(14, 116, 144, 0.24) !important;
-}
-header.hero .hero-num {
-  color: #0f766e !important;
-}
-
-section.sec,
-section.sec-tight {
-  border-radius: 24px;
-  padding: 36px 34px !important;
-  margin-top: 32px !important;
-  border-top: none !important;
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
-}
-
-/* Pastel cool alternating backgrounds for every section */
-main > section:nth-of-type(1) {
-  background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 100%);
-  border: 1.5px solid rgba(16, 185, 129, 0.22);
-}
-main > section:nth-of-type(2) {
-  background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%);
-  border: 1.5px solid rgba(59, 130, 246, 0.22);
-}
-main > section:nth-of-type(3) {
-  background: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%);
-  border: 1.5px solid rgba(139, 92, 246, 0.22);
-}
-main > section:nth-of-type(4) {
-  background: linear-gradient(135deg, #ecfeff 0%, #e0f7fa 100%);
-  border: 1.5px solid rgba(6, 182, 212, 0.24);
-}
-main > section:nth-of-type(5) {
-  background: linear-gradient(135deg, #fffbeb 0%, #fff7ed 100%);
-  border: 1.5px solid rgba(245, 158, 11, 0.24);
-}
-/* Full-bleed dark highlight band: lush sapphire-teal gradient */
-section.band {
-  background: linear-gradient(135deg, #0f172a 0%, #134e4a 52%, #1e3a8a 100%) !important;
-  border-radius: 24px !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-  margin-top: 32px !important;
-  padding: 46px 38px !important;
-  box-shadow: 0 16px 38px rgba(15, 23, 42, 0.22);
-}
-main > section:nth-of-type(7) {
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-  border: 1.5px solid rgba(34, 197, 94, 0.22);
-}
-main > section:nth-of-type(8) {
-  background: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 100%);
-  border: 1.5px solid rgba(217, 70, 239, 0.18);
-}
-main > section:nth-of-type(9) {
-  background: linear-gradient(135deg, #e0f2fe 0%, #ecfdf5 100%);
-  border: 1.5px solid rgba(20, 184, 166, 0.25);
-}
-
-/* Fallback for body > section structure (if no <main>) */
-body > section.sec:nth-of-type(1) { background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 100%); border: 1.5px solid rgba(16, 185, 129, 0.22); }
-body > section.sec:nth-of-type(2) { background: linear-gradient(135deg, #eff6ff 0%, #e0f2fe 100%); border: 1.5px solid rgba(59, 130, 246, 0.22); }
-body > section.sec:nth-of-type(3) { background: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%); border: 1.5px solid rgba(139, 92, 246, 0.22); }
-body > section.sec-tight { background: linear-gradient(135deg, #ecfeff 0%, #e0f7fa 100%); border: 1.5px solid rgba(6, 182, 212, 0.24); }
-body > section.sec:nth-of-type(5) { background: linear-gradient(135deg, #fffbeb 0%, #fff7ed 100%); border: 1.5px solid rgba(245, 158, 11, 0.24); }
-body > section.sec:nth-of-type(7) { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1.5px solid rgba(34, 197, 94, 0.22); }
-body > section.sec:nth-of-type(8) { background: linear-gradient(135deg, #eef2ff 0%, #fdf2f8 100%); border: 1.5px solid rgba(217, 70, 239, 0.18); }
-body > section.sec:nth-of-type(9) { background: linear-gradient(135deg, #e0f2fe 0%, #ecfdf5 100%); border: 1.5px solid rgba(20, 184, 166, 0.25); }
-
-/* Color-coded Pillar cards */
-.pillars .pillar {
-  border-radius: 18px;
-  padding: 20px 20px 18px !important;
-  background: rgba(255, 255, 255, 0.88);
-  border-top: 4px solid #f59e0b !important;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
-}
-.pillars .pillar.blue {
-  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%);
-  border-top-color: #2563eb !important;
-}
-.pillars .pillar.navy {
-  background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 100%);
-  border-top-color: #059669 !important;
-}
-
-/* Color-coded benefit items */
-.two-col .two-col-item {
-  border-radius: 16px;
-  padding: 18px 20px !important;
-  background: rgba(255, 255, 255, 0.86);
-  border-top: none !important;
-  border-left: 4px solid #0ea5e9;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-}
-.two-col .two-col-item:nth-child(2) { border-left-color: #10b981; }
-.two-col .two-col-item:nth-child(3) { border-left-color: #8b5cf6; }
-.two-col .two-col-item:nth-child(4) { border-left-color: #f59e0b; }
-.two-col .two-col-item:nth-child(5) { border-left-color: #06b6d4; }
-.two-col .two-col-item:nth-child(6) { border-left-color: #ec4899; }
-
-/* Colorful step badges */
-.steps li {
-  background: rgba(255, 255, 255, 0.72);
-  border-radius: 14px;
-  padding: 16px 18px 16px 64px !important;
-  margin-bottom: 10px;
-  border-top: none !important;
-  border: 1px solid rgba(99, 102, 241, 0.14);
-}
-.steps li:last-child { border-bottom: 1px solid rgba(99, 102, 241, 0.14) !important; }
-.steps li::before {
-  left: 14px !important;
-  top: 14px !important;
-  width: 36px !important;
-  height: 36px !important;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif !important;
-  font-size: 16px !important;
-  font-weight: 800;
-  color: #fff !important;
-  background: linear-gradient(135deg, #0284c7, #0d9488);
-  box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25);
-}
-.steps li:nth-child(2)::before { background: linear-gradient(135deg, #6366f1, #8b5cf6); }
-.steps li:nth-child(3)::before { background: linear-gradient(135deg, #059669, #10b981); }
-.steps li:nth-child(4)::before { background: linear-gradient(135deg, #d97706, #f59e0b); }
-.steps li:nth-child(5)::before { background: linear-gradient(135deg, #0891b2, #2563eb); }
-
-/* Script quote cards */
-.script-list .script-item {
-  background: rgba(255, 255, 255, 0.90);
-  border-radius: 18px;
-  padding: 20px 22px !important;
-  border-top: 4px solid #6366f1 !important;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.07);
-}
-.script-list .script-item:nth-child(2) { border-top-color: #0ea5e9 !important; }
-.script-list .script-item:nth-child(3) { border-top-color: #10b981 !important; }
-.script-list .script-item:nth-child(4) { border-top-color: #ec4899 !important; }
-
-/* Soft clean table styling */
-.table-wrap table {
-  background: rgba(255, 255, 255, 0.86);
-  border-radius: 16px;
-  overflow: hidden;
-  padding: 12px;
-}
-.table-wrap thead th {
-  background: linear-gradient(90deg, #e0f2fe, #ecfdf5);
-  padding: 12px 14px !important;
-  color: #0f172a !important;
-  border-bottom: 2px solid #0284c7 !important;
-}
-.table-wrap tbody td {
-  padding: 12px 14px !important;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
-}
-.table-wrap tbody tr:nth-child(even) td {
-  background: rgba(240, 249, 255, 0.65);
-}
-
-/* Pullquote & Footer */
-.pullquote {
-  background: rgba(255, 255, 255, 0.72);
-  border-left: 5px solid #0d9488 !important;
-  border-radius: 0 16px 16px 0;
-  padding: 18px 24px !important;
-}
-.doc-foot {
-  background: rgba(255, 255, 255, 0.72);
-  border-radius: 16px;
-  padding: 18px 22px !important;
-  border-top: 2px solid rgba(14, 165, 233, 0.25) !important;
-  margin-top: 32px !important;
-}
-
-@media screen and (max-width: 820px) {
-  body { padding: 18px 12px 44px !important; }
-  header.hero, section.sec, section.sec-tight, section.band {
-    border-radius: 18px !important;
-    padding: 24px 18px !important;
-    margin-top: 20px !important;
+  :root {
+    --navy-dark: #0b1d3a;
+    --navy: #0f2447;
+    --navy-mid: #1b3b7a;
+    --gold: #c9972c;
+    --gold-light: #f0d07a;
+    --gold-pale: #fbf6e9;
+    --teal: #0e7490;
+    --bg: #eef2f8;
+    --card: #ffffff;
+    --ink: #16243d;
+    --muted: #4f6280;
+    --line: #d6dfec;
   }
-}
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+    padding-bottom: 42px;
+  }
 
+  /* ===== STICKY TOP BAR ===== */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 29, 58, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 2px solid var(--gold);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--gold-light);
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .tb-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tb-back {
+    background: rgba(255,255,255,0.12);
+    color: #f8fafc;
+    border-color: rgba(255,255,255,0.22);
+  }
+  .tb-wa {
+    background: #16a34a;
+    color: #ffffff;
+  }
+  .tb-pdf {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--navy-dark);
+  }
+
+  /* ===== CONTAINER (PORTRAIT STACK) ===== */
+  .wrap {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 14px 12px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* ===== PAGE CARD (MATCHES PORTRAIT PDF) ===== */
+  .sheet {
+    background: var(--card);
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px rgba(11, 29, 58, 0.08);
+  }
+
+  /* ===== COVER SHEET ===== */
+  .cover {
+    background: radial-gradient(circle at 85% 15%, rgba(201,151,44,0.28), transparent 45%),
+                linear-gradient(160deg, #0b1d3a 0%, #153466 56%, #09162d 100%);
+    color: #ffffff;
+    padding: 26px 20px 22px;
+    position: relative;
+  }
+  .cover-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid rgba(201,151,44,0.42);
+    padding-bottom: 12px;
+    margin-bottom: 22px;
+  }
+  .cover-label {
+    font-size: 11px;
+    letter-spacing: 1.8px;
+    font-weight: 800;
+    color: var(--gold-light);
+    text-transform: uppercase;
+  }
+  .cover-badge {
+    font-size: 10px;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border: 1px solid var(--gold);
+    border-radius: 999px;
+    color: #fff6d9;
+    background: rgba(201,151,44,0.14);
+  }
+  .gold-bar {
+    width: 52px;
+    height: 4px;
+    background: linear-gradient(90deg, var(--gold), var(--gold-light));
+    border-radius: 2px;
+    margin-bottom: 14px;
+  }
+  .cover h1 {
+    font-size: 30px;
+    line-height: 1.12;
+    font-weight: 900;
+    margin-bottom: 12px;
+    letter-spacing: -0.3px;
+  }
+  .cover h1 span { color: var(--gold-light); }
+  .cover p.lead {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #dbe6f7;
+    margin-bottom: 18px;
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.09);
+    border: 1px solid rgba(240,208,122,0.38);
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff6d9;
+  }
+  .agenda {
+    background: rgba(8, 20, 42, 0.72);
+    border: 1px solid rgba(201,151,44,0.5);
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .agenda-title {
+    font-size: 10.5px;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--gold-light);
+    font-weight: 800;
+    margin-bottom: 10px;
+  }
+  .agenda-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .agenda-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    text-decoration: none;
+    color: #edf2fb;
+    font-size: 13px;
+    padding: 7px 8px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .agenda-num {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, var(--gold), #e8c468);
+    color: var(--navy-dark);
+    font-weight: 900;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .cover-cta-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .btn-block {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 11px 10px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 800;
+    text-decoration: none;
+    text-align: center;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold), var(--gold-light));
+    color: var(--navy-dark);
+  }
+  .btn-outline {
+    background: rgba(255,255,255,0.08);
+    color: #fff6d9;
+    border: 1px solid rgba(240,208,122,0.5);
+  }
+
+  /* ===== SECTION HEADER ===== */
+  .sec-head {
+    background: linear-gradient(110deg, var(--navy-dark) 0%, #153466 68%, var(--navy-mid) 100%);
+    color: #ffffff;
+    padding: 16px 18px 14px;
+    border-bottom: 3px solid var(--gold);
+    position: relative;
+  }
+  .sec-kicker {
+    font-size: 10px;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--gold-light);
+    font-weight: 800;
+    margin-bottom: 3px;
+  }
+  .sec-title {
+    font-size: 20px;
+    line-height: 1.2;
+    font-weight: 900;
+    padding-right: 40px;
+  }
+  .sec-lead {
+    font-size: 12.8px;
+    color: #dbe6f7;
+    margin-top: 4px;
+    line-height: 1.45;
+  }
+  .sec-badge {
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1.5px solid var(--gold-light);
+    background: rgba(201,151,44,0.16);
+    color: var(--gold-light);
+    font-weight: 900;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* ===== SECTION BODY ===== */
+  .sec-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    background: #f8fafd;
+  }
+  .sec-foot {
+    padding: 9px 16px;
+    background: #eef2f8;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .sec-foot strong { color: var(--navy); }
+
+  /* ===== COMPONENTS ===== */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .stat-tile {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--gold);
+    border-radius: 9px;
+    padding: 10px 11px;
+  }
+  .stat-val { font-size: 15px; font-weight: 900; color: var(--navy); line-height: 1.2; }
+  .stat-lbl { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+  .subhead {
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--navy);
+    border-left: 4px solid var(--gold);
+    padding-left: 9px;
+  }
+  .card {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 13px;
+  }
+  .card-gold { border-top: 3.5px solid var(--gold); }
+  .card-navy { border-top: 3.5px solid var(--navy-mid); }
+  .card-teal { border-top: 3.5px solid var(--teal); }
+  .card-dark {
+    background: linear-gradient(125deg, var(--navy) 0%, var(--navy-mid) 100%);
+    color: #ffffff;
+    border: 1px solid var(--gold);
+  }
+  .card-dark p { color: #e4ecf8; }
+  .card-title {
+    font-size: 13.8px;
+    font-weight: 800;
+    color: var(--navy);
+    margin-bottom: 5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-dark .card-title { color: #f5de9a; }
+  .card p { font-size: 12.8px; color: #2b3e5c; line-height: 1.48; }
+
+  .stack { display: flex; flex-direction: column; gap: 9px; }
+  .clean-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 12.6px;
+  }
+  .clean-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    color: #213452;
+    line-height: 1.44;
+  }
+  .dot {
+    width: 7px;
+    height: 7px;
+    min-width: 7px;
+    border-radius: 50%;
+    background: var(--gold);
+    margin-top: 6px;
+  }
+  .dot-teal { background: var(--teal); }
+
+  .step-card {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+  }
+  .step-num {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--navy);
+    color: var(--gold-light);
+    margin-bottom: 5px;
+  }
+  .step-num-teal { background: var(--teal); color: #ffffff; }
+  .step-title { font-size: 13px; font-weight: 800; color: var(--navy); margin-bottom: 2px; }
+  .step-desc { font-size: 12px; color: #415573; line-height: 1.42; }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #ffffff;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    background: var(--navy);
+    color: #f5de9a;
+    text-align: left;
+    padding: 9px 10px;
+    font-weight: 800;
+    font-size: 11.5px;
+  }
+  td {
+    padding: 8.5px 10px;
+    border-bottom: 1px solid #e6ecf5;
+    color: #1c2e4a;
+    vertical-align: top;
+    line-height: 1.4;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:nth-child(even) td { background: #f8fafd; }
+  .num-col { text-align: right; font-weight: 800; color: var(--navy); white-space: nowrap; }
+  .gold-text { color: #9e7013; font-weight: 800; }
+
+  .callout {
+    background: var(--gold-pale);
+    border: 1px solid #e7cd8a;
+    border-left: 4px solid var(--gold);
+    border-radius: 9px;
+    padding: 11px 13px;
+    font-size: 12.2px;
+    color: #3d2f0d;
+    line-height: 1.45;
+  }
+  .callout strong { color: var(--navy); }
+  .callout-blue {
+    background: #eef4fc;
+    border: 1px solid #cad9ef;
+    border-left: 4px solid var(--navy-mid);
+    color: #162b4d;
+  }
+
+  .kpl-hero {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  }
+  .kpl-box {
+    min-width: 84px;
+    text-align: center;
+    background: var(--navy);
+    color: var(--gold-light);
+    border-radius: 10px;
+    padding: 11px 8px;
+  }
+  .kpl-box .big { font-size: 26px; font-weight: 900; line-height: 1; }
+  .kpl-box .lbl { font-size: 9.5px; letter-spacing: 0.7px; text-transform: uppercase; color: #dbe6f7; margin-top: 3px; }
+
+  .chain-wrap {
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    overflow-x: auto;
+  }
+
+  .warung-box {
+    font-size: 12px;
+    background: #eef7fa;
+    border: 1px solid #bce0ea;
+    border-radius: 8px;
+    padding: 9px 11px;
+    color: #0f3a47;
+    margin-top: 8px;
+    word-break: break-word;
+  }
+  .warung-box a { color: #0e7490; font-weight: 800; text-decoration: none; }
+
+  .cta-banner {
+    background: linear-gradient(115deg, var(--navy-dark) 0%, #163a72 100%);
+    border: 1.5px solid var(--gold);
+    border-radius: 12px;
+    padding: 15px;
+    color: #ffffff;
+    text-align: center;
+  }
+  .cta-banner h3 { font-size: 15px; font-weight: 900; color: #f5de9a; margin-bottom: 5px; }
+  .cta-banner p { font-size: 12.4px; color: #dbe6f7; margin-bottom: 12px; }
+  .cta-btn-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+  .icon-box {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    border-radius: 7px;
+    background: #eef3fb;
+    border: 1px solid #d5e0f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-box-gold { background: #fbf3df; border-color: #e6cb84; }
+  .icon-box-teal { background: #e6f6fa; border-color: #b4e0ec; }
+
+  @media (min-width: 600px) {
+    .agenda-grid { grid-template-columns: 1fr 1fr; }
+    .stats-grid { grid-template-columns: repeat(4, 1fr); }
+  }
 </style>
 </head>
 <body>
-<main>
 
-  <!-- HERO -->
-  <header class="hero grid-12">
-    <div class="hero-left">
-      <h1>Toolkit Afiliator Toko Modern: Mengubah Pemakaian Pribadi Jadi Penghasilan Berulang</h1>
-      <p class="deck">Panduan ringkas untuk briefing dan presentasi calon afiliator — menjelaskan arti afiliasi yang jujur, cara kerja ekosistem <strong>Toko Modern</strong>, aturan komisi <strong>7 chain</strong>, serta skrip bicara yang siap langsung dibacakan di pertemuan.</p>
+<!-- STICKY TOP BAR -->
+<header class="topbar">
+  <div class="topbar-brand">
+    <svg width="20" height="20" viewBox="0 0 28 28" fill="none">
+      <rect x="2" y="2" width="24" height="24" rx="6" fill="#c9972c"/>
+      <path d="M8 10h12l-1.5 9h-9L8 10z" stroke="#0b1d3a" stroke-width="2" fill="none"/>
+      <path d="M11 10a3 3 0 016 0" stroke="#0b1d3a" stroke-width="2" fill="none"/>
+    </svg>
+    Toolkit Toko Modern
+  </div>
+  <div class="topbar-actions">
+    <a class="tb-btn tb-back" href="./index.html">Kembali</a>
+    <a class="tb-btn tb-wa" href="https://wa.me/?text=Katalog%20Presentasi%20%26%20Toolkit%20Resmi%20TOKO%20MODERN%20(Keuntungan%2C%20KSD%20%26%20Studio%20Digital%2C%20KPL%2010%25%2C%20Titip%20Jual%20%26%20Komisi%20Chain)%3A%20https%3A%2F%2Ftokomodern.vercel.app%2Ftoolkit-afiliator-toko-modern.html" target="_blank" rel="noopener noreferrer">Share WA</a>
+    <a class="tb-btn tb-pdf" href="./katalog_presentasi_toko_modern_portrait.pdf" download>PDF</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ==================== COVER ==================== -->
+  <section class="sheet cover">
+    <div class="cover-top">
+      <div class="cover-label">Toko Modern Afiliasi</div>
+      <div class="cover-badge">Toolkit Resmi &bull; Portrait</div>
     </div>
-    <div class="hero-right">
-      <div class="hero-num">7 Chain</div>
-      <p class="hero-num-desc">Potensi komisi berulang dari pemakaian kebutuhan harian pribadi di dalam group afiliator Anda.</p>
-      <div class="hero-substat">
-        <strong>Rp 10.000 KSD</strong>
-        Reward belanja produk non-PPOB setiap kali ada afiliator baru mendaftar lewat link Anda.
+    <div class="gold-bar"></div>
+    <h1>Katalog Presentasi<br><span>TOKO MODERN</span></h1>
+    <p class="lead">Panduan lengkap membangun penghasilan otomatis dari tiga sistem terpadu: PPOB Otomatis, Studio Produk Digital, dan Warung Online beserta skema KSD, Komisi Penjualan Langsung, dan Komisi Chain.</p>
+
+    <div class="pills">
+      <div class="pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 2l3 6 6.5 1-4.7 4.6 1.1 6.4L12 17l-5.9 3 1.1-6.4L2.5 9l6.5-1L12 2z" fill="#f0d07a"/></svg>
+        Daftar Gratis Tanpa KTP
+      </div>
+      <div class="pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="3" stroke="#f0d07a" stroke-width="2"/><path d="M3 10h18" stroke="#f0d07a" stroke-width="2"/></svg>
+        3 Sistem Penghasil Cuan
+      </div>
+      <div class="pill">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="#f0d07a" stroke-width="2"/><path d="M12 7v5l3 2" stroke="#f0d07a" stroke-width="2" stroke-linecap="round"/></svg>
+        Sistem Otomatis 24/7
       </div>
     </div>
-  </header>
 
-  <!-- SECTION 1: APA ITU AFILIASI & AFILIATOR -->
-  <section class="sec grid-12">
-    <div class="col-left">
-      <h2>Afiliasi adalah rekomendasi yang dibayar; afiliator adalah penggeraknya</h2>
+    <div class="agenda">
+      <div class="agenda-title">Isi Materi Presentasi</div>
+      <div class="agenda-grid">
+        <a class="agenda-link" href="#bagian-1">
+          <div class="agenda-num">1</div>
+          <div><strong>Keuntungan Bergabung</strong><br><span style="color:#b7c9e6;font-size:11.5px;">Manfaat utama &amp; 3 sistem terpadu</span></div>
+        </a>
+        <a class="agenda-link" href="#bagian-2">
+          <div class="agenda-num">2</div>
+          <div><strong>Mengenal KSD &amp; Studio Digital</strong><br><span style="color:#b7c9e6;font-size:11.5px;">Sumber, nilai, belanja &amp; jual bebas</span></div>
+        </a>
+        <a class="agenda-link" href="#bagian-3">
+          <div class="agenda-num">3</div>
+          <div><strong>Komisi Penjualan Langsung</strong><br><span style="color:#b7c9e6;font-size:11.5px;">Skema 10% &amp; titip jual produk online</span></div>
+        </a>
+        <a class="agenda-link" href="#bagian-4">
+          <div class="agenda-num">4</div>
+          <div><strong>Komisi Chain &amp; Pencairan</strong><br><span style="color:#b7c9e6;font-size:11.5px;">1% per chain (maks. 7) &amp; tarik saldo</span></div>
+        </a>
+      </div>
     </div>
-    <div class="col-right">
-      <p class="measure"><strong>Afiliasi</strong> adalah sistem kerja sama pemasaran di mana seseorang memperoleh <strong>komisi</strong> setiap kali ada orang yang mendaftar dan bertransaksi melalui link rekomendasi pribadinya. Model ini sudah dipakai luas oleh marketplace besar, aplikasi keuangan, dan platform digital di seluruh dunia.</p>
-      <p class="measure"><strong>Afiliator</strong> adalah orang yang menjalankan rekomendasi tersebut. Anda <strong>tidak perlu menyetok barang</strong>, tidak perlu sewa ruko, tidak perlu mengurus pengiriman, dan tidak perlu menjadi penjual pulsa keliling. Tugas utamanya sederhana: <strong>pakai sendiri fasilitasnya, lalu bagikan link daftar gratis (<span class="inline-code">?ref=</span>)</strong> kepada orang-orang di sekitar Anda.</p>
 
+    <div class="cover-cta-row">
+      <a class="btn-block btn-gold" href="./katalog_presentasi_toko_modern_portrait.pdf" download>Unduh PDF Portrait</a>
+      <a class="btn-block btn-outline" href="https://wa.me/?text=Katalog%20Presentasi%20%26%20Toolkit%20Resmi%20TOKO%20MODERN%3A%20https%3A%2F%2Ftokomodern.vercel.app%2Ftoolkit-afiliator-toko-modern.html" target="_blank" rel="noopener noreferrer">Bagikan via WA</a>
+    </div>
+  </section>
+
+  <!-- ==================== BAGIAN 1 ==================== -->
+  <section class="sheet" id="bagian-1">
+    <div class="sec-head">
+      <div class="sec-kicker">Bagian 01</div>
+      <h2 class="sec-title">Keuntungan Bergabung dengan Toko Modern</h2>
+      <p class="sec-lead">Satu akun gratis membuka akses ke layanan transaksi harian, pabrik aplikasi digital, dan etalase titip jual online dengan pencatatan komisi otomatis.</p>
+      <div class="sec-badge">01</div>
+    </div>
+
+    <div class="sec-body">
+      <div class="stats-grid">
+        <div class="stat-tile">
+          <div class="stat-val">GRATIS</div>
+          <div class="stat-lbl">Tanpa KTP atau kartu identitas</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-val">3 Sistem</div>
+          <div class="stat-lbl">PPOB, Studio Digital &amp; Warung Online</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-val">36+ Tools</div>
+          <div class="stat-lbl">Aplikasi siap pakai &amp; siap jual</div>
+        </div>
+        <div class="stat-tile">
+          <div class="stat-val">Otomatis</div>
+          <div class="stat-lbl">Komisi &amp; rekap terpantau langsung</div>
+        </div>
+      </div>
+
+      <div class="subhead">Tiga Sistem Penghasil Cuan dalam Satu Akun</div>
+      <div class="stack">
+        <div class="card card-navy">
+          <div class="card-title">
+            <span class="icon-box">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="6" y="2" width="12" height="20" rx="2.5" stroke="#1b3b7a" stroke-width="2"/><circle cx="12" cy="18" r="1" fill="#1b3b7a"/></svg>
+            </span>
+            PPOB Otomatis
+          </div>
+          <p>Transaksi kebutuhan rutin seperti pulsa, paket data, token listrik PLN, dan pembayaran tagihan berlangsung otomatis 24 jam melalui Saldo Utama.</p>
+        </div>
+        <div class="card card-gold">
+          <div class="card-title">
+            <span class="icon-box icon-box-gold">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="13" rx="2" stroke="#9e7013" stroke-width="2"/><path d="M8 21h8M12 17v4" stroke="#9e7013" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            Studio Produk Digital
+          </div>
+          <p>Akses 36+ aplikasi siap pakai dan Pabrik Aplikasi Online. Ciptakan solusi digital untuk usaha sendiri atau jual kembali sesuai negosiasi Anda.</p>
+        </div>
+        <div class="card card-teal">
+          <div class="card-title">
+            <span class="icon-box icon-box-teal">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M4 10l2-5h12l2 5M5 10v9h14v-9" stroke="#0e7490" stroke-width="2" stroke-linejoin="round"/><path d="M10 19v-5h4v5" stroke="#0e7490" stroke-width="2"/></svg>
+            </span>
+            Warung Online
+          </div>
+          <p>Sarana titip jual produk fisik, UMKM, dan herbal secara online. Mitra bisa memasarkan katalog dengan link referral pribadi yang siap dibagikan.</p>
+        </div>
+      </div>
+
+      <div class="subhead">Enam Keunggulan Utama Bagi Setiap Mitra</div>
+      <div class="card">
+        <ul class="clean-list">
+          <li><span class="dot"></span><span><strong>Aman &amp; Tanpa Ribet:</strong> Daftar cukup memakai Nama dan Nomor WhatsApp aktif melalui Link Referral tanpa unggah KTP.</span></li>
+          <li><span class="dot"></span><span><strong>Bisa Mulai Tanpa Modal Besar:</strong> Tersedia saldo digital <strong>KSD</strong> dari aktivitas harian untuk mengakses Studio Produk Digital.</span></li>
+          <li><span class="dot"></span><span><strong>Transparan &amp; Real-Time:</strong> Seluruh riwayat transaksi, KSD, KPL, dan Komisi Chain terpantau langsung di <em>Mesin Semua Komisi</em>.</span></li>
+          <li><span class="dot"></span><span><strong>Dua Jalur Komisi Sekaligus:</strong> Nikmati <strong>Komisi Penjualan Langsung 10%</strong> dan <strong>Komisi Chain 1%</strong> hingga 7 chain ke bawah.</span></li>
+          <li><span class="dot"></span><span><strong>Dukungan Alat Promosi:</strong> Dilengkapi pengingat jadwal posting (Misi Ke-1) dan teks promosi siap pakai agar mudah dibagikan.</span></li>
+          <li><span class="dot"></span><span><strong>Pencairan Jelas &amp; Terjadwal:</strong> Komisi dari transaksi Saldo Utama otomatis pindah ke Saldo Utama setiap akhir bulan pukul 00:00.</span></li>
+        </ul>
+      </div>
+
+      <div class="subhead">Cara Bergabung dalam 3 Langkah Sederhana</div>
+      <div class="stack">
+        <div class="step-card">
+          <div class="step-num">Langkah 1</div>
+          <div class="step-title">Buka Link Referral</div>
+          <div class="step-desc">Klik tautan undangan resmi dari mitra pengundang Anda agar akun otomatis terhubung ke urutan binaan yang benar.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">Langkah 2</div>
+          <div class="step-title">Isi Nama &amp; WhatsApp</div>
+          <div class="step-desc">Masukkan nama lengkap dan nomor WhatsApp aktif. Tidak diperlukan KTP maupun berkas identitas pribadi lainnya.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">Langkah 3</div>
+          <div class="step-title">Langsung Aktif &amp; Mulai</div>
+          <div class="step-desc">Login pertama langsung membuka akses ke PPOB, Studio Digital, Warung Online, serta link referral pribadi Anda.</div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Catatan Penting:</strong> Seluruh perhitungan komisi, saldo digital (KSD), dan Saldo Utama berjalan di dalam satu ekosistem terpadu sehingga mitra tidak perlu mencatat penjualan secara manual.
+      </div>
+    </div>
+
+    <div class="sec-foot">
+      <span><strong>Toko Modern</strong> &mdash; Katalog Presentasi Resmi</span>
+      <span>Bagian 1 dari 4</span>
+    </div>
+  </section>
+
+  <!-- ==================== BAGIAN 2 ==================== -->
+  <section class="sheet" id="bagian-2">
+    <div class="sec-head">
+      <div class="sec-kicker">Bagian 02</div>
+      <h2 class="sec-title">Apa Itu KSD &amp; Belanja Studio Digital</h2>
+      <p class="sec-lead">KSD (Komisi Saldo Digital) memberi Anda modal belajar dan berproduksi di Studio Produk Digital tanpa harus selalu mengeluarkan uang tunai di awal.</p>
+      <div class="sec-badge">02</div>
+    </div>
+
+    <div class="sec-body">
+      <div class="card card-gold">
+        <div class="card-title">Pengertian KSD</div>
+        <p><strong>KSD (Komisi Saldo Digital)</strong> adalah saldo khusus Non-PPOB di Toko Modern yang diberikan sebagai imbalan atas aktivitas membangun ekosistem dan edukasi digital. KSD <strong>tidak dapat ditarik tunai</strong>, melainkan digunakan khusus untuk berbelanja produk digital di dalam sistem.</p>
+      </div>
+
+      <div class="card card-navy">
+        <div class="card-title">Fungsi Utama KSD</div>
+        <ul class="clean-list">
+          <li><span class="dot"></span><span>Membuka akses dan berbelanja aplikasi di <strong>Studio Produk Digital</strong> (Non-PPOB).</span></li>
+          <li><span class="dot"></span><span>Membuat karya aplikasi digital untuk usaha sendiri maupun pesanan pembeli.</span></li>
+          <li><span class="dot"></span><span>Menghemat biaya awal saat memulai jualan produk digital mandiri.</span></li>
+        </ul>
+      </div>
+
+      <div class="subhead">Dari Mana KSD Didapat dan Berapa Nilainya?</div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Aspek</th>
-              <th>Cara Jualan Konvensional</th>
-              <th>Sistem Afiliator Toko Modern</th>
+              <th>Sumber KSD</th>
+              <th>Cara Mendapatkan</th>
+              <th style="text-align:right;">Nilai KSD</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Modal Awal</strong></td>
-              <td>Wajib stok barang, sewa tempat, atau beli paket besar.</td>
-              <td>Pendaftaran <strong>gratis</strong> lewat link afiliator.</td>
+              <td><strong>Reward KSD Misi Ke-1</strong><br><span style="font-size:10.5px;color:#5a6e8c;">Pendaftaran Mitra Baru</span></td>
+              <td>Pengguna baru mendaftar dan melakukan <strong>login pertama</strong> melalui Link Referral pribadi Anda.</td>
+              <td class="num-col">Rp 10.000<br><span style="font-size:10.5px;font-weight:400;color:#5a6e8c;">per user</span></td>
             </tr>
             <tr>
-              <td><strong>Fokus Utama</strong></td>
-              <td>Mengejar pembeli baru setiap hari agar ada untung.</td>
-              <td><strong>Dipakai sendiri</strong> (kebutuhan harian &amp; kerja) bersama afiliator.</td>
+              <td><strong>Tonton Video Motivasi</strong><br><span style="font-size:10.5px;color:#5a6e8c;">Aktivitas Harian</span></td>
+              <td>Menonton video motivasi harian yang tersedia di dashboard <strong>sampai selesai</strong>.</td>
+              <td class="num-col">Rp 2.000 &ndash; Rp 5.000<br><span style="font-size:10.5px;font-weight:400;color:#5a6e8c;">per video</span></td>
             </tr>
             <tr>
-              <td><strong>Pengiriman &amp; Sistem</strong></td>
-              <td>Diurus manual satu per satu oleh penjual.</td>
-              <td>Otomatis lewat sistem web, QRIS, dan notifikasi WhatsApp.</td>
-            </tr>
-            <tr>
-              <td><strong>Potensi Komisi</strong></td>
-              <td>Berhenti saat tidak sempat berjualan.</td>
-              <td><strong>Berulang</strong> setiap kali afiliator dalam 7 chain bertransaksi.</td>
+              <td><strong>Bagikan Link Video</strong><br><span style="font-size:10.5px;color:#5a6e8c;">Share Edukasi &amp; Referral</span></td>
+              <td>Membagikan link video motivasi Anda, lalu teman menontonnya <strong>sampai selesai</strong>.</td>
+              <td class="num-col">10% KSD<br><span style="font-size:10.5px;font-weight:400;color:#5a6e8c;">dari nominal video</span></td>
             </tr>
           </tbody>
         </table>
       </div>
-    </div>
-  </section>
 
-  <!-- SECTION 2: TIGA PILAR EKOSISTEM TOKO MODERN -->
-  <section class="sec rule-top">
-    <h2 style="max-width: 24ch;">Tiga pilar produk nyata yang dipakai setiap hari di dalam Toko Modern</h2>
-    <p class="measure">Di Toko Modern, komisi tidak bersumber dari uang pendaftaran — melainkan dari <strong>transaksi produk nyata</strong> yang memang dibutuhkan masyarakat setiap hari. Semua layanan diakses dalam satu alamat aplikasi: <span class="inline-code">tokomodern.vercel.app</span>.</p>
+      <div class="subhead">Cara Belanja di Studio Digital, Ciptakan &amp; Jual Sesuai Negosiasi</div>
+      <div class="stack">
+        <div class="step-card">
+          <div class="step-num">Tahap 1</div>
+          <div class="step-title">Kumpulkan KSD</div>
+          <div class="step-desc">Lakukan Misi Ke-1, bagikan link referral, serta tonton &amp; share video motivasi hingga KSD mencukupi.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">Tahap 2</div>
+          <div class="step-title">Belanja Studio Digital</div>
+          <div class="step-desc">Gunakan KSD untuk memilih 36+ aplikasi siap pakai atau masuk ke Pabrik Aplikasi Online.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">Tahap 3</div>
+          <div class="step-title">Ciptakan Aplikasi</div>
+          <div class="step-desc">Rancang dan sesuaikan aplikasi dengan kebutuhan UMKM, warung, sekolah, atau pembeli Anda.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num">Tahap 4</div>
+          <div class="step-title">Jual Bebas Negosiasi</div>
+          <div class="step-desc">Terbitkan online &amp; jual putus ke klien. Harga jual sepenuhnya bebas Anda tentukan sesuai negosiasi.</div>
+        </div>
+      </div>
 
-    <div class="pillars">
-      <div class="pillar">
-        <h3>Kebutuhan Harian &amp; PPOB</h3>
-        <p>Kebutuhan rutin rumah tangga dan HP yang dibeli sendiri tanpa perlu keluar rumah.</p>
-        <ul>
-          <li>Pulsa semua operator &amp; by.U</li>
-          <li>Paket data &amp; masa aktif kartu</li>
-          <li>Token listrik PLN prabayar</li>
-          <li>Isi saldo lewat QRIS otomatis</li>
-          <li>QRIS Sesama User (admin Rp 0)</li>
+      <div class="card card-dark">
+        <div class="card-title">Contoh Aplikasi yang Bisa Diciptakan di Studio Digital</div>
+        <ul class="clean-list" style="margin-top:6px;">
+          <li><span class="dot"></span><span style="color:#e4ecf8;"><strong style="color:#f5de9a;">Kasir / POS &amp; Keuangan:</strong> Pencatatan nota, stok barang, dan laporan sederhana untuk warung &amp; toko lokal.</span></li>
+          <li><span class="dot"></span><span style="color:#e4ecf8;"><strong style="color:#f5de9a;">Katalog &amp; Promosi Usaha:</strong> Halaman katalog digital, kartu ucapan, kalender, serta alat promosi dagangan.</span></li>
+          <li><span class="dot"></span><span style="color:#e4ecf8;"><strong style="color:#f5de9a;">Pabrik Aplikasi Online:</strong> Buat aplikasi kustom siap terbit online untuk dijual putus sesuai kesepakatan pembeli.</span></li>
         </ul>
       </div>
-      <div class="pillar blue">
-        <h3>Studio Digital (33 Produk)</h3>
-        <p>Alat kerja dan desain siap pakai di HP yang membantu pelaku usaha, komunitas, dan yayasan.</p>
-        <ul>
-          <li>Poster, flyer promo &amp; menu digital</li>
-          <li>Nota, struk &amp; stiker warung (24 template)</li>
-          <li>Kolase foto/video &amp; kartu ucapan</li>
-          <li>Kasir mini &amp; catatan uang harian</li>
-          <li>Logo usaha opsional di semua produk</li>
+
+      <div class="callout callout-blue">
+        <strong>Perbedaan KSD vs Saldo Utama saat Penerbitan:</strong> Belanja pembuatan di Studio Digital bisa memakai <strong>KSD</strong>. Namun ketika aplikasi <strong>diterbitkan online</strong> (dijual putus), biaya lisensi penerbitan dibayar melalui <strong>Saldo Utama</strong> sehingga transaksi tersebut otomatis menghasilkan <strong>Komisi Penjualan Langsung (KPL) 10%</strong> dan <strong>Komisi Chain 1%</strong>.
+      </div>
+    </div>
+
+    <div class="sec-foot">
+      <span><strong>Toko Modern</strong> &mdash; Katalog Presentasi Resmi</span>
+      <span>Bagian 2 dari 4</span>
+    </div>
+  </section>
+
+  <!-- ==================== BAGIAN 3 ==================== -->
+  <section class="sheet" id="bagian-3">
+    <div class="sec-head">
+      <div class="sec-kicker">Bagian 03</div>
+      <h2 class="sec-title">Komisi Penjualan Langsung &amp; Titip Jual</h2>
+      <p class="sec-lead">Setiap transaksi Saldo Utama dari mitra yang mendaftar langsung melalui link Anda menghasilkan Komisi Penjualan Langsung (KPL) sebesar 10%.</p>
+      <div class="sec-badge">03</div>
+    </div>
+
+    <div class="sec-body">
+      <div class="card card-gold kpl-hero">
+        <div class="kpl-box">
+          <div class="big">10%</div>
+          <div class="lbl">KPL Langsung</div>
+        </div>
+        <div>
+          <div class="card-title" style="margin-bottom:3px;">Apa Itu Komisi Penjualan Langsung (KPL)?</div>
+          <p><strong>KPL</strong> adalah imbalan sebesar <strong>10%</strong> yang masuk otomatis setiap kali mitra binaan <strong>langsung</strong> (yang mendaftar memakai Link Referral pribadi Anda) melakukan transaksi menggunakan <strong>Saldo Utama</strong> pada produk Non-PPOB, lisensi penerbitan Studio Digital, maupun Warung Online.</p>
+        </div>
+      </div>
+
+      <div class="subhead">Ilustrasi Perhitungan KPL 10%</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Contoh Transaksi Mitra Langsung (Saldo Utama)</th>
+              <th style="text-align:right;">Transaksi</th>
+              <th style="text-align:right;">KPL (10%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Belanja Produk Non-PPOB / Digital</td>
+              <td class="num-col">Rp 50.000</td>
+              <td class="num-col gold-text">Rp 5.000</td>
+            </tr>
+            <tr>
+              <td>Lisensi Penerbitan Aplikasi Studio Digital</td>
+              <td class="num-col">Rp 150.000</td>
+              <td class="num-col gold-text">Rp 15.000</td>
+            </tr>
+            <tr>
+              <td>Pembelian Produk Warung Online</td>
+              <td class="num-col">Rp 250.000</td>
+              <td class="num-col gold-text">Rp 25.000</td>
+            </tr>
+            <tr>
+              <td>Akumulasi 10 Transaksi Langsung dalam Sebulan</td>
+              <td class="num-col">Rp 1.000.000</td>
+              <td class="num-col gold-text">Rp 100.000</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="subhead">Bisa Titip Jual Produk Online (Warung Online)</div>
+      <div class="card card-teal">
+        <div class="card-title" style="color:#0e7490;">Etalase Titip Jual untuk Produk Nyata</div>
+        <p style="margin-bottom:9px;">Punya usaha sendiri atau produk unggulan UMKM? Anda bisa <strong>menitip jual produk online</strong> langsung di etalase resmi <strong>Warung Online</strong> Toko Modern sehingga dapat ikut dipasarkan oleh para mitra.</p>
+        <ul class="clean-list">
+          <li><span class="dot dot-teal"></span><span><strong>Produk UMKM &amp; Kuliner:</strong> Makanan kemasan, minuman, camilan, dan kerajinan lokal.</span></li>
+          <li><span class="dot dot-teal"></span><span><strong>Produk Herbal &amp; Kesehatan:</strong> Ramuan tradisional dan produk perawatan alami.</span></li>
+          <li><span class="dot dot-teal"></span><span><strong>Kebutuhan Harian &amp; Fisik:</strong> Perlengkapan rumah tangga, fesyen, dan aksesori.</span></li>
         </ul>
+        <div class="warung-box">
+          <strong>Alamat Etalase:</strong> <a href="./warung-online.html">tokomodern.vercel.app/warung-online.html</a>
+        </div>
       </div>
-      <div class="pillar navy">
-        <h3>Warung Online (Konsinyasi)</h3>
-        <p>Fasilitas titip jual produk fisik dan UMKM lokal dengan alur pembayaran aman tanpa COD.</p>
-        <ul>
-          <li>Bayar penuh lewat Saldo Utama</li>
-          <li>Promo gratis di katalog Toko Modern</li>
-          <li>Notifikasi pesanan otomatis ke WA</li>
-          <li>Transparansi harga jual, ongkir &amp; status pengiriman</li>
-          <li>Nomor WA produsen terlindungi</li>
-        </ul>
+
+      <div class="stack">
+        <div class="step-card">
+          <div class="step-num step-num-teal">1. Titip Produk</div>
+          <div class="step-title">Siapkan Foto &amp; Info</div>
+          <div class="step-desc">Kirim detail produk fisik, foto jelas, dan stok barang agar tampil menarik di katalog online.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num step-num-teal">2. Masuk Katalog</div>
+          <div class="step-title">Tampil dengan Link Unik</div>
+          <div class="step-desc">Setiap produk dapat dibagikan langsung melalui WhatsApp atau media sosial lengkap dengan link referral.</div>
+        </div>
+        <div class="step-card">
+          <div class="step-num step-num-teal">3. Transaksi &amp; Komisi</div>
+          <div class="step-title">Komisi Otomatis</div>
+          <div class="step-desc">Saat terjual melalui Saldo Utama, sistem otomatis mencatat KPL dan Komisi Chain untuk pengajak.</div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Kunci KPL:</strong> Semakin sering Anda membagikan link referral produk, katalog Warung Online, atau tautan undangan kepada calon mitra baru, semakin banyak pula transaksi Saldo Utama yang berpotensi mengalirkan KPL 10% secara otomatis.
       </div>
     </div>
 
-    <figure>
-      <div class="fig-title">Satu link rekomendasi menggerakkan transaksi nyata menjadi komisi otomatis</div>
-      <svg viewBox="0 0 720 190" width="100%" role="img" aria-label="Diagram alur kerja afiliator Toko Modern">
-        <!-- Box 1 -->
-        <rect x="10" y="34" width="150" height="106" fill="#0F172A" />
-        <rect x="10" y="34" width="150" height="5" fill="#D97706" />
-        <text x="85" y="72" text-anchor="middle" fill="#FDE68A" font-size="14" font-weight="800">1. Bagikan Link</text>
-        <text x="85" y="96" text-anchor="middle" fill="#F8FAFC" font-size="13">Link daftar gratis</text>
-        <text x="85" y="116" text-anchor="middle" fill="#CBD5E1" font-size="12.5" class="svg-mono">?ref=ID_ANDA</text>
-
-        <!-- Arrow 1 -->
-        <line x1="168" y1="87" x2="196" y2="87" stroke="#D97706" stroke-width="2.5" />
-        <polygon points="196,81 208,87 196,93" fill="#D97706" />
-
-        <!-- Box 2 -->
-        <rect x="214" y="34" width="152" height="106" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.8" />
-        <rect x="214" y="34" width="152" height="5" fill="#1D4ED8" />
-        <text x="290" y="72" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="800">2. Afiliator Daftar</text>
-        <text x="290" y="96" text-anchor="middle" fill="#1E293B" font-size="13">Otomatis masuk</text>
-        <text x="290" y="116" text-anchor="middle" fill="#475569" font-size="12.5">chain (maks. 5/baris)</text>
-
-        <!-- Arrow 2 -->
-        <line x1="374" y1="87" x2="402" y2="87" stroke="#D97706" stroke-width="2.5" />
-        <polygon points="402,81 414,87 402,93" fill="#D97706" />
-
-        <!-- Box 3 -->
-        <rect x="420" y="34" width="142" height="106" fill="#FFFFFF" stroke="#0F172A" stroke-width="1.8" />
-        <rect x="420" y="34" width="142" height="5" fill="#D97706" />
-        <text x="491" y="72" text-anchor="middle" fill="#0F172A" font-size="14" font-weight="800">3. Pakai Sendiri</text>
-        <text x="491" y="96" text-anchor="middle" fill="#1E293B" font-size="13">PPOB, Studio Digital,</text>
-        <text x="491" y="116" text-anchor="middle" fill="#475569" font-size="12.5">atau Warung Online</text>
-
-        <!-- Arrow 3 -->
-        <line x1="570" y1="87" x2="594" y2="87" stroke="#D97706" stroke-width="2.5" />
-        <polygon points="594,81 606,87 594,93" fill="#D97706" />
-
-        <!-- Box 4 -->
-        <rect x="612" y="34" width="98" height="106" fill="#0F172A" />
-        <rect x="612" y="34" width="98" height="5" fill="#D97706" />
-        <text x="661" y="72" text-anchor="middle" fill="#FDE68A" font-size="14" font-weight="800">4. Komisi</text>
-        <text x="661" y="96" text-anchor="middle" fill="#F8FAFC" font-size="13">Masuk otomatis</text>
-        <text x="661" y="116" text-anchor="middle" fill="#CBD5E1" font-size="12.5">hingga 7 chain</text>
-
-        <!-- Bottom note line -->
-        <text x="360" y="172" text-anchor="middle" fill="#475569" font-size="12.5">Reward KSD Rp 10.000 tetap masuk ke pemilik link pendaftar walau penempatan afiliator terlimpah (spillover).</text>
-      </svg>
-      <figcaption>Alur end-to-end sistem afiliasi Toko Modern tanpa transaksi manual antar-anggota.</figcaption>
-    </figure>
-  </section>
-
-  <!-- SECTION 3: CARA KERJA & ATURAN 7 CHAIN -->
-  <section class="sec rule-top grid-12">
-    <div class="col-left">
-      <h2>Cara kerja sistem: lima langkah sederhana dari daftar sampai komisi mengalir</h2>
-      <p style="font-size:15px;color:var(--mute);">Aturan sistem dirancang adil agar afiliator yang aktif mengajak tetap mendapat haknya, sementara afiliator di bawahnya tetap terbantu lewat penempatan otomatis.</p>
-    </div>
-    <div class="col-right">
-      <ol class="steps">
-        <li>
-          <strong>Daftar Gratis Melalui Link Afiliator (<span class="inline-code">?ref=</span>)</strong>
-          <span>Calon afiliator cukup menonton video pengenalan singkat (10 detik), mengisi nama serta nomor WhatsApp, dan langsung aktif tanpa password rumit.</span>
-        </li>
-        <li>
-          <strong>Terima Hak Reward KSD Rp 10.000</strong>
-          <span>Setiap afiliator baru yang mendaftar melalui link Anda menghasilkan <strong>Rp 10.000</strong> ke saldo <em>KSD (Khusus Belanja Produk Non-PPOB)</em> untuk mencoba dan memakai produk Studio Digital.</span>
-        </li>
-        <li>
-          <strong>Penempatan Otomatis Maksimal 5 Afiliator per Baris</strong>
-          <span>Setiap akun menampung hingga <strong>5 afiliator langsung</strong> di baris pertamanya. Jika sudah penuh, pendaftar berikutnya otomatis ditempatkan (<em>spillover</em>) ke kapasitas kosong di bawah afiliator Anda — sehingga group saling menopang.</span>
-        </li>
-        <li>
-          <strong>Bertransaksi untuk Kebutuhan Pribadi</strong>
-          <span>Beli pulsa, paket data, token PLN, alat Studio Digital, atau produk Warung Online untuk kebutuhan sendiri. Tidak ada kewajiban belanja paksaan atau target tutup poin.</span>
-        </li>
-        <li>
-          <strong>Sistem Menghitung Komisi Secara Otomatis</strong>
-          <span>Setiap kali transaksi berhasil di dalam <strong>7 chain</strong> Anda, sistem langsung mencatat komisi ke akun yang berhak tanpa harus menunggu rekap manual dari admin.</span>
-        </li>
-      </ol>
+    <div class="sec-foot">
+      <span><strong>Toko Modern</strong> &mdash; Katalog Presentasi Resmi</span>
+      <span>Bagian 3 dari 4</span>
     </div>
   </section>
 
-  <!-- SECTION 4: GRAFIK KAPASITAS 7 CHAIN -->
-  <section class="sec-tight">
-    <figure>
-      <div class="fig-title">Aturan 5 afiliator per baris membuka kapasitas hingga 78.125 akun di chain ke-7</div>
-      <svg viewBox="0 0 700 400" width="100%" role="img" aria-label="Grafik kapasitas afiliator dari Chain 1 sampai Chain 7">
-        <!-- Grid lines (log-like proportional width for visual readability) -->
-        <line x1="115" y1="30" x2="115" y2="352" stroke="#0F172A" stroke-width="1.5" />
-        <line x1="115" y1="352" x2="600" y2="352" stroke="#CBD5E1" stroke-width="1" />
-
-        <!-- Subtle vertical guides -->
-        <line x1="212" y1="30" x2="212" y2="352" stroke="#E2E8F0" stroke-width="1" />
-        <line x1="309" y1="30" x2="309" y2="352" stroke="#E2E8F0" stroke-width="1" />
-        <line x1="406" y1="30" x2="406" y2="352" stroke="#E2E8F0" stroke-width="1" />
-        <line x1="503" y1="30" x2="503" y2="352" stroke="#E2E8F0" stroke-width="1" />
-        <line x1="600" y1="30" x2="600" y2="352" stroke="#E2E8F0" stroke-width="1" />
-
-        <!-- Bar 1: 5 -->
-        <g class="svg-bar-group">
-          <title>Chain 1: kapasitas maksimal 5 afiliator</title>
-          <text x="102" y="61" text-anchor="end" fill="#0F172A" font-size="14" font-weight="700">Chain 1</text>
-          <rect x="115" y="42" width="68" height="28" fill="#1D4ED8" />
-          <text x="193" y="61" fill="#0F172A" font-size="14" font-weight="700" class="svg-mono">5</text>
-        </g>
-
-        <!-- Bar 2: 25 -->
-        <g class="svg-bar-group">
-          <title>Chain 2: kapasitas maksimal 25 afiliator</title>
-          <text x="102" y="107" text-anchor="end" fill="#0F172A" font-size="14" font-weight="700">Chain 2</text>
-          <rect x="115" y="88" width="136" height="28" fill="#1D4ED8" />
-          <text x="261" y="107" fill="#0F172A" font-size="14" font-weight="700" class="svg-mono">25</text>
-        </g>
-
-        <!-- Bar 3: 125 -->
-        <g class="svg-bar-group">
-          <title>Chain 3: kapasitas maksimal 125 afiliator</title>
-          <text x="102" y="153" text-anchor="end" fill="#0F172A" font-size="14" font-weight="700">Chain 3</text>
-          <rect x="115" y="134" width="204" height="28" fill="#1E3A8A" />
-          <text x="329" y="153" fill="#0F172A" font-size="14" font-weight="700" class="svg-mono">125</text>
-        </g>
-
-        <!-- Bar 4: 625 -->
-        <g class="svg-bar-group">
-          <title>Chain 4: kapasitas maksimal 625 afiliator</title>
-          <text x="102" y="199" text-anchor="end" fill="#0F172A" font-size="14" font-weight="700">Chain 4</text>
-          <rect x="115" y="180" width="272" height="28" fill="#1E3A8A" />
-          <text x="397" y="199" fill="#0F172A" font-size="14" font-weight="700" class="svg-mono">625</text>
-        </g>
-
-        <!-- Bar 5: 3.125 -->
-        <g class="svg-bar-group">
-          <title>Chain 5: kapasitas maksimal 3.125 afiliator</title>
-          <text x="102" y="245" text-anchor="end" fill="#0F172A" font-size="14" font-weight="700">Chain 5</text>
-          <rect x="115" y="226" width="340" height="28" fill="#0F172A" />
-          <text x="465" y="245" fill="#0F172A" font-size="14" font-weight="700" class="svg-mono">3.125</text>
-        </g>
-
-        <!-- Bar 6: 15.625 -->
-        <g class="svg-bar-group">
-          <title>Chain 6: kapasitas maksimal 15.625 afiliator</title>
-          <text x="102" y="291" text-anchor="end" fill="#0F172A" font-size="14" font-weight="700">Chain 6</text>
-          <rect x="115" y="272" width="408" height="28" fill="#D97706" />
-          <text x="533" y="291" fill="#0F172A" font-size="14" font-weight="700" class="svg-mono">15.625</text>
-        </g>
-
-        <!-- Bar 7: 78.125 -->
-        <g class="svg-bar-group">
-          <title>Chain 7: kapasitas maksimal 78.125 afiliator</title>
-          <text x="102" y="337" text-anchor="end" fill="#0F172A" font-size="14" font-weight="700">Chain 7</text>
-          <rect x="115" y="318" width="476" height="28" fill="#B45309" />
-          <text x="601" y="337" fill="#92400E" font-size="14" font-weight="700" class="svg-mono">78.125</text>
-        </g>
-
-        <!-- Axis labels -->
-        <text x="115" y="376" fill="#475569" font-size="12.5" class="svg-mono">Skala logaritmik (kelipatan ×5 setiap chain)</text>
-        <text x="600" y="376" text-anchor="end" fill="#475569" font-size="12.5" class="svg-mono">Total kapasitas: 97.655 afiliator</text>
-      </svg>
-      <figcaption>Ilustrasi matematis kapasitas maksimal jika setiap afiliator mengajak 5 orang (5 + 25 + 125 + 625 + 3.125 + 15.625 + 78.125 = 97.655 akun). Panjang batang ditampilkan pada skala logaritmik agar Chain 1 hingga Chain 7 tetap terbaca jelas.</figcaption>
-    </figure>
-  </section>
-
-  <!-- SECTION 5: TRANSPARANSI SUMBER KOMISI -->
-  <section class="sec rule-top">
-    <h2 style="max-width: 24ch;">Transparansi sumber komisi: semuanya berasal dari transaksi produk nyata</h2>
-    <p class="measure">Saat menjelaskan kepada calon afiliator, poin paling penting adalah <strong>asal uang komisi</strong>. Toko Modern tidak membagi uang pendaftaran anggota baru untuk membayar anggota lama; seluruh komisi diambil dari margin/laba transaksi barang dan layanan digital.</p>
-
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Jalur Pendapatan</th>
-            <th>Asal Dana Komisi</th>
-            <th>Aturan Pembagian</th>
-            <th>Status Pembayaran</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Reward KSD Pendaftar</strong></td>
-            <td>Anggaran promosi produk non-PPOB Toko Modern.</td>
-            <td class="num">Rp 10.000 / afiliator</td>
-            <td>Masuk saldo KSD (khusus belanja non-PPOB), tetap ke pemilik link walau <em>spillover</em>.</td>
-          </tr>
-          <tr>
-            <td><strong>PPOB &amp; Studio Digital</strong></td>
-            <td>Selisih/margin layanan pulsa, data, token PLN, dan alat digital.</td>
-            <td class="num">Sesuai tabel produk</td>
-            <td>Dibagikan otomatis ke rantai 7 chain saat transaksi berhasil.</td>
-          </tr>
-          <tr>
-            <td><strong>Warung Online (Konsinyasi)</strong></td>
-            <td>Dari setiap penjualan produk yang selesai (di luar ongkir).</td>
-            <td class="num">Nominal tetap/bervariasi per produk</td>
-            <td>Cair setelah pesanan berstatus selesai; produsen menerima penuh hak penjualan + ongkir.</td>
-          </tr>
-        </tbody>
-      </table>
+  <!-- ==================== BAGIAN 4 ==================== -->
+  <section class="sheet" id="bagian-4">
+    <div class="sec-head">
+      <div class="sec-kicker">Bagian 04</div>
+      <h2 class="sec-title">Komisi Chain &amp; Mekanisme Pencairan</h2>
+      <p class="sec-lead">Bangun ekosistem binaan sekali, lalu biarkan setiap transaksi Saldo Utama hingga 7 chain ke bawah terus mencatat komisi otomatis 1% per chain.</p>
+      <div class="sec-badge">04</div>
     </div>
-  </section>
 
-  <!-- FULL-BLEED DARK BAND: KEUNTUNGAN UTAMA -->
-  <section class="band">
-    <p class="band-quote">“Di Toko Modern, Anda tidak diminta menjadi penjual pulsa keliling — Anda cukup menjadi pengguna cerdas yang mengajak orang lain ikut memakai fasilitasnya.”</p>
-    <p class="measure">Itulah pembeda terbesar sistem afiliator Toko Modern dibanding bisnis titipan biasa: produknya sudah dipakai setiap bulan oleh hampir semua orang, pendaftarannya gratis, dan sistemnya langsung mencatat komisi di HP secara transparan.</p>
-  </section>
+    <div class="sec-body">
+      <div class="card card-navy">
+        <div class="card-title">Apa Itu Komisi Chain?</div>
+        <p><strong>Komisi Chain</strong> adalah komisi sebesar <strong>1% per chain</strong> yang diberikan hingga <strong>maksimal 7 chain ke bawah</strong> dari setiap transaksi menggunakan <strong>Saldo Utama</strong> yang dilakukan oleh mitra di bawah binaan Anda.</p>
+      </div>
 
-  <!-- SECTION 6: KEUNTUNGAN BERGABUNG -->
-  <section class="sec">
-    <h2 style="max-width: 22ch;">Enam keuntungan nyata bergabung dalam system business Toko Modern</h2>
-    <div class="two-col">
-      <div class="two-col-item">
-        <h3>1. Tanpa Risiko Stok &amp; Biaya Daftar</h3>
-        <p>Tidak ada biaya pendaftaran, tidak perlu menyetok produk fisik di rumah, dan tidak ada kewajiban pembelian rutin yang memberatkan.</p>
+      <div class="card card-gold">
+        <div class="card-title">Mengapa Chain Berkelanjutan?</div>
+        <p>Setiap kali mitra langsung Anda mengajak mitra baru, mereka tersusun otomatis dalam urutan chain di bawah Anda. Sistem melacak setiap transaksi tanpa perlu laporan manual.</p>
       </div>
-      <div class="two-col-item">
-        <h3>2. Cukup Pakai Aplikasi di HP</h3>
-        <p>Semua transaksi — mulai dari isi saldo QRIS otomatis, pembelian produk harian, hingga Studio Digital — cukup dikerjakan dari browser HP Anda.</p>
-      </div>
-      <div class="two-col-item">
-        <h3>3. Alat Bantu Usaha Siap Pakai</h3>
-        <p>Akses ke <strong>33 produk Studio Digital</strong> (poster promo, menu, stiker warung, kasir mini, catatan uang harian) yang bermanfaat untuk usaha sendiri maupun organisasi.</p>
-      </div>
-      <div class="two-col-item">
-        <h3>4. Group Saling Menopang (Spillover)</h3>
-        <p>Batas <strong>5 afiliator langsung</strong> per baris membuat pendaftar berlebih otomatis mengisi ruang kosong di bawah afiliator Anda, sehingga perkembangan group berjalan bersama.</p>
-      </div>
-      <div class="two-col-item">
-        <h3>5. Komisi Warung Online Transparan</h3>
-        <p>Jika afiliator Anda memiliki produk fisik/UMKM, produk dapat dititipkan di Warung Online dengan promosi gratis; besaran <strong>komisi penjualan &amp; komisi chain</strong> (maks 7 chain) ditetapkan per produk di luar ongkos kirim.</p>
-      </div>
-      <div class="two-col-item">
-        <h3>6. Hak Pendaftar Tetap Aman</h3>
-        <p>Reward KSD <strong>Rp 10.000</strong> tetap menjadi milik pemilik link yang mendaftarkan, serta seluruh alur PPOB dan notifikasi pesanan berjalan otomatis.</p>
-      </div>
-    </div>
-  </section>
 
-  <!-- SECTION 7: SKRIP PRESENTASI SIAP BACA -->
-  <section class="sec rule-top">
-    <h2 style="max-width: 24ch;">Skrip siap baca saat mengumpulkan calon afiliator</h2>
-    <p class="measure">Gunakan empat potongan kalimat pendek ini ketika membuka pertemuan tatap muka, grup WhatsApp, atau sesi pengenalan singkat — bahasanya sederhana dan mudah dipahami masyarakat umum.</p>
+      <div class="subhead">Visualisasi Alur Komisi Chain (1% &times; Maks. 7 Chain)</div>
+      <div class="chain-wrap">
+        <svg width="100%" viewBox="0 0 680 120" xmlns="http://www.w3.org/2000/svg" style="min-width:460px;">
+          <defs>
+            <linearGradient id="gNavy" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0f2447"/>
+              <stop offset="100%" stop-color="#1b3b7a"/>
+            </linearGradient>
+            <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#c9972c"/>
+              <stop offset="100%" stop-color="#e8c468"/>
+            </linearGradient>
+          </defs>
+          <line x1="60" y1="58" x2="620" y2="58" stroke="#c9972c" stroke-width="3" stroke-dasharray="6,4"/>
+          <rect x="10" y="20" width="90" height="74" rx="10" fill="url(#gGold)"/>
+          <text x="55" y="50" text-anchor="middle" font-size="11.5" font-weight="800" fill="#0b1d3a">ANDA</text>
+          <text x="55" y="68" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0b1d3a">Penerima</text>
+          <text x="55" y="82" text-anchor="middle" font-size="8.5" fill="#2d2105">Total s.d. 7%</text>
 
-    <div class="script-list">
-      <div class="script-item">
-        <h3>Pembukaan 30 Detik</h3>
-        <blockquote>“Bapak/Ibu, setiap bulan kita pasti beli pulsa, paket data, dan token listrik. Selama ini uangnya cuma keluar saja. Di Toko Modern, kita tetap pakai kebutuhan itu untuk diri sendiri, tapi lewat satu link gratis kita bisa ikut dapat komisi berulang.”</blockquote>
+          <rect x="118" y="26" width="68" height="62" rx="8" fill="url(#gNavy)"/>
+          <text x="152" y="49" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5de9a">Chain 1</text>
+          <text x="152" y="68" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">1%</text>
+          <text x="152" y="106" text-anchor="middle" font-size="8.5" font-weight="700" fill="#9e7013">+ KPL 10%</text>
+
+          <rect x="199" y="26" width="68" height="62" rx="8" fill="url(#gNavy)"/>
+          <text x="233" y="49" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5de9a">Chain 2</text>
+          <text x="233" y="68" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">1%</text>
+
+          <rect x="280" y="26" width="68" height="62" rx="8" fill="url(#gNavy)"/>
+          <text x="314" y="49" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5de9a">Chain 3</text>
+          <text x="314" y="68" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">1%</text>
+
+          <rect x="361" y="26" width="68" height="62" rx="8" fill="url(#gNavy)"/>
+          <text x="395" y="49" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5de9a">Chain 4</text>
+          <text x="395" y="68" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">1%</text>
+
+          <rect x="442" y="26" width="68" height="62" rx="8" fill="url(#gNavy)"/>
+          <text x="476" y="49" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5de9a">Chain 5</text>
+          <text x="476" y="68" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">1%</text>
+
+          <rect x="523" y="26" width="68" height="62" rx="8" fill="url(#gNavy)"/>
+          <text x="557" y="49" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5de9a">Chain 6</text>
+          <text x="557" y="68" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">1%</text>
+
+          <rect x="604" y="26" width="66" height="62" rx="8" fill="#1e4285" stroke="#c9972c" stroke-width="2"/>
+          <text x="637" y="49" text-anchor="middle" font-size="9.5" font-weight="700" fill="#f5de9a">Chain 7</text>
+          <text x="637" y="68" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">1%</text>
+        </svg>
       </div>
-      <div class="script-item">
-        <h3>Menjelaskan Arti Afiliator</h3>
-        <blockquote>“Afiliator itu bukan sales keliling dan bukan disuruh nyetok barang. Tugasnya cuma dua: pakai fasilitasnya sendiri di HP, lalu bagikan link daftar gratis ke keluarga atau teman yang juga butuh aplikasi ini.”</blockquote>
+
+      <div class="subhead">Perbandingan Singkat: KSD, KPL &amp; Komisi Chain</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Jenis Imbalan</th>
+              <th>Besaran</th>
+              <th>Sumber</th>
+              <th>Penggunaan / Cair</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>KSD</strong></td>
+              <td>Rp 2.000 &ndash; Rp 10.000 / 10% share</td>
+              <td>Misi Ke-1, tonton &amp; share video motivasi.</td>
+              <td>Belanja <strong>Studio Digital</strong> (Non-PPOB).</td>
+            </tr>
+            <tr>
+              <td><strong>KPL</strong></td>
+              <td class="gold-text">10% langsung</td>
+              <td>Transaksi <strong>Saldo Utama</strong> mitra langsung.</td>
+              <td>Pindah otomatis akhir bulan 00:00.</td>
+            </tr>
+            <tr>
+              <td><strong>Komisi Chain</strong></td>
+              <td class="gold-text">1% &times; maks. 7 chain</td>
+              <td>Transaksi <strong>Saldo Utama</strong> mitra binaan.</td>
+              <td>Pindah otomatis akhir bulan 00:00.</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <div class="script-item">
-        <h3>Menjawab “Dari Mana Uang Komisinya?”</h3>
-        <blockquote>“Pendaftarannya gratis, jadi komisi bukan dari uang daftar orang. Komisi murni diambil dari keuntungan transaksi nyata — seperti pulsa, alat desain Studio Digital, dan penjualan produk di Warung Online.”</blockquote>
+
+      <div class="subhead">Aturan Pindah Otomatis &amp; Penarikan Saldo</div>
+      <div class="stack">
+        <div class="stat-tile" style="border-left-color:#1b3b7a;">
+          <div class="stat-val">Akhir Bulan 00:00</div>
+          <div class="stat-lbl">KPL &amp; Komisi Chain dari transaksi Saldo Utama otomatis berpindah ke Saldo Utama.</div>
+        </div>
+        <div class="stat-tile" style="border-left-color:#c9972c;">
+          <div class="stat-val">Saldo Utama Saja</div>
+          <div class="stat-lbl">Penarikan dana tunai hanya dapat dilakukan dari Saldo Utama, tidak dari saldo lain.</div>
+        </div>
+        <div class="stat-tile" style="border-left-color:#0e7490;">
+          <div class="stat-val">Min. Rp 50.000</div>
+          <div class="stat-lbl">Ambang batas minimal pengajuan penarikan ke rekening bank atau dompet digital Anda.</div>
+        </div>
       </div>
-      <div class="script-item">
-        <h3>Ajakan Penutup</h3>
-        <blockquote>“Yang mau coba dulu tanpa biaya, silakan daftar gratis lewat link yang saya bagikan. Langsung aktif, dapat fasilitas aplikasi lengkap, dan kita belajar bareng di group sampai paham.”</blockquote>
+
+      <div class="cta-banner">
+        <h3>Siap Memulai Bersama Toko Modern?</h3>
+        <p>Minta Link Referral resmi dari pengundang Anda, daftar gratis tanpa KTP, dan pantau seluruh penghasilan langsung dari <strong>Mesin Semua Komisi</strong>.</p>
+        <div class="cta-btn-row">
+          <a class="btn-block btn-gold" href="./index.html" style="padding:9px 15px;">Buka Toko Modern</a>
+          <a class="btn-block btn-outline" href="./katalog_presentasi_toko_modern_portrait.pdf" download style="padding:9px 15px;">Unduh PDF Portrait</a>
+        </div>
       </div>
     </div>
 
-    <div class="pullquote">
-      <p>Mulai dari 5 orang terdekat yang sama-sama butuh pulsa, data, listrik, dan alat usaha digital — lalu biarkan sistem 7 chain bekerja rapi di belakang layar.</p>
+    <div class="sec-foot">
+      <span><strong>Toko Modern</strong> &mdash; Katalog Presentasi Resmi</span>
+      <span>Bagian 4 dari 4</span>
     </div>
   </section>
-
-  <section class="sec rule-top">
-    <h2 style="max-width: 26ch;">Fitur transparansi &amp; penegasan skema komisi terbaru</h2>
-    <p class="measure">Pembaruan 24 Desember 2026 memudahkan setiap afiliator dan calon afiliator memantau asal-usul saldo, komisi, dan aktivitas transaksi secara terbuka langsung dari aplikasi.</p>
-    <div class="two-col" style="margin-top:16px;">
-      <div class="two-col-item">
-        <h3>1. Riwayat 4 Saldo Dapat Diketuk Langsung</h3>
-        <p>Setiap afiliator kini bisa mengetuk langsung ke-4 kartu saldo di dashboard — <strong>Saldo Utama</strong>, <strong>Komisi Penjualan Pendaftar Langsung</strong>, <strong>Komisi Afiliasi (7 Chain)</strong>, dan <strong>KSD (Khusus Belanja Produk Non-PPOB)</strong> — untuk melihat rincian sumber pemasukan maupun pengeluaran (termasuk top up, transfer sesama afiliator, reward Misi Ke-1, dan komisi harian).</p>
-      </div>
-      <div class="two-col-item">
-        <h3>2. Running Text Real-Time Terpadu</h3>
-        <p>Seluruh transaksi produk digital, Warung Online, PPOB/e-Wallet, top up saldo, transfer sesama afiliator, serta pembagian komisi aktif tampil otomatis di running text bagian atas aplikasi. Gunakan tampilan ini sebagai bukti nyata aktivitas system business saat menjelaskan kepada calon afiliator.</p>
-      </div>
-    </div>
-    <div style="margin-top:14px;padding:14px 16px;border:1px solid rgba(15,23,42,0.14);border-radius:10px;background:rgba(248,250,252,0.85);">
-      <h3 style="margin:0 0 8px;">3. Penegasan Skema Komisi Terbaru</h3>
-      <ul style="margin:0;padding-left:18px;line-height:1.65;">
-        <li><strong>Produk Digital / Non-PPOB:</strong> <strong>komisi penjualan langsung &amp; komisi chain</strong> (maks 7 chain) untuk setiap pembelian penuh menggunakan Saldo Utama sesuai ketentuan masing-masing produk.</li>
-        <li><strong>Warung Online (Konsinyasi / Titip Jual):</strong> besaran <strong>komisi penjualan &amp; komisi chain</strong> (maks 7 chain) ditetapkan per produk dalam bentuk nominal tetap/bervariasi sesuai kategori produk (di luar ongkos kirim).</li>
-      </ul>
-    </div>
-  </section>
-
-  <section id="tmToolkitCatalogCard" style="display:none;margin:22px 0 6px;padding:18px 20px;border-radius:14px;background:linear-gradient(135deg,#0b1630 0%,#162b56 100%);border:2px solid #d4af37;color:#f8fafc;">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;">
-      <div style="flex:1;min-width:220px;">
-        <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#f6d56f;margin-bottom:4px;">Khusus Afiliator Terdaftar</div>
-        <h3 style="margin:0 0 6px;font-size:18px;color:#f8fafc;">📘 Katalog 26 Aplikasi Siap Jual (PDF A4)</h3>
-        <p style="margin:0;font-size:13px;line-height:1.5;color:#cbd5e1;">Panduan lengkap fungsi tiap aplikasi, cara terbitkan online &amp; install di HP pembeli, target pasar, modal afiliator, dan saran harga jual. <strong style="color:#fde68a;">Internal saja — jangan dikirim langsung ke calon pembeli</strong> (kirimkan flyer &amp; link pratinjau referral dari Studio Digital).</p>
-      </div>
-      <a href="./katalog-aplikasi-toko-modern-a4.pdf" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 18px;background:linear-gradient(135deg,#d4af37,#f6d56f);color:#0b1630;font-weight:900;font-size:13.5px;text-decoration:none;border-radius:10px;white-space:nowrap;">📥 Buka / Unduh PDF</a>
-    </div>
-  </section>
-  <script>
-  (function(){
-    try {
-      var s = JSON.parse(localStorage.getItem('session') || 'null');
-      var ok = !!(s && typeof s === 'object' && (s.id || s.uid || s.userId || s.role === 'admin' || s.isAdmin));
-      var el = document.getElementById('tmToolkitCatalogCard');
-      if (el && ok) el.style.display = 'block';
-    } catch(e){}
-  })();
-  </script>
-
-  <footer class="doc-foot">
-    <span>Toko Modern Affiliate · <span class="inline-code">tokomodern.vercel.app</span></span>
-    <span>Panduan internal briefing afiliator · Seluruh angka mengikuti aturan aktif sistem Toko Modern</span>
-  </footer>
-
-
-  <div style="margin-top:28px;display:flex;gap:10px;flex-wrap:wrap;">
-    <a href="https://wa.me/?text=Panduan%20ringkas%20%26%20Toolkit%20Afiliator%20Toko%20Modern%20(apa%20itu%20afiliasi%2C%20cara%20kerja%207%20chain%2C%20dan%20keuntungannya)%3A%20https%3A%2F%2Ftokomodern.vercel.app%2Ftoolkit-afiliator-toko-modern.html" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;background:#059669;color:#FFFFFF;font-weight:700;font-size:14.5px;text-decoration:none;border-radius:10px;">📲 Bagikan via WhatsApp</a>
-    <a href="./index.html" style="display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;background:#0F172A;color:#FDE68A;font-weight:700;font-size:14.5px;text-decoration:none;border-radius:10px;">← Kembali ke Toko Modern</a>
-  </div>
 
 </main>
 </body>
