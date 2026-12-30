@@ -19366,6 +19366,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     userOrders: [],
     userNotifs: [],
     userKsd: [],
+    userDailyKsd: [],
     userBinaan: [],
     userWithdraws: [],
     allUsers: [],
@@ -19557,15 +19558,36 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       }
     });
 
+    // Reward KSD Misi Ke-1 (+Rp 10.000 per user baru daftar & login pertama via link Anda)
+    _state.userBinaan.forEach(b => {
+      if (!b || !b.regDigitalRewardPaid) return;
+      const ts = _toMs(b.regDigitalRewardPaidAt || b.firstLoginAt || b.createdAt);
+      ksdRows.push({ ts, title: `Reward KSD Misi Ke-1`, sub: `User baru daftar & login pertama: ${b.name || b.id} • ${_fmtDate(ts)}`, amt: 10000 });
+    });
+
+    // Reward KSD Video Motivasi & 10% KSD Link Video (field asli Firestore: amount & referrerKsd)
+    const _seenMotIds = new Set();
     _state.userKsd.forEach(k => {
-      const ts = _toMs(k.createdAt || k.claimedAt);
-      const vid = k.videoTitle || k.title || 'Video Motivasi';
-      if (k.userId === uid && Number(k.reward || 0) > 0) {
-        ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `Tonton sampai selesai • ${_fmtDate(ts)}`, amt: Number(k.reward) });
+      if (k && k.id) { if (_seenMotIds.has(k.id)) return; _seenMotIds.add(k.id); }
+      const ts = _toMs(k.claimedAt || k.createdAt);
+      const vid = k.title || k.videoTitle || 'Video Motivasi';
+      const vAmt = Number(k.amount || k.reward || 0);
+      const rAmt = Number(k.referrerKsd || k.referrerReward || 0);
+      const vName = k.userName || 'Mitra';
+      if (k.userId === uid && vAmt > 0) {
+        ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `Tonton sampai habis • ${_fmtDate(ts)}`, amt: vAmt });
       }
-      if (k.referrerId === uid && Number(k.referrerReward || 0) > 0) {
-        ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari tontonan link Anda • ${_fmtDate(ts)}`, amt: Number(k.referrerReward) });
+      if (k.referrerId === uid && rAmt > 0) {
+        ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari ${vName} menonton sampai habis • ${_fmtDate(ts)}`, amt: rAmt });
       }
+    });
+
+    // Reward KSD Login Harian (dailyDigitalRewards)
+    (_state.userDailyKsd || []).forEach(d => {
+      const amt = Number(d.amount || 0);
+      if (amt <= 0) return;
+      const ts = _toMs(d.claimedAt || d.createdAt);
+      ksdRows.push({ ts, title: `Reward KSD Login Harian`, sub: `Tanggal ${d.dateWib || '-'} • ${_fmtDate(ts)}`, amt });
     });
 
     chainRows.sort((a,b) => b.ts - a.ts);
@@ -19743,6 +19765,12 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       }, () => {})
     );
     _state.unsubsUser.push(
+      db.collection('dailyDigitalRewards').where('userId', '==', uid).limit(60).onSnapshot(snap => {
+        _state.userDailyKsd = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderUser();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
       db.collection('users').where('parentId', '==', uid).limit(200).onSnapshot(snap => {
         _state.userBinaan = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _renderUser();
@@ -19796,11 +19824,20 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       if (/chain|referral/i.test(kind)) chainRows.push(item);
       else if (/langsung|10%|pendaftar|penjualan/i.test(kind)) directRows.push(item);
     });
+    users.forEach(u => {
+      if (!u || !u.regDigitalRewardPaid) return;
+      const sp = String(u.registeredBy && u.registeredBy !== 'mandiri' ? u.registeredBy : (u.parentId || '')).trim();
+      if (!sp || sp === 'ADMIN') return;
+      const ts = _toMs(u.regDigitalRewardPaidAt || u.firstLoginAt || u.createdAt);
+      ksdRows.push({ ts, title: `Reward KSD Misi Ke-1`, sub: `Dari pendaftaran ${u.name || u.id} • ${_fmtDate(ts)}`, amt: 10000 });
+    });
     _state.allKsd.forEach(k => {
-      const ts = _toMs(k.createdAt || k.claimedAt);
-      const vid = k.videoTitle || k.title || 'Video Motivasi';
-      if (Number(k.reward || 0) > 0) ksdRows.push({ ts, title: `KSD Penonton — ${vid}`, sub: `User: ${k.userName || k.userId || '-'} • ${_fmtDate(ts)}`, amt: Number(k.reward) });
-      if (Number(k.referrerReward || 0) > 0) ksdRows.push({ ts, title: `KSD 10% Pengajak — ${vid}`, sub: `Pengajak: ${k.referrerId || '-'} • ${_fmtDate(ts)}`, amt: Number(k.referrerReward) });
+      const ts = _toMs(k.claimedAt || k.createdAt);
+      const vid = k.title || k.videoTitle || 'Video Motivasi';
+      const vAmt = Number(k.amount || k.reward || 0);
+      const rAmt = Number(k.referrerKsd || k.referrerReward || 0);
+      if (vAmt > 0) ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `User: ${k.userName || k.userId || '-'} • ${_fmtDate(ts)}`, amt: vAmt });
+      if (rAmt > 0) ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari ${k.userName || '-'} • Pengajak: ${k.referrerId || '-'} • ${_fmtDate(ts)}`, amt: rAmt });
     });
     chainRows.sort((a,b) => b.ts - a.ts);
     directRows.sort((a,b) => b.ts - a.ts);
