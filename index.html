@@ -19367,6 +19367,15 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     userNotifs: [],
     userKsd: [],
     userDailyKsd: [],
+    userBinaanParent: [],
+    userBinaanReg: [],
+    userOrdersOwn: [],
+    userOrdersReg: [],
+    userPpobOrders: [],
+    userEwalletOrders: [],
+    allDailyKsd: [],
+    allPpobOrders: [],
+    allEwalletOrders: [],
     userBinaan: [],
     userWithdraws: [],
     allUsers: [],
@@ -19530,7 +19539,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const item = {
         ts: _toMs(n.createdAt),
         title: n.productName || kind || 'Komisi Masuk',
-        sub: `${n.buyerName ? 'Dari: ' + n.buyerName + ' • ' : ''}${_fmtDate(n.createdAt)}`,
+        sub: `${(n.fromUserName || n.buyerName) ? 'Dari: ' + (n.fromUserName || n.buyerName) + ' • ' : ''}${_fmtDate(n.createdAt)}`,
         amt
       };
       if (/chain|referral/i.test(kind)) chainRows.push(item);
@@ -19559,10 +19568,40 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     });
 
     // Reward KSD Misi Ke-1 (+Rp 10.000 per user baru daftar & login pertama via link Anda)
+    const _seenMisi1 = new Set();
     _state.userBinaan.forEach(b => {
-      if (!b || !b.regDigitalRewardPaid) return;
+      if (!b || !b.regDigitalRewardPaid || _seenMisi1.has(b.id)) return;
+      const isDirectReg = (b.registeredBy && b.registeredBy !== 'mandiri') ? (b.registeredBy === uid) : (b.parentId === uid);
+      if (!isDirectReg) return;
+      _seenMisi1.add(b.id);
       const ts = _toMs(b.regDigitalRewardPaidAt || b.firstLoginAt || b.createdAt);
       ksdRows.push({ ts, title: `Reward KSD Misi Ke-1`, sub: `User baru daftar & login pertama: ${b.name || b.id} • ${_fmtDate(ts)}`, amt: 10000 });
+    });
+
+    // Komisi Chain dari ppobOrders (Pulsa / Paket Data / Token PLN)
+    (_state.userPpobOrders || []).forEach(po => {
+      const recs = Array.isArray(po.komisiRecipients) ? po.komisiRecipients : [];
+      recs.forEach(rec => {
+        if (!rec || rec.userId !== uid || Number(rec.amount || 0) <= 0) return;
+        const ts = _toMs(po.completedAt || po.createdAt);
+        const amt = Number(rec.amount || 0);
+        if (!chainRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === amt)) {
+          chainRows.push({ ts, title: `Komisi Chain ${rec.chain || ''} — PPOB ${po.productName || po.type || ''}`.trim(), sub: `Dari: ${po.userName || 'Mitra'} • ${_fmtDate(ts)}`, amt });
+        }
+      });
+    });
+
+    // Komisi Chain dari ewalletOrders (Top Up E-Wallet)
+    (_state.userEwalletOrders || []).forEach(eo => {
+      const recs = Array.isArray(eo.komisiRecipients) ? eo.komisiRecipients : [];
+      recs.forEach(rec => {
+        if (!rec || rec.userId !== uid || Number(rec.amount || 0) <= 0) return;
+        const ts = _toMs(eo.completedAt || eo.createdAt);
+        const amt = Number(rec.amount || 0);
+        if (!chainRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === amt)) {
+          chainRows.push({ ts, title: `Komisi Chain ${rec.chain || ''} — Top Up ${eo.provider || 'E-Wallet'}`.trim(), sub: `Dari: ${eo.userName || 'Mitra'} • ${_fmtDate(ts)}`, amt });
+        }
+      });
     });
 
     // Reward KSD Video Motivasi & 10% KSD Link Video (field asli Firestore: amount & referrerKsd)
@@ -19590,6 +19629,28 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       ksdRows.push({ ts, title: `Reward KSD Login Harian`, sub: `Tanggal ${d.dateWib || '-'} • ${_fmtDate(ts)}`, amt });
     });
 
+    (_state.allDailyKsd || []).forEach(d => {
+      const amt = Number(d.amount || 0);
+      if (amt <= 0) return;
+      const ts = _toMs(d.claimedAt || d.createdAt);
+      ksdRows.push({ ts, title: `Reward KSD Login Harian`, sub: `User: ${d.userName || d.userId || '-'} • ${_fmtDate(ts)}`, amt });
+    });
+    (_state.allPpobOrders || []).forEach(po => {
+      const recs = Array.isArray(po.komisiRecipients) ? po.komisiRecipients : [];
+      recs.forEach(rec => {
+        if (!rec || Number(rec.amount || 0) <= 0) return;
+        const ts = _toMs(po.completedAt || po.createdAt);
+        chainRows.push({ ts, title: `PPOB ${po.productName || po.type || ''} (${rec.userName || rec.userId || '-'})`, sub: `Pembeli: ${po.userName || '-'} • Chain ${rec.chain || '-'} • ${_fmtDate(ts)}`, amt: Number(rec.amount) });
+      });
+    });
+    (_state.allEwalletOrders || []).forEach(eo => {
+      const recs = Array.isArray(eo.komisiRecipients) ? eo.komisiRecipients : [];
+      recs.forEach(rec => {
+        if (!rec || Number(rec.amount || 0) <= 0) return;
+        const ts = _toMs(eo.completedAt || eo.createdAt);
+        chainRows.push({ ts, title: `Top Up ${eo.provider || 'E-Wallet'} (${rec.userName || rec.userId || '-'})`, sub: `Pembeli: ${eo.userName || '-'} • Chain ${rec.chain || '-'} • ${_fmtDate(ts)}`, amt: Number(rec.amount) });
+      });
+    });
     chainRows.sort((a,b) => b.ts - a.ts);
     directRows.sort((a,b) => b.ts - a.ts);
     ksdRows.sort((a,b) => b.ts - a.ts);
@@ -19744,9 +19805,34 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         _renderUser();
       }, () => {})
     );
+    const _syncUserOrders = () => {
+      const map = new Map();
+      (_state.userOrdersOwn || []).forEach(o => map.set(o.id, o));
+      (_state.userOrdersReg || []).forEach(o => map.set(o.id, o));
+      _state.userOrders = Array.from(map.values());
+      _renderUser();
+    };
     _state.unsubsUser.push(
-      db.collection('orders').where('userId', '==', uid).limit(80).onSnapshot(snap => {
-        _state.userOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      db.collection('orders').where('userId', '==', uid).limit(100).onSnapshot(snap => {
+        _state.userOrdersOwn = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _syncUserOrders();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('orders').where('registrarId', '==', uid).limit(100).onSnapshot(snap => {
+        _state.userOrdersReg = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _syncUserOrders();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('ppobOrders').limit(150).onSnapshot(snap => {
+        _state.userPpobOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderUser();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('ewalletOrders').limit(150).onSnapshot(snap => {
+        _state.userEwalletOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _renderUser();
       }, () => {})
     );
@@ -19770,10 +19856,23 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         _renderUser();
       }, () => {})
     );
+    const _syncUserBinaan = () => {
+      const map = new Map();
+      (_state.userBinaanParent || []).forEach(x => map.set(x.id, x));
+      (_state.userBinaanReg || []).forEach(x => map.set(x.id, x));
+      _state.userBinaan = Array.from(map.values());
+      _renderUser();
+    };
     _state.unsubsUser.push(
       db.collection('users').where('parentId', '==', uid).limit(200).onSnapshot(snap => {
-        _state.userBinaan = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        _renderUser();
+        _state.userBinaanParent = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _syncUserBinaan();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('users').where('registeredBy', '==', uid).limit(200).onSnapshot(snap => {
+        _state.userBinaanReg = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _syncUserBinaan();
       }, () => {})
     );
     _state.unsubsUser.push(
@@ -19807,7 +19906,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
 
     const mStart = _monthStartMs();
     const newUsersMonth = users.filter(u => _toMs(u.createdAt) >= mStart).length;
-    const parentSet = new Set(users.map(u => u.parentId).filter(Boolean));
+    const parentSet = new Set(); users.forEach(u => { if (u.parentId) parentSet.add(u.parentId); if (u.registeredBy && u.registeredBy !== 'mandiri') parentSet.add(u.registeredBy); });
     const noGrowthUsers = users.filter(u => !parentSet.has(u.id));
 
     const chainRows = [], directRows = [], ksdRows = [];
@@ -19818,7 +19917,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const item = {
         ts: _toMs(n.createdAt),
         title: `${n.productName || kind} (${n.recipientName || n.recipientId || '-'})`,
-        sub: `Pembeli: ${n.buyerName || '-'} • ${_fmtDate(n.createdAt)}`,
+        sub: `Pembeli: ${n.fromUserName || n.buyerName || '-'} • ${_fmtDate(n.createdAt)}`,
         amt
       };
       if (/chain|referral/i.test(kind)) chainRows.push(item);
@@ -20018,6 +20117,24 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     _state.unsubsAdmin.push(
       db.collection('settings').doc('adminSaldo').onSnapshot(doc => {
         _state.adminSaldoDoc = doc.exists ? (doc.data() || {}) : {};
+        _renderAdmin();
+      }, () => {})
+    );
+    _state.unsubsAdmin.push(
+      db.collection('dailyDigitalRewards').limit(100).onSnapshot(snap => {
+        _state.allDailyKsd = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderAdmin();
+      }, () => {})
+    );
+    _state.unsubsAdmin.push(
+      db.collection('ppobOrders').limit(150).onSnapshot(snap => {
+        _state.allPpobOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderAdmin();
+      }, () => {})
+    );
+    _state.unsubsAdmin.push(
+      db.collection('ewalletOrders').limit(150).onSnapshot(snap => {
+        _state.allEwalletOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _renderAdmin();
       }, () => {})
     );
