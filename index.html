@@ -19157,19 +19157,39 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       }, () => {});
   }
 
-  function injectAdminUI() {
+  function openAdminQrisBayarModal() {
+    let ov = document.getElementById('tmAdmQbOverlay');
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.id = 'tmAdmQbOverlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:100115;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;';
+      ov.innerHTML = '<div id="tmAdmQbHost" style="width:100%;max-width:480px;max-height:90vh;overflow-y:auto;border-radius:16px;background:#fff;padding:4px;box-shadow:0 24px 60px rgba(0,0,0,0.5);"></div>';
+      ov.onclick = (e) => { if (e.target === ov) ov.style.display = 'none'; };
+      document.body.appendChild(ov);
+    }
+    ov.style.display = 'flex';
+    injectAdminUI(ov.querySelector('#tmAdmQbHost'));
+  }
+  window.openAdminQrisBayarModal = openAdminQrisBayarModal;
+
+  function injectAdminUI(customHost) {
     if (!window.currentUser || window.currentUser.role !== 'admin') return;
-    const monBoard = document.getElementById('adminMonitoringBoard');
-    const monCard = monBoard ? monBoard.parentElement : null;
-    const admTab = monCard || document.getElementById('tabAdminRekap') || document.getElementById('tabAdminPpob');
-    if (!admTab || document.getElementById('admCardQrisBayar')) return;
+    const admTab = customHost || document.getElementById('tmAdmQbHost') || document.getElementById('tabAdminRekap');
+    if (!admTab) return;
+    const existing = document.getElementById('admCardQrisBayar');
+    if (existing) {
+      if (customHost && existing.parentElement !== customHost) customHost.appendChild(existing);
+      fillAdminCfgInputs();
+      startAdminListener();
+      return;
+    }
 
     const box = document.createElement('div');
     box.id = 'admCardQrisBayar';
     box.className = 'card';
     box.style.cssText = 'border:2px solid #ea580c;background:#fff;color:#0f172a;border-radius:14px;padding:14px;margin-top:12px;';
     box.innerHTML = `
-      <h3 style="margin:0 0 8px;color:#0f2447;">📷 Antrian Bayar QRIS (Eksekusi Manual ShopeePay)</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;color:#0f2447;font-size:14.5px;">📷 Antrian Bayar QRIS (ShopeePay)</h3><button type="button" onclick="const o=document.getElementById('tmAdmQbOverlay');if(o)o.style.display='none';" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:7px;padding:4px 9px;font-weight:800;cursor:pointer;">✕</button></div>
       <div style="background:#f1f5f9;border-radius:10px;padding:10px;margin-bottom:10px;display:grid;gap:7px;font-size:12px;">
         <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="admQbEnabled"> Aktifkan Layanan Bayar QRIS</label>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
@@ -19209,9 +19229,12 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       }
       adminFirstLoad = false;
 
+      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+      const pendingCount = rows.filter(r => r.status === 'Menunggu Eksekusi').length;
+      const badge = document.getElementById('tmAdmQbPendingBadge');
+      if (badge) badge.textContent = String(pendingCount);
       const listEl = document.getElementById('admQbList');
       if (!listEl) return;
-      const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
       if (!rows.length) { listEl.innerHTML = '<div>Belum ada permintaan bayar QRIS.</div>'; return; }
 
       listEl.innerHTML = rows.slice(0, 30).map(o => {
@@ -19262,7 +19285,6 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   function boot() {
     listenConfig();
     injectUserUI();
-    injectAdminUI();
     refreshHoursBanner();
     if (window.currentUser && window.currentUser.id) {
       if (window.currentUser.role === 'admin') startAdminListener();
@@ -20775,6 +20797,9 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
           <button type="button" class="tm-live-btn wa" onclick="switchTab('tabAdminSaldo');setTimeout(()=>{document.getElementById('admManualSaldoUser')?.scrollIntoView({behavior:'smooth',block:'center'});},180);">➕ Isi Komisi / Saldo Manual</button>
           <button type="button" class="tm-live-btn link" onclick="switchTab('tabAdminTarik');window.scrollTo({top:0,behavior:'smooth'});">📤 Permintaan Tarik</button>
         </div>
+        <button type="button" onclick="if(typeof window.openAdminQrisBayarModal==='function'){window.openAdminQrisBayarModal();}" style="width:100%;margin-bottom:12px;padding:11px 14px;border:1.5px solid #fde68a;border-radius:11px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,0.35);display:flex;align-items:center;justify-content:center;gap:8px;">
+          📷 Antrian Bayar QRIS &amp; Link ShopeePay <span id="tmAdmQbPendingBadge" style="background:#fde68a;color:#0f172a;padding:1px 8px;border-radius:999px;font-size:11px;">0</span>
+        </button>
 
         <div class="tm-live-ticker"><span>${_esc(tickerText)}</span></div>
 
