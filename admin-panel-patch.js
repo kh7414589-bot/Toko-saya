@@ -1703,6 +1703,7 @@
   }
 
   function attachHistoryCardClick(el, key, hintColor) {
+    if (!el || (el.querySelector && el.querySelector('#statSaldo')) || el.id === 'statSaldo') return;
     if (!el || el.dataset.tmKomisiBound === '1') return;
     if (el.closest('#tmMesinKomisiUserRoot') || el.closest('#tmMesinKomisiAdminRoot') || el.closest('.tm-live-shell')) return;
     if (el.querySelector('#statMesinKomisiQuick') || el.id === 'statMesinKomisiQuick') return;
@@ -1726,6 +1727,7 @@
   }
 
   function detectKomisiCardFilter(el) {
+    if (!el || (el.querySelector && el.querySelector('#statSaldo')) || el.id === 'statSaldo') return '';
     if (!el || el.dataset.tmKomisiBound === '1') return '';
     if (el.closest('#tmKomisiHistoryModal') || el.closest('#tmAdminPanelModal') || el.closest('#tmMesinKomisiUserRoot') || el.closest('#tmMesinKomisiAdminRoot') || el.closest('.tm-live-shell')) return '';
     if (el.querySelector('#statMesinKomisiQuick') || el.id === 'statMesinKomisiQuick') return '';
@@ -1749,7 +1751,6 @@
     try {
       // 1. Bind pasti ke 4+ kartu saldo utama dashboard untuk SEMUA user
       const directMap = [
-        { id: 'statSaldo', key: 'saldo', col: '#e0f2fe' },
         { id: 'statKomisiAfiliasi', key: 'comm10', col: '#dcfce7' },
         { id: 'statKomisiReferral', key: 'chain', col: '#f3e8ff' },
         { id: 'statSaldoVoucherDigital', key: 'ksd', col: '#fde68a' },
