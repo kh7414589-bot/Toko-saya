@@ -20604,13 +20604,13 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       }, () => {})
     );
     _state.unsubsUser.push(
-      db.collection('ppobOrders').limit(150).onSnapshot(snap => {
+      db.collection('ppobOrders').limit(300).onSnapshot(snap => {
         _state.userPpobOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _renderUser();
       }, () => {})
     );
     _state.unsubsUser.push(
-      db.collection('ewalletOrders').limit(150).onSnapshot(snap => {
+      db.collection('ewalletOrders').limit(300).onSnapshot(snap => {
         _state.userEwalletOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _renderUser();
       }, () => {})
@@ -20689,19 +20689,89 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const noGrowthUsers = users.filter(u => !parentSet.has(u.id));
 
     const chainRows = [], directRows = [], ksdRows = [];
-    _state.allNotifs.forEach(n => {
-      const kind = String(n.kind || '');
+    const _seenAdminTx = new Set();
+    const _pushAdm = (key, targetArr, obj) => {
+      if (_seenAdminTx.has(key)) return;
+      _seenAdminTx.add(key);
+      targetArr.push(obj);
+    };
+
+    // 1) Dari commissionNotifs
+    (_state.allNotifs || []).forEach(n => {
+      const kind = String(n.kind || n.type || '');
       const amt = Number(n.amount || 0);
       if (amt <= 0) return;
+      const ts = _toMs(n.createdAt);
+      const recLbl = n.recipientName || _findUserName(n.recipientId, _state.allUsers) || n.recipientId || '-';
       const item = {
-        ts: _toMs(n.createdAt),
-        title: `${n.productName || kind} (${n.recipientName || n.recipientId || '-'})`,
-        sub: `Sumber: ${kind || 'Komisi'} • Pembeli: ${n.fromUserName || n.buyerName || '-'} • Penerima ID: ${_shortId(n.recipientId)} • ${_fmtDate(n.createdAt)} • Via: commissionNotifs`,
+        ts,
+        title: `${n.productName || kind || 'Komisi'} (${recLbl})`,
+        sub: `Sumber: ${kind || 'Komisi'} • Pembeli: ${n.fromUserName || n.buyerName || '-'} • Penerima ID: ${_shortId(n.recipientId)} • ${_fmtDate(ts)} • Via: commissionNotifs`,
         amt
       };
-      if (/chain|referral/i.test(kind)) chainRows.push(item);
-      else if (/langsung|10%|pendaftar|penjualan/i.test(kind)) directRows.push(item);
+      const kText = `${kind} ${n.title || ''}`;
+      if (/chain|referral|omzet/i.test(kText)) {
+        _pushAdm(`notif_ch_${n.id}`, chainRows, item);
+      } else if (/langsung|10%|pendaftar|penjualan|kpl|afiliasi/i.test(kText)) {
+        _pushAdm(`notif_dr_${n.id}`, directRows, item);
+      }
     });
+
+    // 2) Dari orders (KPL 10% + Komisi Chain — termasuk produk digital, lisensi, & transaksi utama)
+    paidOrders.forEach(o => {
+      const ts = _toMs(o.completedAt || o.paidAt || o.createdAt);
+      const buyerName = o.buyerName || o.userName || _findUserName(o.userId, _state.allUsers) || '-';
+      const prodTitle = o.productName || (Array.isArray(o.items) && o.items[0]?.name) || 'Transaksi Toko Modern';
+      const kplAmt = Number(o.komisiAfiliasiTotal || 0);
+      if (kplAmt > 0) {
+        const regId = String(o.registrarId || o.parentId || '').trim();
+        const regName = _findUserName(regId, _state.allUsers) || regId || 'Pendaftar';
+        _pushAdm(`ord_kpl_${o.id}`, directRows, {
+          ts,
+          title: `KPL 10% — ${prodTitle} (${regName})`,
+          sub: `Pembeli: ${buyerName} • Penerima: ${regName} (${_shortId(regId)}) • ${_fmtDate(ts)} • Via: orders`,
+          amt: kplAmt
+        });
+      }
+      const chTotal = Number(o.totalReferralDistributed || o.totalKomisiChain || 0);
+      if (chTotal > 0) {
+        _pushAdm(`ord_ch_${o.id}`, chainRows, {
+          ts,
+          title: `Komisi Chain — ${prodTitle}`,
+          sub: `Pembeli: ${buyerName} • Total distribusi chain • ${_fmtDate(ts)} • Via: orders`,
+          amt: chTotal
+        });
+      }
+    });
+
+    // 3) Dari ppobOrders & ewalletOrders (Komisi 7-Chain + bagian Admin puncak chain)
+    const _appendAdmPpobEw = (arr, label) => {
+      (arr || []).forEach(o => {
+        if (String(o.status || '') !== 'Berhasil') return;
+        const ts = _toMs(o.completedAt || o.createdAt);
+        const buyerName = o.userName || _findUserName(o.userId, _state.allUsers) || '-';
+        const prodTitle = label === 'e-Wallet'
+          ? `${o.provider || 'e-Wallet'} • ${o.targetNumber || '-'}`
+          : `${o.productName || (o.type === 'pln' ? 'Token PLN' : 'Pulsa')} • ${o.targetNumber || '-'}`;
+        const recs = Array.isArray(o.komisiRecipients) ? o.komisiRecipients : [];
+        const totalDist = Number(o.totalKomisiDistributed || 0);
+        let memberSum = 0;
+        recs.forEach(r => { memberSum += Number(r.amount || 0); });
+        if (totalDist > 0) {
+          const adminShare = Math.max(0, totalDist - memberSum);
+          const recParts = recs.map(r => `${r.userName || _findUserName(r.userId, _state.allUsers)}: ${_rpShort(r.amount || 0)}`);
+          if (adminShare > 0) recParts.push(`ADMIN: ${_rpShort(adminShare)}`);
+          _pushAdm(`${label}_ch_${o.id}`, chainRows, {
+            ts,
+            title: `Komisi Chain ${label} — ${prodTitle}`,
+            sub: `Pembeli: ${buyerName} • Total chain: ${_rpShort(totalDist)}${recParts.length ? ` (${recParts.join(', ')})` : ''} • ${_fmtDate(ts)} • Via: ${label === 'e-Wallet' ? 'ewalletOrders' : 'ppobOrders'}`,
+            amt: adminShare > 0 ? adminShare : totalDist
+          });
+        }
+      });
+    };
+    _appendAdmPpobEw(_state.allPpobOrders, 'PPOB');
+    _appendAdmPpobEw(_state.allEwalletOrders, 'e-Wallet');
     users.forEach(u => {
       if (!u || !u.regDigitalRewardPaid) return;
       const regId = (u.registeredBy && u.registeredBy !== 'mandiri') ? String(u.registeredBy).trim() : '';
@@ -20948,7 +21018,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       }, () => {})
     );
     _state.unsubsAdmin.push(
-      db.collection('commissionNotifs').limit(150).onSnapshot(snap => {
+      db.collection('commissionNotifs').limit(300).onSnapshot(snap => {
         _state.allNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         _renderAdmin();
       }, () => {})
