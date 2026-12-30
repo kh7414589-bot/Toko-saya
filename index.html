@@ -1312,7 +1312,7 @@
       <p id="userMeta"></p>
       <div class="stats" id="userStats">
         <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, dan penarikan minimal Rp 50.000</div></div>
-        <div class="stat" style="cursor:pointer;background:linear-gradient(135deg,#1b3b7a,#2753a6);border:1.5px solid #d4af37;color:#fff;" onclick="switchTab('tabKomisi')"><div class="v" id="statMesinKomisiQuick" style="color:#fde68a;">Buka Mesin →</div><div class="l" style="color:#ffffff;">⚙️ MESIN SEMUA KOMISI (UPDATE LIVE)</div><div class="stat-note" style="color:#e2e8f0;">Ketuk untuk pantau Penjualan Langsung, Chain &amp; KSD</div></div>
+        <div id="tmQuickMesinCard" class="stat" style="cursor:pointer;background:linear-gradient(135deg,#1b3b7a,#2753a6) !important;border:1.5px solid #d4af37 !important;color:#ffffff !important;" onclick="switchTab('tabKomisi')"><div class="v" id="statMesinKomisiQuick" style="color:#fde68a !important;font-weight:900 !important;">Buka Mesin →</div><div class="l" style="color:#ffffff !important;font-weight:900 !important;opacity:1 !important;">⚙️ MESIN SEMUA KOMISI (LIVE)</div><div class="stat-note" style="color:#e2e8f0 !important;opacity:1 !important;">Ketuk untuk pantau KPL, Chain &amp; KSD</div></div>
         <div class="hidden" aria-hidden="true">
           <span id="statKomisiAfiliasi">Rp 0</span>
           <span id="statKomisiReferral">Rp 0</span>
@@ -1422,7 +1422,7 @@
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
         <button data-tab="tabFasilitasGratis" onclick="switchTab('tabFasilitasGratis')">🎁 Fasilitas Gratis</button>
         <button data-tab="tabGrupChat" onclick="switchTab('tabGrupChat')">💬 Grup Chat <span id="chatUnreadUserBadge" class="hidden" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;margin-left:3px;">0</span></button>
-        <button data-tab="tabHistoryTransaksi" onclick="switchTab('tabHistoryTransaksi')">📜 History Transaksi</button>
+        <button data-tab="tabHistoryTransaksi" class="hidden" aria-hidden="true" onclick="switchTab('tabHistoryTransaksi')">📜 History Transaksi</button>
     </div>
     </div>
 
@@ -1895,7 +1895,7 @@
     <div id="tabKomisi" class="hidden">
       <div id="tmMesinKomisiUserRoot"></div>
       <div class="hidden" aria-hidden="true"><div id="komisiList"></div></div>
-      <div class="card">
+      <div class="card hidden" aria-hidden="true">
         <h3>📜 Riwayat Pindah Komisi ke Saldo Utama (Awal Bulan)</h3>
         <div id="komisiMoveHistoryList"><p style="color:#94a3b8;font-size:12px;">Memuat riwayat...</p></div>
       </div>
@@ -2083,8 +2083,8 @@
         <button data-tab="tabAdminFreeLinks" onclick="switchTab('tabAdminFreeLinks')">🎁 Fasilitas Gratis</button>
         <button data-tab="tabAdminGrupChat" onclick="switchTab('tabAdminGrupChat')">💬 Grup Chat <span id="chatUnreadAdminBadge" class="hidden" style="background:#ef4444;color:#fff;border-radius:999px;padding:1px 6px;font-size:10px;margin-left:3px;">0</span></button>
       <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Agen & User</button>
-      <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
-      <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
+      <button data-tab="tabAdminSaldo" class="hidden" aria-hidden="true" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
+      <button data-tab="tabAdminTarik" class="hidden" aria-hidden="true" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
       <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">⚙️ Mesin Semua Komisi</button>
       <button data-tab="tabAdminMasterPulsa" onclick="switchTab('tabAdminMasterPulsa')">⚡ Master Pulsa</button>
       <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
@@ -2585,6 +2585,10 @@
     </div>
 
     <div id="tabAdminSaldo" class="hidden">
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#0f4c75;color:#fff;padding:10px 12px;border-radius:12px;">
+        <span style="font-size:12.5px;font-weight:800;">💵 Saldo, QRIS, Transfer &amp; Isi Komisi Manual</span>
+        <button type="button" class="small" style="background:#ff9800;color:#000;font-weight:900;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;" onclick="switchTab('tabAdminRekap');window.scrollTo({top:0,behavior:'smooth'});">← Kembali ke Mesin Admin</button>
+      </div>
       <div class="card" style="border:2px solid #0ea5e9;background:linear-gradient(135deg,#f0f9ff 0%,#ffffff 100%);">
         <h2>🎁 Jadwal Saldo Belanja Digital Harian (Pilihan Admin)</h2>
         <p style="font-size:12px;color:#475569;margin-bottom:8px;">Jadwalkan beberapa penerima sekaligus dengan tanggal berbeda. <b>1 hari hanya boleh 1 penerima</b>, dan akun yang <b>sudah pernah menerima / sudah terjadwal</b> otomatis terkunci tidak bisa diinput ulang. Saat tanggal tiba &amp; akun login, saldo masuk otomatis + tampil di <b>Running Text</b>.</p>
@@ -2664,6 +2668,10 @@
     </div>
 
     <div id="tabAdminTarik" class="hidden">
+      <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#0f4c75;color:#fff;padding:10px 12px;border-radius:12px;">
+        <span style="font-size:12.5px;font-weight:800;">📤 Permintaan Penarikan User</span>
+        <button type="button" class="small" style="background:#ff9800;color:#000;font-weight:900;border:none;border-radius:8px;padding:6px 12px;cursor:pointer;" onclick="switchTab('tabAdminRekap');window.scrollTo({top:0,behavior:'smooth'});">← Kembali ke Mesin Admin</button>
+      </div>
       <div class="card">
         <h2>Permintaan Penarikan Saldo</h2>
         <div id="tarikList"></div>
@@ -19306,7 +19314,9 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
 
 <style id="tmMesinKomisiStyle">
   .tm-live-shell{background:linear-gradient(135deg,#0f4c75,#1e8396);border-radius:16px;padding:16px 14px;color:#ffffff;box-shadow:0 10px 28px rgba(15,76,117,0.28);margin-bottom:16px;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;}
-  .tm-live-header{text-align:center;padding:8px 0 14px;}
+  .tm-live-header{position:relative;text-align:center;padding:24px 0 14px;}
+  .tm-live-close{position:absolute;top:0;right:0;background:rgba(255,255,255,0.2) !important;color:#ffffff !important;border:1px solid rgba(255,255,255,0.5) !important;border-radius:999px;padding:5px 12px;font-size:11.5px;font-weight:800;cursor:pointer;line-height:1.2;}
+  .tm-live-close:hover{background:rgba(239,68,68,0.85) !important;}
   .tm-live-header h2{margin:0;font-size:20px;font-weight:900;color:#ffffff !important;border:none !important;padding:0 !important;}
   .tm-live-header p{margin:4px 0 0;font-size:12px;color:#b2ebf2 !important;}
   .tm-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4caf50;box-shadow:0 0 8px #4caf50;margin-right:6px;animation:tmLivePulse 1.3s infinite;}
@@ -19343,6 +19353,9 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
   .tm-live-chart{background:#ffffff;border-radius:12px;padding:14px;color:#0f172a;box-shadow:0 4px 12px rgba(0,0,0,0.15);}
   .tm-live-chart h3{margin:0 0 8px;font-size:14px;font-weight:800;color:#0f4c75 !important;border:none !important;padding:0 !important;}
   .tm-live-chart canvas{width:100% !important;height:185px !important;display:block;}
+  #tmQuickMesinCard, #tmQuickMesinCard *{color:#ffffff !important;}
+  #tmQuickMesinCard #statMesinKomisiQuick{color:#fde68a !important;}
+  #tmQuickMesinCard .stat-note{color:#e2e8f0 !important;}
 </style>
 
 <script id="tmMesinKomisiModule">
@@ -19358,6 +19371,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     allUsers: [],
     allNotifs: [],
     allKsd: [],
+    allOrders: [],
+    adminSaldoDoc: {},
     allWithdraws: [],
     unsubsUser: [],
     unsubsAdmin: [],
@@ -19616,6 +19631,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     root.innerHTML = `
       <div class="tm-live-shell">
         <div class="tm-live-header">
+          <button type="button" class="tm-live-close" onclick="switchTab('tabBelanja');window.scrollTo({top:0,behavior:'smooth'});">✕ Tutup</button>
           <h2>👋 Selamat Datang, ${_esc(u.name || 'Mitra')}</h2>
           <p>Mesin Semua Komisi Live — TOKO MODERN AFFILIATE</p>
           <p style="margin-top:5px;font-size:11.5px;"><span class="tm-live-dot"></span>Online — Update Otomatis Real-Time</p>
@@ -19749,6 +19765,17 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const totalChain = users.reduce((s,u) => s + Number(u.komisiReferral || 0), 0);
     const totalKsd = users.reduce((s,u) => s + Number(u.saldoVoucherDigital || 0), 0);
     const totalSaldoUtama = users.reduce((s,u) => s + Number(u.saldoUtama || 0), 0);
+    const paidOrders = _state.allOrders.filter(o => {
+      const st = String(o.status || '').toLowerCase();
+      return st !== 'cancelled' && st !== 'rejected' && st !== 'failed' && Number(o.total || o.price || 0) > 0;
+    });
+    const sysTotalTransaksi = paidOrders.reduce((s,o) => s + Number(o.total || o.price || 0), 0);
+    const sysKomisiDariOrders = paidOrders.reduce((s,o) => s + Number(o.komisiAfiliasiTotal || 0) + Number(o.totalReferralDistributed || 0), 0);
+    const sysKomisiSaldo = totalDirect + totalChain + Number(_state.adminSaldoDoc.komisiAfiliasi || 0) + Number(_state.adminSaldoDoc.komisiReferral || 0);
+    const sysKomisiTotal = Math.max(sysKomisiDariOrders, sysKomisiSaldo);
+    const sysLabaBersihAdmin = Number(_state.adminSaldoDoc.adminNetPenjualan || _state.adminSaldoDoc.labaPerusahaan || 0);
+    const sysLabaBersihOrder = paidOrders.reduce((s,o) => s + Number(o.labaPerusahaan || 0), 0);
+    const sysLabaBersih = sysLabaBersihAdmin > 0 ? sysLabaBersihAdmin : Math.max(0, sysLabaBersihOrder || (sysTotalTransaksi - sysKomisiTotal));
 
     const mStart = _monthStartMs();
     const newUsersMonth = users.filter(u => _toMs(u.createdAt) >= mStart).length;
@@ -19822,9 +19849,16 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     root.innerHTML = `
       <div class="tm-live-shell">
         <div class="tm-live-header">
+          <button type="button" class="tm-live-close" onclick="switchTab('tabAdminProduk');window.scrollTo({top:0,behavior:'smooth'});">✕ Tutup</button>
           <h2>👑 Mesin Semua Komisi Pusat — Admin</h2>
           <p>Pantauan Live Seluruh Mitra — TOKO MODERN AFFILIATE</p>
           <p style="margin-top:5px;font-size:11.5px;"><span class="tm-live-dot"></span>Online — Update Otomatis Real-Time</p>
+        </div>
+
+        <div class="tm-live-btns" style="margin-bottom:12px;">
+          <button type="button" class="tm-live-btn tarik" onclick="switchTab('tabAdminSaldo');window.scrollTo({top:0,behavior:'smooth'});">💵 Saldo, QRIS &amp; Transfer</button>
+          <button type="button" class="tm-live-btn wa" onclick="switchTab('tabAdminSaldo');setTimeout(()=>{document.getElementById('admManualSaldoUser')?.scrollIntoView({behavior:'smooth',block:'center'});},180);">➕ Isi Komisi / Saldo Manual</button>
+          <button type="button" class="tm-live-btn link" onclick="switchTab('tabAdminTarik');window.scrollTo({top:0,behavior:'smooth'});">📤 Permintaan Tarik</button>
         </div>
 
         <div class="tm-live-ticker"><span>${_esc(tickerText)}</span></div>
@@ -19854,6 +19888,24 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
           <div class="tm-live-lbl">🎫 Total Saldo KSD Seluruh User</div>
           <div class="tm-live-val" style="color:#b45309;">${_rp(totalKsd)}</div>
           <div class="tm-live-info">Khusus belanja produk Non-PPOB.</div>
+        </div>
+
+        <div class="tm-live-card utama">
+          <div class="tm-live-lbl">🌐 Transaksi Semua Sumber (Sistem)</div>
+          <div class="tm-live-val">${_rp(sysTotalTransaksi)}</div>
+          <div class="tm-live-info">Total dari <b>${paidOrders.length.toLocaleString('id-ID')} transaksi</b> PPOB, Studio Digital, Lisensi &amp; Warung Online.</div>
+        </div>
+
+        <div class="tm-live-card berjalan">
+          <div class="tm-live-lbl">⚙️ Total Komisi Sistem</div>
+          <div class="tm-live-val" style="color:#b45309;">${_rp(sysKomisiTotal)}</div>
+          <div class="tm-live-info">Gabungan seluruh KPL &amp; Komisi Chain (user + Admin).</div>
+        </div>
+
+        <div class="tm-live-card utama" style="border-top-color:#0284c7;">
+          <div class="tm-live-lbl">💎 Laba Bersih Sistem (Admin)</div>
+          <div class="tm-live-val" style="color:#0369a1;">${_rp(sysLabaBersih)}</div>
+          <div class="tm-live-info">Bersih setelah pembagian komisi sistem (berdasarkan data real Firestore).</div>
         </div>
 
         <div class="tm-live-panel">
@@ -19917,6 +19969,18 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     _state.unsubsAdmin.push(
       db.collection('withdrawals').limit(50).onSnapshot(snap => {
         _state.allWithdraws = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => _toMs(b.createdAt) - _toMs(a.createdAt));
+        _renderAdmin();
+      }, () => {})
+    );
+    _state.unsubsAdmin.push(
+      db.collection('orders').limit(400).onSnapshot(snap => {
+        _state.allOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        _renderAdmin();
+      }, () => {})
+    );
+    _state.unsubsAdmin.push(
+      db.collection('settings').doc('adminSaldo').onSnapshot(doc => {
+        _state.adminSaldoDoc = doc.exists ? (doc.data() || {}) : {};
         _renderAdmin();
       }, () => {})
     );
