@@ -18588,7 +18588,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
     enabled: true,
     openTime: '07:00',
     closeTime: '22:00',
-    biayaAdmin: 0
+    biayaAdmin: 0,
+    shopeeLink: 'shopeeid://'
   };
 
   let cfg = Object.assign({}, DEFAULT_CFG);
@@ -18706,7 +18707,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
           enabled: d.enabled !== false,
           openTime: d.openTime || '07:00',
           closeTime: d.closeTime || '22:00',
-          biayaAdmin: Number(d.biayaAdmin || 0)
+          biayaAdmin: Number(d.biayaAdmin || 0),
+          shopeeLink: d.shopeeLink || 'shopeeid://'
         };
       }
       refreshHoursBanner();
@@ -18765,7 +18767,9 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
     const op = document.getElementById('admQbOpen');
     const cl = document.getElementById('admQbClose');
     const fe = document.getElementById('admQbFee');
+    const sl = document.getElementById('admQbShopeeLink');
     if (en && document.activeElement !== en) en.checked = cfg.enabled !== false;
+    if (sl && document.activeElement !== sl) sl.value = cfg.shopeeLink || 'shopeeid://';
     if (op && document.activeElement !== op) op.value = cfg.openTime || '07:00';
     if (cl && document.activeElement !== cl) cl.value = cfg.closeTime || '22:00';
     if (fe && document.activeElement !== fe) fe.value = Number(cfg.biayaAdmin || 0);
@@ -18774,7 +18778,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   function openShopeePay() {
     const now = Date.now();
     // Coba deep link aplikasi Shopee di Android, fallback ke web Shopee jika tidak terbuka
-    try { window.location.href = 'shopeeid://'; } catch (_) {}
+    const targetLink = (cfg.shopeeLink || 'shopeeid://').trim() || 'shopeeid://';
+    try { if (/^https?:\/\//i.test(targetLink)) { window.open(targetLink, '_blank', 'noopener'); return; } window.location.href = targetLink; } catch (_) {}
     setTimeout(() => {
       if (Date.now() - now < 1600 && !document.hidden) {
         window.open('https://shopee.co.id/', '_blank', 'noopener');
@@ -19154,7 +19159,9 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
 
   function injectAdminUI() {
     if (!window.currentUser || window.currentUser.role !== 'admin') return;
-    const admTab = document.getElementById('tabAdminPpob');
+    const monBoard = document.getElementById('adminMonitoringBoard');
+    const monCard = monBoard ? monBoard.parentElement : null;
+    const admTab = monCard || document.getElementById('tabAdminRekap') || document.getElementById('tabAdminPpob');
     if (!admTab || document.getElementById('admCardQrisBayar')) return;
 
     const box = document.createElement('div');
@@ -19170,7 +19177,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
           <div><span>Jam Tutup</span><input id="admQbClose" type="time" style="width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:6px;"></div>
           <div><span>Biaya Admin</span><input id="admQbFee" type="number" min="0" style="width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:6px;"></div>
         </div>
-        <button type="button" id="btnSaveQbCfg" style="padding:7px;border:0;border-radius:8px;background:#0f2447;color:#fde68a;font-weight:800;cursor:pointer;">💾 Simpan Jam &amp; Pengaturan</button>
+        <div><span>Link ShopeePay (default: <code>shopeeid://</code>)</span><input id="admQbShopeeLink" type="text" placeholder="shopeeid:// atau https://..." style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;box-sizing:border-box;margin-top:2px;"></div>
+        <button type="button" id="btnSaveQbCfg" style="padding:7px;border:0;border-radius:8px;background:#0f2447;color:#fde68a;font-weight:800;cursor:pointer;">💾 Simpan Jam, Link &amp; Pengaturan</button>
       </div>
       <div id="admQbList" style="display:grid;gap:10px;font-size:12px;">Memuat antrian...</div>
     `;
@@ -19182,7 +19190,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
           enabled: box.querySelector('#admQbEnabled').checked,
           openTime: box.querySelector('#admQbOpen').value || '07:00',
           closeTime: box.querySelector('#admQbClose').value || '22:00',
-          biayaAdmin: Math.max(0, Math.round(Number(box.querySelector('#admQbFee').value || 0)))
+          biayaAdmin: Math.max(0, Math.round(Number(box.querySelector('#admQbFee').value || 0))),
+          shopeeLink: (box.querySelector('#admQbShopeeLink').value || 'shopeeid://').trim() || 'shopeeid://'
         }, { merge: true });
         alert('✅ Jam operasional & pengaturan Bayar QRIS tersimpan.');
       } catch (e) { alert('Gagal simpan: ' + e.message); }
