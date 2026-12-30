@@ -178,7 +178,7 @@
         <div style="padding:13px 16px;background:linear-gradient(90deg,#0f172a,#1e3a8a);border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;">
           <div>
             <div style="font-size:15px;font-weight:900;color:#fde68a;">🛡️ Panel Verifikasi Admin</div>
-            <div style="font-size:11px;color:#cbd5e1;">SeaBank, Produk, Dropship &amp; Monitoring / Komplain</div>
+            <div style="font-size:11px;color:#cbd5e1;">SeaBank, Produk, Dropship, Monitoring, Bayar QRIS &amp; Mesin Komisi</div>
           </div>
           <button type="button" id="tmAdmClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:5px 11px;font-weight:800;cursor:pointer;">✕</button>
         </div>
@@ -188,6 +188,8 @@
           <button type="button" id="tmAdmTabProd" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">📦 Produk (<span id="tmAdmCntProd">0</span>)</button>
           <button type="button" id="tmAdmTabDs" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">🛒 Dropship (<span id="tmAdmCntDs">0</span>)</button>
           <button type="button" id="tmAdmTabMon" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">🔎 Monitoring &amp; Komplain (<span id="tmAdmCntCmp">0</span>)</button>
+          <button type="button" id="tmAdmTabQris" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">📷 Bayar QRIS (<span id="tmAdmCntQris">0</span>)</button>
+          <button type="button" id="tmAdmTabKomisi" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">👑 Mesin Komisi</button>
         </div>
 
         <div id="tmAdmBody" style="padding:12px;overflow-y:auto;flex:1;">
@@ -195,6 +197,8 @@
           <div id="tmAdmListProd" style="display:none;"></div>
           <div id="tmAdmListDs" style="display:none;"></div>
           <div id="tmAdmListMon" style="display:none;"></div>
+          <div id="tmAdmListQris" style="display:none;"></div>
+          <div id="tmAdmListKomisi" style="display:none;"></div>
         </div>
       </div>
     `;
@@ -205,15 +209,20 @@
     const tabP = m.querySelector('#tmAdmTabProd');
     const tabD = m.querySelector('#tmAdmTabDs');
     const tabM = m.querySelector('#tmAdmTabMon');
+    const tabQ = m.querySelector('#tmAdmTabQris');
+    const tabK = m.querySelector('#tmAdmTabKomisi');
     const lstB = m.querySelector('#tmAdmListBank');
     const lstP = m.querySelector('#tmAdmListProd');
     const lstD = m.querySelector('#tmAdmListDs');
     const lstM = m.querySelector('#tmAdmListMon');
+    const lstQ = m.querySelector('#tmAdmListQris');
+    const lstK = m.querySelector('#tmAdmListKomisi');
     const resetTabs = () => {
-      [tabB, tabP, tabD, tabM].forEach(t => {
+      [tabB, tabP, tabD, tabM, tabQ, tabK].forEach(t => {
+        if (!t) return;
         t.style.background = '#1e293b'; t.style.color = '#e2e8f0'; t.style.border = '1px solid #475569';
       });
-      lstB.style.display = 'none'; lstP.style.display = 'none'; lstD.style.display = 'none'; lstM.style.display = 'none';
+      [lstB, lstP, lstD, lstM, lstQ, lstK].forEach(l => { if (l) l.style.display = 'none'; });
     };
     tabB.onclick = () => {
       resetTabs(); lstB.style.display = 'block';
@@ -232,6 +241,46 @@
       resetTabs(); lstM.style.display = 'block';
       tabM.style.background = '#4f46e5'; tabM.style.color = '#ffffff'; tabM.style.border = '0';
       try { ensureUserMonitorCard(); populateMonitorUserSelect(); ensureAdminComplaintBoard(); loadAdminComplaintsBoard(); } catch (_) {}
+    };
+    tabQ.onclick = () => {
+      resetTabs(); lstQ.style.display = 'block';
+      tabQ.style.background = '#ea580c'; tabQ.style.color = '#ffffff'; tabQ.style.border = '0';
+      if (typeof window.injectAdminQrisBayarUI === 'function') {
+        window.injectAdminQrisBayarUI(lstQ);
+      } else {
+        lstQ.innerHTML = '<div style="padding:14px;color:#fde68a;font-size:12px;">Memuat modul Bayar QRIS &amp; Link ShopeePay...</div>';
+      }
+    };
+    tabK.onclick = () => {
+      resetTabs(); lstK.style.display = 'block';
+      tabK.style.background = '#0ea5e9'; tabK.style.color = '#082f49'; tabK.style.border = '0';
+      const komRoot = document.getElementById('tmMesinKomisiAdminRoot');
+      if (komRoot && komRoot.parentElement !== lstK) {
+        lstK.appendChild(komRoot);
+      }
+      if (!document.getElementById('tmHideInnerKomCloseStyle')) {
+        const st = document.createElement('style');
+        st.id = 'tmHideInnerKomCloseStyle';
+        st.textContent = '#tmAdmListKomisi .tm-live-close { display: none !important; } #tmAdmListKomisi .tm-live-shell { margin: 0 !important; }';
+        document.head.appendChild(st);
+      }
+      try { if (typeof window.renderAdminRekap === 'function') window.renderAdminRekap(); } catch (_) {}
+      try { if (typeof renderRekap === 'function') renderRekap(); } catch (_) {}
+      try { if (typeof switchTab === 'function' && !komRoot?.innerHTML.trim()) switchTab('tabAdminRekap'); } catch (_) {}
+    };
+
+    window.openTmAdminModal = (tabKey) => {
+      m.style.display = 'flex';
+      startListeners();
+      renderBankList();
+      renderProdList();
+      renderDropshipCatalog();
+      if (tabKey === 'qris') tabQ.click();
+      else if (tabKey === 'komisi') tabK.click();
+      else if (tabKey === 'mon') tabM.click();
+      else if (tabKey === 'ds') tabD.click();
+      else if (tabKey === 'prod') tabP.click();
+      else tabB.click();
     };
     return m;
   }
