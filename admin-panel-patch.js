@@ -261,7 +261,43 @@
       if (!document.getElementById('tmHideInnerKomCloseStyle')) {
         const st = document.createElement('style');
         st.id = 'tmHideInnerKomCloseStyle';
-        st.textContent = '#tmAdmListKomisi .tm-live-close { display: none !important; } #tmAdmListKomisi .tm-live-shell { margin: 0 !important; }';
+        st.textContent = `
+          #tmAdmListKomisi .tm-live-close { display: none !important; }
+          #tmAdmListKomisi .tm-live-shell {
+            margin: 0 !important;
+            background: #f8fafc !important;
+            color: #0f172a !important;
+            border: 1.5px solid #cbd5e1 !important;
+            box-shadow: 0 2px 10px rgba(15,23,42,0.06) !important;
+            padding: 14px 12px !important;
+          }
+          #tmAdmListKomisi .tm-live-header { padding: 6px 0 12px !important; }
+          #tmAdmListKomisi .tm-live-header h2 { color: #0f2447 !important; font-size: 17px !important; }
+          #tmAdmListKomisi .tm-live-header p { color: #475569 !important; }
+          #tmAdmListKomisi .tm-live-panel {
+            background: #ffffff !important;
+            border: 1.5px solid #e2e8f0 !important;
+            color: #0f172a !important;
+            box-shadow: 0 1px 4px rgba(15,23,42,0.05) !important;
+          }
+          #tmAdmListKomisi .tm-live-panel h3 { color: #0f2447 !important; }
+          #tmAdmListKomisi .tm-live-row {
+            color: #1e293b !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+          }
+          #tmAdmListKomisi .tm-live-in { color: #047857 !important; font-weight: 800 !important; }
+          #tmAdmListKomisi .tm-live-ksd { color: #b45309 !important; font-weight: 800 !important; }
+          #tmAdmListKomisi .tm-live-growth-warn {
+            background: #fffbeb !important;
+            color: #78350f !important;
+            border: 1px solid #fcd34d !important;
+          }
+          #tmAdmListKomisi .tm-live-card {
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            box-shadow: 0 2px 6px rgba(15,23,42,0.05) !important;
+          }
+        `;
         document.head.appendChild(st);
       }
       try { if (typeof window.renderAdminRekap === 'function') window.renderAdminRekap(); } catch (_) {}
