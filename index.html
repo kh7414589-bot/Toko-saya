@@ -1312,7 +1312,7 @@
       <p id="userMeta"></p>
       <div class="stats" id="userStats">
         <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, dan penarikan minimal Rp 50.000</div></div>
-        <div class="stat" style="cursor:pointer;background:linear-gradient(135deg,#1b3b7a,#2753a6);border:1.5px solid #d4af37;color:#fff;" onclick="switchTab('tabKomisi')"><div class="v" id="statMesinKomisiQuick" style="color:#fde68a;">Buka Mesin →</div><div class="l" style="color:#ffffff;">⚙️ MESIN KOMISI (UPDATE LIVE)</div><div class="stat-note" style="color:#e2e8f0;">Ketuk untuk pantau Penjualan Langsung, Chain &amp; KSD</div></div>
+        <div class="stat" style="cursor:pointer;background:linear-gradient(135deg,#1b3b7a,#2753a6);border:1.5px solid #d4af37;color:#fff;" onclick="switchTab('tabKomisi')"><div class="v" id="statMesinKomisiQuick" style="color:#fde68a;">Buka Mesin →</div><div class="l" style="color:#ffffff;">⚙️ MESIN SEMUA KOMISI (UPDATE LIVE)</div><div class="stat-note" style="color:#e2e8f0;">Ketuk untuk pantau Penjualan Langsung, Chain &amp; KSD</div></div>
         <div class="hidden" aria-hidden="true">
           <span id="statKomisiAfiliasi">Rp 0</span>
           <span id="statKomisiReferral">Rp 0</span>
@@ -1417,7 +1417,7 @@
       <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
       <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
       <button data-tab="tabQrisSesama" onclick="switchTab('tabQrisSesama')">📲 QRIS Sesama</button>
-      <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">⚙️ Mesin Komisi</button>
+      <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">⚙️ Mesin Semua Komisi</button>
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
         <button data-tab="tabFasilitasGratis" onclick="switchTab('tabFasilitasGratis')">🎁 Fasilitas Gratis</button>
@@ -2086,7 +2086,7 @@
       <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Agen & User</button>
       <button data-tab="tabAdminSaldo" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
       <button data-tab="tabAdminTarik" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
-      <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">⚙️ Mesin Komisi</button>
+      <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">⚙️ Mesin Semua Komisi</button>
       <button data-tab="tabAdminMasterPulsa" onclick="switchTab('tabAdminMasterPulsa')">⚡ Master Pulsa</button>
       <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
     </div>
@@ -19306,41 +19306,44 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
 
 
 <style id="tmMesinKomisiStyle">
-  .tm-mk-wrap{background:#ffffff;border:1.5px solid #c9972c;border-radius:16px;padding:14px;margin-bottom:14px;box-shadow:0 8px 24px rgba(15,23,42,0.08);color:#0f172a;}
-  .tm-mk-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
-  .tm-mk-title{font-size:16px;font-weight:900;color:#1b3b7a;margin:0;display:flex;align-items:center;gap:6px;}
-  .tm-mk-live{display:inline-flex;align-items:center;gap:5px;background:#ecfdf5;color:#047857;border:1px solid #10b981;border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;}
-  .tm-mk-dot{width:7px;height:7px;border-radius:50%;background:#10b981;box-shadow:0 0 6px #10b981;animation:tmMkPulse 1.4s infinite;}
-  @keyframes tmMkPulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
-  .tm-mk-ticker{background:linear-gradient(90deg,#1b3b7a,#2753a6);color:#fde68a;border:1px solid #c9972c;border-radius:9px;padding:7px 10px;font-size:11.5px;font-weight:700;overflow:hidden;white-space:nowrap;margin-bottom:10px;}
-  .tm-mk-ticker span{display:inline-block;padding-left:100%;animation:tmMkScroll 34s linear infinite;}
-  @keyframes tmMkScroll{0%{transform:translateX(0);}100%{transform:translateX(-100%);}}
-  .tm-mk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:10px;}
-  .tm-mk-kpi{background:#f8fafc;border:1.5px solid #cbd5e1;border-top:4px solid #1b3b7a;border-radius:12px;padding:10px;text-align:center;}
-  .tm-mk-kpi.gold{border-top-color:#c9972c;background:#fffbeb;}
-  .tm-mk-kpi.green{border-top-color:#059669;background:#ecfdf5;}
-  .tm-mk-kpi .k-lbl{font-size:10.5px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.2px;}
-  .tm-mk-kpi .k-val{font-size:18px;font-weight:900;color:#1b3b7a;margin:4px 0 2px;}
-  .tm-mk-kpi.gold .k-val{color:#b45309;}
-  .tm-mk-kpi.green .k-val{color:#047857;}
-  .tm-mk-kpi .k-sub{font-size:10px;color:#64748b;}
-  .tm-mk-auto{background:#eff6ff;border:1px solid #bfdbfe;border-left:4px solid #1b3b7a;border-radius:10px;padding:8px 10px;font-size:11.5px;color:#1e3a8a;margin-bottom:10px;line-height:1.45;}
-  .tm-mk-growth{background:#fff7ed;border:1.5px solid #fdba74;border-left:4px solid #ea580c;border-radius:11px;padding:10px 11px;margin-bottom:10px;color:#7c2d12;font-size:11.5px;line-height:1.45;}
-  .tm-mk-growth.ok{background:#f0fdf4;border-color:#86efac;border-left-color:#16a34a;color:#14532d;}
-  .tm-mk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
-  .tm-mk-tab{flex:1;min-width:92px;padding:8px 6px;border-radius:9px;border:1.5px solid #cbd5e1;background:#f8fafc;color:#1b3b7a;font-size:11px;font-weight:800;cursor:pointer;}
-  .tm-mk-tab.active{background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#ffffff;border-color:#c9972c;}
-  .tm-mk-list{border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;max-height:310px;overflow-y:auto;}
-  .tm-mk-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:9px 11px;border-bottom:1px solid #f1f5f9;font-size:11.5px;}
-  .tm-mk-row:last-child{border-bottom:none;}
-  .tm-mk-row .r-main{color:#0f172a;font-weight:700;line-height:1.35;}
-  .tm-mk-row .r-sub{color:#64748b;font-size:10.5px;margin-top:2px;}
-  .tm-mk-row .r-amt{color:#047857;font-weight:900;white-space:nowrap;font-size:12px;}
-  .tm-mk-row .r-amt.ksd{color:#b45309;}
-  .tm-mk-btn-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
-  .tm-mk-btn{flex:1;min-width:130px;border:none;border-radius:9px;padding:8px 10px;font-size:11.5px;font-weight:800;cursor:pointer;text-decoration:none;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:4px;}
-  .tm-mk-btn.wa{background:#16a34a;color:#fff;}
-  .tm-mk-btn.navy{background:linear-gradient(135deg,#1b3b7a,#2753a6);color:#fff;}
+  .tm-live-shell{background:linear-gradient(135deg,#0f4c75,#1e8396);border-radius:16px;padding:16px 14px;color:#ffffff;box-shadow:0 10px 28px rgba(15,76,117,0.28);margin-bottom:16px;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;}
+  .tm-live-header{text-align:center;padding:8px 0 14px;}
+  .tm-live-header h2{margin:0;font-size:20px;font-weight:900;color:#ffffff !important;border:none !important;padding:0 !important;}
+  .tm-live-header p{margin:4px 0 0;font-size:12px;color:#b2ebf2 !important;}
+  .tm-live-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4caf50;box-shadow:0 0 8px #4caf50;margin-right:6px;animation:tmLivePulse 1.3s infinite;}
+  @keyframes tmLivePulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .tm-live-ticker{background:#ff9800;color:#000000;padding:9px 12px;border-radius:8px;font-size:12.5px;font-weight:700;overflow:hidden;white-space:nowrap;margin-bottom:14px;}
+  .tm-live-ticker span{display:inline-block;padding-left:100%;animation:tmLiveScroll 36s linear infinite;}
+  @keyframes tmLiveScroll{0%{transform:translateX(0);}100%{transform:translateX(-100%);}}
+  .tm-live-panel{background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);border-radius:12px;padding:13px;margin-bottom:14px;}
+  .tm-live-panel h3{margin:0 0 9px;font-size:14.5px;font-weight:800;color:#ffffff !important;border:none !important;padding:0 !important;}
+  .tm-live-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:7px 0;font-size:12.5px;border-bottom:1px solid rgba(255,255,255,0.14);color:#ffffff;}
+  .tm-live-row:last-child{border-bottom:none;}
+  .tm-live-in{color:#86efac;font-weight:800;white-space:nowrap;}
+  .tm-live-ksd{color:#fde047;font-weight:800;white-space:nowrap;}
+  .tm-live-out{color:#fca5a5;font-weight:800;white-space:nowrap;}
+  .tm-live-total{font-size:13px;color:#ffd700;text-align:right;padding:9px 0 0;font-weight:800;border-top:1px solid rgba(255,255,255,0.22);margin-top:4px;}
+  .tm-live-card{background:#ffffff;color:#0f4c75;border-radius:12px;padding:16px 14px;text-align:center;margin-bottom:12px;box-shadow:0 4px 12px rgba(0,0,0,0.16);}
+  .tm-live-card.utama{border-top:5px solid #4caf50;}
+  .tm-live-card.berjalan{border-top:5px solid #ff9800;}
+  .tm-live-card.ksd{border-top:5px solid #eab308;}
+  .tm-live-lbl{font-size:12.5px;color:#475569;font-weight:700;}
+  .tm-live-val{font-size:26px;font-weight:900;color:#0f4c75;margin:5px 0;}
+  .tm-live-info{font-size:11px;color:#64748b;line-height:1.4;}
+  .tm-live-ok{font-size:11.5px;color:#15803d;font-weight:700;margin-top:5px;}
+  .tm-live-btns{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+  .tm-live-btn{flex:1;min-width:130px;padding:12px 10px;border:none !important;border-radius:9px;font-size:13px;font-weight:800;cursor:pointer;text-align:center;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;}
+  .tm-live-btn.tarik{background:#ff9800 !important;color:#000000 !important;}
+  .tm-live-btn.wa{background:#4caf50 !important;color:#ffffff !important;}
+  .tm-live-btn.link{background:#0284c7 !important;color:#ffffff !important;}
+  .tm-live-growth-warn{background:rgba(255,152,0,0.22);border:1.5px solid #ffb74d;border-radius:10px;padding:10px 11px;margin-top:9px;font-size:12px;color:#fff8e1;line-height:1.45;}
+  .tm-live-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;}
+  .tm-live-tab{flex:1;min-width:90px;padding:8px 6px;border-radius:8px;border:1px solid rgba(255,255,255,0.35) !important;background:rgba(255,255,255,0.12) !important;color:#ffffff !important;font-size:11px;font-weight:800;cursor:pointer;}
+  .tm-live-tab.active{background:#ff9800 !important;color:#000000 !important;border-color:#ffe082 !important;}
+  .tm-live-scroll{max-height:260px;overflow-y:auto;}
+  .tm-live-chart{background:#ffffff;border-radius:12px;padding:14px;color:#0f172a;box-shadow:0 4px 12px rgba(0,0,0,0.15);}
+  .tm-live-chart h3{margin:0 0 8px;font-size:14px;font-weight:800;color:#0f4c75 !important;border:none !important;padding:0 !important;}
+  .tm-live-chart canvas{width:100% !important;height:185px !important;display:block;}
 </style>
 
 <script id="tmMesinKomisiModule">
@@ -19352,10 +19355,11 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     userNotifs: [],
     userKsd: [],
     userBinaan: [],
+    userWithdraws: [],
     allUsers: [],
-    allOrders: [],
-    allKsd: [],
     allNotifs: [],
+    allKsd: [],
+    allWithdraws: [],
     unsubsUser: [],
     unsubsAdmin: [],
     userBootUid: '',
@@ -19366,13 +19370,10 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
   function _rp(n){
-    return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+    return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID') + ',00';
   }
-  function _fmtTime(ts){
-    if (!ts) return '-';
-    const ms = (typeof ts === 'number') ? ts : (ts && ts.toMillis ? ts.toMillis() : new Date(ts).getTime());
-    if (!Number.isFinite(ms)) return '-';
-    return new Date(ms).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  function _rpShort(n){
+    return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
   }
   function _toMs(ts){
     if (!ts) return 0;
@@ -19380,6 +19381,16 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     if (ts && typeof ts.toMillis === 'function') return ts.toMillis();
     const d = new Date(ts).getTime();
     return Number.isFinite(d) ? d : 0;
+  }
+  function _fmtDate(ts){
+    const ms = _toMs(ts);
+    if (!ms) return '-';
+    return new Date(ms).toLocaleString('id-ID', { day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  }
+  function _monthKey(ms){
+    if (!ms) return '';
+    const d = new Date(ms);
+    return d.toLocaleDateString('id-ID', { month:'long', year:'numeric' });
   }
   function _monthStartMs(){
     const d = new Date();
@@ -19394,15 +19405,10 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const mins = Math.floor((diff % 3600000) / 60000);
     return `${days} hari ${hrs} jam ${mins} menit`;
   }
-  function _getRefLink(uid){
-    return `${location.origin}/?ref=${encodeURIComponent(uid || '')}`;
-  }
   function _waFollowUpUrl(phone, text){
     const clean = String(phone || '').replace(/\D/g, '').replace(/^0/, '62');
-    if (clean) return `https://wa.me/${clean}?text=${encodeURIComponent(text)}`;
-    return `https://wa.me/?text=${encodeURIComponent(text)}`;
+    return clean ? `https://wa.me/${clean}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
-
   function _clearUnsubs(list){
     while (list.length) {
       const u = list.pop();
@@ -19410,30 +19416,98 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     }
   }
 
-  // ===== RENDER HELPER FOR ROWS =====
-  function _renderRows(rows, isKsd){
-    if (!rows || rows.length === 0) {
-      return '<div style="padding:16px;text-align:center;font-size:11.5px;color:#64748b;">Belum ada riwayat pada kategori ini.</div>';
+  // Pure Canvas Bar Chart (tampil tajam & langsung tanpa tergantung CDN)
+  function _drawBarChart(canvasId, labels, values){
+    const cv = document.getElementById(canvasId);
+    if (!cv) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(280, cv.parentElement.clientWidth - 28);
+    const h = 185;
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    const ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, w, h);
+
+    const padL = 56, padR = 12, padT = 16, padB = 34;
+    const chartW = w - padL - padR;
+    const chartH = h - padT - padB;
+    const maxVal = Math.max(10000, ...values);
+
+    // Grid lines
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#64748b';
+    ctx.font = '10px Segoe UI, sans-serif';
+    ctx.textAlign = 'right';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + chartH - (chartH * i / 4);
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(w - padR, y);
+      ctx.stroke();
+      const v = Math.round(maxVal * i / 4);
+      const lbl = v >= 1000000 ? (v / 1000000).toFixed(1) + 'jt' : (v >= 1000 ? Math.round(v / 1000) + 'rb' : String(v));
+      ctx.fillText(lbl, padL - 6, y + 3);
     }
-    return rows.slice(0, 60).map(r => `
-      <div class="tm-mk-row">
+
+    const n = labels.length || 1;
+    const slotW = chartW / n;
+    const barW = Math.min(34, slotW * 0.56);
+    labels.forEach((lbl, i) => {
+      const val = Number(values[i] || 0);
+      const bh = Math.max(val > 0 ? 4 : 2, (val / maxVal) * chartH);
+      const x = padL + i * slotW + (slotW - barW) / 2;
+      const y = padT + chartH - bh;
+      ctx.fillStyle = val > 0 ? '#4caf50' : '#cbd5e1';
+      ctx.fillRect(x, y, barW, bh);
+      ctx.strokeStyle = val > 0 ? '#2e7d32' : '#94a3b8';
+      ctx.strokeRect(x, y, barW, bh);
+
+      ctx.fillStyle = '#334155';
+      ctx.font = '10px Segoe UI, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(lbl).slice(0, 8), x + barW / 2, h - 14);
+    });
+  }
+
+  function _aggregateMonthly(allRows){
+    const map = new Map();
+    // Seed 6 bulan terakhir agar grafik selalu rapi
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const k = d.toLocaleDateString('id-ID', { month:'long', year:'numeric' });
+      map.set(k, 0);
+    }
+    allRows.forEach(r => {
+      if (r.amt <= 0 || !r.ts) return;
+      const k = _monthKey(r.ts);
+      if (!k) return;
+      map.set(k, (map.get(k) || 0) + r.amt);
+    });
+    return map;
+  }
+
+  function _renderRows(rows, cls){
+    if (!rows || rows.length === 0) {
+      return '<div style="padding:12px 0;text-align:center;font-size:12px;opacity:0.8;">Belum ada transaksi pada kategori ini.</div>';
+    }
+    return rows.slice(0, 50).map(r => `
+      <div class="tm-live-row">
         <div>
-          <div class="r-main">${_esc(r.title)}</div>
-          <div class="r-sub">${_esc(r.sub)}</div>
+          <div style="font-weight:700;">${_esc(r.title)}</div>
+          <div style="font-size:10.5px;opacity:0.82;">${_esc(r.sub)}</div>
         </div>
-        <div class="r-amt ${isKsd ? 'ksd' : ''}">${r.amt >= 0 ? '+' : '-'}${_rp(Math.abs(r.amt))}</div>
+        <div class="${cls}">${r.amt >= 0 ? '+' : '-'}${_rpShort(Math.abs(r.amt))}</div>
       </div>
     `).join('');
   }
 
-  // ===== BUILD USER LISTS =====
-  function _getUserDataLists(){
+  function _buildUserLists(){
     const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.id) ? currentUser.id : '';
-    const chainRows = [];
-    const directRows = [];
-    const ksdRows = [];
+    const chainRows = [], directRows = [], ksdRows = [];
 
-    // From commissionNotifs
     _state.userNotifs.forEach(n => {
       const kind = String(n.kind || '');
       const amt = Number(n.amount || 0);
@@ -19441,42 +19515,42 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const item = {
         ts: _toMs(n.createdAt),
         title: n.productName || kind || 'Komisi Masuk',
-        sub: `${n.buyerName ? 'Dari: ' + n.buyerName + ' • ' : ''}${_fmtTime(n.createdAt)}`,
+        sub: `${n.buyerName ? 'Dari: ' + n.buyerName + ' • ' : ''}${_fmtDate(n.createdAt)}`,
         amt
       };
       if (/chain|referral/i.test(kind)) chainRows.push(item);
       else if (/langsung|10%|pendaftar|penjualan/i.test(kind)) directRows.push(item);
     });
 
-    // From orders (fallback/detail if commissionNotifs absent)
     _state.userOrders.forEach(o => {
       const ts = _toMs(o.createdAt);
       const pName = o.productName || o.type || 'Transaksi Produk';
       const buyer = o.buyerName || o.userName || '-';
       if (o.registrarId === uid && Number(o.komisiAfiliasiTotal || 0) > 0) {
-        const dup = directRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === Number(o.komisiAfiliasiTotal));
-        if (!dup) directRows.push({ ts, title: `Penjualan Langsung — ${pName}`, sub: `Pembeli: ${buyer} • ${_fmtTime(ts)}`, amt: Number(o.komisiAfiliasiTotal) });
+        if (!directRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === Number(o.komisiAfiliasiTotal))) {
+          directRows.push({ ts, title: `Penjualan Langsung — ${pName}`, sub: `Pembeli: ${buyer} • ${_fmtDate(ts)}`, amt: Number(o.komisiAfiliasiTotal) });
+        }
       }
       const refMap = o.referralBonusPerChain || {};
       if (refMap && Number(refMap[uid] || 0) > 0) {
         const amt = Number(refMap[uid]);
-        const dup = chainRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === amt);
-        if (!dup) chainRows.push({ ts, title: `Komisi Chain — ${pName}`, sub: `Pembeli: ${buyer} • ${_fmtTime(ts)}`, amt });
+        if (!chainRows.some(r => Math.abs(r.ts - ts) < 5000 && r.amt === amt)) {
+          chainRows.push({ ts, title: `Komisi Chain — ${pName}`, sub: `Pembeli: ${buyer} • ${_fmtDate(ts)}`, amt });
+        }
       }
       if (o.userId === uid && Number(o.voucherUsed || 0) > 0) {
-        ksdRows.push({ ts, title: `Pakai KSD — ${pName}`, sub: `Belanja Non-PPOB • ${_fmtTime(ts)}`, amt: -Number(o.voucherUsed) });
+        ksdRows.push({ ts, title: `Pakai KSD — ${pName}`, sub: `Belanja Non-PPOB • ${_fmtDate(ts)}`, amt: -Number(o.voucherUsed) });
       }
     });
 
-    // From motivasiRewards (viewer + 10% referrer KSD)
     _state.userKsd.forEach(k => {
       const ts = _toMs(k.createdAt || k.claimedAt);
       const vid = k.videoTitle || k.title || 'Video Motivasi';
       if (k.userId === uid && Number(k.reward || 0) > 0) {
-        ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `Tonton sampai selesai • ${_fmtTime(ts)}`, amt: Number(k.reward) });
+        ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `Tonton sampai selesai • ${_fmtDate(ts)}`, amt: Number(k.reward) });
       }
       if (k.referrerId === uid && Number(k.referrerReward || 0) > 0) {
-        ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari tontonan link Anda • ${_fmtTime(ts)}`, amt: Number(k.referrerReward) });
+        ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari tontonan link Anda • ${_fmtDate(ts)}`, amt: Number(k.referrerReward) });
       }
     });
 
@@ -19486,100 +19560,140 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     return { chainRows, directRows, ksdRows };
   }
 
-  function _renderUserMesinKomisi(){
+  function _renderUser(){
     const root = document.getElementById('tmMesinKomisiUserRoot');
     if (!root || typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
-
     const u = currentUser;
     const kDirect = Number(u.komisiAfiliasi || 0);
     const kChain = Number(u.komisiReferral || 0);
     const kOmzet = (u.role === 'stockist') ? Number(u.komisiOmzet || 0) : 0;
-    const kNonKsdTotal = kDirect + kChain + kOmzet;
+    const kBerjalan = kDirect + kChain + kOmzet;
     const ksdSaldo = Number(u.saldoVoucherDigital || 0);
     const saldoUtama = Number(u.saldoUtama || 0);
 
-    // Quick card value in header
     const quick = document.getElementById('statMesinKomisiQuick');
-    if (quick) quick.textContent = _rp(kNonKsdTotal);
+    if (quick) quick.textContent = _rpShort(kBerjalan);
 
-    const { chainRows, directRows, ksdRows } = _getUserDataLists();
+    const { chainRows, directRows, ksdRows } = _buildUserLists();
+    const allIncome = [...chainRows, ...directRows, ...ksdRows].filter(x => x.amt > 0);
+    const monthlyMap = _aggregateMonthly(allIncome);
+    const mLabels = Array.from(monthlyMap.keys());
+    const mVals = Array.from(monthlyMap.values());
+    const totalBulanan = mVals.reduce((a,b) => a + b, 0);
 
-    // Growth check for binaan
     const mStart = _monthStartMs();
     const totalBinaan = _state.userBinaan.length;
     const newBinaanMonth = _state.userBinaan.filter(b => _toMs(b.createdAt) >= mStart).length;
     const noGrowth = (totalBinaan === 0 || newBinaanMonth === 0);
-    const refLink = _getRefLink(u.id);
+    const refLink = `${location.origin}/?ref=${encodeURIComponent(u.id)}`;
     const followMsg = `Halo kak! Yuk tetap aktif di Toko Modern Affiliate. Daftar gratis pakai link resmi ini: ${refLink}`;
 
-    const tickerItems = [...directRows.slice(0, 3), ...chainRows.slice(0, 3), ...ksdRows.slice(0, 3)]
+    const tickerItems = [...directRows.slice(0, 4), ...chainRows.slice(0, 4), ...ksdRows.slice(0, 4)]
       .sort((a,b) => b.ts - a.ts)
-      .map(x => `${x.title}: ${x.amt >= 0 ? '+' : '-'}${_rp(Math.abs(x.amt))}`);
+      .map(x => `✅ ${x.title}: ${x.amt >= 0 ? '+' : '-'}${_rpShort(Math.abs(x.amt))}`);
     const tickerText = tickerItems.length
-      ? tickerItems.join('   •   ')
-      : 'Mesin Komisi aktif memantau real-time setiap saat — mulai bagikan link referral Anda untuk mengalirkan komisi.';
+      ? tickerItems.join('   ||   ')
+      : '📢 Sistem Mesin Komisi Live aktif memantau real-time — setiap komisi Penjualan Langsung, Chain & KSD otomatis masuk di sini!';
 
-    const activeListHtml = _state.userTab === 'chain'
-      ? _renderRows(chainRows, false)
-      : (_state.userTab === 'direct' ? _renderRows(directRows, false) : _renderRows(ksdRows, true));
+    const activeRowsHtml = _state.userTab === 'chain'
+      ? _renderRows(chainRows, 'tm-live-in')
+      : (_state.userTab === 'direct' ? _renderRows(directRows, 'tm-live-in') : _renderRows(ksdRows, 'tm-live-ksd'));
+
+    const wdHtml = _state.userWithdraws.length === 0
+      ? '<div style="font-size:12px;opacity:0.8;">Belum ada data penarikan.</div>'
+      : _state.userWithdraws.slice(0, 10).map(w => `
+        <div class="tm-live-row">
+          <div>
+            <div>${_esc(w.bank || 'Penarikan')} — ${_esc(w.status || 'pending')}</div>
+            <div style="font-size:10.5px;opacity:0.8;">${_fmtDate(w.createdAt)}</div>
+          </div>
+          <div class="tm-live-out">-${_rpShort(w.amount || 0)}</div>
+        </div>`).join('');
+
+    const bulananHtml = mLabels.map((lbl, idx) => `
+      <div class="tm-live-row"><span>${_esc(lbl)}</span><span class="tm-live-in">${_rp(mVals[idx])}</span></div>
+    `).join('') + `<div class="tm-live-total">📊 Total Penghasilan: ${_rp(totalBulanan)}</div>`;
 
     root.innerHTML = `
-      <div class="tm-mk-wrap">
-        <div class="tm-mk-head">
-          <h2 class="tm-mk-title">⚙️ Mesin Komisi</h2>
-          <span class="tm-mk-live"><span class="tm-mk-dot"></span>LIVE • Update Setiap Saat</span>
-        </div>
-        <div class="tm-mk-ticker"><span>${_esc(tickerText)}</span></div>
-
-        <div class="tm-mk-grid">
-          <div class="tm-mk-kpi">
-            <div class="k-lbl">Total Komisi (Selain KSD)</div>
-            <div class="k-val">${_rp(kNonKsdTotal)}</div>
-            <div class="k-sub">Langsung ${_rp(kDirect)} • Chain ${_rp(kChain)}</div>
-          </div>
-          <div class="tm-mk-kpi green">
-            <div class="k-lbl">Saldo Utama Saat Ini</div>
-            <div class="k-val">${_rp(saldoUtama)}</div>
-            <div class="k-sub">Siap transaksi &amp; tarik (min. Rp 50.000)</div>
-          </div>
-          <div class="tm-mk-kpi gold">
-            <div class="k-lbl">Saldo KSD (Non-PPOB)</div>
-            <div class="k-val">${_rp(ksdSaldo)}</div>
-            <div class="k-sub">Khusus belanja produk Non-PPOB</div>
-          </div>
+      <div class="tm-live-shell">
+        <div class="tm-live-header">
+          <h2>👋 Selamat Datang, ${_esc(u.name || 'Mitra')}</h2>
+          <p>Mesin Semua Komisi Live — TOKO MODERN AFFILIATE</p>
+          <p style="margin-top:5px;font-size:11.5px;"><span class="tm-live-dot"></span>Online — Update Otomatis Real-Time</p>
         </div>
 
-        <div class="tm-mk-auto">
-          🔄 <b>Pindah Otomatis Akhir Bulan:</b> Semua komisi selain KSD (Penjualan Langsung, Chain${kOmzet > 0 ? ', & Omzet' : ''}) otomatis berpindah ke <b>Saldo Utama</b> setiap <b>akhir bulan pukul 00:00</b>.<br>
-          ⏳ Hitung mundur pindah otomatis berikutnya: <b>${_esc(_endOfMonthCountdown())}</b>
-        </div>
+        <div class="tm-live-ticker"><span>${_esc(tickerText)}</span></div>
 
-        <div class="tm-mk-growth ${noGrowth ? '' : 'ok'}">
+        <div class="tm-live-panel">
+          <h3>👥 Jumlah Binaan di Bawah</h3>
+          <div class="tm-live-row"><span>Total Binaan Langsung</span><span class="tm-live-in">${totalBinaan.toLocaleString('id-ID')} orang</span></div>
+          <div class="tm-live-row"><span>Binaan Baru Bulan Ini</span><span class="${newBinaanMonth > 0 ? 'tm-live-in' : 'tm-live-ksd'}">${newBinaanMonth.toLocaleString('id-ID')} orang</span></div>
+          <div class="tm-live-row"><span>Transaksi Komisi Tercatat</span><span>${allIncome.length} transaksi</span></div>
           ${noGrowth
-            ? `<b>⚠️ Belum Ada Pertumbuhan Binaan Bulan Ini</b><br>Total binaan langsung: <b>${totalBinaan} orang</b> • Binaan baru bulan ini: <b>${newBinaanMonth} orang</b>.<br>Yuk lakukan follow up supaya pertumbuhan &amp; komisi Anda terus berjalan!`
-            : `<b>✅ Pertumbuhan Binaan Aktif Bulan Ini</b><br>Total binaan langsung: <b>${totalBinaan} orang</b> • Binaan baru bulan ini: <b>+${newBinaanMonth} orang</b>. Pertahankan dengan follow up rutin!`}
-          <div class="tm-mk-btn-row">
-            <a class="tm-mk-btn wa" href="${_esc(_waFollowUpUrl('', followMsg))}" target="_blank" rel="noopener">📲 Follow Up via WA</a>
-            <button type="button" class="tm-mk-btn navy" onclick="navigator.clipboard?.writeText('${_esc(refLink)}').then(()=>alert('✅ Link referral disalin!'))">🔗 Salin Link Referral</button>
-          </div>
+            ? `<div class="tm-live-growth-warn">⚠️ <b>Belum ada pertumbuhan di bawah binaan Anda bulan ini.</b> Segera lakukan follow up ke kontak &amp; medsos agar pertumbuhan serta komisi terus naik!</div>`
+            : `<div class="tm-live-growth-warn" style="background:rgba(76,175,80,0.25);border-color:#86efac;">✅ <b>Pertumbuhan aktif (+${newBinaanMonth} binaan bulan ini)!</b> Tetap lakukan follow up rutin agar transaksi terus mengalir.</div>`}
         </div>
 
-        <div class="tm-mk-tabs">
-          <button type="button" class="tm-mk-tab ${_state.userTab==='chain'?'active':''}" onclick="window._tmMkSetUserTab('chain')">🔗 Komisi Chain (${chainRows.length})</button>
-          <button type="button" class="tm-mk-tab ${_state.userTab==='direct'?'active':''}" onclick="window._tmMkSetUserTab('direct')">💸 Penjualan Langsung (${directRows.length})</button>
-          <button type="button" class="tm-mk-tab ${_state.userTab==='ksd'?'active':''}" onclick="window._tmMkSetUserTab('ksd')">🎫 Riwayat KSD (${ksdRows.length})</button>
+        <div class="tm-live-card utama">
+          <div class="tm-live-lbl">💰 Saldo Utama (Otomatis)</div>
+          <div class="tm-live-val">${_rp(saldoUtama)}</div>
+          <div class="tm-live-info">Semua komisi selain KSD (Penjualan Langsung &amp; Chain) pindah otomatis setiap <b>akhir bulan pukul 00:00</b> ke Saldo Utama.</div>
+          <div class="tm-live-ok">⏳ Pindah otomatis berikutnya: ${_esc(_endOfMonthCountdown())}</div>
         </div>
-        <div class="tm-mk-list">${activeListHtml}</div>
+
+        <div class="tm-live-card berjalan">
+          <div class="tm-live-lbl">⚡ Komisi Berjalan (Selain KSD)</div>
+          <div class="tm-live-val">${_rp(kBerjalan)}</div>
+          <div class="tm-live-info">Penjualan Langsung: <b>${_rpShort(kDirect)}</b> • Chain: <b>${_rpShort(kChain)}</b>${kOmzet > 0 ? ` • Omzet: <b>${_rpShort(kOmzet)}</b>` : ''}</div>
+        </div>
+
+        <div class="tm-live-card ksd">
+          <div class="tm-live-lbl">🎫 Saldo KSD (Khusus Produk Non-PPOB)</div>
+          <div class="tm-live-val" style="color:#b45309;">${_rp(ksdSaldo)}</div>
+          <div class="tm-live-info">Dari Video Motivasi &amp; 10% KSD link referral video Anda.</div>
+        </div>
+
+        <div class="tm-live-btns">
+          <button type="button" class="tm-live-btn tarik" onclick="document.getElementById('tarikSource')?.scrollIntoView({behavior:'smooth',block:'center'})">💰 Tarik Saldo Utama</button>
+          <a class="tm-live-btn wa" href="${_esc(_waFollowUpUrl('', followMsg))}" target="_blank" rel="noopener">📲 Follow Up via WA</a>
+          <button type="button" class="tm-live-btn link" onclick="navigator.clipboard?.writeText('${_esc(refLink)}').then(()=>alert('✅ Link referral berhasil disalin!'))">🔗 Salin Link</button>
+        </div>
+
+        <div class="tm-live-panel">
+          <h3>📊 Rekap Penghasilan Bulanan</h3>
+          ${bulananHtml}
+        </div>
+
+        <div class="tm-live-panel">
+          <h3>🔄 Komisi Masuk Terbaru</h3>
+          <div class="tm-live-tabs">
+            <button type="button" class="tm-live-tab ${_state.userTab==='chain'?'active':''}" onclick="window._tmMkSetUserTab('chain')">Komisi Chain (${chainRows.length})</button>
+            <button type="button" class="tm-live-tab ${_state.userTab==='direct'?'active':''}" onclick="window._tmMkSetUserTab('direct')">Penjualan Langsung (${directRows.length})</button>
+            <button type="button" class="tm-live-tab ${_state.userTab==='ksd'?'active':''}" onclick="window._tmMkSetUserTab('ksd')">Riwayat KSD (${ksdRows.length})</button>
+          </div>
+          <div class="tm-live-scroll">${activeRowsHtml}</div>
+        </div>
+
+        <div class="tm-live-panel">
+          <h3>📋 Riwayat Penarikan</h3>
+          ${wdHtml}
+        </div>
+
+        <div class="tm-live-chart">
+          <h3>📈 Grafik Penghasilan Bulanan</h3>
+          <canvas id="tmMkUserChart"></canvas>
+        </div>
       </div>
     `;
+    _drawBarChart('tmMkUserChart', mLabels, mVals);
   }
 
   window._tmMkSetUserTab = function(t){
     _state.userTab = t;
-    _renderUserMesinKomisi();
+    _renderUser();
   };
 
-  function _bootUserListeners(){
+  function _bootUser(){
     if (typeof db === 'undefined' || !db || typeof currentUser === 'undefined' || !currentUser || !currentUser.id) return;
     if (currentUser.role === 'admin') return;
     const uid = currentUser.id;
@@ -19588,43 +19702,46 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     _state.userBootUid = uid;
 
     _state.unsubsUser.push(
-      db.collection('commissionNotifs').where('recipientId', '==', uid).limit(80).onSnapshot(snap => {
+      db.collection('commissionNotifs').where('recipientId', '==', uid).limit(100).onSnapshot(snap => {
         _state.userNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        _renderUserMesinKomisi();
+        _renderUser();
       }, () => {})
     );
     _state.unsubsUser.push(
-      db.collection('orders').where('userId', '==', uid).limit(60).onSnapshot(snap => {
+      db.collection('orders').where('userId', '==', uid).limit(80).onSnapshot(snap => {
         _state.userOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        _renderUserMesinKomisi();
+        _renderUser();
       }, () => {})
     );
     _state.unsubsUser.push(
-      db.collection('motivasiRewards').where('userId', '==', uid).limit(60).onSnapshot(snap => {
+      db.collection('motivasiRewards').where('userId', '==', uid).limit(80).onSnapshot(snap => {
         const own = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        const other = _state.userKsd.filter(x => x.userId !== uid);
-        _state.userKsd = [...own, ...other];
-        _renderUserMesinKomisi();
+        _state.userKsd = [...own, ..._state.userKsd.filter(x => x.userId !== uid)];
+        _renderUser();
       }, () => {})
     );
     _state.unsubsUser.push(
-      db.collection('motivasiRewards').where('referrerId', '==', uid).limit(60).onSnapshot(snap => {
+      db.collection('motivasiRewards').where('referrerId', '==', uid).limit(80).onSnapshot(snap => {
         const ref = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        const other = _state.userKsd.filter(x => x.referrerId !== uid);
-        _state.userKsd = [...other, ...ref];
-        _renderUserMesinKomisi();
+        _state.userKsd = [..._state.userKsd.filter(x => x.referrerId !== uid), ...ref];
+        _renderUser();
       }, () => {})
     );
     _state.unsubsUser.push(
       db.collection('users').where('parentId', '==', uid).limit(200).onSnapshot(snap => {
         _state.userBinaan = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        _renderUserMesinKomisi();
+        _renderUser();
+      }, () => {})
+    );
+    _state.unsubsUser.push(
+      db.collection('withdrawals').where('userId', '==', uid).limit(30).onSnapshot(snap => {
+        _state.userWithdraws = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => _toMs(b.createdAt) - _toMs(a.createdAt));
+        _renderUser();
       }, () => {})
     );
   }
 
-  // ===== ADMIN MESIN KOMISI =====
-  function _renderAdminMesinKomisi(){
+  function _renderAdmin(){
     const root = document.getElementById('tmMesinKomisiAdminRoot');
     if (!root || typeof currentUser === 'undefined' || !currentUser || currentUser.role !== 'admin') return;
 
@@ -19632,16 +19749,14 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     const totalDirect = users.reduce((s,u) => s + Number(u.komisiAfiliasi || 0), 0);
     const totalChain = users.reduce((s,u) => s + Number(u.komisiReferral || 0), 0);
     const totalKsd = users.reduce((s,u) => s + Number(u.saldoVoucherDigital || 0), 0);
+    const totalSaldoUtama = users.reduce((s,u) => s + Number(u.saldoUtama || 0), 0);
 
     const mStart = _monthStartMs();
     const newUsersMonth = users.filter(u => _toMs(u.createdAt) >= mStart).length;
-    const activeParentIds = new Set(users.map(u => u.parentId).filter(Boolean));
-    const usersNoGrowth = users.filter(u => !activeParentIds.has(u.id));
+    const parentSet = new Set(users.map(u => u.parentId).filter(Boolean));
+    const noGrowthUsers = users.filter(u => !parentSet.has(u.id));
 
-    const chainRows = [];
-    const directRows = [];
-    const ksdRows = [];
-
+    const chainRows = [], directRows = [], ksdRows = [];
     _state.allNotifs.forEach(n => {
       const kind = String(n.kind || '');
       const amt = Number(n.amount || 0);
@@ -19649,88 +19764,134 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const item = {
         ts: _toMs(n.createdAt),
         title: `${n.productName || kind} (${n.recipientName || n.recipientId || '-'})`,
-        sub: `Pembeli: ${n.buyerName || '-'} • ${_fmtTime(n.createdAt)}`,
+        sub: `Pembeli: ${n.buyerName || '-'} • ${_fmtDate(n.createdAt)}`,
         amt
       };
       if (/chain|referral/i.test(kind)) chainRows.push(item);
       else if (/langsung|10%|pendaftar|penjualan/i.test(kind)) directRows.push(item);
     });
-
     _state.allKsd.forEach(k => {
       const ts = _toMs(k.createdAt || k.claimedAt);
       const vid = k.videoTitle || k.title || 'Video Motivasi';
-      if (Number(k.reward || 0) > 0) {
-        ksdRows.push({ ts, title: `KSD Penonton — ${vid}`, sub: `User: ${k.userName || k.userId || '-'} • ${_fmtTime(ts)}`, amt: Number(k.reward) });
-      }
-      if (Number(k.referrerReward || 0) > 0) {
-        ksdRows.push({ ts, title: `KSD 10% Pengajak — ${vid}`, sub: `Pengajak: ${k.referrerId || '-'} • ${_fmtTime(ts)}`, amt: Number(k.referrerReward) });
-      }
+      if (Number(k.reward || 0) > 0) ksdRows.push({ ts, title: `KSD Penonton — ${vid}`, sub: `User: ${k.userName || k.userId || '-'} • ${_fmtDate(ts)}`, amt: Number(k.reward) });
+      if (Number(k.referrerReward || 0) > 0) ksdRows.push({ ts, title: `KSD 10% Pengajak — ${vid}`, sub: `Pengajak: ${k.referrerId || '-'} • ${_fmtDate(ts)}`, amt: Number(k.referrerReward) });
     });
-
     chainRows.sort((a,b) => b.ts - a.ts);
     directRows.sort((a,b) => b.ts - a.ts);
     ksdRows.sort((a,b) => b.ts - a.ts);
 
-    const activeListHtml = _state.adminTab === 'chain'
-      ? _renderRows(chainRows, false)
-      : (_state.adminTab === 'direct' ? _renderRows(directRows, false) : _renderRows(ksdRows, true));
+    const allIncome = [...chainRows, ...directRows, ...ksdRows].filter(x => x.amt > 0);
+    const monthlyMap = _aggregateMonthly(allIncome);
+    const mLabels = Array.from(monthlyMap.keys());
+    const mVals = Array.from(monthlyMap.values());
+    const totalBulanan = mVals.reduce((a,b) => a + b, 0);
 
-    const followListHtml = usersNoGrowth.slice(0, 8).map(u => {
+    const tickerItems = [...directRows.slice(0, 4), ...chainRows.slice(0, 4), ...ksdRows.slice(0, 4)]
+      .sort((a,b) => b.ts - a.ts)
+      .map(x => `✅ ${x.title}: +${_rpShort(x.amt)}`);
+    const tickerText = tickerItems.length
+      ? tickerItems.join('   ||   ')
+      : '📢 Mesin Komisi Pusat (Admin) Online — memantau seluruh komisi user secara real-time.';
+
+    const activeRowsHtml = _state.adminTab === 'chain'
+      ? _renderRows(chainRows, 'tm-live-in')
+      : (_state.adminTab === 'direct' ? _renderRows(directRows, 'tm-live-in') : _renderRows(ksdRows, 'tm-live-ksd'));
+
+    const followList = noGrowthUsers.slice(0, 6).map(u => {
       const msg = `Halo ${u.name || 'kak'}! Semangat jalankan misi di Toko Modern Affiliate. Yuk bagikan link referral Anda agar binaan & komisi mulai bertumbuh bulan ini.`;
-      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px dashed #fed7aa;">
-        <span style="font-size:11px;color:#7c2d12;"><b>${_esc(u.name || u.id)}</b> (${_esc(u.phone || '-')})</span>
-        <a href="${_esc(_waFollowUpUrl(u.phone, msg))}" target="_blank" rel="noopener" style="background:#16a34a;color:#fff;text-decoration:none;border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:800;white-space:nowrap;">📲 Follow Up</a>
+      return `<div class="tm-live-row" style="padding:5px 0;">
+        <span style="font-size:11.5px;"><b>${_esc(u.name || u.id)}</b> (${_esc(u.phone || '-')})</span>
+        <a href="${_esc(_waFollowUpUrl(u.phone, msg))}" target="_blank" rel="noopener" style="background:#4caf50;color:#fff;text-decoration:none;border-radius:7px;padding:4px 8px;font-size:10.5px;font-weight:800;white-space:nowrap;">📲 Follow Up</a>
       </div>`;
     }).join('');
 
+    const wdHtml = _state.allWithdraws.length === 0
+      ? '<div style="font-size:12px;opacity:0.8;">Belum ada data penarikan.</div>'
+      : _state.allWithdraws.slice(0, 10).map(w => `
+        <div class="tm-live-row">
+          <div>
+            <div>${_esc(w.userName || w.userId || '-')} • ${_esc(w.bank || '-')} (${_esc(w.status || 'pending')})</div>
+            <div style="font-size:10.5px;opacity:0.8;">${_fmtDate(w.createdAt)}</div>
+          </div>
+          <div class="tm-live-out">-${_rpShort(w.amount || 0)}</div>
+        </div>`).join('');
+
+    const bulananHtml = mLabels.map((lbl, idx) => `
+      <div class="tm-live-row"><span>${_esc(lbl)}</span><span class="tm-live-in">${_rp(mVals[idx])}</span></div>
+    `).join('') + `<div class="tm-live-total">📊 Total Penghasilan: ${_rp(totalBulanan)}</div>`;
+
     root.innerHTML = `
-      <div class="tm-mk-wrap">
-        <div class="tm-mk-head">
-          <h2 class="tm-mk-title">⚙️ Mesin Komisi Pusat (Admin)</h2>
-          <span class="tm-mk-live"><span class="tm-mk-dot"></span>LIVE • Semua User</span>
+      <div class="tm-live-shell">
+        <div class="tm-live-header">
+          <h2>👑 Mesin Semua Komisi Pusat — Admin</h2>
+          <p>Pantauan Live Seluruh Mitra — TOKO MODERN AFFILIATE</p>
+          <p style="margin-top:5px;font-size:11.5px;"><span class="tm-live-dot"></span>Online — Update Otomatis Real-Time</p>
         </div>
-        <div class="tm-mk-grid">
-          <div class="tm-mk-kpi">
-            <div class="k-lbl">Total Komisi Langsung</div>
-            <div class="k-val">${_rp(totalDirect)}</div>
-            <div class="k-sub">Berjalan di seluruh user</div>
+
+        <div class="tm-live-ticker"><span>${_esc(tickerText)}</span></div>
+
+        <div class="tm-live-panel">
+          <h3>👥 Pertumbuhan Seluruh Mitra</h3>
+          <div class="tm-live-row"><span>Total Mitra Terdaftar</span><span class="tm-live-in">${users.length.toLocaleString('id-ID')} orang</span></div>
+          <div class="tm-live-row"><span>Mitra Baru Bulan Ini</span><span class="tm-live-in">+${newUsersMonth.toLocaleString('id-ID')} orang</span></div>
+          <div class="tm-live-row"><span>Belum Ada Pertumbuhan Binaan</span><span class="tm-live-ksd">${noGrowthUsers.length.toLocaleString('id-ID')} orang</span></div>
+          ${noGrowthUsers.length > 0 ? `<div class="tm-live-growth-warn">⚠️ <b>Daftar Follow Up (belum ada binaan baru):</b>${followList}</div>` : ''}
+        </div>
+
+        <div class="tm-live-card utama">
+          <div class="tm-live-lbl">💰 Total Saldo Utama Seluruh User</div>
+          <div class="tm-live-val">${_rp(totalSaldoUtama)}</div>
+          <div class="tm-live-info">Komisi selain KSD seluruh user otomatis pindah ke Saldo Utama setiap <b>akhir bulan pukul 00:00</b>.</div>
+          <div class="tm-live-ok">⏳ Pindah otomatis berikutnya: ${_esc(_endOfMonthCountdown())}</div>
+        </div>
+
+        <div class="tm-live-card berjalan">
+          <div class="tm-live-lbl">⚡ Total Komisi Berjalan (Selain KSD)</div>
+          <div class="tm-live-val">${_rp(totalDirect + totalChain)}</div>
+          <div class="tm-live-info">Penjualan Langsung: <b>${_rpShort(totalDirect)}</b> • Chain: <b>${_rpShort(totalChain)}</b></div>
+        </div>
+
+        <div class="tm-live-card ksd">
+          <div class="tm-live-lbl">🎫 Total Saldo KSD Seluruh User</div>
+          <div class="tm-live-val" style="color:#b45309;">${_rp(totalKsd)}</div>
+          <div class="tm-live-info">Khusus belanja produk Non-PPOB.</div>
+        </div>
+
+        <div class="tm-live-panel">
+          <h3>📊 Rekap Penghasilan Bulanan</h3>
+          ${bulananHtml}
+        </div>
+
+        <div class="tm-live-panel">
+          <h3>🔄 Komisi Masuk Terbaru</h3>
+          <div class="tm-live-tabs">
+            <button type="button" class="tm-live-tab ${_state.adminTab==='chain'?'active':''}" onclick="window._tmMkSetAdminTab('chain')">Komisi Chain (${chainRows.length})</button>
+            <button type="button" class="tm-live-tab ${_state.adminTab==='direct'?'active':''}" onclick="window._tmMkSetAdminTab('direct')">Penjualan Langsung (${directRows.length})</button>
+            <button type="button" class="tm-live-tab ${_state.adminTab==='ksd'?'active':''}" onclick="window._tmMkSetAdminTab('ksd')">Riwayat KSD (${ksdRows.length})</button>
           </div>
-          <div class="tm-mk-kpi">
-            <div class="k-lbl">Total Komisi Chain</div>
-            <div class="k-val">${_rp(totalChain)}</div>
-            <div class="k-sub">Berjalan di seluruh user</div>
-          </div>
-          <div class="tm-mk-kpi gold">
-            <div class="k-lbl">Total Saldo KSD</div>
-            <div class="k-val">${_rp(totalKsd)}</div>
-            <div class="k-sub">Non-PPOB semua user</div>
-          </div>
+          <div class="tm-live-scroll">${activeRowsHtml}</div>
         </div>
-        <div class="tm-mk-auto">
-          🔄 <b>Pindah Otomatis Akhir Bulan:</b> Semua komisi selain KSD berpindah otomatis ke Saldo Utama masing-masing user setiap <b>akhir bulan pukul 00:00</b>.<br>
-          ⏳ Hitung mundur: <b>${_esc(_endOfMonthCountdown())}</b> • Pendaftar baru bulan ini: <b>+${newUsersMonth} user</b>
+
+        <div class="tm-live-panel">
+          <h3>📋 Riwayat Penarikan Terbaru</h3>
+          ${wdHtml}
         </div>
-        <div class="tm-mk-growth ${usersNoGrowth.length > 0 ? '' : 'ok'}">
-          ${usersNoGrowth.length > 0
-            ? `<b>⚠️ ${usersNoGrowth.length} User Belum Memiliki Pertumbuhan Binaan</b><br>Berikut daftar teratas untuk di-follow up:` + followListHtml
-            : `<b>✅ Seluruh user sudah memiliki pertumbuhan binaan.</b>`}
+
+        <div class="tm-live-chart">
+          <h3>📈 Grafik Penghasilan Bulanan</h3>
+          <canvas id="tmMkAdminChart"></canvas>
         </div>
-        <div class="tm-mk-tabs">
-          <button type="button" class="tm-mk-tab ${_state.adminTab==='chain'?'active':''}" onclick="window._tmMkSetAdminTab('chain')">🔗 Riwayat Chain (${chainRows.length})</button>
-          <button type="button" class="tm-mk-tab ${_state.adminTab==='direct'?'active':''}" onclick="window._tmMkSetAdminTab('direct')">💸 Penjualan Langsung (${directRows.length})</button>
-          <button type="button" class="tm-mk-tab ${_state.adminTab==='ksd'?'active':''}" onclick="window._tmMkSetAdminTab('ksd')">🎫 Riwayat KSD (${ksdRows.length})</button>
-        </div>
-        <div class="tm-mk-list">${activeListHtml}</div>
       </div>
     `;
+    _drawBarChart('tmMkAdminChart', mLabels, mVals);
   }
 
   window._tmMkSetAdminTab = function(t){
     _state.adminTab = t;
-    _renderAdminMesinKomisi();
+    _renderAdmin();
   };
 
-  function _bootAdminListeners(){
+  function _bootAdmin(){
     if (typeof db === 'undefined' || !db || typeof currentUser === 'undefined' || !currentUser || currentUser.role !== 'admin') return;
     if (_state.adminBooted) return;
     _state.adminBooted = true;
@@ -19739,39 +19900,40 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     _state.unsubsAdmin.push(
       db.collection('users').limit(500).onSnapshot(snap => {
         _state.allUsers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        _renderAdminMesinKomisi();
+        _renderAdmin();
       }, () => {})
     );
     _state.unsubsAdmin.push(
-      db.collection('commissionNotifs').orderBy('createdAt', 'desc').limit(120).onSnapshot(snap => {
+      db.collection('commissionNotifs').limit(150).onSnapshot(snap => {
         _state.allNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        _renderAdminMesinKomisi();
-      }, () => {
-        db.collection('commissionNotifs').limit(120).onSnapshot(snap => {
-          _state.allNotifs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-          _renderAdminMesinKomisi();
-        }, () => {});
-      })
+        _renderAdmin();
+      }, () => {})
     );
     _state.unsubsAdmin.push(
-      db.collection('motivasiRewards').limit(120).onSnapshot(snap => {
+      db.collection('motivasiRewards').limit(150).onSnapshot(snap => {
         _state.allKsd = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        _renderAdminMesinKomisi();
+        _renderAdmin();
+      }, () => {})
+    );
+    _state.unsubsAdmin.push(
+      db.collection('withdrawals').limit(50).onSnapshot(snap => {
+        _state.allWithdraws = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => _toMs(b.createdAt) - _toMs(a.createdAt));
+        _renderAdmin();
       }, () => {})
     );
   }
 
-  let _lastAdminRenderMin = -1;
-  let _lastUserRenderMin = -1;
+  let _lastAdminMin = -1;
+  let _lastUserMin = -1;
   setInterval(() => {
     if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) {
       const curMin = Math.floor(Date.now() / 60000);
       if (currentUser.role === 'admin') {
-        _bootAdminListeners();
-        if (curMin !== _lastAdminRenderMin) { _lastAdminRenderMin = curMin; _renderAdminMesinKomisi(); }
+        _bootAdmin();
+        if (curMin !== _lastAdminMin) { _lastAdminMin = curMin; _renderAdmin(); }
       } else {
-        _bootUserListeners();
-        if (curMin !== _lastUserRenderMin) { _lastUserRenderMin = curMin; _renderUserMesinKomisi(); }
+        _bootUser();
+        if (curMin !== _lastUserMin) { _lastUserMin = curMin; _renderUser(); }
       }
     }
   }, 1500);
