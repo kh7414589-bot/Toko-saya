@@ -306,6 +306,7 @@
     };
 
     window.openTmAdminModal = (tabKey) => {
+      if (!isAdminUser()) return;
       m.style.display = 'flex';
       startListeners();
       renderBankList();
@@ -970,6 +971,7 @@
       fab.style.cssText = 'display:none;position:fixed;right:12px;top:64px;z-index:9995;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1.5px solid #f59e0b;border-radius:999px;padding:8px 12px;font-size:11.5px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,0.45);cursor:pointer;align-items:center;gap:5px;';
       fab.innerHTML = '<span>🛡️ Admin</span><span id="tmAdminFabBadge" style="display:none;background:#ef4444;color:#fff;font-size:10px;font-weight:900;padding:1px 6px;border-radius:99px;">0</span>';
       fab.onclick = () => {
+        if (!isAdminUser()) return;
         const m = ensureModal();
         m.style.display = 'flex';
         startListeners();
