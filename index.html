@@ -1900,13 +1900,12 @@
         <div id="komisiMoveHistoryList"><p style="color:#94a3b8;font-size:12px;">Memuat riwayat...</p></div>
       </div>
       <div class="card">
-        <h3>💸 Tarik Komisi / Saldo</h3>
-        <p style="font-size:12px;color:#64748b;">Minimal Rp 50.000 • 🎉 <b>Masa Promo: GRATIS Biaya Penarikan ke Admin!</b> <b>Wajib belanja minimal 1× produk PPOB (Pulsa / Paket Data / Token PLN) per bulan (akumulasi)</b> untuk mencairkan semua komisi (tidak berlaku untuk produk non-PPOB).</p>
+        <h3>💸 Tarik Saldo Utama</h3>
+        <p style="font-size:12px;color:#64748b;">Penarikan <b>hanya dapat dilakukan dari Saldo Utama</b> (minimal Rp 50.000, tidak bisa dari sumber lainnya). Komisi Penjualan Langsung (KPL) &amp; Chain yang bersumber dari <b>transaksi memakai Saldo Utama</b> akan pindah otomatis ke Saldo Utama setiap <b>tanggal akhir bulan jam 00:00</b>.</p>
         <div id="tarikStatusBox"></div>
         <label>Sumber Penarikan</label>
         <select id="tarikSource" onchange="updateTarikButtonState()">
-          <option value="komisi">💰 Semua Komisi (Pendaftar 10% + Afiliasi 7 Chain + Omzet Agen)</option>
-          <option value="saldoUtama">💵 Saldo Utama (Deposit)</option>
+          <option value="saldoUtama" selected>💵 Saldo Utama (Satu-satunya sumber penarikan)</option>
         </select>
         <label>Jumlah Penarikan (Rp)</label>
         <input id="tarikAmount" type="number" placeholder="Minimal 50000">
@@ -6170,7 +6169,7 @@ async function loadKomisi(){
 async function ajukanPenarikan(){
   if(isTarikBusy) return;
   if(currentUser.blocked) return log('❌ Akun Anda diblokir.', 'tarikMsg');
-  const source = document.getElementById('tarikSource').value || 'komisi';
+  const source = 'saldoUtama'; // Dikunci: penarikan hanya dari Saldo Utama
   const amount = parseInt(document.getElementById('tarikAmount').value||'0');
   const bank = document.getElementById('tarikBank').value.trim();
   const rek = document.getElementById('tarikRek').value.trim();
@@ -6184,8 +6183,8 @@ async function ajukanPenarikan(){
   }
 
   if(amount < 50000) return log('Minimal penarikan Rp 50.000.', 'tarikMsg');
-  const saldoTersedia = source === 'komisi' ? getTotalKomisiUser(currentUser) : (currentUser.saldoUtama || 0);
-  if(amount > saldoTersedia) return log(`Saldo ${source === 'komisi' ? 'komisi' : 'utama'} tidak mencukupi. Tersedia: ${rupiah(saldoTersedia)}`, 'tarikMsg');
+  const saldoTersedia = Number(currentUser.saldoUtama || 0);
+  if(amount > saldoTersedia) return log(`Saldo Utama tidak mencukupi. Penarikan hanya bisa dari Saldo Utama. Tersedia: ${rupiah(saldoTersedia)}`, 'tarikMsg');
   if(!bank || !rek || !pemilik) return log('Data rekening wajib lengkap.', 'tarikMsg');
 
   const biaya = 5000;
@@ -19637,14 +19636,14 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         <div class="tm-live-card utama">
           <div class="tm-live-lbl">💰 Saldo Utama (Otomatis)</div>
           <div class="tm-live-val">${_rp(saldoUtama)}</div>
-          <div class="tm-live-info">Semua komisi selain KSD (Penjualan Langsung &amp; Chain) pindah otomatis setiap <b>akhir bulan pukul 00:00</b> ke Saldo Utama.</div>
+          <div class="tm-live-info">Komisi Penjualan Langsung (KPL) &amp; Chain yang bersumber dari <b>transaksi apa saja yang memakai Saldo Utama</b> pindah otomatis ke Saldo Utama setiap <b>tanggal akhir bulan jam 00:00</b>. Penarikan hanya dari Saldo Utama.</div>
           <div class="tm-live-ok">⏳ Pindah otomatis berikutnya: ${_esc(_endOfMonthCountdown())}</div>
         </div>
 
         <div class="tm-live-card berjalan">
           <div class="tm-live-lbl">⚡ Komisi Berjalan (Selain KSD)</div>
           <div class="tm-live-val">${_rp(kBerjalan)}</div>
-          <div class="tm-live-info">Penjualan Langsung: <b>${_rpShort(kDirect)}</b> • Chain: <b>${_rpShort(kChain)}</b>${kOmzet > 0 ? ` • Omzet: <b>${_rpShort(kOmzet)}</b>` : ''}</div>
+          <div class="tm-live-info">KPL: <b>${_rpShort(kDirect)}</b> • Chain: <b>${_rpShort(kChain)}</b>${kOmzet > 0 ? ` • Omzet: <b>${_rpShort(kOmzet)}</b>` : ''}</div>
         </div>
 
         <div class="tm-live-card ksd">
@@ -19668,7 +19667,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
           <h3>🔄 Komisi Masuk Terbaru</h3>
           <div class="tm-live-tabs">
             <button type="button" class="tm-live-tab ${_state.userTab==='chain'?'active':''}" onclick="window._tmMkSetUserTab('chain')">Komisi Chain (${chainRows.length})</button>
-            <button type="button" class="tm-live-tab ${_state.userTab==='direct'?'active':''}" onclick="window._tmMkSetUserTab('direct')">Penjualan Langsung (${directRows.length})</button>
+            <button type="button" class="tm-live-tab ${_state.userTab==='direct'?'active':''}" onclick="window._tmMkSetUserTab('direct')">KPL (${directRows.length})</button>
             <button type="button" class="tm-live-tab ${_state.userTab==='ksd'?'active':''}" onclick="window._tmMkSetUserTab('ksd')">Riwayat KSD (${ksdRows.length})</button>
           </div>
           <div class="tm-live-scroll">${activeRowsHtml}</div>
@@ -19841,14 +19840,14 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         <div class="tm-live-card utama">
           <div class="tm-live-lbl">💰 Total Saldo Utama Seluruh User</div>
           <div class="tm-live-val">${_rp(totalSaldoUtama)}</div>
-          <div class="tm-live-info">Komisi selain KSD seluruh user otomatis pindah ke Saldo Utama setiap <b>akhir bulan pukul 00:00</b>.</div>
+          <div class="tm-live-info">Komisi Penjualan Langsung (KPL) &amp; Chain seluruh user yang bersumber dari <b>transaksi memakai Saldo Utama</b> otomatis pindah ke Saldo Utama setiap <b>tanggal akhir bulan jam 00:00</b>. Penarikan hanya dari Saldo Utama.</div>
           <div class="tm-live-ok">⏳ Pindah otomatis berikutnya: ${_esc(_endOfMonthCountdown())}</div>
         </div>
 
         <div class="tm-live-card berjalan">
           <div class="tm-live-lbl">⚡ Total Komisi Berjalan (Selain KSD)</div>
           <div class="tm-live-val">${_rp(totalDirect + totalChain)}</div>
-          <div class="tm-live-info">Penjualan Langsung: <b>${_rpShort(totalDirect)}</b> • Chain: <b>${_rpShort(totalChain)}</b></div>
+          <div class="tm-live-info">KPL: <b>${_rpShort(totalDirect)}</b> • Chain: <b>${_rpShort(totalChain)}</b></div>
         </div>
 
         <div class="tm-live-card ksd">
@@ -19866,7 +19865,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
           <h3>🔄 Komisi Masuk Terbaru</h3>
           <div class="tm-live-tabs">
             <button type="button" class="tm-live-tab ${_state.adminTab==='chain'?'active':''}" onclick="window._tmMkSetAdminTab('chain')">Komisi Chain (${chainRows.length})</button>
-            <button type="button" class="tm-live-tab ${_state.adminTab==='direct'?'active':''}" onclick="window._tmMkSetAdminTab('direct')">Penjualan Langsung (${directRows.length})</button>
+            <button type="button" class="tm-live-tab ${_state.adminTab==='direct'?'active':''}" onclick="window._tmMkSetAdminTab('direct')">KPL (${directRows.length})</button>
             <button type="button" class="tm-live-tab ${_state.adminTab==='ksd'?'active':''}" onclick="window._tmMkSetAdminTab('ksd')">Riwayat KSD (${ksdRows.length})</button>
           </div>
           <div class="tm-live-scroll">${activeRowsHtml}</div>
