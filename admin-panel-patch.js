@@ -1704,6 +1704,11 @@
 
   function attachHistoryCardClick(el, key, hintColor) {
     if (!el || el.dataset.tmKomisiBound === '1') return;
+    if (el.closest('#tmMesinKomisiUserRoot') || el.closest('#tmMesinKomisiAdminRoot') || el.closest('.tm-live-shell')) return;
+    if (el.querySelector('#statMesinKomisiQuick') || el.id === 'statMesinKomisiQuick') return;
+    if (el.closest('[aria-hidden="true"]')) return;
+    const _upTxt = (el.textContent || '').toUpperCase();
+    if (_upTxt.includes('MESIN SEMUA KOMISI') || _upTxt.includes('MESIN KOMISI')) return;
     el.dataset.tmKomisiBound = '1';
     el.style.cursor = 'pointer';
     el.title = 'Ketuk untuk lihat riwayat saldo & sumbernya';
@@ -1722,10 +1727,13 @@
 
   function detectKomisiCardFilter(el) {
     if (!el || el.dataset.tmKomisiBound === '1') return '';
-    if (el.closest('#tmKomisiHistoryModal') || el.closest('#tmAdminPanelModal')) return '';
+    if (el.closest('#tmKomisiHistoryModal') || el.closest('#tmAdminPanelModal') || el.closest('#tmMesinKomisiUserRoot') || el.closest('#tmMesinKomisiAdminRoot') || el.closest('.tm-live-shell')) return '';
+    if (el.querySelector('#statMesinKomisiQuick') || el.id === 'statMesinKomisiQuick') return '';
+    if (el.closest('[aria-hidden="true"]')) return '';
     if (el.children.length > 6) return '';
     const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toUpperCase();
     if (!txt || txt.length > 100 || !txt.includes('RP')) return '';
+    if (txt.includes('MESIN SEMUA KOMISI') || txt.includes('MESIN KOMISI')) return '';
     // Prioritaskan deteksi CHAIN sebelum KOMISI AFILIASI agar "Komisi Afiliasi Admin (7 Chain)" tidak salah masuk ke Komisi 10%!
     if (txt.includes('7 CHAIN') || txt.includes('KOMISI CHAIN') || txt.includes('CHAIN')) return 'chain';
     if (txt.includes('KOMISI PENDAFTAR') || txt.includes('KOMISI 10%') || txt.includes('10%')) return 'comm10';
