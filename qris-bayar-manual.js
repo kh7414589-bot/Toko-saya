@@ -328,78 +328,65 @@
     };
   }
 
-  function injectUserUI() {
-    const ppobTab = document.getElementById('tabPpob');
-    if (!ppobTab || document.getElementById('cardQrisBayarManual')) return;
-
-    const btnHost = document.createElement('div');
-    btnHost.id = 'tmQbLaunchWrap';
-    btnHost.style.cssText = 'margin:10px 0;';
-    btnHost.innerHTML = `<button type="button" id="btnOpenQrisBayar" style="width:100%;padding:12px;border:1.5px solid #c9972c;border-radius:12px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,0.28);">📷 Bayar QRIS (Saldo Utama)</button>`;
-
-    const card = document.createElement('div');
-    card.id = 'cardQrisBayarManual';
-    card.className = 'card hidden';
-    card.style.cssText = 'border:2px solid #ea580c;background:#fff;color:#0f172a;border-radius:14px;padding:14px;margin-top:10px;';
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h3 style="margin:0;color:#0f2447;font-size:15px;">📷 Bayar QRIS Pakai Saldo Utama</h3>
-        <button type="button" onclick="document.getElementById('cardQrisBayarManual').classList.add('hidden')" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:7px;padding:4px 9px;font-weight:800;cursor:pointer;">Tutup</button>
-      </div>
-      <div id="qbHoursBanner" style="font-size:11.5px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin-bottom:10px;"></div>
-      <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">1. Upload / Foto QRIS Tujuan</label>
-      <input id="qbFileInput" type="file" accept="image/*" style="width:100%;padding:7px;border:1.5px dashed #ea580c;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
-      <div id="qbPreviewWrap" style="display:none;text-align:center;margin-bottom:8px;"><img id="qbPreviewImg" style="max-width:190px;max-height:190px;border-radius:10px;border:1.5px solid #cbd5e1;"></div>
-      <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nama Toko / Keterangan (Opsional)</label>
-      <input id="qbMerchant" type="text" placeholder="Contoh: Warung Makan Berkah" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
-      <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">3. Nominal Pembayaran (Rp)</label>
-      <input id="qbNominal" type="number" min="1000" placeholder="Contoh: 25000" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:6px;box-sizing:border-box;">
-      <div id="qbBalanceWarn" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:7px 10px;font-size:11.5px;margin-bottom:8px;"></div>
-      <button type="button" id="btnAjukanQrisBayar" style="width:100%;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#0f2447,#1b3b7a);color:#fde68a;font-weight:900;font-size:13.5px;cursor:pointer;">🚀 Kirim Permintaan Bayar QRIS</button>
-      <div id="qbMsg" style="margin-top:8px;font-size:12px;"></div>
-      <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;">
-        <div style="font-size:12.5px;font-weight:800;color:#0f2447;margin-bottom:6px;">📋 Riwayat Bayar QRIS Anda</div>
-        <div id="qbUserHistory" style="display:grid;gap:7px;font-size:12px;color:#334155;">Memuat...</div>
-      </div>
-    `;
-
-    const anchor = ppobTab.querySelector('#cardTagihanPasca') || ppobTab.querySelector('.card');
-    if (anchor && anchor.parentNode) {
-      anchor.parentNode.insertBefore(btnHost, anchor);
-      anchor.parentNode.insertBefore(card, btnHost.nextSibling);
-    } else {
-      ppobTab.appendChild(btnHost);
-      ppobTab.appendChild(card);
-    }
-
-    card.querySelector('#qbNominal').oninput = refreshHoursBanner;
-    btnHost.querySelector('#btnOpenQrisBayar').onclick = () => {
-      card.classList.remove('hidden');
+  function openUserQrisModal() {
+    let overlay = document.getElementById('tmQbUserModalOverlay');
+    if (overlay) {
+      overlay.style.display = 'flex';
       refreshHoursBanner();
       startUserListener();
-      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
+      return;
+    }
+    overlay = document.createElement('div');
+    overlay.id = 'tmQbUserModalOverlay';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:100110;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:12px;font-family:system-ui,-apple-system,sans-serif;';
+    overlay.innerHTML = `
+      <div id="cardQrisBayarManual" style="width:100%;max-width:440px;max-height:90vh;overflow-y:auto;border:2px solid #ea580c;background:#fff;color:#0f172a;border-radius:16px;padding:15px;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <h3 style="margin:0;color:#0f2447;font-size:15.5px;">📷 Bayar QRIS Pakai Saldo Utama</h3>
+          <button type="button" id="tmQbUserClose" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+        <div id="qbHoursBanner" style="font-size:11.5px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin-bottom:10px;"></div>
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">1. Upload / Foto QRIS Tujuan</label>
+        <input id="qbFileInput" type="file" accept="image/*" style="width:100%;padding:7px;border:1.5px dashed #ea580c;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
+        <div id="qbPreviewWrap" style="display:none;text-align:center;margin-bottom:8px;"><img id="qbPreviewImg" style="max-width:190px;max-height:190px;border-radius:10px;border:1.5px solid #cbd5e1;"></div>
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nama Toko / Keterangan (Opsional)</label>
+        <input id="qbMerchant" type="text" placeholder="Contoh: Warung Makan Berkah" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">3. Nominal Pembayaran (Rp)</label>
+        <input id="qbNominal" type="number" min="1000" placeholder="Contoh: 25000" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:6px;box-sizing:border-box;">
+        <div id="qbBalanceWarn" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:7px 10px;font-size:11.5px;margin-bottom:8px;"></div>
+        <button type="button" id="btnAjukanQrisBayar" style="width:100%;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#0f2447,#1b3b7a);color:#fde68a;font-weight:900;font-size:13.5px;cursor:pointer;">🚀 Kirim Permintaan Bayar QRIS</button>
+        <div id="qbMsg" style="margin-top:8px;font-size:12px;"></div>
+        <div style="margin-top:12px;border-top:1px solid #e2e8f0;padding-top:10px;">
+          <div style="font-size:12.5px;font-weight:800;color:#0f2447;margin-bottom:6px;">📋 Riwayat Bayar QRIS Anda</div>
+          <div id="qbUserHistory" style="display:grid;gap:7px;font-size:12px;color:#334155;">Memuat...</div>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
 
-    card.querySelector('#qbFileInput').onchange = async (ev) => {
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.style.display = 'none'; };
+    overlay.querySelector('#tmQbUserClose').onclick = () => { overlay.style.display = 'none'; };
+    overlay.querySelector('#qbNominal').oninput = refreshHoursBanner;
+
+    overlay.querySelector('#qbFileInput').onchange = async (ev) => {
       const f = ev.target.files && ev.target.files[0];
-      if (!f) { selectedQrisDataUrl = ''; card.querySelector('#qbPreviewWrap').style.display = 'none'; return; }
+      if (!f) { selectedQrisDataUrl = ''; overlay.querySelector('#qbPreviewWrap').style.display = 'none'; return; }
       try {
         selectedQrisDataUrl = await compressImageToDataUrl(f);
-        card.querySelector('#qbPreviewImg').src = selectedQrisDataUrl;
-        card.querySelector('#qbPreviewWrap').style.display = 'block';
+        overlay.querySelector('#qbPreviewImg').src = selectedQrisDataUrl;
+        overlay.querySelector('#qbPreviewWrap').style.display = 'block';
       } catch (e) {
         selectedQrisDataUrl = '';
         alert(e.message);
       }
     };
 
-    card.querySelector('#btnAjukanQrisBayar').onclick = async () => {
-      const msg = card.querySelector('#qbMsg');
+    overlay.querySelector('#btnAjukanQrisBayar').onclick = async () => {
+      const msg = overlay.querySelector('#qbMsg');
       const st = checkOperationalStatus();
       if (!st.open) { msg.innerHTML = `<div style="color:#991b1b;font-weight:700;">${esc(st.label)}</div>`; return; }
       if (!window.currentUser || !window.currentUser.id) { msg.innerHTML = '<div style="color:#991b1b;">Silakan login terlebih dahulu.</div>'; return; }
       if (!selectedQrisDataUrl) { msg.innerHTML = '<div style="color:#991b1b;">Silakan upload foto QRIS tujuan terlebih dahulu.</div>'; return; }
-      const nom = Math.round(Number(card.querySelector('#qbNominal').value || 0));
+      const nom = Math.round(Number(overlay.querySelector('#qbNominal').value || 0));
       if (nom < 1000) { msg.innerHTML = '<div style="color:#991b1b;">Nominal minimal Rp 1.000.</div>'; return; }
       const fee = Math.round(Number(cfg.biayaAdmin || 0));
       const total = nom + fee;
@@ -407,10 +394,10 @@
         msg.innerHTML = `<div style="color:#991b1b;">Saldo Utama tidak cukup. Dibutuhkan ${fmtRp(total)}.</div>`;
         return;
       }
-      const btn = card.querySelector('#btnAjukanQrisBayar');
+      const btn = overlay.querySelector('#btnAjukanQrisBayar');
       btn.disabled = true; btn.textContent = '⏳ Mengirim...';
       try {
-        const merchant = (card.querySelector('#qbMerchant').value || '').trim();
+        const merchant = (overlay.querySelector('#qbMerchant').value || '').trim();
         const docRef = await window.db.collection('qrisBayarOrders').add({
           userId: window.currentUser.id,
           userName: window.currentUser.name || 'Mitra',
@@ -425,7 +412,6 @@
           replyMessage: 'Permintaan bayar QRIS diterima. Menunggu eksekusi Admin via ShopeePay.',
           createdAt: Date.now()
         });
-        // Trigger WA Admin via Worker agar HP tetap bunyi meski logout / layar mati
         if (typeof window.EWALLET_WORKER_URL !== 'undefined' && window.EWALLET_WORKER_URL) {
           fetch(window.EWALLET_WORKER_URL, {
             method: 'POST',
@@ -441,10 +427,10 @@
           }).catch(() => {});
         }
         selectedQrisDataUrl = '';
-        card.querySelector('#qbFileInput').value = '';
-        card.querySelector('#qbPreviewWrap').style.display = 'none';
-        card.querySelector('#qbMerchant').value = '';
-        card.querySelector('#qbNominal').value = '';
+        overlay.querySelector('#qbFileInput').value = '';
+        overlay.querySelector('#qbPreviewWrap').style.display = 'none';
+        overlay.querySelector('#qbMerchant').value = '';
+        overlay.querySelector('#qbNominal').value = '';
         msg.innerHTML = `<div style="color:#166534;font-weight:700;">✅ Permintaan terkirim! Menunggu eksekusi Admin.</div>`;
       } catch (e) {
         msg.innerHTML = `<div style="color:#991b1b;">Gagal: ${esc(e.message)}</div>`;
@@ -454,6 +440,28 @@
     };
 
     refreshHoursBanner();
+    startUserListener();
+  }
+
+  window.openUserQrisBayarModal = openUserQrisModal;
+
+  function injectUserUI() {
+    // Pasang tombol langsung di dalam kartu Saldo Utama (#statSaldo)
+    const statSaldo = document.getElementById('statSaldo');
+    if (!statSaldo) return;
+    const saldoCard = statSaldo.closest('.stat') || statSaldo.parentElement;
+    if (!saldoCard || document.getElementById('btnSaldoBayarQris')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'btnSaldoBayarQris';
+    btn.textContent = '📷 Bayar QRIS';
+    btn.style.cssText = 'display:block;width:100%;margin-top:8px;padding:7px 10px;border:1.5px solid #fde68a;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(234,88,12,0.35);';
+    btn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openUserQrisModal();
+    };
+    saldoCard.appendChild(btn);
   }
 
   function startUserListener() {
