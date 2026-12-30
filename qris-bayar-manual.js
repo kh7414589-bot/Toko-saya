@@ -346,8 +346,13 @@
           <button type="button" id="tmQbUserClose" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer;">✕</button>
         </div>
         <div id="qbHoursBanner" style="font-size:11.5px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin-bottom:10px;"></div>
-        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">1. Upload / Foto QRIS Tujuan</label>
-        <input id="qbFileInput" type="file" accept="image/*" style="width:100%;padding:7px;border:1.5px dashed #ea580c;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
+        <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">1. Scan Kamera / Upload Foto QRIS Tujuan</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px;">
+          <label for="qbCamInput" style="display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:800;font-size:12px;cursor:pointer;text-align:center;">📸 Scan / Foto QRIS</label>
+          <label for="qbFileInput" style="display:flex;align-items:center;justify-content:center;gap:5px;padding:9px 8px;border-radius:9px;background:#0f2447;color:#fde68a;font-weight:800;font-size:12px;cursor:pointer;text-align:center;">🖼️ Pilih Galeri</label>
+        </div>
+        <input id="qbCamInput" type="file" accept="image/*" capture="environment" style="display:none;">
+        <input id="qbFileInput" type="file" accept="image/*" style="display:none;">
         <div id="qbPreviewWrap" style="display:none;text-align:center;margin-bottom:8px;"><img id="qbPreviewImg" style="max-width:190px;max-height:190px;border-radius:10px;border:1.5px solid #cbd5e1;"></div>
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nama Toko / Keterangan (Opsional)</label>
         <input id="qbMerchant" type="text" placeholder="Contoh: Warung Makan Berkah" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:8px;box-sizing:border-box;">
@@ -367,7 +372,21 @@
     overlay.querySelector('#tmQbUserClose').onclick = () => { overlay.style.display = 'none'; };
     overlay.querySelector('#qbNominal').oninput = refreshHoursBanner;
 
-    overlay.querySelector('#qbFileInput').onchange = async (ev) => {
+    const handleQrisImg = async (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) { selectedQrisDataUrl = ''; overlay.querySelector('#qbPreviewWrap').style.display = 'none'; return; }
+      try {
+        selectedQrisDataUrl = await compressImageToDataUrl(f);
+        overlay.querySelector('#qbPreviewImg').src = selectedQrisDataUrl;
+        overlay.querySelector('#qbPreviewWrap').style.display = 'block';
+      } catch (e) {
+        selectedQrisDataUrl = '';
+        alert(e.message);
+      }
+    };
+    overlay.querySelector('#qbCamInput').onchange = handleQrisImg;
+    overlay.querySelector('#qbFileInput').onchange = handleQrisImg;
+    if (false) overlay.querySelector('#qbFileInput').onchange = async (ev) => {
       const f = ev.target.files && ev.target.files[0];
       if (!f) { selectedQrisDataUrl = ''; overlay.querySelector('#qbPreviewWrap').style.display = 'none'; return; }
       try {
@@ -446,22 +465,54 @@
   window.openUserQrisBayarModal = openUserQrisModal;
 
   function injectUserUI() {
-    // Pasang tombol langsung di dalam kartu Saldo Utama (#statSaldo)
+    // 1) Pasang tombol langsung di dalam kartu Saldo Utama (#statSaldo)
     const statSaldo = document.getElementById('statSaldo');
-    if (!statSaldo) return;
-    const saldoCard = statSaldo.closest('.stat') || statSaldo.parentElement;
-    if (!saldoCard || document.getElementById('btnSaldoBayarQris')) return;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = 'btnSaldoBayarQris';
-    btn.textContent = '📷 Bayar QRIS';
-    btn.style.cssText = 'display:block;width:100%;margin-top:8px;padding:7px 10px;border:1.5px solid #fde68a;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(234,88,12,0.35);';
-    btn.onclick = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      openUserQrisModal();
-    };
-    saldoCard.appendChild(btn);
+    if (statSaldo && !document.getElementById('btnSaldoBayarQris')) {
+      const saldoCard = statSaldo.closest('.stat') || statSaldo.parentElement;
+      if (saldoCard) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'btnSaldoBayarQris';
+        btn.textContent = '📸 Bayar / Scan QRIS';
+        btn.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 10px;border:1.5px solid #fde68a;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(234,88,12,0.35);position:relative;z-index:5;';
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+          openUserQrisModal();
+        }, true);
+        saldoCard.appendChild(btn);
+      }
+    }
+
+    // 2) Pasang juga di dalam popup "Riwayat Saldo Utama" jika user terlanjur ketuk kartu Saldo Utama
+    if (!document.getElementById('btnModalSaldoBayarQris')) {
+      const allEls = document.querySelectorAll('h2, h3, div, span, b');
+      for (let i = 0; i < allEls.length; i++) {
+        const el = allEls[i];
+        const t = (el.textContent || '').trim();
+        if (t === '💰 Riwayat Saldo Utama' || t === 'Riwayat Saldo Utama') {
+          const modalCard = el.closest('[style*="border-radius"]') || el.parentElement?.parentElement;
+          if (modalCard && !modalCard.querySelector('#btnModalSaldoBayarQris') && modalCard.offsetParent !== null) {
+            const mBtn = document.createElement('button');
+            mBtn.type = 'button';
+            mBtn.id = 'btnModalSaldoBayarQris';
+            mBtn.textContent = '📸 Bayar / Scan QRIS Pakai Saldo Utama';
+            mBtn.style.cssText = 'display:block;width:calc(100% - 24px);margin:10px 12px 4px;padding:10px 12px;border:1.5px solid #fde68a;border-radius:10px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,0.32);';
+            mBtn.onclick = (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openUserQrisModal();
+            };
+            const header = el.closest('div[style*="background"]') || el.parentElement;
+            if (header && header.parentNode) {
+              header.parentNode.insertBefore(mBtn, header.nextSibling);
+            }
+          }
+          break;
+        }
+      }
+    }
   }
 
   function startUserListener() {
