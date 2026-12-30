@@ -25,6 +25,13 @@
   let userUnsub = null;
   let adminUnsub = null;
   let selectedQrisDataUrl = '';
+  let activeCamStream = null;
+  function stopActiveCam() {
+    try { if (activeCamStream) { activeCamStream.getTracks().forEach(t => t.stop()); } } catch(_) {}
+    activeCamStream = null;
+    const box = document.getElementById('qbLiveCamBox');
+    if (box) box.style.display = 'none';
+  }
   let adminFirstLoad = true;
 
   const fmtRp = n => 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
@@ -348,13 +355,17 @@
         <div id="qbHoursBanner" style="font-size:11.5px;border:1px solid #cbd5e1;border-radius:8px;padding:7px 10px;margin-bottom:10px;"></div>
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:4px;">1. Scan Kamera / Upload Foto QRIS Tujuan</label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:8px;">
-          <div style="position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:800;font-size:12px;text-align:center;user-select:none;">
-            📸 Scan / Foto QRIS
-            <input id="qbCamInput" type="file" accept="image/*" capture="environment" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:2;font-size:100px;">
-          </div>
-          <div style="position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 8px;border-radius:9px;background:#0f2447;color:#fde68a;font-weight:800;font-size:12px;text-align:center;user-select:none;">
+          <button type="button" id="qbOpenLiveCamBtn" style="display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 8px;border:0;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:900;font-size:12.5px;cursor:pointer;text-align:center;">📸 Buka Kamera Scan</button>
+          <div style="position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:5px;padding:11px 8px;border-radius:9px;background:#0f2447;color:#fde68a;font-weight:900;font-size:12.5px;text-align:center;user-select:none;">
             🖼️ Pilih Galeri
             <input id="qbFileInput" type="file" accept="image/*" style="position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:2;font-size:100px;">
+          </div>
+        </div>
+        <div id="qbLiveCamBox" style="display:none;margin-bottom:8px;background:#000;border-radius:11px;overflow:hidden;border:2px solid #ea580c;">
+          <video id="qbLiveVideo" autoplay playsinline muted style="width:100%;max-height:260px;object-fit:cover;display:block;"></video>
+          <div style="display:grid;grid-template-columns:1.4fr 0.6fr;gap:6px;padding:8px;background:#0f172a;">
+            <button type="button" id="qbSnapBtn" style="padding:10px;border:0;border-radius:8px;background:#16a34a;color:#fff;font-weight:900;font-size:13px;cursor:pointer;">📸 Jepret QRIS</button>
+            <button type="button" id="qbStopCamBtn" style="padding:10px;border:0;border-radius:8px;background:#475569;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">Batal</button>
           </div>
         </div>
         <div id="qbPreviewWrap" style="display:none;text-align:center;margin-bottom:8px;"><img id="qbPreviewImg" style="max-width:190px;max-height:190px;border-radius:10px;border:1.5px solid #cbd5e1;"></div>
@@ -372,8 +383,8 @@
       </div>`;
     document.body.appendChild(overlay);
 
-    overlay.onclick = (e) => { if (e.target === overlay) overlay.style.display = 'none'; };
-    overlay.querySelector('#tmQbUserClose').onclick = () => { overlay.style.display = 'none'; };
+    overlay.onclick = (e) => { if (e.target === overlay) { stopActiveCam(); overlay.style.display = 'none'; } };
+    overlay.querySelector('#tmQbUserClose').onclick = () => { stopActiveCam(); overlay.style.display = 'none'; };
     overlay.querySelector('#qbNominal').oninput = refreshHoursBanner;
 
     const handleQrisImg = async (ev) => {
@@ -388,7 +399,43 @@
         alert(e.message);
       }
     };
-    overlay.querySelector('#qbCamInput').onchange = handleQrisImg;
+    overlay.querySelector('#qbStopCamBtn').onclick = stopActiveCam;
+    overlay.querySelector('#qbOpenLiveCamBtn').onclick = async () => {
+      const msg = overlay.querySelector('#qbMsg');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (msg) msg.innerHTML = '<div style="color:#991b1b;">Browser tidak mendukung kamera langsung. Silakan pakai tombol <b>Pilih Galeri</b>.</div>';
+        return;
+      }
+      stopActiveCam();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        activeCamStream = stream;
+        const box = overlay.querySelector('#qbLiveCamBox');
+        const vid = overlay.querySelector('#qbLiveVideo');
+        vid.srcObject = stream;
+        box.style.display = 'block';
+        await vid.play().catch(() => {});
+      } catch (err) {
+        if (msg) msg.innerHTML = '<div style="color:#991b1b;">Gagal membuka kamera: ' + esc(err.message || err) + '. Anda tetap bisa pakai tombol <b>Pilih Galeri</b>.</div>';
+      }
+    };
+    overlay.querySelector('#qbSnapBtn').onclick = () => {
+      const vid = overlay.querySelector('#qbLiveVideo');
+      if (!vid || !vid.videoWidth) return;
+      const maxDim = 900;
+      let w = vid.videoWidth, h = vid.videoHeight;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(vid, 0, 0, w, h);
+      selectedQrisDataUrl = c.toDataURL('image/jpeg', 0.8);
+      overlay.querySelector('#qbPreviewImg').src = selectedQrisDataUrl;
+      overlay.querySelector('#qbPreviewWrap').style.display = 'block';
+      stopActiveCam();
+    };
     overlay.querySelector('#qbFileInput').onchange = handleQrisImg;
     overlay.querySelector('#btnAjukanQrisBayar').onclick = async () => {
       const msg = overlay.querySelector('#qbMsg');
