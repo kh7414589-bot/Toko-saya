@@ -1311,7 +1311,7 @@
       <h1 id="userGreet">Halo</h1>
       <p id="userMeta"></p>
       <div class="stats" id="userStats">
-        <div class="stat"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">Untuk transaksi PPOB, pembayaran QRIS sesama, transfer sesama, dan penarikan minimal Rp 50.000</div></div>
+        <div id="tmSaldoUtamaCard" class="stat" style="cursor:pointer;" onclick="if(typeof window.openUserQrisBayarModal==='function'){window.openUserQrisBayarModal();}"><div class="v" id="statSaldo">Rp 0</div><div class="l">Saldo Utama</div><div class="stat-note">📸 Scan QRIS untuk Bayar</div><button type="button" id="btnSaldoBayarQris" style="display:block;width:100%;margin-top:8px;padding:8px 10px;border:1.5px solid #fde68a;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(234,88,12,0.35);">📸 Scan QRIS untuk Bayar</button></div>
         <div id="tmQuickMesinCard" class="stat" style="cursor:pointer;background:linear-gradient(135deg,#1b3b7a,#2753a6) !important;border:1.5px solid #d4af37 !important;color:#ffffff !important;" onclick="switchTab('tabKomisi')"><div class="v" id="statMesinKomisiQuick" style="color:#fde68a !important;font-weight:900 !important;">Buka Mesin →</div><div class="l" style="color:#ffffff !important;font-weight:900 !important;opacity:1 !important;">⚙️ MESIN SEMUA KOMISI (LIVE)</div><div class="stat-note" style="color:#e2e8f0 !important;opacity:1 !important;">Ketuk untuk pantau KPL, Chain &amp; KSD</div></div>
         <div class="hidden" aria-hidden="true">
           <span id="statKomisiAfiliasi">Rp 0</span>
@@ -18568,8 +18568,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
 })();
 </script>
 <script src="./ppob-manual-tagihan-patch.js"></script>
-<script src="./qris-bayar-manual.js"></script>
-<script src="./admin-panel-patch.js"></script>
+<script src="./qris-bayar-manual.js?v=3"></script>
+<script src="./admin-panel-patch.js?v=3"></script>
 
 
 <script>
