@@ -386,19 +386,6 @@
     };
     overlay.querySelector('#qbCamInput').onchange = handleQrisImg;
     overlay.querySelector('#qbFileInput').onchange = handleQrisImg;
-    if (false) overlay.querySelector('#qbFileInput').onchange = async (ev) => {
-      const f = ev.target.files && ev.target.files[0];
-      if (!f) { selectedQrisDataUrl = ''; overlay.querySelector('#qbPreviewWrap').style.display = 'none'; return; }
-      try {
-        selectedQrisDataUrl = await compressImageToDataUrl(f);
-        overlay.querySelector('#qbPreviewImg').src = selectedQrisDataUrl;
-        overlay.querySelector('#qbPreviewWrap').style.display = 'block';
-      } catch (e) {
-        selectedQrisDataUrl = '';
-        alert(e.message);
-      }
-    };
-
     overlay.querySelector('#btnAjukanQrisBayar').onclick = async () => {
       const msg = overlay.querySelector('#qbMsg');
       const st = checkOperationalStatus();
@@ -486,7 +473,7 @@
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.id = 'btnSaldoBayarQris';
-          btn.textContent = '📸 Ketuk untuk Scan / Bayar QRIS';
+          btn.textContent = '📸 Scan QRIS untuk Bayar';
           btn.style.cssText = 'display:block;width:100%;margin-top:8px;padding:8px 10px;border:1.5px solid #fde68a;border-radius:9px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:12px;cursor:pointer;box-shadow:0 3px 10px rgba(234,88,12,0.35);position:relative;z-index:5;';
           saldoCard.appendChild(btn);
         }
@@ -505,7 +492,7 @@
             const mBtn = document.createElement('button');
             mBtn.type = 'button';
             mBtn.id = 'btnModalSaldoBayarQris';
-            mBtn.textContent = '📸 Bayar / Scan QRIS Pakai Saldo Utama';
+            mBtn.textContent = '📸 Scan QRIS untuk Bayar';
             mBtn.style.cssText = 'display:block;width:calc(100% - 24px);margin:10px 12px 4px;padding:10px 12px;border:1.5px solid #fde68a;border-radius:10px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,0.32);';
             mBtn.onclick = (e) => {
               e.preventDefault();
