@@ -2085,7 +2085,7 @@
       <button data-tab="tabAdminUser" onclick="switchTab('tabAdminUser')">👥 Agen & User</button>
       <button data-tab="tabAdminSaldo" class="hidden" aria-hidden="true" onclick="switchTab('tabAdminSaldo')">💵 Saldo, QRIS & Transfer</button>
       <button data-tab="tabAdminTarik" class="hidden" aria-hidden="true" onclick="switchTab('tabAdminTarik')">📤 Permintaan Tarik</button>
-      <button data-tab="tabAdminRekap" onclick="switchTab('tabAdminRekap')">⚙️ Mesin Semua Komisi</button>
+      <button data-tab="tabAdminRekap" onclick="if(typeof window.openTmAdminModal==='function'){window.openTmAdminModal('komisi');}else{switchTab('tabAdminRekap');}">⚙️ Mesin Semua Komisi</button>
       <button data-tab="tabAdminMasterPulsa" onclick="switchTab('tabAdminMasterPulsa')">⚡ Master Pulsa</button>
       <button data-tab="tabAdminMaintenance" onclick="switchTab('tabAdminMaintenance')">🔧 Maintenance</button>
     </div>
@@ -18584,6 +18584,19 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   if (window._tmQrisBayarManualLoaded) return;
   window._tmQrisBayarManualLoaded = true;
 
+  function _getDb() {
+    try { if (typeof db !== 'undefined' && db) return db; } catch (_) {}
+    return window.db || null;
+  }
+  function _getUser() {
+    try { if (typeof currentUser !== 'undefined' && currentUser) return currentUser; } catch (_) {}
+    return window.currentUser || null;
+  }
+  function _isAdminUser() {
+    const u = _getUser();
+    return !!(u && String(u.role || '').toLowerCase() === 'admin');
+  }
+
   const DEFAULT_CFG = {
     enabled: true,
     openTime: '07:00',
@@ -18699,8 +18712,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   }
 
   function listenConfig() {
-    if (typeof window.db === 'undefined' || !window.db || cfgUnsub) return;
-    cfgUnsub = window.db.collection('settings').doc('qrisBayarConfig').onSnapshot(doc => {
+    if (!_getDb() || cfgUnsub) return;
+    cfgUnsub = _getDb().collection('settings').doc('qrisBayarConfig').onSnapshot(doc => {
       if (doc.exists) {
         const d = doc.data() || {};
         cfg = {
@@ -18729,7 +18742,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       b.innerHTML = st.open ? `🟢 <b>${esc(st.label)}</b>` : `🔴 <b>${esc(st.label)}</b>`;
     }
 
-    const curSaldo = Number((window.currentUser && window.currentUser.saldoUtama) || 0);
+    const curSaldo = Number((_getUser() && _getUser().saldoUtama) || 0);
     const nom = Math.max(0, Math.round(Number((nomIn && nomIn.value) || 0)));
     const fee = Math.round(Number(cfg.biayaAdmin || 0));
     const total = nom + fee;
@@ -18879,10 +18892,10 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       submitBtn.disabled = true;
       submitBtn.textContent = '⏳ Memproses...';
       try {
-        const orderRef = window.db.collection('qrisBayarOrders').doc(order.id);
-        const userRef = window.db.collection('users').doc(order.userId);
+        const orderRef = _getDb().collection('qrisBayarOrders').doc(order.id);
+        const userRef = _getDb().collection('users').doc(order.userId);
         const replyMessage = prev.value;
-        await window.db.runTransaction(async tx => {
+        await _getDb().runTransaction(async tx => {
           const oSnap = await tx.get(orderRef);
           if (!oSnap.exists) throw new Error('Pesanan tidak ditemukan.');
           if (oSnap.data().status === 'Berhasil') throw new Error('Pesanan sudah diproses sebelumnya.');
@@ -19015,13 +19028,13 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       const msg = overlay.querySelector('#qbMsg');
       const st = checkOperationalStatus();
       if (!st.open) { msg.innerHTML = `<div style="color:#991b1b;font-weight:700;">${esc(st.label)}</div>`; return; }
-      if (!window.currentUser || !window.currentUser.id) { msg.innerHTML = '<div style="color:#991b1b;">Silakan login terlebih dahulu.</div>'; return; }
+      if (!_getUser() || !_getUser().id) { msg.innerHTML = '<div style="color:#991b1b;">Silakan login terlebih dahulu.</div>'; return; }
       if (!selectedQrisDataUrl) { msg.innerHTML = '<div style="color:#991b1b;">Silakan upload foto QRIS tujuan terlebih dahulu.</div>'; return; }
       const nom = Math.round(Number(overlay.querySelector('#qbNominal').value || 0));
       if (nom < 1000) { msg.innerHTML = '<div style="color:#991b1b;">Nominal minimal Rp 1.000.</div>'; return; }
       const fee = Math.round(Number(cfg.biayaAdmin || 0));
       const total = nom + fee;
-      if (Number(window.currentUser.saldoUtama || 0) < total) {
+      if (Number(_getUser().saldoUtama || 0) < total) {
         msg.innerHTML = `<div style="color:#991b1b;">Saldo Utama tidak cukup. Dibutuhkan ${fmtRp(total)}.</div>`;
         return;
       }
@@ -19029,10 +19042,10 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       btn.disabled = true; btn.textContent = '⏳ Mengirim...';
       try {
         const merchant = '';
-        const docRef = await window.db.collection('qrisBayarOrders').add({
-          userId: window.currentUser.id,
-          userName: window.currentUser.name || 'Mitra',
-          userPhone: window.currentUser.phone || '',
+        const docRef = await _getDb().collection('qrisBayarOrders').add({
+          userId: _getUser().id,
+          userName: _getUser().name || 'Mitra',
+          userPhone: _getUser().phone || '',
           merchantName: merchant,
           nominal: nom,
           biayaAdmin: fee,
@@ -19051,7 +19064,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
               action: 'ewallet-notify',
               orderId: docRef.id,
               kind: 'qris_bayar',
-              userName: window.currentUser.name || 'Mitra',
+              userName: _getUser().name || 'Mitra',
               merchantName: merchant || 'QRIS Tujuan',
               nominal: nom
             })
@@ -19135,9 +19148,9 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   }
 
   function startUserListener() {
-    if (!window.db || !window.currentUser || !window.currentUser.id || userUnsub) return;
-    userUnsub = window.db.collection('qrisBayarOrders')
-      .where('userId', '==', window.currentUser.id)
+    if (!_getDb() || !_getUser() || !_getUser().id || userUnsub) return;
+    userUnsub = _getDb().collection('qrisBayarOrders')
+      .where('userId', '==', _getUser().id)
       .onSnapshot(snap => {
         const box = document.getElementById('qbUserHistory');
         if (!box) return;
@@ -19158,6 +19171,10 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   }
 
   function openAdminQrisBayarModal() {
+    if (typeof window.openTmAdminModal === 'function') {
+      window.openTmAdminModal('qris');
+      return;
+    }
     let ov = document.getElementById('tmAdmQbOverlay');
     if (!ov) {
       ov = document.createElement('div');
@@ -19171,14 +19188,17 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
     injectAdminUI(ov.querySelector('#tmAdmQbHost'));
   }
   window.openAdminQrisBayarModal = openAdminQrisBayarModal;
+  window.injectAdminQrisBayarUI = injectAdminUI;
 
   function injectAdminUI(customHost) {
-    if (!window.currentUser || window.currentUser.role !== 'admin') return;
+    if (!_isAdminUser()) { if (customHost) customHost.innerHTML = '<div style="padding:14px;color:#991b1b;font-weight:700;text-align:center;">⚠️ Silakan login sebagai Admin untuk mengelola Antrian Bayar QRIS & Link ShopeePay.</div>'; return; }
     const admTab = customHost || document.getElementById('tmAdmQbHost') || document.getElementById('tabAdminRekap');
     if (!admTab) return;
     const existing = document.getElementById('admCardQrisBayar');
     if (existing) {
       if (customHost && existing.parentElement !== customHost) customHost.appendChild(existing);
+      const cb = existing.querySelector('.admQbOverlayCloseBtn');
+      if (cb) cb.style.display = (customHost && customHost.id === 'tmAdmListQris') ? 'none' : 'inline-block';
       fillAdminCfgInputs();
       startAdminListener();
       return;
@@ -19189,7 +19209,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
     box.className = 'card';
     box.style.cssText = 'border:2px solid #ea580c;background:#fff;color:#0f172a;border-radius:14px;padding:14px;margin-top:12px;';
     box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;color:#0f2447;font-size:14.5px;">📷 Antrian Bayar QRIS (ShopeePay)</h3><button type="button" onclick="const o=document.getElementById('tmAdmQbOverlay');if(o)o.style.display='none';" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:7px;padding:4px 9px;font-weight:800;cursor:pointer;">✕</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><h3 style="margin:0;color:#0f2447;font-size:14.5px;">📷 Antrian Bayar QRIS (ShopeePay)</h3><button type="button" class="admQbOverlayCloseBtn" onclick="const o=document.getElementById('tmAdmQbOverlay');if(o)o.style.display='none';" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:7px;padding:4px 9px;font-weight:800;cursor:pointer;">✕</button></div>
       <div style="background:#f1f5f9;border-radius:10px;padding:10px;margin-bottom:10px;display:grid;gap:7px;font-size:12px;">
         <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="admQbEnabled"> Aktifkan Layanan Bayar QRIS</label>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
@@ -19203,10 +19223,12 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       <div id="admQbList" style="display:grid;gap:10px;font-size:12px;">Memuat antrian...</div>
     `;
     admTab.insertBefore(box, admTab.firstChild);
+    const cbInit = box.querySelector('.admQbOverlayCloseBtn');
+    if (cbInit && admTab.id === 'tmAdmListQris') cbInit.style.display = 'none';
 
     box.querySelector('#btnSaveQbCfg').onclick = async () => {
       try {
-        await window.db.collection('settings').doc('qrisBayarConfig').set({
+        await _getDb().collection('settings').doc('qrisBayarConfig').set({
           enabled: box.querySelector('#admQbEnabled').checked,
           openTime: box.querySelector('#admQbOpen').value || '07:00',
           closeTime: box.querySelector('#admQbClose').value || '22:00',
@@ -19221,8 +19243,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   }
 
   function startAdminListener() {
-    if (!window.db || adminUnsub || !window.currentUser || window.currentUser.role !== 'admin') return;
-    adminUnsub = window.db.collection('qrisBayarOrders').onSnapshot(snap => {
+    if (!_getDb() || adminUnsub || !_getUser() || _getUser().role !== 'admin') return;
+    adminUnsub = _getDb().collection('qrisBayarOrders').onSnapshot(snap => {
       if (!adminFirstLoad) {
         const added = snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data()?.status === 'Menunggu Eksekusi');
         if (added) playAlertSound();
@@ -19233,6 +19255,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       const pendingCount = rows.filter(r => r.status === 'Menunggu Eksekusi').length;
       const badge = document.getElementById('tmAdmQbPendingBadge');
       if (badge) badge.textContent = String(pendingCount);
+      const badge2 = document.getElementById('tmAdmCntQris');
+      if (badge2) badge2.textContent = String(pendingCount);
       const listEl = document.getElementById('admQbList');
       if (!listEl) return;
       if (!rows.length) { listEl.innerHTML = '<div>Belum ada permintaan bayar QRIS.</div>'; return; }
@@ -19273,7 +19297,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
         if (!o) return;
         const reason = prompt('Alasan penolakan (opsional):', 'Transaksi dibatalkan / QRIS tidak terbaca');
         if (reason === null) return;
-        await window.db.collection('qrisBayarOrders').doc(o.id).update({
+        await _getDb().collection('qrisBayarOrders').doc(o.id).update({
           status: 'Ditolak',
           replyMessage: `Permintaan bayar QRIS ditolak: ${reason || '-'}. Saldo Utama tidak dipotong.`,
           completedAt: Date.now()
@@ -19286,8 +19310,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
     listenConfig();
     injectUserUI();
     refreshHoursBanner();
-    if (window.currentUser && window.currentUser.id) {
-      if (window.currentUser.role === 'admin') startAdminListener();
+    if (_getUser() && _getUser().id) {
+      if (_getUser().role === 'admin') startAdminListener();
       else startUserListener();
     }
   }
@@ -20793,9 +20817,9 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         </div>
 
         <div class="tm-live-btns" style="margin-bottom:12px;">
-          <button type="button" class="tm-live-btn tarik" onclick="switchTab('tabAdminSaldo');window.scrollTo({top:0,behavior:'smooth'});">💵 Saldo, QRIS &amp; Transfer</button>
-          <button type="button" class="tm-live-btn wa" onclick="switchTab('tabAdminSaldo');setTimeout(()=>{document.getElementById('admManualSaldoUser')?.scrollIntoView({behavior:'smooth',block:'center'});},180);">➕ Isi Komisi / Saldo Manual</button>
-          <button type="button" class="tm-live-btn link" onclick="switchTab('tabAdminTarik');window.scrollTo({top:0,behavior:'smooth'});">📤 Permintaan Tarik</button>
+          <button type="button" class="tm-live-btn tarik" onclick="const m=document.getElementById('tmAdminPanelModal');if(m)m.style.display='none';switchTab('tabAdminSaldo');window.scrollTo({top:0,behavior:'smooth'});">💵 Saldo, QRIS &amp; Transfer</button>
+          <button type="button" class="tm-live-btn wa" onclick="const m=document.getElementById('tmAdminPanelModal');if(m)m.style.display='none';switchTab('tabAdminSaldo');setTimeout(()=>{document.getElementById('admManualSaldoUser')?.scrollIntoView({behavior:'smooth',block:'center'});},180);">➕ Isi Komisi / Saldo Manual</button>
+          <button type="button" class="tm-live-btn link" onclick="const m=document.getElementById('tmAdminPanelModal');if(m)m.style.display='none';switchTab('tabAdminTarik');window.scrollTo({top:0,behavior:'smooth'});">📤 Permintaan Tarik</button>
         </div>
         <button type="button" onclick="if(typeof window.openAdminQrisBayarModal==='function'){window.openAdminQrisBayarModal();}" style="width:100%;margin-bottom:12px;padding:11px 14px;border:1.5px solid #fde68a;border-radius:11px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#ffffff;font-weight:900;font-size:13px;cursor:pointer;box-shadow:0 4px 12px rgba(234,88,12,0.35);display:flex;align-items:center;justify-content:center;gap:8px;">
           📷 Antrian Bayar QRIS &amp; Link ShopeePay <span id="tmAdmQbPendingBadge" style="background:#fde68a;color:#0f172a;padding:1px 8px;border-radius:999px;font-size:11px;">0</span>
