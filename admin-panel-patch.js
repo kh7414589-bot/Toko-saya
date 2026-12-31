@@ -190,6 +190,7 @@
           <button type="button" id="tmAdmTabMon" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">🔎 Monitoring &amp; Komplain (<span id="tmAdmCntCmp">0</span>)</button>
           <button type="button" id="tmAdmTabQris" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">📷 Bayar QRIS (<span id="tmAdmCntQris">0</span>)</button>
           <button type="button" id="tmAdmTabKomisi" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:9px;padding:8px 4px;font-size:11px;font-weight:800;cursor:pointer;">👑 Mesin Komisi</button>
+          <button type="button" id="tmAdmTabUpgrade" style="grid-column:1 / -1;background:#1e293b;color:#fde68a;border:1px solid #f59e0b;border-radius:9px;padding:8px 6px;font-size:11.5px;font-weight:800;cursor:pointer;">🛠️ Upgrade &amp; Perbaikan APK (Cari Kode)</button>
         </div>
 
         <div id="tmAdmBody" style="padding:12px;overflow-y:auto;flex:1;">
@@ -199,6 +200,7 @@
           <div id="tmAdmListMon" style="display:none;"></div>
           <div id="tmAdmListQris" style="display:none;"></div>
           <div id="tmAdmListKomisi" style="display:none;"></div>
+          <div id="tmAdmListUpgrade" style="display:none;"></div>
         </div>
       </div>
     `;
@@ -211,18 +213,20 @@
     const tabM = m.querySelector('#tmAdmTabMon');
     const tabQ = m.querySelector('#tmAdmTabQris');
     const tabK = m.querySelector('#tmAdmTabKomisi');
+    const tabU = m.querySelector('#tmAdmTabUpgrade');
     const lstB = m.querySelector('#tmAdmListBank');
     const lstP = m.querySelector('#tmAdmListProd');
     const lstD = m.querySelector('#tmAdmListDs');
     const lstM = m.querySelector('#tmAdmListMon');
     const lstQ = m.querySelector('#tmAdmListQris');
     const lstK = m.querySelector('#tmAdmListKomisi');
+    const lstU = m.querySelector('#tmAdmListUpgrade');
     const resetTabs = () => {
-      [tabB, tabP, tabD, tabM, tabQ, tabK].forEach(t => {
+      [tabB, tabP, tabD, tabM, tabQ, tabK, tabU].forEach(t => {
         if (!t) return;
         t.style.background = '#1e293b'; t.style.color = '#e2e8f0'; t.style.border = '1px solid #475569';
       });
-      [lstB, lstP, lstD, lstM, lstQ, lstK].forEach(l => { if (l) l.style.display = 'none'; });
+      [lstB, lstP, lstD, lstM, lstQ, lstK, lstU].forEach(l => { if (l) l.style.display = 'none'; });
     };
     tabB.onclick = () => {
       resetTabs(); lstB.style.display = 'block';
@@ -305,6 +309,221 @@
       try { if (typeof switchTab === 'function' && !komRoot?.innerHTML.trim()) switchTab('tabAdminRekap'); } catch (_) {}
     };
 
+
+    function bumpVer(v) {
+      const m = String(v || 'v1.0').match(/^v?(\d+)\.(\d+)$/i);
+      if (!m) return 'v1.1';
+      return 'v' + m[1] + '.' + (Number(m[2]) + 1);
+    }
+    function escU(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    let _upgAppsCache = [];
+    async function renderUpgradePanel() {
+      if (!lstU) return;
+      const _db = (typeof db !== 'undefined' && db) ? db : window.db;
+      lstU.innerHTML = `
+        <div style="background:#f8fafc;color:#0f172a;border:1.5px solid #cbd5e1;border-radius:14px;padding:12px;">
+          <div style="font-size:14px;font-weight:900;color:#0f2447;margin-bottom:4px;">🛠️ Mesin Perbaikan &amp; Upgrade APK</div>
+          <div style="font-size:11.5px;color:#475569;margin-bottom:10px;line-height:1.4;">Cari aplikasi pembeli berdasarkan <b>Kode APK</b> (mis: <code>TM-DOO-8K2P</code>) atau nama usaha. Upgrade menimpa file di link yang <b>sama</b> agar data lama pembeli tetap aman.</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <input id="tmUpgSearch" placeholder="Ketik Kode APK / Nama Usaha / slug..." style="flex:1;padding:9px 10px;border-radius:9px;border:1.5px solid #94a3b8;background:#fff;color:#0f172a;font-size:12.5px;" />
+            <button type="button" id="tmUpgRefresh" style="padding:9px 12px;border:0;border-radius:9px;background:#0f2447;color:#fde047;font-weight:800;font-size:12px;cursor:pointer;">🔄 Muat</button>
+          </div>
+          <details style="margin-bottom:10px;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:8px 10px;">
+            <summary style="font-size:12px;font-weight:800;color:#0369a1;cursor:pointer;">➕ Daftarkan APK Lama (Terbit Sebelum Sistem Kode)</summary>
+            <div style="display:grid;gap:6px;margin-top:8px;">
+              <input id="tmUpgRegTitle" placeholder="Nama Usaha (mis: INDRA CARWASH)" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />
+              <input id="tmUpgRegUrl" placeholder="Link / slug file (mis: indra-carwash.html atau URL penuh)" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;" />
+              <select id="tmUpgRegTool" style="padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:12px;background:#fff;">
+                <option value="doorsmeer">Car Wash / Doorsmeer (doorsmeer)</option>
+                <option value="manajemen_organisasi">Manajemen Organisasi Pro (manajemen_organisasi)</option>
+                <option value="kas_perjalanan">Kas Perjalanan / Transportasi (kas_perjalanan)</option>
+                <option value="pusat_aplikasi">Pusat Aplikasi (pusat_aplikasi)</option>
+                <option value="other">Lainnya (isi manual slug/custom)</option>
+              </select>
+              <button type="button" id="tmUpgRegSave" style="padding:9px;border:0;border-radius:8px;background:#059669;color:#fff;font-weight:900;font-size:12px;cursor:pointer;">💾 Simpan &amp; Buat Kode APK</button>
+            </div>
+          </details>
+          <div id="tmUpgStatus" style="font-size:11.5px;margin-bottom:6px;color:#0369a1;font-weight:700;"></div>
+          <div id="tmUpgList" style="display:grid;gap:8px;">Memuat daftar APK...</div>
+        </div>
+      `;
+
+      const statusEl = lstU.querySelector('#tmUpgStatus');
+      const listEl = lstU.querySelector('#tmUpgList');
+      const searchEl = lstU.querySelector('#tmUpgSearch');
+
+      const drawList = () => {
+        const q = (searchEl.value || '').trim().toLowerCase();
+        const rows = _upgAppsCache.filter(a => {
+          if (!q) return true;
+          return [a.appCode, a.title, a.slug, a.fileName, a.toolId, a.sellerName].some(v => String(v || '').toLowerCase().includes(q));
+        });
+        if (!rows.length) {
+          listEl.innerHTML = '<div style="padding:12px;background:#fff;border:1px dashed #cbd5e1;border-radius:10px;font-size:12px;color:#64748b;text-align:center;">Belum ada APK yang cocok. Gunakan form <b>Daftarkan APK Lama</b> di atas jika aplikasi sudah terbit sebelumnya.</div>';
+          return;
+        }
+        listEl.innerHTML = rows.map(a => `
+          <div style="background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
+              <div>
+                <span style="display:inline-block;background:#0f2447;color:#fde047;font-size:11px;font-weight:900;padding:2px 8px;border-radius:99px;letter-spacing:0.4px;">${escU(a.appCode)}</span>
+                <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;margin-left:4px;">${escU(a.version || 'v1.0')}</span>
+                <div style="font-size:13.5px;font-weight:900;color:#0f172a;margin-top:4px;">${escU(a.title || a.slug)}</div>
+              </div>
+              ${a.url ? `<a href="${escU(a.url)}" target="_blank" rel="noopener" style="text-decoration:none;background:#0284c7;color:#fff;font-size:11px;font-weight:800;padding:6px 9px;border-radius:8px;">🌐 Buka</a>` : ''}
+            </div>
+            <div style="font-size:11px;color:#475569;margin-top:4px;word-break:break-all;">
+              File: <b>${escU(a.fileName || (a.slug + '.html'))}</b> • Tool: <b>${escU(a.toolId || '-')}</b> • Penjual: <b>${escU(a.sellerName || '-')}</b>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+              <button type="button" data-upg-std="${escU(a.appCode)}" style="flex:1;min-width:130px;padding:8px 9px;border:0;border-radius:8px;background:#059669;color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">🔄 Upgrade Versi Terbaru</button>
+              <label style="flex:1;min-width:130px;padding:8px 9px;border:1px solid #d97706;border-radius:8px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;text-align:center;">
+                📂 Upload Revisi Khusus
+                <input type="file" accept=".html,text/html" data-upg-file="${escU(a.appCode)}" style="display:none;" />
+              </label>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:7px;">
+              <input data-upg-note="${escU(a.appCode)}" value="${escU(a.customNotes || '')}" placeholder="Catatan revisi / permintaan custom pembeli..." style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:11px;" />
+              <button type="button" data-upg-savenote="${escU(a.appCode)}" style="padding:6px 9px;border:0;border-radius:7px;background:#334155;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Simpan</button>
+            </div>
+          </div>
+        `).join('');
+
+        listEl.querySelectorAll('[data-upg-savenote]').forEach(btn => {
+          btn.onclick = async () => {
+            const code = btn.dataset.upgSavenote;
+            const inp = listEl.querySelector('[data-upg-note="' + code + '"]');
+            try {
+              await _db.collection('publishedApps').doc(code).update({ customNotes: (inp ? inp.value.trim() : ''), updatedAt: new Date().toISOString() });
+              const row = _upgAppsCache.find(x => x.appCode === code); if (row) row.customNotes = inp.value.trim();
+              statusEl.textContent = '✅ Catatan ' + code + ' disimpan.';
+            } catch (e) { statusEl.textContent = '⚠️ Gagal simpan catatan: ' + (e.message || e); }
+          };
+        });
+
+        listEl.querySelectorAll('[data-upg-std]').forEach(btn => {
+          btn.onclick = async () => {
+            const code = btn.dataset.upgStd;
+            const a = _upgAppsCache.find(x => x.appCode === code);
+            if (!a) return;
+            const nextVer = bumpVer(a.version);
+            if (!confirm('Upgrade "' + a.title + '" (' + code + ') ke versi terbaru ' + nextVer + '?\nLink & data lama pembeli tetap aman.')) return;
+            btn.disabled = true; btn.textContent = '⏳ Meng-upgrade...';
+            statusEl.textContent = '⏳ Mengambil template terbaru studio-digital.html...';
+            try {
+              const srcRes = await fetch('./studio-digital.html', { cache: 'no-store' });
+              if (!srcRes.ok) throw new Error('Gagal membaca studio-digital.html (' + srcRes.status + ')');
+              let rawHtml = await srcRes.text();
+              const iconStr = a.iconData || '';
+              const runtimeIconScript = iconStr ? '(function(){var ic=window.__TM_STANDALONE_ICON__;if(!ic)return;var s=function(r,t){var l=document.createElement("link");l.rel=r;if(t)l.type=t;l.href=ic;document.head.appendChild(l);};s("icon","image/jpeg");s("apple-touch-icon");})();' : '';
+              const injectTag = '<' + 'script>' +
+                'window.__TM_STANDALONE_TOOL__=' + JSON.stringify(a.toolId || 'doorsmeer') + ';' +
+                'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(a.title || a.slug) + ';' +
+                'window.__TM_APP_CODE__=' + JSON.stringify(a.appCode) + ';' +
+                'window.__TM_APP_VERSION__=' + JSON.stringify(nextVer) + ';' +
+                (iconStr ? ('window.__TM_STANDALONE_ICON__=' + JSON.stringify(iconStr) + ';') : '') +
+                'window.__TM_LOCKED_RESELL__=true;' + runtimeIconScript + '</' + 'script>';
+              rawHtml = rawHtml.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escU(a.title || a.slug) + '</title>');
+              rawHtml = rawHtml.replace(/<link\s+rel=["']manifest["'][^>]*>/ig, '');
+              if (iconStr) rawHtml = rawHtml.replace(/<link\s+rel=["'](?:apple-touch-icon|icon|shortcut icon)["'][^>]*>/ig, '');
+              rawHtml = /<head[^>]*>/i.test(rawHtml) ? rawHtml.replace(/<head[^>]*>/i, m0 => m0 + '\n' + injectTag) : (injectTag + rawHtml);
+              rawHtml = rawHtml.replace(/\/api\/publish-app/g, '#disabled-standalone-locked');
+              const r = await fetch('/api/publish-app', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slug: a.slug, title: a.title, html: rawHtml, allowOverwrite: true, appCode: a.appCode, iconUrl: iconStr })
+              });
+              const d = await r.json().catch(() => ({}));
+              if (!r.ok || !d || !d.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+              await _db.collection('publishedApps').doc(code).update({ version: nextVer, updatedAt: new Date().toISOString() });
+              a.version = nextVer;
+              statusEl.textContent = '✅ "' + a.title + '" berhasil di-upgrade ke ' + nextVer + '! Tunggu 15–45 detik lalu refresh aplikasi pembeli.';
+              drawList();
+            } catch (e) {
+              statusEl.textContent = '⚠️ Upgrade gagal: ' + (e.message || e);
+              btn.disabled = false; btn.textContent = '🔄 Upgrade Versi Terbaru';
+            }
+          };
+        });
+
+        listEl.querySelectorAll('[data-upg-file]').forEach(inp => {
+          inp.onchange = async () => {
+            const f = inp.files && inp.files[0];
+            if (!f) return;
+            const code = inp.dataset.upgFile;
+            const a = _upgAppsCache.find(x => x.appCode === code);
+            if (!a) return;
+            const nextVer = bumpVer(a.version);
+            statusEl.textContent = '⏳ Meng-upload revisi khusus untuk ' + code + '...';
+            try {
+              const customHtml = await f.text();
+              const r = await fetch('/api/publish-app', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slug: a.slug, title: a.title, html: customHtml, allowOverwrite: true, appCode: a.appCode, iconUrl: a.iconData || '' })
+              });
+              const d = await r.json().catch(() => ({}));
+              if (!r.ok || !d || !d.ok) throw new Error((d && d.error) || ('HTTP ' + r.status));
+              await _db.collection('publishedApps').doc(code).update({ version: nextVer, updatedAt: new Date().toISOString() });
+              a.version = nextVer;
+              statusEl.textContent = '✅ Revisi khusus "' + a.title + '" berhasil menimpa ' + a.fileName + ' (' + nextVer + ')!';
+              drawList();
+            } catch (e) {
+              statusEl.textContent = '⚠️ Upload revisi gagal: ' + (e.message || e);
+            }
+          };
+        });
+      };
+
+      const loadAll = async () => {
+        if (!_db) { listEl.innerHTML = '<div style="color:#dc2626;font-size:12px;">Firestore belum siap.</div>'; return; }
+        listEl.innerHTML = '<div style="font-size:12px;color:#475569;">Memuat daftar APK...</div>';
+        try {
+          const snap = await _db.collection('publishedApps').limit(150).get();
+          _upgAppsCache = [];
+          snap.forEach(doc => { const d = doc.data() || {}; _upgAppsCache.push(Object.assign({ appCode: doc.id }, d)); });
+          _upgAppsCache.sort((x, y) => String(y.updatedAt || y.createdAt || '').localeCompare(String(x.updatedAt || x.createdAt || '')));
+          drawList();
+        } catch (e) {
+          listEl.innerHTML = '<div style="color:#dc2626;font-size:12px;">Gagal memuat: ' + escU(e.message || e) + '</div>';
+        }
+      };
+
+      searchEl.oninput = drawList;
+      lstU.querySelector('#tmUpgRefresh').onclick = loadAll;
+      lstU.querySelector('#tmUpgRegSave').onclick = async () => {
+        const title = (lstU.querySelector('#tmUpgRegTitle').value || '').trim();
+        const rawUrl = (lstU.querySelector('#tmUpgRegUrl').value || '').trim();
+        const toolId = lstU.querySelector('#tmUpgRegTool').value;
+        if (!title || !rawUrl) { statusEl.textContent = '⚠️ Isi Nama Usaha dan Link/Slug file dulu.'; return; }
+        const slugMatch = rawUrl.match(/\/?([a-z0-9-]+)\.html/i);
+        const slug = (slugMatch ? slugMatch[1] : rawUrl.replace(/[^a-z0-9-]/gi, '-')).toLowerCase();
+        const fileName = slug + '.html';
+        const fullUrl = /^https?:\/\//i.test(rawUrl) ? rawUrl : ('https://toko-modern-apps.vercel.app/' + fileName);
+        const code = 'TM-' + String(toolId || 'APP').replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 3) + '-' + Math.random().toString(36).replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 4).padEnd(4, 'X');
+        try {
+          await _db.collection('publishedApps').doc(code).set({
+            appCode: code, toolId, title, slug, fileName, url: fullUrl, version: 'v1.0',
+            sellerId: 'admin', sellerName: 'Admin (Manual)', iconData: '', customNotes: 'Didaftarkan manual',
+            status: 'active', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+          });
+          lstU.querySelector('#tmUpgRegTitle').value = '';
+          lstU.querySelector('#tmUpgRegUrl').value = '';
+          statusEl.textContent = '✅ Terdaftar! Kode APK: ' + code;
+          loadAll();
+        } catch (e) { statusEl.textContent = '⚠️ Gagal mendaftar: ' + (e.message || e); }
+      };
+
+      loadAll();
+    }
+    if (tabU) {
+      tabU.onclick = () => {
+        resetTabs(); lstU.style.display = 'block';
+        tabU.style.background = '#f59e0b'; tabU.style.color = '#0f172a'; tabU.style.border = '0';
+        renderUpgradePanel();
+      };
+    }
+
     window.openTmAdminModal = (tabKey) => {
       if (!isAdminUser()) return;
       m.style.display = 'flex';
@@ -312,7 +531,8 @@
       renderBankList();
       renderProdList();
       renderDropshipCatalog();
-      if (tabKey === 'qris') tabQ.click();
+      if (tabKey === 'upgrade' && tabU) tabU.click();
+      else if (tabKey === 'qris') tabQ.click();
       else if (tabKey === 'komisi') tabK.click();
       else if (tabKey === 'mon') tabM.click();
       else if (tabKey === 'ds') tabD.click();
