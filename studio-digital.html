@@ -7303,13 +7303,7 @@ render();
           '<div style="margin-top:6px;padding:7px 9px;background:#020617;border:1px solid #334155;border-radius:8px;word-break:break-all;font-size:11.5px;color:#fde68a;font-weight:700;">' + safeUrl + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
             '<a href="' + safeUrl + '" target="_blank" rel="noopener" id="paOpenLiveLink" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
-            '<button type="button" class="btn btn-gold btn-sm" id="paCopyLiveUrlBtn">📋 Salin Link</button>' +
-            '<a href="' + waHref + '" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">💬 Kirim WA</a>' +
           '</div>';
-        const cb = resBox.querySelector('#paCopyLiveUrlBtn');
-        if (cb) cb.onclick = async () => {
-          try { await navigator.clipboard.writeText(url); toast('📋 Link aplikasi tersalin!'); } catch(_) { prompt('Salin link ini:', url); }
-        };
       }
       const lm = host.querySelector('#paLiveModal');
       if (lm) lm.classList.add('hidden');
@@ -8346,11 +8340,11 @@ function mountResepMakananMurah(host){
 
 // 11. CAR WASH / DOORSMEER MOBIL & MOTOR (Native Queue / Struk WA / Rekap)
 function mountDoorsmeer(host){
-  const KEY = 'tm_doorsmeer_v1';
-  let data = { queue: [], history: [], bizName: 'Doorsmeer Berkah' };
-  try { const s = JSON.parse(localStorage.getItem(KEY)||'null'); if(s) data = Object.assign(data, s); } catch(e){}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e){} };
-
+  const _qs = new URLSearchParams(location.search || '');
+  const _pubTitle = (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__).trim() : '') || (_qs.get('title') || '').trim();
+  const _slug = (_pubTitle || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,32) || 'default';
+  const KEY = 'tm_doorsmeer_v2_' + _slug;
+  const DIVISI = ['Kasir','Pencuci Mobil','Pencuci Motor','Vakum & Interior','Semir & Finishing','Gudang & Umum'];
   const PAKET = [
     { n:'Cuci Motor Reguler', h:15000 },
     { n:'Cuci Motor Snow Wash + Semir', h:20000 },
@@ -8360,83 +8354,333 @@ function mountDoorsmeer(host){
     { n:'Salon Mobil Interior Lengkap', h:250000 },
   ];
 
-  host.innerHTML = `
-    ${_previewBannerHtml('Tambah antrian, selesaikan cuci & kirim struk WA terkunci sampai produk ini dibeli.')}
-    <div class="panel">
-      <h2>🚗 Car Wash / Doorsmeer Mobil & Motor</h2>
-      <div class="row">
-        <div><label>Nama Usaha Doorsmeer</label><input id="dmBiz" value="${_esc(data.bizName)}" /></div>
-        <div><label>Plat Nomor / Kendaraan</label><input id="dmPlat" placeholder="Contoh: BK 1234 AB" /></div>
-      </div>
-      <div class="row">
-        <div><label>Nama Pelanggan / No WA</label><input id="dmNama" placeholder="Budi / 62812..." /></div>
-        <div><label>Pilih Paket Cuci</label><select id="dmPaket">${PAKET.map((p,i)=>`<option value="${i}">${_esc(p.n)} — ${rupiah(p.h)}</option>`).join('')}</select></div>
-      </div>
-      <button type="button" class="btn btn-gold btn-block" id="dmAdd" style="margin-top:10px;">+ Tambah ke Antrian Cuci</button>
-    </div>
-    <div class="panel">
-      <h3>📊 Rekap Hari Ini</h3>
-      <div id="dmStat" style="font-size:13px;color:#6ee7b7;font-weight:800;"></div>
-    </div>
-    <div class="panel">
-      <h3>⏳ Antrian Aktif</h3>
-      <div id="dmQueue"></div>
-    </div>
-    <div class="panel">
-      <h3>✅ Riwayat Selesai</h3>
-      <div id="dmHist"></div>
-    </div>
-  `;
+  let data = {
+    bizName: _pubTitle || 'Doorsmeer Berkah',
+    ownerPin: '1234',
+    staff: [
+      { id:'st_kasir1', nama:'Kasir Utama', bagian:'Kasir', hp:'081200000001', pin:'1111', aktif:true },
+      { id:'st_cuci1', nama:'Teknisi Cuci 1', bagian:'Pencuci Mobil', hp:'081200000002', pin:'2222', aktif:true },
+    ],
+    queue: [],
+    history: []
+  };
+  try {
+    const oldV1 = JSON.parse(localStorage.getItem('tm_doorsmeer_v1')||'null');
+    const s = JSON.parse(localStorage.getItem(KEY)||'null');
+    if (s) {
+      data = Object.assign(data, s);
+      if (!Array.isArray(data.staff)) data.staff = [];
+      if (!Array.isArray(data.queue)) data.queue = [];
+      if (!Array.isArray(data.history)) data.history = [];
+    } else if (oldV1) {
+      if (Array.isArray(oldV1.queue)) data.queue = oldV1.queue;
+      if (Array.isArray(oldV1.history)) data.history = oldV1.history;
+      if (!_pubTitle && oldV1.bizName) data.bizName = oldV1.bizName;
+    }
+  } catch(e){}
+  if (_pubTitle && (!data.bizName || data.bizName === 'Doorsmeer Berkah')) data.bizName = _pubTitle;
 
-  function render(){
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e){} };
+  let role = null; // { type:'owner'|'kasir'|'karyawan', name, bagian, id }
+  let activeTab = 'antrian'; // 'antrian' | 'riwayat' | 'tim' | 'rekap'
+
+  function roleBadge(){
+    if (!role) return '';
+    if (role.type === 'owner') return '👑 Owner';
+    if (role.type === 'kasir') return `🧾 Kasir: ${_esc(role.name)}`;
+    return `🧰 ${_esc(role.bagian)}: ${_esc(role.name)}`;
+  }
+
+  function renderLogin(){
+    const biz = _esc(data.bizName || 'Car Wash');
+    const activeStaff = data.staff.filter(s => s.aktif !== false);
+    host.innerHTML = `
+      ${_previewBannerHtml('Tambah antrian, kelola kasir/karyawan & kirim struk WA terkunci sampai produk ini dibeli.')}
+      <div class="panel" style="max-width:460px;margin:0 auto;">
+        <div style="text-align:center;background:linear-gradient(135deg,#0f2447,#1e3a8a);border:1.5px solid #f59e0b;border-radius:14px;padding:16px;margin-bottom:12px;">
+          <div style="font-size:28px;">🚗</div>
+          <h2 style="margin:4px 0 2px;color:#fde68a;font-size:19px;">${biz}</h2>
+          <div style="font-size:11.5px;color:#cbd5e1;">Sistem Kasir, Antrian Cuci & Tim Karyawan</div>
+        </div>
+        <div class="card-mini" style="margin-bottom:10px;">
+          <div style="font-size:12.5px;font-weight:900;color:#fde68a;margin-bottom:6px;">👑 Masuk sebagai Owner</div>
+          <div class="row" style="gap:8px;align-items:center;">
+            <input id="dmOwnerPin" type="password" inputmode="numeric" placeholder="PIN Owner (default: 1234)" style="flex:1;" />
+            <button type="button" class="btn btn-gold" id="dmOwnerLogin" style="white-space:nowrap;">Masuk</button>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;margin-top:5px;">Owner bisa menambah Kasir & Karyawan sesuai bagian, atur PIN, dan melihat rekap kinerja.</div>
+        </div>
+        <div class="card-mini">
+          <div style="font-size:12.5px;font-weight:900;color:#7dd3fc;margin-bottom:6px;">🧾 / 🧰 Masuk Kasir atau Karyawan</div>
+          <select id="dmStaffSel" style="margin-bottom:8px;">
+            ${activeStaff.length ? activeStaff.map(s => `<option value="${_esc(s.id)}">${_esc(s.nama)} — ${_esc(s.bagian)}</option>`).join('') : '<option value="">Belum ada kasir/karyawan aktif</option>'}
+          </select>
+          <div class="row" style="gap:8px;align-items:center;">
+            <input id="dmStaffPin" type="password" inputmode="numeric" placeholder="PIN Kasir / Karyawan" style="flex:1;" />
+            <button type="button" class="btn btn-cyan" id="dmStaffLogin" style="white-space:nowrap;">Masuk Tim</button>
+          </div>
+          <div style="font-size:10.5px;color:#94a3b8;margin-top:5px;">Contoh bawaan: Kasir Utama (PIN <b>1111</b>) • Teknisi Cuci 1 (PIN <b>2222</b>).</div>
+        </div>
+      </div>
+    `;
+    host.querySelector('#dmOwnerLogin').onclick = () => {
+      const p = (host.querySelector('#dmOwnerPin').value || '').trim();
+      if (p !== String(data.ownerPin || '1234')) return toast('PIN Owner salah!', true);
+      role = { type:'owner', name:'Owner', bagian:'Owner', id:'owner' };
+      activeTab = 'antrian';
+      renderApp();
+    };
+    host.querySelector('#dmStaffLogin').onclick = () => {
+      const sid = host.querySelector('#dmStaffSel').value;
+      const p = (host.querySelector('#dmStaffPin').value || '').trim();
+      const st = data.staff.find(x => x.id === sid && x.aktif !== false);
+      if (!st) return toast('Pilih kasir atau karyawan terlebih dahulu.', true);
+      if (p !== String(st.pin || '')) return toast('PIN salah!', true);
+      role = { type: st.bagian === 'Kasir' ? 'kasir' : 'karyawan', name: st.nama, bagian: st.bagian, id: st.id };
+      activeTab = 'antrian';
+      renderApp();
+    };
+  }
+
+  function renderApp(){
+    const isOwner = role && role.type === 'owner';
+    const isCashier = role && (role.type === 'owner' || role.type === 'kasir');
+    const tabs = [
+      { k:'antrian', lbl:'⏳ Antrian' },
+      { k:'riwayat', lbl:'✅ Riwayat' },
+      { k:'rekap', lbl:'📊 Rekap' },
+    ];
+    if (isOwner) tabs.push({ k:'tim', lbl:`👥 Tim (${data.staff.length})` });
+
+    host.innerHTML = `
+      ${_previewBannerHtml('Perubahan data & manajemen tim terkunci sampai produk ini dibeli.')}
+      <div class="panel" style="padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:15px;font-weight:900;color:#fde68a;">🚗 ${_esc(data.bizName)}</div>
+            <div style="font-size:11px;color:#93c5fd;font-weight:700;">${roleBadge()}</div>
+          </div>
+          <button type="button" class="btn btn-sm" id="dmLogout" style="background:#334155;color:#f8fafc;">🚪 Keluar</button>
+        </div>
+        <div class="pill-row" style="margin-top:10px;margin-bottom:0;">
+          ${tabs.map(t => `<button type="button" class="btn btn-sm ${activeTab===t.k?'btn-gold':''}" data-dmtab="${t.k}" style="${activeTab===t.k?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">${t.lbl}</button>`).join('')}
+        </div>
+      </div>
+      <div id="dmBody"></div>
+    `;
+    host.querySelector('#dmLogout').onclick = () => { role = null; renderLogin(); };
+    host.querySelectorAll('[data-dmtab]').forEach(b => b.onclick = () => { activeTab = b.dataset.dmtab; renderApp(); });
+
+    const body = host.querySelector('#dmBody');
     const today = new Date().toISOString().slice(0,10);
     const doneToday = data.history.filter(x => (x.date||'').startsWith(today));
-    const omzet = doneToday.reduce((s,x)=>s+Number(x.harga||0),0);
-    host.querySelector('#dmStat').textContent = `Selesai hari ini: ${doneToday.length} unit • Total Omzet: ${rupiah(omzet)} • Antrian: ${data.queue.length}`;
-    host.querySelector('#dmQueue').innerHTML = data.queue.map((q,i) => `
-      <div class="card-mini">
-        <div style="font-weight:800;color:#fef3c7;">${_esc(q.plat)} — ${_esc(q.paket)}</div>
-        <div style="font-size:11.5px;color:#cbd5e1;">Pelanggan: ${_esc(q.nama||'-')} • ${rupiah(q.harga)}</div>
-        <div class="row" style="margin-top:6px;">
-          <button type="button" class="btn btn-green btn-sm" data-done="${i}">✅ Selesai & Bayar</button>
-          <button type="button" class="btn btn-red btn-sm" data-del="${i}">Hapus</button>
-        </div>
-      </div>
-    `).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada antrian aktif.</p>';
+    const omzetToday = doneToday.reduce((s,x)=>s+Number(x.harga||0),0);
 
-    host.querySelector('#dmHist').innerHTML = data.history.slice(0,20).map(h => `
-      <div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <div>
-          <div style="font-size:12.5px;font-weight:800;color:#e2e8f0;">${_esc(h.plat)} • ${_esc(h.paket)}</div>
-          <div style="font-size:11px;color:#94a3b8;">${_esc(h.nama||'-')} • ${rupiah(h.harga)}</div>
-        </div>
-        <a class="btn btn-cyan btn-sm" data-lockable="1" href="https://wa.me/?text=${encodeURIComponent(`STRUK ${data.bizName}
-Plat: ${h.plat}
-Layanan: ${h.paket}
-Total: ${rupiah(h.harga)}
-Terima kasih!`)}" target="_blank" rel="noopener">Struk WA</a>
-      </div>
-    `).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada transaksi selesai.</p>';
+    if (activeTab === 'antrian') {
+      const workers = data.staff.filter(s => s.aktif !== false && s.bagian !== 'Kasir');
+      const formHtml = isCashier ? `
+        <div class="panel">
+          <h3>+ Tambah Antrian Cuci</h3>
+          <div class="row">
+            <div><label>Plat Nomor / Kendaraan</label><input id="dmPlat" placeholder="Contoh: BK 1234 AB" /></div>
+            <div><label>Nama Pelanggan / No WA</label><input id="dmNama" placeholder="Budi / 62812..." /></div>
+          </div>
+          <div class="row">
+            <div><label>Pilih Paket Cuci</label><select id="dmPaket">${PAKET.map((p,i)=>`<option value="${i}">${_esc(p.n)} — ${rupiah(p.h)}</option>`).join('')}</select></div>
+            <div><label>Bagian / Karyawan Pelaksana</label><select id="dmWorker">
+              <option value="">— Belum ditentukan —</option>
+              ${workers.map(w => `<option value="${_esc(w.id)}">${_esc(w.nama)} (${_esc(w.bagian)})</option>`).join('')}
+            </select></div>
+          </div>
+          <button type="button" class="btn btn-gold btn-block" id="dmAdd" style="margin-top:10px;">+ Tambah ke Antrian Cuci</button>
+        </div>` : '';
 
-    host.querySelectorAll('[data-done]').forEach(b => b.onclick = () => {
-      const idx = Number(b.dataset.done);
-      const it = data.queue.splice(idx,1)[0];
-      if (it) { it.date = new Date().toISOString(); data.history.unshift(it); save(); render(); toast('✅ Transaksi selesai & masuk rekap!'); }
-    });
-    host.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-      data.queue.splice(Number(b.dataset.del),1); save(); render();
-    });
+      const qList = data.queue.map((q,i) => ({ q, i })).filter(({q}) => {
+        if (isCashier) return true;
+        return !q.workerId || q.workerId === role.id || q.workerBagian === role.bagian;
+      });
+
+      body.innerHTML = `
+        ${formHtml}
+        <div class="panel">
+          <div style="font-size:12.5px;color:#6ee7b7;font-weight:800;margin-bottom:8px;">Selesai hari ini: ${doneToday.length} unit • Omzet: ${rupiah(omzetToday)} • Antrian: ${data.queue.length}</div>
+          <h3>⏳ Antrian Aktif (${qList.length})</h3>
+          ${qList.map(({q,i}) => {
+            const st = q.status || 'Menunggu';
+            const stCol = st === 'Siap Diambil' ? '#22c55e' : (st === 'Sedang Dicuci' ? '#38bdf8' : '#f59e0b');
+            return `<div class="card-mini">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                <div style="font-weight:800;color:#fef3c7;">${_esc(q.plat)} — ${_esc(q.paket)}</div>
+                <span style="font-size:10px;font-weight:900;color:#020617;background:${stCol};padding:2px 8px;border-radius:99px;white-space:nowrap;">${_esc(st)}</span>
+              </div>
+              <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">Pelanggan: ${_esc(q.nama||'-')} • ${rupiah(q.harga)}</div>
+              <div style="font-size:11px;color:#93c5fd;margin-top:2px;">Pelaksana: ${_esc(q.workerName||'Belum ditentukan')}${q.workerBagian?` (${_esc(q.workerBagian)})`:''} • Kasir: ${_esc(q.kasirName||'-')}</div>
+              <div class="row" style="margin-top:7px;gap:6px;flex-wrap:wrap;">
+                ${st !== 'Sedang Dicuci' && st !== 'Siap Diambil' ? `<button type="button" class="btn btn-cyan btn-sm" data-dmst="${i}|Sedang Dicuci">🚿 Mulai Cuci</button>` : ''}
+                ${st !== 'Siap Diambil' ? `<button type="button" class="btn btn-sm" data-dmst="${i}|Siap Diambil" style="background:#0ea5e9;color:#fff;">✨ Siap Diambil</button>` : ''}
+                ${isCashier ? `<button type="button" class="btn btn-green btn-sm" data-done="${i}">✅ Selesai & Bayar</button>` : ''}
+                ${isCashier ? `<button type="button" class="btn btn-red btn-sm" data-del="${i}">Hapus</button>` : ''}
+              </div>
+            </div>`;
+          }).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada antrian aktif.</p>'}
+        </div>
+      `;
+
+      const addBtn = body.querySelector('#dmAdd');
+      if (addBtn) addBtn.onclick = () => {
+        const plat = body.querySelector('#dmPlat').value.trim().toUpperCase();
+        if (!plat) return toast('Masukkan plat nomor terlebih dahulu.', true);
+        const p = PAKET[Number(body.querySelector('#dmPaket').value)] || PAKET[0];
+        const wid = body.querySelector('#dmWorker').value;
+        const w = data.staff.find(x => x.id === wid);
+        data.queue.push({
+          plat,
+          nama: body.querySelector('#dmNama').value.trim(),
+          paket: p.n,
+          harga: p.h,
+          status: 'Menunggu',
+          workerId: w ? w.id : '',
+          workerName: w ? w.nama : '',
+          workerBagian: w ? w.bagian : '',
+          kasirId: role.id,
+          kasirName: role.name,
+          date: new Date().toISOString()
+        });
+        save(); renderApp(); toast('✅ Ditambahkan ke antrian cuci!');
+      };
+      body.querySelectorAll('[data-dmst]').forEach(b => b.onclick = () => {
+        const [idxStr, nextSt] = b.dataset.dmst.split('|');
+        const it = data.queue[Number(idxStr)];
+        if (!it) return;
+        it.status = nextSt;
+        if (!it.workerId && role.type === 'karyawan') {
+          it.workerId = role.id; it.workerName = role.name; it.workerBagian = role.bagian;
+        }
+        save(); renderApp(); toast(`Status diperbarui: ${nextSt}`);
+      });
+      body.querySelectorAll('[data-done]').forEach(b => b.onclick = () => {
+        const it = data.queue.splice(Number(b.dataset.done),1)[0];
+        if (it) {
+          it.status = 'Selesai';
+          it.closedBy = role.name;
+          it.date = new Date().toISOString();
+          data.history.unshift(it);
+          save(); renderApp(); toast('✅ Transaksi selesai & masuk rekap!');
+        }
+      });
+      body.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+        data.queue.splice(Number(b.dataset.del),1); save(); renderApp();
+      });
+    }
+
+    if (activeTab === 'riwayat') {
+      body.innerHTML = `<div class="panel"><h3>✅ Riwayat Selesai (${data.history.length})</h3>
+        ${data.history.slice(0,40).map(h => `
+          <div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:12.5px;font-weight:800;color:#e2e8f0;">${_esc(h.plat)} • ${_esc(h.paket)}</div>
+              <div style="font-size:11px;color:#94a3b8;">${_esc(h.nama||'-')} • ${rupiah(h.harga)} • ${(h.date||'').slice(0,10)}</div>
+              <div style="font-size:10.5px;color:#93c5fd;">Pelaksana: ${_esc(h.workerName||'-')} • Kasir: ${_esc(h.closedBy||h.kasirName||'-')}</div>
+            </div>
+            <a class="btn btn-cyan btn-sm" data-lockable="1" href="https://wa.me/?text=${encodeURIComponent(`STRUK ${data.bizName}\nPlat: ${h.plat}\nLayanan: ${h.paket}\nPelaksana: ${h.workerName||'-'}\nTotal: ${rupiah(h.harga)}\nTerima kasih!`)}" target="_blank" rel="noopener">Struk WA</a>
+          </div>
+        `).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada transaksi selesai.</p>'}
+      </div>`;
+    }
+
+    if (activeTab === 'rekap') {
+      const byWorker = {}, byKasir = {};
+      doneToday.forEach(x => {
+        const wn = x.workerName ? `${x.workerName}${x.workerBagian?` (${x.workerBagian})`:''}` : 'Belum ditentukan';
+        byWorker[wn] = byWorker[wn] || { c:0, omz:0 };
+        byWorker[wn].c++; byWorker[wn].omz += Number(x.harga||0);
+        const kn = x.closedBy || x.kasirName || 'Owner';
+        byKasir[kn] = byKasir[kn] || { c:0, omz:0 };
+        byKasir[kn].c++; byKasir[kn].omz += Number(x.harga||0);
+      });
+      body.innerHTML = `
+        <div class="panel">
+          <h3>📊 Ringkasan Hari Ini (${today})</h3>
+          <div style="font-size:13.5px;color:#6ee7b7;font-weight:900;">Unit Selesai: ${doneToday.length} • Total Omzet: ${rupiah(omzetToday)}</div>
+          <div style="font-size:12px;color:#fde68a;margin-top:4px;">Antrian Aktif: ${data.queue.length} unit</div>
+        </div>
+        <div class="panel">
+          <h3>🧰 Kinerja Karyawan Hari Ini</h3>
+          ${Object.entries(byWorker).map(([k,v]) => `<div class="card-mini" style="display:flex;justify-content:space-between;"><span>${_esc(k)}</span><b style="color:#7dd3fc;">${v.c} unit • ${rupiah(v.omz)}</b></div>`).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada data hari ini.</p>'}
+        </div>
+        <div class="panel">
+          <h3>🧾 Transaksi per Kasir Hari Ini</h3>
+          ${Object.entries(byKasir).map(([k,v]) => `<div class="card-mini" style="display:flex;justify-content:space-between;"><span>${_esc(k)}</span><b style="color:#fde68a;">${v.c} trx • ${rupiah(v.omz)}</b></div>`).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada data hari ini.</p>'}
+        </div>
+      `;
+    }
+
+    if (activeTab === 'tim' && isOwner) {
+      body.innerHTML = `
+        <div class="panel">
+          <h3>➕ Tambah Kasir / Karyawan</h3>
+          <div class="row">
+            <div><label>Nama Lengkap</label><input id="dmStName" placeholder="Contoh: Raka" /></div>
+            <div><label>Bagian / Divisi</label><select id="dmStBag">${DIVISI.map(d => `<option value="${_esc(d)}">${_esc(d)}</option>`).join('')}</select></div>
+          </div>
+          <div class="row">
+            <div><label>No. HP / WA (opsional)</label><input id="dmStHp" placeholder="0812..." /></div>
+            <div><label>PIN Masuk (4-6 angka)</label><input id="dmStPin" inputmode="numeric" maxlength="6" placeholder="Contoh: 3344" /></div>
+          </div>
+          <button type="button" class="btn btn-green btn-block" id="dmStAdd" style="margin-top:8px;">+ Simpan Kasir / Karyawan</button>
+        </div>
+        <div class="panel">
+          <h3>👥 Daftar Tim (${data.staff.length})</h3>
+          ${data.staff.map((s,i) => `
+            <div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:12.5px;font-weight:900;color:${s.aktif!==false?'#fef3c7':'#94a3b8'};">${s.bagian==='Kasir'?'🧾':'🧰'} ${_esc(s.nama)} — ${_esc(s.bagian)}</div>
+                <div style="font-size:11px;color:#cbd5e1;">PIN: <b>${_esc(s.pin)}</b>${s.hp?` • HP: ${_esc(s.hp)}`:''} • ${s.aktif!==false?'✅ Aktif':'⛔ Nonaktif'}</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-sm" data-dmstog="${i}" style="background:#334155;color:#fff;">${s.aktif!==false?'Nonaktifkan':'Aktifkan'}</button>
+                <button type="button" class="btn btn-red btn-sm" data-dmsdel="${i}">Hapus</button>
+              </div>
+            </div>
+          `).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada kasir atau karyawan.</p>'}
+        </div>
+        <div class="panel">
+          <h3>⚙️ Pengaturan Usaha & PIN Owner</h3>
+          <div class="row">
+            <div><label>Nama Usaha Car Wash</label><input id="dmSetBiz" value="${_esc(data.bizName)}" /></div>
+            <div><label>PIN Owner Baru</label><input id="dmSetPin" type="password" inputmode="numeric" value="${_esc(data.ownerPin)}" maxlength="6" /></div>
+          </div>
+          <button type="button" class="btn btn-gold btn-block" id="dmSetSave" style="margin-top:8px;">💾 Simpan Pengaturan</button>
+        </div>
+      `;
+      body.querySelector('#dmStAdd').onclick = () => {
+        const nama = body.querySelector('#dmStName').value.trim();
+        const bagian = body.querySelector('#dmStBag').value;
+        const hp = body.querySelector('#dmStHp').value.trim();
+        const pin = body.querySelector('#dmStPin').value.trim();
+        if (!nama) return toast('Masukkan nama kasir/karyawan.', true);
+        if (!/^\d{4,6}$/.test(pin)) return toast('PIN wajib 4–6 angka.', true);
+        data.staff.push({ id:'st_' + Date.now() + '_' + Math.floor(Math.random()*999), nama, bagian, hp, pin, aktif:true });
+        save(); renderApp(); toast(`✅ ${nama} (${bagian}) ditambahkan!`);
+      };
+      body.querySelectorAll('[data-dmstog]').forEach(b => b.onclick = () => {
+        const s = data.staff[Number(b.dataset.dmstog)];
+        if (s) { s.aktif = s.aktif === false; save(); renderApp(); }
+      });
+      body.querySelectorAll('[data-dmsdel]').forEach(b => b.onclick = () => {
+        data.staff.splice(Number(b.dataset.dmsdel),1); save(); renderApp(); toast('Anggota tim dihapus.');
+      });
+      body.querySelector('#dmSetSave').onclick = () => {
+        const nb = body.querySelector('#dmSetBiz').value.trim();
+        const np = body.querySelector('#dmSetPin').value.trim();
+        if (!nb) return toast('Nama usaha tidak boleh kosong.', true);
+        if (!/^\d{4,6}$/.test(np)) return toast('PIN Owner wajib 4–6 angka.', true);
+        data.bizName = nb; data.ownerPin = np; save(); renderApp(); toast('✅ Pengaturan disimpan!');
+      };
+    }
   }
-  host.querySelector('#dmAdd').onclick = () => {
-    data.bizName = host.querySelector('#dmBiz').value.trim() || 'Doorsmeer';
-    const plat = host.querySelector('#dmPlat').value.trim().toUpperCase();
-    if (!plat) return toast('Masukkan plat nomor terlebih dahulu.', true);
-    const p = PAKET[Number(host.querySelector('#dmPaket').value)] || PAKET[0];
-    data.queue.push({ plat, nama: host.querySelector('#dmNama').value.trim(), paket: p.n, harga: p.h, date: new Date().toISOString() });
-    host.querySelector('#dmPlat').value = '';
-    save(); render(); toast('✅ Ditambahkan ke antrian cuci!');
-  };
-  render();
+
+  renderLogin();
 }
 
 // 12. ANEKA TEMPLETE (Exact THEMES & DEFAULT_TEMPLATES + Canvas Generator)
@@ -13442,13 +13686,7 @@ function openTool(id){
           '<div style="margin-top:6px;padding:7px 9px;background:#0f172a;border:1px solid #334155;border-radius:8px;word-break:break-all;color:#fde68a;font-weight:700;">' + escHtml(url) + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
             '<a href="' + escHtml(url) + '" target="_blank" rel="noopener" id="tmSoloOpenLink" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Buka Link</a>' +
-            '<button type="button" class="btn btn-gold btn-sm" id="tmSoloCopyBtn">📋 Salin Link</button>' +
-            '<a href="https://wa.me/?text=' + encodeURIComponent(waMsg) + '" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">💬 Kirim WA</a>' +
           '</div>';
-        const cb = res.querySelector('#tmSoloCopyBtn');
-        if (cb) cb.onclick = async () => {
-          try { await navigator.clipboard.writeText(url); if (typeof toast === 'function') toast('📋 Link aplikasi tersalin!'); } catch(_) { prompt('Salin link ini:', url); }
-        };
         if (window._startPublishReadyCountdown) window._startPublishReadyCountdown(res, url, '#tmSoloOpenLink');
         if (typeof toast === 'function') toast('✅ "' + customTitle + '" diterbitkan! Tunggu 15 dtk lalu Buka Link.');
       } catch (err) {
