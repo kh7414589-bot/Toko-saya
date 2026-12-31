@@ -368,28 +368,52 @@
           <div style="background:#fff;border:1.5px solid #cbd5e1;border-radius:12px;padding:10px;">
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;flex-wrap:wrap;">
               <div>
-                <span style="display:inline-block;background:#0f2447;color:#fde047;font-size:11px;font-weight:900;padding:2px 8px;border-radius:99px;letter-spacing:0.4px;">${escU(a.appCode)}</span>
-                <span style="display:inline-block;background:#e0f2fe;color:#0369a1;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;margin-left:4px;">${escU(a.version || 'v1.0')}</span>
-                <div style="font-size:13.5px;font-weight:900;color:#0f172a;margin-top:4px;">${escU(a.title || a.slug)}</div>
+                <span style="display:inline-block;background:#0f2447 !important;color:#fde047 !important;font-size:11px;font-weight:900;padding:3px 9px;border-radius:99px;letter-spacing:0.4px;">${escU(a.appCode)}</span>
+                <span style="display:inline-block;background:#e0f2fe !important;color:#0369a1 !important;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:99px;margin-left:4px;">${escU(a.version || 'v1.0')}</span>
+                <div style="font-size:13.5px;font-weight:900;color:#0f172a;margin-top:5px;">${escU(a.title || a.slug)}</div>
               </div>
-              ${a.url ? `<a href="${escU(a.url)}" target="_blank" rel="noopener" style="text-decoration:none;background:#0284c7;color:#fff;font-size:11px;font-weight:800;padding:6px 9px;border-radius:8px;">🌐 Buka</a>` : ''}
+              ${a.url ? `<a href="${escU(a.url)}" target="_blank" rel="noopener" style="text-decoration:none;background:#0284c7 !important;color:#ffffff !important;font-size:11px;font-weight:800;padding:6px 10px;border-radius:8px;">🌐 Buka</a>` : ''}
             </div>
             <div style="font-size:11px;color:#475569;margin-top:4px;word-break:break-all;">
               File: <b>${escU(a.fileName || (a.slug + '.html'))}</b> • Tool: <b>${escU(a.toolId || '-')}</b> • Penjual: <b>${escU(a.sellerName || '-')}</b>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-              <button type="button" data-upg-std="${escU(a.appCode)}" style="flex:1;min-width:130px;padding:8px 9px;border:0;border-radius:8px;background:#059669;color:#fff;font-size:11.5px;font-weight:900;cursor:pointer;">🔄 Upgrade Versi Terbaru</button>
-              <label style="flex:1;min-width:130px;padding:8px 9px;border:1px solid #d97706;border-radius:8px;background:#fef3c7;color:#92400e;font-size:11.5px;font-weight:900;cursor:pointer;text-align:center;">
+              <button type="button" data-upg-std="${escU(a.appCode)}" style="flex:1;min-width:130px;padding:8px 9px;border:0;border-radius:8px;background:#059669 !important;color:#ffffff !important;font-size:11.5px;font-weight:900;cursor:pointer;">🔄 Upgrade Versi Terbaru</button>
+              <label style="flex:1;min-width:130px;padding:8px 9px;border:1px solid #d97706;border-radius:8px;background:#fef3c7 !important;color:#92400e !important;font-size:11.5px;font-weight:900;cursor:pointer;text-align:center;">
                 📂 Upload Revisi Khusus
                 <input type="file" accept=".html,text/html" data-upg-file="${escU(a.appCode)}" style="display:none;" />
               </label>
             </div>
             <div style="display:flex;gap:6px;margin-top:7px;">
-              <input data-upg-note="${escU(a.appCode)}" value="${escU(a.customNotes || '')}" placeholder="Catatan revisi / permintaan custom pembeli..." style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:11px;" />
-              <button type="button" data-upg-savenote="${escU(a.appCode)}" style="padding:6px 9px;border:0;border-radius:7px;background:#334155;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Simpan</button>
+              <input data-upg-note="${escU(a.appCode)}" value="${escU(a.customNotes || '')}" placeholder="Catatan revisi / permintaan custom pembeli..." style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:11px;color:#0f172a;background:#fff;" />
+              <button type="button" data-upg-savenote="${escU(a.appCode)}" style="padding:6px 10px;border:0;border-radius:7px;background:#334155 !important;color:#ffffff !important;font-size:11px;font-weight:800;cursor:pointer;">Simpan</button>
+            </div>
+            <div style="margin-top:7px;padding-top:6px;border-top:1px dashed #e2e8f0;display:flex;justify-content:flex-end;">
+              <button type="button" data-upg-del="${escU(a.appCode)}" style="padding:6px 10px;border:1px solid #fca5a5;border-radius:7px;background:#fee2e2 !important;color:#b91c1c !important;font-size:11px;font-weight:800;cursor:pointer;">🗑️ Hapus Data Uji Coba</button>
             </div>
           </div>
         `).join('');
+
+        listEl.querySelectorAll('[data-upg-del]').forEach(btn => {
+          btn.onclick = async () => {
+            const code = btn.dataset.upgDel;
+            const a = _upgAppsCache.find(x => x.appCode === code);
+            const label = a ? (a.title || a.slug || code) : code;
+            if (!confirm('Hapus "' + label + '" (' + code + ') dari daftar APK?\n\nCatatan: Ini hanya menghapus data dari daftar panel (cocok untuk data uji coba). Link web asli di Vercel tetap tidak berubah.')) return;
+            btn.disabled = true;
+            btn.textContent = '⏳ Menghapus...';
+            try {
+              await _db.collection('publishedApps').doc(code).delete();
+              _upgAppsCache = _upgAppsCache.filter(x => x.appCode !== code);
+              statusEl.textContent = '🗑️ Data APK ' + code + ' berhasil dihapus dari daftar.';
+              drawList();
+            } catch (e) {
+              statusEl.textContent = '⚠️ Gagal menghapus: ' + (e.message || e);
+              btn.disabled = false;
+              btn.textContent = '🗑️ Hapus Data Uji Coba';
+            }
+          };
+        });
 
         listEl.querySelectorAll('[data-upg-savenote]').forEach(btn => {
           btn.onclick = async () => {
