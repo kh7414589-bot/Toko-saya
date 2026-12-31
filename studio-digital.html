@@ -15678,16 +15678,16 @@ function openTool(id){
   const qs = new URLSearchParams(location.search);
   const isPublishedApp = !!window.__TM_STANDALONE_TOOL__;
   const isInstalledMode = ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
-  const isStandalone = isPublishedApp && isInstalledMode && !isPesertaLink;
-  const isDemo = qs.get('demo') === '1';
+  const _curPubTitle = (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__).trim() : '') || (qs.get('title') || '').trim();
+  const _curAppKey = (qs.get('app') || window.__TM_APP_CODE__ || _curPubTitle || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,36) || 'default';
   const isPesertaLink = qs.get('mode') === 'peserta' || (() => {
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        if (String(localStorage.key(i) || '').startsWith('tm_abs_locked_peserta_v1_')) return true;
-      }
+      return !!localStorage.getItem('tm_abs_locked_peserta_v1_' + _curAppKey);
     } catch(_) {}
     return false;
   })();
+  const isStandalone = isPublishedApp && isInstalledMode && !isPesertaLink;
+  const isDemo = qs.get('demo') === '1';
   const DEMO_KEY_CODE = 'tm_demo_custom_code_v1';
   const DEFAULT_CODE = (qs.get('code') || '').trim().toUpperCase() || 'DEMO2027';
 
@@ -15904,7 +15904,7 @@ function openTool(id){
       const m = document.getElementById('tmInstallHelpModal'); if (m) m.remove();
       if (!document.getElementById('tmDemoShareFab')) {
         const df = document.createElement('button');
-        df.type = 'button'; df.id = 'tmDemoShareFab'; df.textContent = '📤 Link Demo';
+        df.type = 'button'; df.id = 'tmDemoShareFab'; df.textContent = '📤 Kirim Link';
         df.onclick = openDemoShareModal; document.body.appendChild(df);
       }
     });
@@ -15928,7 +15928,7 @@ function openTool(id){
       </div>
       ${isAndroid ? `<a href="${chromeIntent}" style="display:block;text-align:center;text-decoration:none;background:#059669;color:#fff;font-weight:900;font-size:13px;padding:11px;border-radius:11px;margin-bottom:8px;">🌐 Buka di Google Chrome</a>` : ''}
       <button type="button" id="tmIhCopy" style="width:100%;background:#0f2447;color:#fde047;border:0;font-weight:900;font-size:12.5px;padding:10px;border-radius:11px;cursor:pointer;">📋 Salin Link Aplikasi</button>
-      <div style="font-size:10.5px;color:#64748b;margin-top:9px;text-align:center;">Setelah di-install, buka dari layar utama HP agar tombol <b>📤 Link Demo</b> muncul.</div>
+      <div style="font-size:10.5px;color:#64748b;margin-top:9px;text-align:center;">Setelah di-install, buka dari layar utama HP agar tombol <b>📤 Kirim Link</b> (pilihan Pratinjau &amp; Real) muncul.</div>
     </div>`;
     document.body.appendChild(ov);
     ov.querySelector('#tmIhClose').onclick = () => ov.remove();
@@ -15974,7 +15974,7 @@ function openTool(id){
         const fab = document.createElement('button');
         fab.type = 'button';
         fab.id = 'tmDemoShareFab';
-        fab.textContent = '📤 Link Demo';
+        fab.textContent = '📤 Kirim Link';
         fab.onclick = openDemoShareModal;
         document.body.appendChild(fab);
       }
