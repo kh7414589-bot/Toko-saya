@@ -447,6 +447,7 @@
                 'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(a.title || a.slug) + ';' +
                 'window.__TM_APP_CODE__=' + JSON.stringify(a.appCode) + ';' +
                 'window.__TM_APP_VERSION__=' + JSON.stringify(nextVer) + ';' +
+                (a.absMode ? ('window.__TM_ABSENSI_MODE__=' + JSON.stringify(a.absMode) + ';') : '') +
                 (iconStr ? ('window.__TM_STANDALONE_ICON__=' + JSON.stringify(iconStr) + ';') : '') +
                 'window.__TM_LOCKED_RESELL__=true;' + runtimeIconScript + '</' + 'script>';
               rawHtml = rawHtml.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escU(a.title || a.slug) + '</title>');
