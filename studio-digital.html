@@ -13676,5 +13676,244 @@ function openTool(id){
 })();
 </script>
 
+
+<style id="tmDemoShareStyle">
+  body.tm-demo-mode #toolHost button[id*="Save"],
+  body.tm-demo-mode #toolHost button[id*="Add"],
+  body.tm-demo-mode #toolHost button[id*="Del"],
+  body.tm-demo-mode #toolHost button[data-del-mem],
+  body.tm-demo-mode #toolHost button[data-del-lt],
+  body.tm-demo-mode #toolHost button[data-del-ev],
+  body.tm-demo-mode #toolHost button[data-del-tx],
+  body.tm-demo-mode #toolHost button[data-del-of],
+  body.tm-demo-mode #toolHost button[data-del-post],
+  body.tm-demo-mode #toolHost button[id*="Csv"],
+  body.tm-demo-mode #toolHost button[id*="Export"],
+  body.tm-demo-mode #toolHost button[id*="Share"] {
+    opacity: 0.72;
+  }
+  #tmDemoTopBanner {
+    position: sticky;
+    top: 0;
+    z-index: 99990;
+    background: linear-gradient(90deg, #92400e, #b45309, #92400e);
+    color: #fef3c7;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-align: center;
+    padding: 7px 12px;
+    border-bottom: 1.5px solid #fde68a;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  #tmDemoShareFab {
+    position: fixed;
+    right: 12px;
+    bottom: 14px;
+    z-index: 9990;
+    background: linear-gradient(135deg, #0f172a, #1e3a8a);
+    color: #fde68a;
+    border: 1.5px solid #f59e0b;
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-size: 11.5px;
+    font-weight: 900;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+</style>
+<script id="tmDemoShareModule">
+(function () {
+  'use strict';
+  const qs = new URLSearchParams(location.search);
+  const isStandalone = !!window.__TM_STANDALONE_TOOL__ || qs.get('solo') === '1' ||
+    ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+  const isDemo = qs.get('demo') === '1';
+  const DEMO_KEY_CODE = 'tm_demo_custom_code_v1';
+  const DEFAULT_CODE = (qs.get('code') || '').trim().toUpperCase() || 'DEMO2027';
+
+  function getAppName() {
+    return (
+      (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__) : '') ||
+      (qs.get('title') || '') ||
+      (document.getElementById('topTitle')?.textContent || '') ||
+      document.title ||
+      'Aplikasi Digital'
+    ).trim();
+  }
+
+  function getOwnerDemoCode() {
+    try { return (localStorage.getItem(DEMO_KEY_CODE) || DEFAULT_CODE).trim().toUpperCase() || DEFAULT_CODE; }
+    catch (_) { return DEFAULT_CODE; }
+  }
+
+  function notifyLocked() {
+    const msg = '🔒 Mode Pratinjau (Demo) — Aktifkan versi penuh untuk menyimpan, menambah, menghapus, atau mengunduh data.';
+    if (typeof toast === 'function') toast(msg, true);
+    else alert(msg);
+  }
+
+  function applyDemoPreviewLock() {
+    document.body.classList.add('tm-demo-mode');
+    const host = document.getElementById('toolHost');
+    if (host) host.classList.add('preview-locked');
+    try { if (typeof attachStrictPreviewLock === 'function') attachStrictPreviewLock(); } catch (_) {}
+
+    if (!document.getElementById('tmDemoTopBanner')) {
+      const b = document.createElement('div');
+      b.id = 'tmDemoTopBanner';
+      b.innerHTML = '👁️ MODE PRATINJAU (DEMO) — Semua fitur bisa dilihat, simpan/tambah/hapus/unduh dikunci.';
+      document.body.insertBefore(b, document.body.firstChild);
+    }
+
+    // Intercept tombol simpan/tambah/hapus/unduh/share di seluruh halaman
+    if (!window._tmDemoLockBound) {
+      window._tmDemoLockBound = true;
+      document.addEventListener('click', (e) => {
+        const hostEl = document.getElementById('toolHost');
+        if (!hostEl || !hostEl.contains(e.target)) return;
+        const btn = e.target.closest('button, a');
+        if (!btn) return;
+        // Izinkan navigasi tab, tombol lihat/buka berita, tutup modal, login demo/PIN preview
+        const id = (btn.id || '').toLowerCase();
+        const txt = (btn.textContent || '').toLowerCase();
+        const isNav = btn.hasAttribute('data-otab') || btn.hasAttribute('data-open-post') ||
+          id.includes('tab') || id.includes('login') || id.includes('logout') ||
+          id.includes('publicnews') || id.includes('backlogin') || id.includes('close') ||
+          txt.includes('lihat') || txt.includes('tonton') || txt.includes('baca') ||
+          txt.includes('tutup') || txt.includes('masuk') || txt.includes('keluar');
+        if (isNav) return;
+
+        const isWrite = /save|add|del|csv|export|unduh|download|simpan|hapus|publikasikan|kirim|posting|rekam|jepret|toggle|share|bagikan|cetak|print/.test(id + ' ' + txt) ||
+          btn.hasAttribute('data-del-mem') || btn.hasAttribute('data-del-lt') ||
+          btn.hasAttribute('data-del-ev') || btn.hasAttribute('data-del-tx') ||
+          btn.hasAttribute('data-del-of') || btn.hasAttribute('data-del-post') ||
+          btn.hasAttribute('data-toggle-of');
+        if (isWrite) {
+          e.preventDefault();
+          e.stopPropagation();
+          notifyLocked();
+        }
+      }, true);
+    }
+  }
+
+  function showDemoGate() {
+    if (sessionStorage.getItem('tm_demo_unlocked') === '1') {
+      applyDemoPreviewLock();
+      return;
+    }
+    const appName = getAppName();
+    const expected = (qs.get('code') || '').trim().toUpperCase() || DEFAULT_CODE;
+    const old = document.getElementById('tmDemoGateOverlay');
+    if (old) old.remove();
+
+    const ov = document.createElement('div');
+    ov.id = 'tmDemoGateOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:100500;background:linear-gradient(145deg,#061024,#0f2447);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,sans-serif;';
+    ov.innerHTML = `
+      <div style="width:100%;max-width:360px;background:#0f172a;border:2px solid #f59e0b;border-radius:20px;padding:22px 18px;color:#f8fafc;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+        <div style="font-size:11px;font-weight:900;letter-spacing:1.8px;color:#fde68a;background:rgba(245,158,11,0.16);border:1px solid #f59e0b;border-radius:999px;padding:4px 12px;display:inline-block;margin-bottom:10px;">👁️ AKSES DEMO PRATINJAU</div>
+        <h2 style="margin:0 0 6px;font-size:20px;font-weight:900;color:#fff;border:0;padding:0;">${appName.replace(/[<>&]/g,'')}</h2>
+        <p style="margin:0 0 14px;font-size:12px;color:#cbd5e1;line-height:1.45;">Masukkan <b>Kode Akses Demo</b> dari pengirim untuk melihat seluruh tampilan aplikasi dalam mode pratinjau.</p>
+        <input id="tmDemoCodeInput" type="text" placeholder="Contoh: ${expected}" autocomplete="off" style="width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1.5px solid #475569;background:#020617;color:#fde68a;font-size:15px;font-weight:900;text-align:center;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px;">
+        <div id="tmDemoCodeErr" style="font-size:11.5px;color:#fca5a5;font-weight:700;margin-bottom:8px;display:none;"></div>
+        <button id="tmDemoEnterBtn" type="button" style="width:100%;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#d97706);color:#061024;font-weight:900;font-size:13.5px;cursor:pointer;">🔓 Masuk Mode Pratinjau</button>
+      </div>`;
+    document.body.appendChild(ov);
+
+    const inp = ov.querySelector('#tmDemoCodeInput');
+    const err = ov.querySelector('#tmDemoCodeErr');
+    const submit = () => {
+      const val = String(inp.value || '').trim().toUpperCase();
+      if (!val) { err.textContent = 'Silakan masukkan Kode Akses Demo.'; err.style.display = 'block'; return; }
+      if (val !== expected && val !== 'DEMO2027') {
+        err.textContent = 'Kode Akses Demo tidak cocok. Periksa kembali kode dari pengirim.';
+        err.style.display = 'block';
+        return;
+      }
+      try { sessionStorage.setItem('tm_demo_unlocked', '1'); } catch (_) {}
+      ov.remove();
+      applyDemoPreviewLock();
+    };
+    ov.querySelector('#tmDemoEnterBtn').onclick = submit;
+    inp.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+  }
+
+  function openDemoShareModal() {
+    const old = document.getElementById('tmDemoShareModal');
+    if (old) old.remove();
+    const code = getOwnerDemoCode();
+    const u = new URL(location.href);
+    u.searchParams.set('demo', '1');
+    u.searchParams.set('code', code);
+    const shareUrl = u.toString();
+    const appName = getAppName();
+    const waText = `Halo! Silakan coba pratinjau aplikasi *${appName}* di sini:\n${shareUrl}\n\nKode Akses Demo: *${code}*\n(Mode Pratinjau — untuk versi penuh tanpa batas, silakan hubungi saya.)`;
+
+    const ov = document.createElement('div');
+    ov.id = 'tmDemoShareModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:100400;background:rgba(2,6,23,0.82);display:flex;align-items:center;justify-content:center;padding:14px;font-family:system-ui,-apple-system,sans-serif;';
+    ov.innerHTML = `
+      <div style="width:100%;max-width:400px;background:#ffffff;color:#0f172a;border:2px solid #f59e0b;border-radius:16px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div style="font-size:15px;font-weight:900;color:#0f2447;">📤 Link Demo Calon Pembeli</div>
+          <button type="button" id="tmDsClose" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;">✕</button>
+        </div>
+        <div style="font-size:11.5px;color:#475569;margin-bottom:10px;line-height:1.45;">Calon pembeli yang membuka link ini wajib memasukkan <b>Kode Akses Demo</b>, lalu semua halaman otomatis tampil dalam <b>Mode Pratinjau</b> (simpan/hapus/unduh terkunci).</div>
+        <label style="font-size:11.5px;font-weight:800;color:#0f2447;">Kode Akses Demo</label>
+        <div style="display:flex;gap:6px;margin:4px 0 10px;">
+          <input id="tmDsCode" type="text" value="${code.replace(/"/g,'&quot;')}" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-weight:900;text-transform:uppercase;color:#0f2447;">
+          <button id="tmDsSaveCode" type="button" style="padding:8px 11px;border:0;border-radius:8px;background:#0f2447;color:#fde68a;font-weight:800;font-size:11.5px;cursor:pointer;">Ubah</button>
+        </div>
+        <label style="font-size:11.5px;font-weight:800;color:#0f2447;">Link Demo Siap Kirim</label>
+        <textarea id="tmDsUrl" rows="3" readonly style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#f8fafc;color:#1e293b;margin:4px 0 10px;">${shareUrl}</textarea>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <button id="tmDsCopy" type="button" style="padding:10px;border:0;border-radius:9px;background:#1e3a8a;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">📋 Salin Link</button>
+          <a id="tmDsWa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener" style="padding:10px;border-radius:9px;background:#16a34a;color:#fff;font-weight:800;font-size:12px;text-align:center;text-decoration:none;">📲 Kirim ke WA</a>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#tmDsClose').onclick = () => ov.remove();
+    ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+    ov.querySelector('#tmDsSaveCode').onclick = () => {
+      const nc = (ov.querySelector('#tmDsCode').value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (!nc || nc.length < 3) { alert('Kode minimal 3 huruf/angka.'); return; }
+      try { localStorage.setItem(DEMO_KEY_CODE, nc); } catch (_) {}
+      const nu = new URL(location.href);
+      nu.searchParams.set('demo', '1');
+      nu.searchParams.set('code', nc);
+      const ns = nu.toString();
+      ov.querySelector('#tmDsUrl').value = ns;
+      const nw = `Halo! Silakan coba pratinjau aplikasi *${appName}* di sini:\n${ns}\n\nKode Akses Demo: *${nc}*\n(Mode Pratinjau — untuk versi penuh tanpa batas, silakan hubungi saya.)`;
+      ov.querySelector('#tmDsWa').href = `https://wa.me/?text=${encodeURIComponent(nw)}`;
+      if (typeof toast === 'function') toast('✅ Kode Demo diperbarui!');
+    };
+    ov.querySelector('#tmDsCopy').onclick = async () => {
+      const txt = ov.querySelector('#tmDsUrl').value;
+      try { await navigator.clipboard.writeText(txt); } catch (_) { ov.querySelector('#tmDsUrl').select(); document.execCommand('copy'); }
+      if (typeof toast === 'function') toast('✅ Link Demo berhasil disalin!');
+      else alert('Link Demo disalin!');
+    };
+  }
+
+  // Eksekusi saat halaman siap
+  setTimeout(() => {
+    if (isDemo) {
+      showDemoGate();
+    } else if (isStandalone) {
+      if (!document.getElementById('tmDemoShareFab')) {
+        const fab = document.createElement('button');
+        fab.type = 'button';
+        fab.id = 'tmDemoShareFab';
+        fab.textContent = '📤 Link Demo';
+        fab.onclick = openDemoShareModal;
+        document.body.appendChild(fab);
+      }
+    }
+  }, 450);
+})();
+</script>
+
 </body>
 </html>
