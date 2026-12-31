@@ -13952,16 +13952,23 @@ function openTool(id){
     ov.innerHTML = `
       <div style="width:100%;max-width:400px;background:#ffffff;color:#0f172a;border:2px solid #f59e0b;border-radius:16px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,0.5);">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-          <div style="font-size:15px;font-weight:900;color:#0f2447;">📤 Link Demo Calon Pembeli</div>
+          <div style="font-size:15px;font-weight:900;color:#0f2447;">📤 Kirim Link Aplikasi</div>
           <button type="button" id="tmDsClose" style="background:#e2e8f0;color:#0f172a;border:0;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;">✕</button>
         </div>
-        <div style="font-size:11.5px;color:#475569;margin-bottom:10px;line-height:1.45;">Calon pembeli yang membuka link ini wajib memasukkan <b>Kode Akses Demo</b>, lalu semua halaman otomatis tampil dalam <b>Mode Pratinjau</b> (simpan/hapus/unduh terkunci).</div>
-        <label style="font-size:11.5px;font-weight:800;color:#0f2447;">Kode Akses Demo</label>
-        <div style="display:flex;gap:6px;margin:4px 0 10px;">
-          <input id="tmDsCode" type="text" value="${code.replace(/"/g,'&quot;')}" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-weight:900;text-transform:uppercase;color:#0f2447;">
-          <button id="tmDsSaveCode" type="button" style="padding:8px 11px;border:0;border-radius:8px;background:#0f2447;color:#fde68a;font-weight:800;font-size:11.5px;cursor:pointer;">Ubah</button>
+        <div style="font-size:11.5px;font-weight:800;color:#0f2447;margin-bottom:5px;">Pilih Mode Buka Link:</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;">
+          <button type="button" id="tmDsModeDemo" style="padding:8px 6px;border-radius:9px;border:1.5px solid #f59e0b;background:#fef3c7;color:#78350f;font-size:11.5px;font-weight:900;cursor:pointer;">👁️ Pratinjau (Demo)</button>
+          <button type="button" id="tmDsModeReal" style="padding:8px 6px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:800;cursor:pointer;">✅ Penuh (Real)</button>
         </div>
-        <label style="font-size:11.5px;font-weight:800;color:#0f2447;">Link Demo Siap Kirim</label>
+        <div id="tmDsModeInfo" style="font-size:11px;color:#475569;margin-bottom:10px;line-height:1.45;">Calon pembeli wajib memasukkan <b>Kode Akses Demo</b>, lalu semua halaman terbuka dalam <b>Mode Pratinjau</b> (simpan/hapus/unduh terkunci).</div>
+        <div id="tmDsCodeWrap">
+          <label style="font-size:11.5px;font-weight:800;color:#0f2447;">Kode Akses Demo</label>
+          <div style="display:flex;gap:6px;margin:4px 0 10px;">
+            <input id="tmDsCode" type="text" value="${code.replace(/"/g,'&quot;')}" style="flex:1;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-weight:900;text-transform:uppercase;color:#0f2447;">
+            <button id="tmDsSaveCode" type="button" style="padding:8px 11px;border:0;border-radius:8px;background:#0f2447;color:#fde68a;font-weight:800;font-size:11.5px;cursor:pointer;">Ubah</button>
+          </div>
+        </div>
+        <label style="font-size:11.5px;font-weight:800;color:#0f2447;">Link Siap Kirim</label>
         <textarea id="tmDsUrl" rows="3" readonly style="width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:11px;background:#f8fafc;color:#1e293b;margin:4px 0 10px;">${shareUrl}</textarea>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button id="tmDsCopy" type="button" style="padding:10px;border:0;border-radius:9px;background:#1e3a8a;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">📋 Salin Link</button>
@@ -13971,17 +13978,45 @@ function openTool(id){
     document.body.appendChild(ov);
     ov.querySelector('#tmDsClose').onclick = () => ov.remove();
     ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+    let curMode = 'demo';
+    const bDemo = ov.querySelector('#tmDsModeDemo');
+    const bReal = ov.querySelector('#tmDsModeReal');
+    const mInfo = ov.querySelector('#tmDsModeInfo');
+    const cWrap = ov.querySelector('#tmDsCodeWrap');
+    const syncLink = () => {
+      const nc = getOwnerDemoCode();
+      const nu = new URL(location.href);
+      nu.searchParams.delete('demo');
+      nu.searchParams.delete('code');
+      if (curMode === 'demo') {
+        nu.searchParams.set('demo', '1');
+        nu.searchParams.set('code', nc);
+        bDemo.style.cssText = 'padding:8px 6px;border-radius:9px;border:1.5px solid #f59e0b;background:#fef3c7;color:#78350f;font-size:11.5px;font-weight:900;cursor:pointer;';
+        bReal.style.cssText = 'padding:8px 6px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:800;cursor:pointer;';
+        cWrap.style.display = 'block';
+        mInfo.innerHTML = 'Calon pembeli wajib memasukkan <b>Kode Akses Demo</b>, lalu semua halaman terbuka dalam <b>Mode Pratinjau</b> (simpan/hapus/unduh terkunci).';
+        const ns = nu.toString();
+        ov.querySelector('#tmDsUrl').value = ns;
+        const nw = `Halo! Silakan coba pratinjau aplikasi *${appName}* di sini:\n${ns}\n\nKode Akses Demo: *${nc}*\n(Mode Pratinjau — untuk versi penuh tanpa batas, silakan hubungi saya.)`;
+        ov.querySelector('#tmDsWa').href = `https://wa.me/?text=${encodeURIComponent(nw)}`;
+      } else {
+        bReal.style.cssText = 'padding:8px 6px;border-radius:9px;border:1.5px solid #16a34a;background:#dcfce7;color:#14532d;font-size:11.5px;font-weight:900;cursor:pointer;';
+        bDemo.style.cssText = 'padding:8px 6px;border-radius:9px;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;font-size:11.5px;font-weight:800;cursor:pointer;';
+        cWrap.style.display = 'none';
+        mInfo.innerHTML = '<b>Mode Penuh (Real)</b> — kirim hanya untuk pembeli yang sudah lunas. Aplikasi terbuka langsung tanpa kunci pratinjau.';
+        const ns = nu.toString();
+        ov.querySelector('#tmDsUrl').value = ns;
+        const nw = `Halo! Ini link aplikasi penuh *${appName}* Anda:\n${ns}\n\nBuka di Chrome lalu pilih menu titik tiga (⋮) → Instal / Tambahkan ke layar utama.`;
+        ov.querySelector('#tmDsWa').href = `https://wa.me/?text=${encodeURIComponent(nw)}`;
+      }
+    };
+    bDemo.onclick = () => { curMode = 'demo'; syncLink(); };
+    bReal.onclick = () => { curMode = 'real'; syncLink(); };
     ov.querySelector('#tmDsSaveCode').onclick = () => {
       const nc = (ov.querySelector('#tmDsCode').value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
       if (!nc || nc.length < 3) { alert('Kode minimal 3 huruf/angka.'); return; }
       try { localStorage.setItem(DEMO_KEY_CODE, nc); } catch (_) {}
-      const nu = new URL(location.href);
-      nu.searchParams.set('demo', '1');
-      nu.searchParams.set('code', nc);
-      const ns = nu.toString();
-      ov.querySelector('#tmDsUrl').value = ns;
-      const nw = `Halo! Silakan coba pratinjau aplikasi *${appName}* di sini:\n${ns}\n\nKode Akses Demo: *${nc}*\n(Mode Pratinjau — untuk versi penuh tanpa batas, silakan hubungi saya.)`;
-      ov.querySelector('#tmDsWa').href = `https://wa.me/?text=${encodeURIComponent(nw)}`;
+      syncLink();
       if (typeof toast === 'function') toast('✅ Kode Demo diperbarui!');
     };
     ov.querySelector('#tmDsCopy').onclick = async () => {
