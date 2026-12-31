@@ -12555,6 +12555,17 @@ function openTool(id){
         if (tt) tt.textContent = qTitle;
         document.title = qTitle;
       }
+      if (window.__TM_STANDALONE_ICON__) {
+        const tt = document.getElementById('topTitle');
+        if (tt && !document.getElementById('tmSoloTopLogoImg')) {
+          const im = document.createElement('img');
+          im.id = 'tmSoloTopLogoImg';
+          im.src = window.__TM_STANDALONE_ICON__;
+          im.alt = qTitle || 'Logo';
+          im.style.cssText = 'width:26px;height:26px;border-radius:7px;object-fit:cover;vertical-align:middle;margin-right:7px;border:1px solid #f59e0b;';
+          tt.parentNode && tt.parentNode.insertBefore(im, tt);
+        }
+      }
       // Pastikan tautan kembali ke Studio/Toko Modern tidak tampil saat mode mandiri
       document.getElementById('previewNotice')?.classList.add('hidden');
       document.querySelectorAll('#toolHost a[href*="index.html"], #toolHost a[href*="studio-digital.html"]').forEach(a => { a.style.display = 'none'; });
@@ -12593,6 +12604,13 @@ function openTool(id){
       return;
     }
     try {
+      if (window.__TM_STANDALONE_ICON__) {
+        const iconData = String(window.__TM_STANDALONE_ICON__);
+        let fav = document.getElementById('dynFavicon');
+        if (!fav) { fav = document.createElement('link'); fav.id = 'dynFavicon'; fav.rel = 'icon'; document.head.appendChild(fav); }
+        fav.href = iconData;
+        return;
+      }
       const emoji = (tool.ico || '🧰').trim();
       const _paEl = document.getElementById('paAppName');
       const _qTitle = (new URLSearchParams(window.location.search).get('title') || '').trim();
@@ -13258,6 +13276,14 @@ function openTool(id){
     bar.innerHTML = `
       <div style="font-size:12.5px;font-weight:900;color:#86efac;margin-bottom:4px;">🌐 Jadikan Aplikasi Mandiri Online (Siap Jual)</div>
       <div style="font-size:11px;color:#cbd5e1;line-height:1.45;margin-bottom:8px;">Terbitkan tool ini menjadi link aplikasi sendiri tanpa menu Studio Digital &amp; tanpa login Toko Modern.<br>${feeNote}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
+        <div id="tmSoloLogoPrev" style="width:46px;height:46px;border-radius:12px;border:1.5px dashed #f59e0b;background:#020617;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:20px;flex-shrink:0;">🖼️</div>
+        <label style="flex:1;min-width:160px;padding:8px 11px;border-radius:10px;border:1px solid #f59e0b;background:#1e293b;color:#fde68a;font-size:11.5px;font-weight:800;cursor:${alreadyPub ? 'not-allowed' : 'pointer'};text-align:center;${alreadyPub ? 'opacity:0.55;' : ''}">
+          📤 Upload Logo Aplikasi (Ikon Install HP)
+          <input type="file" id="tmSoloPubLogo" accept="image/*" ${alreadyPub ? 'disabled' : ''} style="display:none;">
+        </label>
+      </div>
+      <div style="font-size:10.5px;color:#94a3b8;margin:-3px 0 8px;">Opsional — logo yang di-upload otomatis menjadi ikon saat aplikasi di-install di layar HP (bukan huruf saja).</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <input type="text" id="tmSoloPubTitle" value="${escHtml(defTitle)}" ${alreadyPub ? 'disabled' : ''} maxlength="60" placeholder="Judul aplikasi buatan Anda..." style="flex:1;min-width:180px;padding:9px 11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#f8fafc;font-size:12.5px;${alreadyPub ? 'opacity:0.55;' : ''}">
         <button type="button" id="tmSoloPubBtn" ${alreadyPub ? 'disabled' : ''} class="btn ${alreadyPub ? '' : 'btn-green'}" style="font-weight:900;white-space:nowrap;padding:10px 14px;${alreadyPub ? 'background:#475569;color:#e2e8f0;cursor:not-allowed;' : ''}">${alreadyPub ? '🔒 Sudah Diterbitkan' : '🚀 Terbitkan Online'}</button>
@@ -13270,6 +13296,53 @@ function openTool(id){
     const btn = bar.querySelector('#tmSoloPubBtn');
     const inp = bar.querySelector('#tmSoloPubTitle');
     const res = bar.querySelector('#tmSoloPubRes');
+    const logoInp = bar.querySelector('#tmSoloPubLogo');
+    const logoPrev = bar.querySelector('#tmSoloLogoPrev');
+    const _logoDraftKey = 'tm_solo_logo_draft_' + toolId;
+    let customIcon192 = '';
+    let customIcon512 = '';
+    let customIconMime = 'image/png';
+    try {
+      const savedDraft = JSON.parse(localStorage.getItem(_logoDraftKey) || 'null');
+      if (savedDraft && savedDraft.i192 && savedDraft.i512) {
+        customIcon192 = savedDraft.i192;
+        customIcon512 = savedDraft.i512;
+        customIconMime = savedDraft.mime || 'image/png';
+        if (logoPrev) logoPrev.innerHTML = `<img src="${customIcon192}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+      }
+    } catch (_) {}
+    if (logoInp) {
+      logoInp.onchange = () => {
+        const f = logoInp.files && logoInp.files[0];
+        if (!f) return;
+        const fr = new FileReader();
+        fr.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const makeSquare = (sz) => {
+              const c = document.createElement('canvas');
+              c.width = sz; c.height = sz;
+              const ctx = c.getContext('2d');
+              ctx.fillStyle = '#0b1630';
+              ctx.fillRect(0, 0, sz, sz);
+              const s = Math.max(sz / img.width, sz / img.height);
+              const dw = img.width * s, dh = img.height * s;
+              ctx.drawImage(img, (sz - dw) / 2, (sz - dh) / 2, dw, dh);
+              let url = c.toDataURL('image/png');
+              if (url.length > 140000) url = c.toDataURL('image/jpeg', 0.86);
+              return url;
+            };
+            customIcon192 = makeSquare(192);
+            customIcon512 = makeSquare(512);
+            customIconMime = customIcon512.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png';
+            try { localStorage.setItem(_logoDraftKey, JSON.stringify({ i192: customIcon192, i512: customIcon512, mime: customIconMime })); } catch (_) {}
+            if (logoPrev) logoPrev.innerHTML = `<img src="${customIcon192}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
+          };
+          img.src = fr.result;
+        };
+        fr.readAsDataURL(f);
+      };
+    }
 
     btn.onclick = async () => {
       if (typeof window._ensureResellPaidWithSaldoUtama === 'function') {
@@ -13291,19 +13364,46 @@ function openTool(id){
         if (!srcRes.ok) throw new Error('Gagal membaca template aplikasi (' + srcRes.status + ')');
         let rawHtml = await srcRes.text();
 
-        // Injeksi flag aplikasi mandiri tepat setelah <head>
+        // Injeksi flag aplikasi mandiri + logo custom (manifest & ikon HP) tepat setelah <head>
+        let manifestHrefTag = '<link rel="manifest" href="./' + slug + '.webmanifest">';
+        let iconTags = '';
+        if (customIcon192 && customIcon512) {
+          const manifestObj = {
+            name: customTitle,
+            short_name: customTitle.slice(0, 12),
+            start_url: './' + slug + '.html',
+            display: 'standalone',
+            background_color: '#0b1630',
+            theme_color: '#0b1630',
+            icons: [
+              { src: customIcon192, sizes: '192x192', type: customIcon192.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png', purpose: 'any maskable' },
+              { src: customIcon512, sizes: '512x512', type: customIconMime, purpose: 'any maskable' }
+            ]
+          };
+          const manifestB64 = btoa(unescape(encodeURIComponent(JSON.stringify(manifestObj))));
+          manifestHrefTag = '<link rel="manifest" href="data:application/manifest+json;base64,' + manifestB64 + '">';
+          iconTags =
+            '<link rel="icon" type="' + (customIcon192.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png') + '" href="' + customIcon192 + '">' +
+            '<link rel="apple-touch-icon" sizes="192x192" href="' + customIcon192 + '">' +
+            '<link rel="apple-touch-icon" sizes="512x512" href="' + customIcon512 + '">';
+        }
         const injectTag =
           '<' + 'script>' +
           'window.__TM_STANDALONE_TOOL__=' + JSON.stringify(toolId) + ';' +
           'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(customTitle) + ';' +
+          (customIcon512 ? ('window.__TM_STANDALONE_ICON__=' + JSON.stringify(customIcon192) + ';') : '') +
           'window.__TM_LOCKED_RESELL__=true;' +
           '</' + 'script>' +
-          '<link rel="manifest" href="./' + slug + '.webmanifest">';
+          iconTags +
+          manifestHrefTag;
 
         // Pastikan <title> memakai judul buatan user
         rawHtml = rawHtml.replace(/<title>[\s\S]*?<\/title>/i, '<title>' + escHtml(customTitle) + '</title>');
-        // Ganti manifest bawaan jika ada
+        // Ganti manifest & ikon bawaan jika pemilik meng-upload logo sendiri
         rawHtml = rawHtml.replace(/<link\s+rel=["']manifest["'][^>]*>/ig, '');
+        if (customIcon192) {
+          rawHtml = rawHtml.replace(/<link\s+rel=["'](?:apple-touch-icon|icon|shortcut icon)["'][^>]*>/ig, '');
+        }
         if (/<head[^>]*>/i.test(rawHtml)) {
           rawHtml = rawHtml.replace(/<head[^>]*>/i, (m) => m + '\n' + injectTag);
         } else {
@@ -13726,8 +13826,9 @@ function openTool(id){
 (function () {
   'use strict';
   const qs = new URLSearchParams(location.search);
-  const isStandalone = !!window.__TM_STANDALONE_TOOL__ || qs.get('solo') === '1' ||
-    ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+  const isPublishedApp = !!window.__TM_STANDALONE_TOOL__;
+  const isInstalledMode = ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
+  const isStandalone = isPublishedApp && isInstalledMode;
   const isDemo = qs.get('demo') === '1';
   const DEMO_KEY_CODE = 'tm_demo_custom_code_v1';
   const DEFAULT_CODE = (qs.get('code') || '').trim().toUpperCase() || 'DEMO2027';
@@ -13813,6 +13914,7 @@ function openTool(id){
     ov.style.cssText = 'position:fixed;inset:0;z-index:100500;background:linear-gradient(145deg,#061024,#0f2447);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,sans-serif;';
     ov.innerHTML = `
       <div style="width:100%;max-width:360px;background:#0f172a;border:2px solid #f59e0b;border-radius:20px;padding:22px 18px;color:#f8fafc;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.65);">
+        ${window.__TM_STANDALONE_ICON__ ? `<img src="${window.__TM_STANDALONE_ICON__}" alt="Logo" style="width:64px;height:64px;border-radius:16px;object-fit:cover;border:2px solid #f59e0b;margin:0 auto 10px;display:block;box-shadow:0 8px 22px rgba(245,158,11,0.35);">` : ''}
         <div style="font-size:11px;font-weight:900;letter-spacing:1.8px;color:#fde68a;background:rgba(245,158,11,0.16);border:1px solid #f59e0b;border-radius:999px;padding:4px 12px;display:inline-block;margin-bottom:10px;">👁️ AKSES DEMO PRATINJAU</div>
         <h2 style="margin:0 0 6px;font-size:20px;font-weight:900;color:#fff;border:0;padding:0;">${appName.replace(/[<>&]/g,'')}</h2>
         <p style="margin:0 0 14px;font-size:12px;color:#cbd5e1;line-height:1.45;">Masukkan <b>Kode Akses Demo</b> dari pengirim untuk melihat seluruh tampilan aplikasi dalam mode pratinjau.</p>
