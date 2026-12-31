@@ -495,6 +495,13 @@ const TOOLS = [
   { id:'aneka_templete', ico:'🎨', name:'Aneka Templete Undangan Lipat & Spanduk', price:15000, flag:'ownedTool_aneka_templete', desc:'Template asli undangan lipat 1/2/3, spanduk, brosur & kartu nama siap edit & PNG.' },
   { id:'resep_makanan_murah', ico:'🍛', name:'20 Resep Makanan Murah Untuk Dijual', price:20000, flag:'ownedTool_resep_makanan_murah', desc:'20 resep asli hemat modal lengkap rincian bahan & kalkulator porsi/HPP otomatis.' },
   { id:'doorsmeer', ico:'🚗', name:'Car Wash / Doorsmeer Mobil & Motor', price:20000, flag:'ownedTool_doorsmeer', desc:'Kelola antrian cuci mobil & motor, cetak struk WA, riwayat & rekap omzet harian.' },
+  { id:'sewa_alat_pesta', ico:'🎪', name:'Sewa Alat Pesta & Pelaminan Pro', price:30000, flag:'ownedTool_sewa_alat_pesta', desc:'Katalog tenda, kursi, catering & paket pelaminan, hitung jarak ongkir/km, total otomatis & status SOLD OUT.' },
+  { id:'jasa_pindahan', ico:'🚚', name:'Jasa Pindahan & Angkutan Pro', price:25000, flag:'ownedTool_jasa_pindahan', desc:'Pilihan armada, hitung jarak/km, tenaga angkut, packing & lantai otomatis plus status armada SOLD OUT.' },
+  { id:'sewa_pondok_pantai', ico:'🏖️', name:'Sewa Pondok & Gazebo Pantai Pro', price:25000, flag:'ownedTool_sewa_pondok_pantai', desc:'Booking pondok/gazebo pantai, tarif weekday vs weekend, add-on BBQ & otomatis SOLD OUT saat tersewa.' },
+  { id:'sewa_kamar_kost', ico:'🏠', name:'Sewa Kamar Kost & Kontrakan Pro', price:25000, flag:'ownedTool_sewa_kamar_kost', desc:'Katalog kamar harian/bulanan/tahunan, status TERISI/SOLD OUT otomatis, jatuh tempo & tagih WA.' },
+  { id:'sewa_stand_pameran', ico:'🏪', name:'Sewa Stand Pameran & Foodcourt Pro', price:25000, flag:'ownedTool_sewa_stand_pameran', desc:'Pilih blok booth/kios foodcourt, ukuran, listrik, harga event/bulanan & otomatis SOLD OUT saat disewa.' },
+  { id:'sewa_studio_ruang', ico:'📸', name:'Sewa Studio Foto, Podcast & Ruang Meeting', price:25000, flag:'ownedTool_sewa_studio_ruang', desc:'Booking ruangan per jam/sesi lengkap sewa alat kamera/mic/proyektor & otomatis SOLD OUT saat terisi.' },
+  { id:'sewa_outdoor_camping', ico:'⛺', name:'Sewa Alat Outdoor & Camping Pro', price:25000, flag:'ownedTool_sewa_outdoor_camping', desc:'Sewa tenda dome, matras, kompor & paket rombongan, hitung durasi hari & otomatis SOLD OUT saat habis.' },
   { id:'pabrik_aplikasi', ico:'🏭', name:'Pabrik Aplikasi Online (32 Builder)', price:25000, flag:'ownedTool_pabrik_aplikasi', desc:'32 generator aplikasi bisnis asli siap pakai & ekspor HTML tanpa coding.' },
   { id:'obat_tradisional', ico:'🌿', name:'Panduan Meramu Obat Tradisional', price:55000, flag:'ownedTool_obat_tradisional', desc:'12+ ramuan herbal Nusantara lengkap takaran, cara meramu & daftar pustaka.' },
   { id:'audio_penarik_rezeki', ico:'🎧', name:'Audio Afirmasi Menarik Keberlimpahan', price:99000, flag:'ownedTool_audio_penarik_rezeki', desc:'3 audio afirmasi & meditasi keberlimpahan asli + frekuensi relaksasi offline.' },
@@ -694,7 +701,7 @@ const SHAREABLE_APP_IDS = new Set([
   'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-  'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
+  'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','catatan_uang_harian',
   'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan','manajemen_organisasi','magnet_uang'
 ]);
 
@@ -8683,6 +8690,502 @@ function mountDoorsmeer(host){
   renderLogin();
 }
 
+// 11B. EXCLUSIVE RENTAL & BOOKING SUITE (7 Usaha Jasa & Sewa — Auto SOLD OUT)
+const RENTAL_PRO_CFG = {
+  sewa_alat_pesta: {
+    ico:'🎪', defBiz:'Pesta Elegan Rental', sub:'Katalog Alat Pesta, Pelaminan & Hitung Jarak Otomatis',
+    unitLbl:'Hari', hasDist:true, freeKm:5, rateKm:15000, multiQty:true,
+    soldLbl:'SOLD OUT', availLbl:'Tersedia', hasAddon:true,
+    addonTitle:'💐 Pilihan Paket Pelaminan (Opsional)',
+    addons:[
+      { id:'pel0', n:'Tanpa Pelaminan', h:0 },
+      { id:'pel1', n:'Pelaminan Minimalis Modern (4m)', h:1800000 },
+      { id:'pel2', n:'Pelaminan Rustic Floral (6m)', h:2800000 },
+      { id:'pel3', n:'Pelaminan Adat Nusantara VIP (8m)', h:4500000 }
+    ],
+    items:[
+      { id:'ap1', n:'Tenda Plafon VIP (per 4x6m)', h:350000, spec:'Anti bocor + rumbai warna', stok:5, rented:0, cat:'Tenda' },
+      { id:'ap2', n:'Kursi Futura + Cover Pita (set 50 bh)', h:300000, spec:'Cover putih/emas rapi', stok:4, rented:0, cat:'Kursi' },
+      { id:'ap3', n:'Meja Prasmanan + Taplak (set 4 bh)', h:250000, spec:'Include skirting & hiasan', stok:3, rented:0, cat:'Meja' },
+      { id:'ap4', n:'Panggung & Karpet Merah (4x6m)', h:650000, spec:'Tinggi 40cm kokoh', stok:2, rented:0, cat:'Panggung' },
+      { id:'ap5', n:'Sound System 3000W + 2 Mic Wireless', h:850000, spec:'Include operator 1 hari', stok:2, rented:0, cat:'Audio' },
+      { id:'ap6', n:'Cooling Fan / Blower Kabut Air', h:175000, spec:'Sejuk untuk area outdoor', stok:4, rented:0, cat:'Pendingin' },
+      { id:'ap7', n:'Paket Alat Catering (100 porsi)', h:400000, spec:'Piring, sendok, chafing dish', stok:3, rented:0, cat:'Catering' }
+    ]
+  },
+  jasa_pindahan: {
+    ico:'🚚', defBiz:'Angkut Cepat Pindahan', sub:'Sewa Armada, Tenaga Angkut, Packing & Hitung Jarak',
+    unitLbl:'Trip', hasDist:true, freeKm:3, rateKm:12000, multiQty:false,
+    soldLbl:'SOLD OUT', availLbl:'Siap Jalan', hasAddon:true,
+    addonTitle:'📦 Layanan Tambahan (Bisa Centang Banyak)',
+    multiAddon:true,
+    addons:[
+      { id:'jp_a1', n:'Tenaga Angkut (2 Orang)', h:200000 },
+      { id:'jp_a2', n:'Tenaga Angkut Ekstra (4 Orang)', h:400000 },
+      { id:'jp_a3', n:'Packing Kardus & Lakban (10 Box)', h:180000 },
+      { id:'jp_a4', n:'Bubble Wrap & Wrapping Furniture', h:150000 },
+      { id:'jp_a5', n:'Bongkar Pasang Lemari / Tempat Tidur', h:250000 },
+      { id:'jp_a6', n:'Akses Lantai Atas (Tanpa Lift)', h:120000 }
+    ],
+    items:[
+      { id:'jp1', n:'Pick-up Bak Terbuka (Terpal)', h:220000, spec:'Cocok kos/apartemen kecil • maks 1 ton', stok:2, rented:0, cat:'Armada' },
+      { id:'jp2', n:'L300 / Blind Van Box Tertutup', h:320000, spec:'Aman hujan & debu • maks 1,5 ton', stok:2, rented:0, cat:'Armada' },
+      { id:'jp3', n:'Truk Engkel CDE (4 Roda)', h:550000, spec:'Pindahan rumah 2-3 kamar • maks 2,5 ton', stok:1, rented:0, cat:'Armada' },
+      { id:'jp4', n:'Truk CDD Besar (6 Roda)', h:950000, spec:'Pindahan rumah besar/kantor • maks 5 ton', stok:1, rented:0, cat:'Armada' }
+    ]
+  },
+  sewa_pondok_pantai: {
+    ico:'🏖️', defBiz:'Pondok Pantai Bahari', sub:'Booking Pondok, Gazebo & Villa Mini Tepi Pantai',
+    unitLbl:'Hari', hasDist:false, multiQty:false, weekendMul:1.25,
+    soldLbl:'SOLD OUT', availLbl:'Tersedia', hasAddon:true,
+    addonTitle:'🥥 Add-on Fasilitas Santai',
+    multiAddon:true,
+    addons:[
+      { id:'pp_a1', n:'Paket Alat BBQ + Arang', h:65000 },
+      { id:'pp_a2', n:'Ban Renang / Pelampung (2 bh)', h:30000 },
+      { id:'pp_a3', n:'Kelapa Muda Segar (4 butir)', h:60000 },
+      { id:'pp_a4', n:'Tikar Ekstra Besar', h:25000 }
+    ],
+    items:[
+      { id:'pp1', n:'Pondok Bambu A1 (Tepi Ombak)', h:150000, spec:'Kapasitas 6 org • tikar + colokan listrik', stok:1, rented:0, cat:'Pondok' },
+      { id:'pp2', n:'Pondok Bambu A2 (Teduh Cemara)', h:150000, spec:'Kapasitas 6 org • tikar + meja kayu', stok:1, rented:0, cat:'Pondok' },
+      { id:'pp3', n:'Gazebo Keluarga B1 (Besar)', h:275000, spec:'Kapasitas 12 org • kipas + lampu + area BBQ', stok:1, rented:0, cat:'Gazebo' },
+      { id:'pp4', n:'Villa Kayu Mini C1 (Bermalam)', h:650000, spec:'AC + 2 kasur + kamar mandi + sarapan', stok:1, rented:0, cat:'Villa' }
+    ]
+  },
+  sewa_kamar_kost: {
+    ico:'🏠', defBiz:'Kost Nyaman Residence', sub:'Katalog Kamar Harian, Bulanan & Tahunan • Info Jatuh Tempo',
+    unitLbl:'Bulan', hasDist:false, multiQty:false, showDue:true,
+    soldLbl:'SOLD OUT', availLbl:'Kosong', hasAddon:true,
+    addonTitle:'🛋️ Tambahan Fasilitas Kamar',
+    multiAddon:true,
+    addons:[
+      { id:'kk_a1', n:'Sewa Kulkas Mini (per bulan)', h:100000 },
+      { id:'kk_a2', n:'Parkir Mobil Khusus', h:150000 },
+      { id:'kk_a3', n:'Laundry Kiloan Rutin (15 kg/bln)', h:120000 }
+    ],
+    items:[
+      { id:'kk1', n:'Kamar 101 — Standard Non-AC', h:650000, spec:'3x3m • KM dalam • WiFi • kasur & lemari', stok:1, rented:0, cat:'Standard' },
+      { id:'kk2', n:'Kamar 102 — Standard Non-AC', h:650000, spec:'3x3m • KM dalam • WiFi • kasur & lemari', stok:1, rented:0, cat:'Standard' },
+      { id:'kk3', n:'Kamar 201 — Deluxe AC', h:1150000, spec:'3,5x4m • AC + Water Heater • WiFi cepat', stok:1, rented:0, cat:'AC' },
+      { id:'kk4', n:'Kamar 202 — VIP AC + TV', h:1550000, spec:'4x5m • Smart TV + Kulkas + Balkon', stok:1, rented:0, cat:'VIP' }
+    ]
+  },
+  sewa_stand_pameran: {
+    ico:'🏪', defBiz:'Plaza Foodcourt & Expo', sub:'Sewa Booth Pameran, Stand Bazaar & Kios Foodcourt',
+    unitLbl:'Event/Bulan', hasDist:false, multiQty:false,
+    soldLbl:'SOLD OUT', availLbl:'Tersedia', hasAddon:true,
+    addonTitle:'⚡ Tambahan Fasilitas Stand',
+    multiAddon:true,
+    addons:[
+      { id:'sp_a1', n:'Tambah Daya Listrik +900W', h:150000 },
+      { id:'sp_a2', n:'Meja + 2 Kursi Tambahan', h:75000 },
+      { id:'sp_a3', n:'Branding Stiker / Banner Booth', h:250000 }
+    ],
+    items:[
+      { id:'sp1', n:'Stand Blok A1 (Corner Depan)', h:950000, spec:'3x3m • Listrik 900W • posisi strategis pintu', stok:1, rented:0, cat:'Premium' },
+      { id:'sp2', n:'Stand Blok A2 (Tengah Ramai)', h:750000, spec:'2x3m • Listrik 450W • tenda + meja', stok:1, rented:0, cat:'Reguler' },
+      { id:'sp3', n:'Kios Foodcourt B1 (Include Air)', h:1400000, spec:'3x4m • Wastafel + grease trap + 1300W', stok:1, rented:0, cat:'Foodcourt' },
+      { id:'sp4', n:'Booth Bazaar Mini C1', h:400000, spec:'2x2m • Meja lipat + colokan 450W', stok:2, rented:0, cat:'Bazaar' }
+    ]
+  },
+  sewa_studio_ruang: {
+    ico:'📸', defBiz:'Kreatif Studio & Space', sub:'Booking Studio Foto, Podcast & Ruang Meeting per Sesi/Jam',
+    unitLbl:'Jam/Sesi', hasDist:false, multiQty:false,
+    soldLbl:'SOLD OUT', availLbl:'Tersedia', hasAddon:true,
+    addonTitle:'🎙️ Tambahan Peralatan & Konsumsi',
+    multiAddon:true,
+    addons:[
+      { id:'sr_a1', n:'Set Lighting Studio (3 Lampu)', h:100000 },
+      { id:'sr_a2', n:'Mic Podcast Rode + Mixer', h:120000 },
+      { id:'sr_a3', n:'Proyektor + Layar Besar', h:90000 },
+      { id:'sr_a4', n:'Coffee Break (10 pax)', h:150000 }
+    ],
+    items:[
+      { id:'sr1', n:'Studio Foto Cyclorama Putih', h:175000, spec:'Ruang AC 6x7m • backdrop lengkap', stok:1, rented:0, cat:'Studio' },
+      { id:'sr2', n:'Studio Podcast Kedap Suara', h:150000, spec:'Kapasitas 4 org • meja podcast & sofa', stok:1, rented:0, cat:'Podcast' },
+      { id:'sr3', n:'Ruang Meeting Executive AC', h:125000, spec:'Kapasitas 12 org • whiteboard + WiFi', stok:1, rented:0, cat:'Meeting' },
+      { id:'sr4', n:'Mini Aula Seminar / Pelatihan', h:350000, spec:'Kapasitas 40 org • sound + proyektor', stok:1, rented:0, cat:'Aula' }
+    ]
+  },
+  sewa_outdoor_camping: {
+    ico:'⛺', defBiz:'Rimba Outdoor Gear', sub:'Sewa Tenda, Matras, Kompor & Paket Camping Rombongan',
+    unitLbl:'Hari', hasDist:true, freeKm:3, rateKm:10000, multiQty:true,
+    soldLbl:'SOLD OUT', availLbl:'Tersedia', hasAddon:true,
+    addonTitle:'🔥 Tambahan Alat Camping',
+    multiAddon:true,
+    addons:[
+      { id:'oc_a1', n:'Lampu Tenda LED Rechargeable', h:15000 },
+      { id:'oc_a2', n:'Kursi Lipat Portable (2 bh)', h:30000 },
+      { id:'oc_a3', n:'Gas Portable Kaleng (2 bh)', h:35000 }
+    ],
+    items:[
+      { id:'oc1', n:'Tenda Dome Kapasitas 4 Orang', h:55000, spec:'Double layer anti hujan • pasak lengkap', stok:4, rented:0, cat:'Tenda' },
+      { id:'oc2', n:'Tenda Dome Kapasitas 6 Orang', h:85000, spec:'Keluarga/rombongan • ruang luas', stok:2, rented:0, cat:'Tenda' },
+      { id:'oc3', n:'Paket Matras + Sleeping Bag (1 set)', h:25000, spec:'Bersih, wangi & hangat', stok:10, rented:0, cat:'Tidur' },
+      { id:'oc4', n:'Kompor Portable + Nesting Set', h:35000, spec:'Panci, wajan & pemantik', stok:4, rented:0, cat:'Masak' },
+      { id:'oc5', n:'Paket Camping Rombongan (8 org)', h:290000, spec:'2 tenda + 8 matras + kompor + lampu', stok:2, rented:0, cat:'Paket' }
+    ]
+  }
+};
+
+function mountRentalPro(host, toolId){
+  const cfg = RENTAL_PRO_CFG[toolId] || RENTAL_PRO_CFG.sewa_alat_pesta;
+  const _qs = new URLSearchParams(location.search || '');
+  const _pubTitle = (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__).trim() : '') || (_qs.get('title') || '').trim();
+  const _slug = (_pubTitle || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,28) || 'default';
+  const KEY = 'tm_rentpro_v1_' + toolId + '_' + _slug;
+
+  let data = {
+    bizName: _pubTitle || cfg.defBiz,
+    waNum: '',
+    ownerPin: '1234',
+    freeKm: cfg.freeKm || 5,
+    rateKm: cfg.rateKm || 15000,
+    items: JSON.parse(JSON.stringify(cfg.items)),
+    bookings: []
+  };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s) {
+      data = Object.assign(data, s);
+      if (!Array.isArray(data.items) || !data.items.length) data.items = JSON.parse(JSON.stringify(cfg.items));
+      if (!Array.isArray(data.bookings)) data.bookings = [];
+    }
+  } catch(e){}
+  if (_pubTitle && data.bizName === cfg.defBiz) data.bizName = _pubTitle;
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e){} };
+  let tab = 'katalog'; // 'katalog' | 'owner'
+  let ownerOk = false;
+  let selQty = {}; // id -> qty
+  let selAddon = cfg.multiAddon ? {} : (cfg.addons && cfg.addons[0] ? cfg.addons[0].id : '');
+  let durasi = 1;
+  let jarakKm = 0;
+  let isWeekend = false;
+
+  const isSold = (it) => Number(it.rented || 0) >= Number(it.stok || 1);
+  const availQty = (it) => Math.max(0, Number(it.stok || 1) - Number(it.rented || 0));
+
+  function calcTotal(){
+    let subItems = 0;
+    data.items.forEach(it => {
+      const q = Number(selQty[it.id] || 0);
+      if (q > 0 && !isSold(it)) subItems += q * Number(it.h || 0);
+    });
+    let mul = Number(durasi || 1) * (cfg.weekendMul && isWeekend ? cfg.weekendMul : 1);
+    let subAddon = 0;
+    if (cfg.addons) {
+      if (cfg.multiAddon) {
+        cfg.addons.forEach(a => { if (selAddon[a.id]) subAddon += Number(a.h || 0); });
+      } else {
+        const a = cfg.addons.find(x => x.id === selAddon);
+        if (a) subAddon = Number(a.h || 0);
+      }
+    }
+    let ongkir = 0;
+    if (cfg.hasDist && Number(jarakKm || 0) > Number(data.freeKm || 0)) {
+      ongkir = Math.round(Number(jarakKm) - Number(data.freeKm)) * Number(data.rateKm || 0);
+    }
+    const base = Math.round(subItems * mul);
+    return { base, subAddon, ongkir, total: base + subAddon + ongkir };
+  }
+
+  function render(){
+    const soldCount = data.items.filter(isSold).length;
+    const availCount = data.items.length - soldCount;
+    const c = calcTotal();
+
+    host.innerHTML = `
+      ${_previewBannerHtml('Booking, kelola harga, jarak & status SOLD OUT terkunci sampai produk ini dibeli.')}
+      <div class="panel" style="padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:16px;font-weight:900;color:#fde68a;">${cfg.ico} ${_esc(data.bizName)}</div>
+            <div style="font-size:11px;color:#cbd5e1;">${_esc(cfg.sub)}</div>
+            <div style="font-size:11px;margin-top:4px;font-weight:800;">
+              <span style="color:#6ee7b7;">✅ ${cfg.availLbl}: ${availCount}</span> •
+              <span style="color:#fca5a5;">🚫 ${cfg.soldLbl}: ${soldCount}</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm ${tab==='katalog'?'btn-gold':''}" id="rpTabKat" style="${tab==='katalog'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">🛍️ Katalog</button>
+            <button type="button" class="btn btn-sm ${tab==='owner'?'btn-gold':''}" id="rpTabOwn" style="${tab==='owner'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">👑 Pemilik</button>
+          </div>
+        </div>
+      </div>
+      <div id="rpBody"></div>
+    `;
+    host.querySelector('#rpTabKat').onclick = () => { tab = 'katalog'; render(); };
+    host.querySelector('#rpTabOwn').onclick = () => { tab = 'owner'; render(); };
+    const body = host.querySelector('#rpBody');
+
+    if (tab === 'katalog') {
+      const addonHtml = cfg.addons ? `
+        <div class="panel">
+          <h3>${cfg.addonTitle}</h3>
+          <div style="display:grid;gap:6px;">
+            ${cfg.addons.map(a => {
+              const checked = cfg.multiAddon ? !!selAddon[a.id] : (selAddon === a.id);
+              return `<label class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;margin:0;border:${checked?'1.5px solid #f59e0b':'1px solid #334155'};">
+                <span style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#e2e8f0;">
+                  <input type="${cfg.multiAddon?'checkbox':'radio'}" name="rpAddon" value="${a.id}" ${checked?'checked':''} data-rp-addon="${a.id}" style="width:auto;" />
+                  ${_esc(a.n)}
+                </span>
+                <b style="color:#fde68a;font-size:11.5px;white-space:nowrap;">${a.h>0?('+'+rupiah(a.h)):'Gratis'}</b>
+              </label>`;
+            }).join('')}
+          </div>
+        </div>` : '';
+
+      body.innerHTML = `
+        <div class="panel">
+          <h3>📋 Pilih Unit / Paket (${data.items.length})</h3>
+          <div style="display:grid;gap:8px;">
+            ${data.items.map(it => {
+              const sold = isSold(it);
+              const q = Number(selQty[it.id] || 0);
+              const sisa = availQty(it);
+              return `<div class="card-mini" style="margin:0;opacity:${sold?'0.68':'1'};border:${sold?'1.5px solid #ef4444':(q>0?'1.5px solid #22c55e':'1px solid #334155')};position:relative;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
+                  <div>
+                    <div style="font-size:13px;font-weight:900;color:${sold?'#fca5a5':'#fef3c7'};">${_esc(it.n)}</div>
+                    <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">${_esc(it.spec||'')}</div>
+                    <div style="font-size:12px;font-weight:900;color:#6ee7b7;margin-top:4px;">${rupiah(it.h)} / ${_esc(cfg.unitLbl)} <span style="color:#94a3b8;font-weight:600;">• Sisa: ${sisa}/${it.stok}</span></div>
+                  </div>
+                  <span style="font-size:10px;font-weight:900;padding:3px 9px;border-radius:99px;background:${sold?'#dc2626':'#059669'};color:#fff;white-space:nowrap;">${sold?cfg.soldLbl:cfg.availLbl}</span>
+                </div>
+                ${sold ? `<div style="font-size:11px;color:#fecaca;font-weight:700;margin-top:6px;">Maaf, unit ini sedang tersewa / habis.</div>` : `
+                  <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+                    ${cfg.multiQty ? `
+                      <button type="button" class="btn btn-sm" data-rp-dec="${it.id}" style="background:#334155;color:#fff;">−</button>
+                      <b style="min-width:24px;text-align:center;color:#fde68a;">${q}</b>
+                      <button type="button" class="btn btn-sm btn-green" data-rp-inc="${it.id}">+</button>
+                      <span style="font-size:11px;color:#93c5fd;">${q>0?('Subtotal: '+rupiah(q*it.h)):'Ketuk + untuk pilih'}</span>
+                    ` : `
+                      <button type="button" class="btn btn-sm ${q>0?'btn-green':'btn-cyan'}" data-rp-tog="${it.id}">${q>0?'✅ Dipilih':'Pilih Unit Ini'}</button>
+                    `}
+                  </div>
+                `}
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+        ${addonHtml}
+        <div class="panel">
+          <h3>🧮 Hitung Durasi, Jarak & Booking</h3>
+          <div class="row">
+            <div><label>Durasi (${_esc(cfg.unitLbl)})</label><input id="rpDur" type="number" min="1" value="${durasi}" /></div>
+            ${cfg.hasDist ? `<div><label>Jarak Kirim (km) • Gratis ${data.freeKm} km</label><input id="rpJarak" type="number" min="0" value="${jarakKm}" /></div>` : `<div><label>Tanggal Mulai Sewa</label><input id="rpTgl" type="date" value="${new Date().toISOString().slice(0,10)}" /></div>`}
+          </div>
+          ${cfg.weekendMul ? `<label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#fde68a;margin:8px 0;cursor:pointer;"><input type="checkbox" id="rpWknd" ${isWeekend?'checked':''} style="width:auto;" /> Tarif Akhir Pekan / Weekend (+25%)</label>` : ''}
+          <div class="row" style="margin-top:6px;">
+            <div><label>Nama Penyewa</label><input id="rpNama" placeholder="Nama lengkap Anda" /></div>
+            <div><label>No. WhatsApp</label><input id="rpWa" placeholder="0812..." /></div>
+          </div>
+          <label>Alamat / Catatan Acara</label>
+          <input id="rpNote" placeholder="Contoh: Jl. Merdeka No. 10 / acara resepsi" />
+          <div style="background:#020617;border:1.5px solid #22c55e;border-radius:12px;padding:11px;margin:10px 0;font-size:12px;line-height:1.6;">
+            <div>Sewa Unit: <b style="color:#e2e8f0;">${rupiah(c.base)}</b></div>
+            ${c.subAddon>0?`<div>Tambahan / Pelaminan: <b style="color:#fde68a;">${rupiah(c.subAddon)}</b></div>`:''}
+            ${cfg.hasDist?`<div>Ongkir Jarak (${rupiah(data.rateKm)}/km di atas ${data.freeKm} km): <b style="color:#7dd3fc;">${rupiah(c.ongkir)}</b></div>`:''}
+            <div style="font-size:15px;font-weight:900;color:#6ee7b7;margin-top:4px;border-top:1px dashed #334155;padding-top:4px;">TOTAL HARGA: ${rupiah(c.total)}</div>
+          </div>
+          <button type="button" class="btn btn-gold btn-block" id="rpBookBtn">📩 Pesan & Kunci Unit (Kirim WA)</button>
+        </div>
+      `;
+
+      body.querySelectorAll('[data-rp-inc]').forEach(b => b.onclick = () => {
+        const it = data.items.find(x => x.id === b.dataset.rpInc);
+        if (!it) return;
+        const cur = Number(selQty[it.id] || 0);
+        if (cur < availQty(it)) { selQty[it.id] = cur + 1; render(); }
+      });
+      body.querySelectorAll('[data-rp-dec]').forEach(b => b.onclick = () => {
+        const id = b.dataset.rpDec;
+        selQty[id] = Math.max(0, Number(selQty[id] || 0) - 1);
+        render();
+      });
+      body.querySelectorAll('[data-rp-tog]').forEach(b => b.onclick = () => {
+        const id = b.dataset.rpTog;
+        selQty[id] = selQty[id] ? 0 : 1;
+        render();
+      });
+      body.querySelectorAll('[data-rp-addon]').forEach(inp => inp.onchange = () => {
+        const id = inp.dataset.rpAddon;
+        if (cfg.multiAddon) selAddon[id] = inp.checked;
+        else selAddon = id;
+        render();
+      });
+      body.querySelector('#rpDur').onchange = (e) => { durasi = Math.max(1, Number(e.target.value || 1)); render(); };
+      const jEl = body.querySelector('#rpJarak');
+      if (jEl) jEl.onchange = (e) => { jarakKm = Math.max(0, Number(e.target.value || 0)); render(); };
+      const wkEl = body.querySelector('#rpWknd');
+      if (wkEl) wkEl.onchange = (e) => { isWeekend = e.target.checked; render(); };
+
+      body.querySelector('#rpBookBtn').onclick = () => {
+        const picked = data.items.filter(it => Number(selQty[it.id] || 0) > 0 && !isSold(it));
+        if (!picked.length) return toast('Pilih minimal 1 unit / paket terlebih dahulu.', true);
+        const nama = (body.querySelector('#rpNama').value || '').trim();
+        const wa = (body.querySelector('#rpWa').value || '').trim();
+        const note = (body.querySelector('#rpNote').value || '').trim();
+        const tgl = (body.querySelector('#rpTgl') ? body.querySelector('#rpTgl').value : new Date().toISOString().slice(0,10));
+        if (!nama) return toast('Masukkan nama penyewa.', true);
+        const tot = calcTotal();
+        // Otomatis kurangi stok / tandai SOLD OUT!
+        picked.forEach(it => {
+          const q = Number(selQty[it.id] || 1);
+          it.rented = Math.min(Number(it.stok || 1), Number(it.rented || 0) + q);
+        });
+        const addonPicked = cfg.addons ? (cfg.multiAddon ? cfg.addons.filter(a => selAddon[a.id]) : cfg.addons.filter(a => a.id === selAddon && a.h > 0)) : [];
+        const bk = {
+          id: 'BK' + Date.now().toString().slice(-6),
+          nama, wa, note, tgl,
+          durasi, jarakKm,
+          items: picked.map(it => ({ id: it.id, n: it.n, q: Number(selQty[it.id] || 1) })),
+          addons: addonPicked.map(a => a.n),
+          total: tot.total,
+          status: 'Tersewa',
+          createdAt: new Date().toISOString()
+        };
+        data.bookings.unshift(bk);
+        selQty = {};
+        save(); render();
+        const lines = [
+          `BOOKING ${data.bizName} (#${bk.id})`,
+          `Penyewa: ${nama}${wa?' ('+wa+')':''}`,
+          `Unit: ${bk.items.map(x => x.n + ' x' + x.q).join(', ')}`,
+          addonPicked.length ? `Tambahan: ${bk.addons.join(', ')}` : '',
+          `Durasi: ${durasi} ${cfg.unitLbl}` + (cfg.hasDist ? ` • Jarak: ${jarakKm} km` : ` • Mulai: ${tgl}`),
+          note ? `Catatan: ${note}` : '',
+          `TOTAL: ${rupiah(tot.total)}`
+        ].filter(Boolean).join('\n');
+        const waDest = String(data.waNum || '').replace(/[^0-9]/g,'');
+        window.open(`https://wa.me/${waDest}?text=${encodeURIComponent(lines)}`, '_blank');
+        toast('✅ Booking tersimpan & unit otomatis ditandai SOLD OUT!');
+      };
+      return;
+    }
+
+    // TAB PEMILIK
+    if (!ownerOk) {
+      body.innerHTML = `<div class="panel" style="max-width:420px;margin:0 auto;">
+        <h3>👑 Masuk Panel Pemilik</h3>
+        <div class="row" style="gap:8px;">
+          <input id="rpPinIn" type="password" inputmode="numeric" placeholder="PIN Pemilik (default: 1234)" style="flex:1;" />
+          <button type="button" class="btn btn-gold" id="rpPinGo">Masuk</button>
+        </div>
+      </div>`;
+      body.querySelector('#rpPinGo').onclick = () => {
+        if ((body.querySelector('#rpPinIn').value || '').trim() !== String(data.ownerPin || '1234')) return toast('PIN salah!', true);
+        ownerOk = true; render();
+      };
+      return;
+    }
+
+    const omzet = data.bookings.reduce((s,b) => s + Number(b.total || 0), 0);
+    body.innerHTML = `
+      <div class="panel">
+        <div style="font-size:13px;font-weight:900;color:#6ee7b7;">📊 Total Booking: ${data.bookings.length} • Omzet Tercatat: ${rupiah(omzet)}</div>
+      </div>
+      <div class="panel">
+        <h3>🎛️ Kontrol Status Tersedia / SOLD OUT</h3>
+        ${data.items.map((it,i) => {
+          const sold = isSold(it);
+          return `<div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:12.5px;font-weight:800;color:${sold?'#fca5a5':'#fef3c7'};">${_esc(it.n)}</div>
+              <div style="font-size:11px;color:#cbd5e1;">${rupiah(it.h)} • Terpakai: ${it.rented}/${it.stok}</div>
+            </div>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="btn btn-sm ${sold?'btn-green':'btn-red'}" data-rp-sold="${i}">${sold?'✅ Jadikan Tersedia':'🚫 Tandai SOLD OUT'}</button>
+              <button type="button" class="btn btn-red btn-sm" data-rp-del="${i}">Hapus</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="panel">
+        <h3>➕ Tambah Unit / Paket Baru</h3>
+        <div class="row">
+          <div><label>Nama Unit / Paket</label><input id="rpNewN" placeholder="Mis: Tenda Sarnavil 3x3" /></div>
+          <div><label>Harga / ${_esc(cfg.unitLbl)}</label><input id="rpNewH" type="number" placeholder="250000" /></div>
+        </div>
+        <div class="row">
+          <div><label>Spesifikasi Singkat</label><input id="rpNewS" placeholder="Ukuran / fasilitas" /></div>
+          <div><label>Stok Unit</label><input id="rpNewSt" type="number" min="1" value="1" /></div>
+        </div>
+        <button type="button" class="btn btn-green btn-block" id="rpNewAdd" style="margin-top:8px;">+ Tambah ke Katalog</button>
+      </div>
+      <div class="panel">
+        <h3>📋 Daftar Booking Masuk (${data.bookings.length})</h3>
+        ${data.bookings.map((b,i) => `<div class="card-mini">
+          <div style="display:flex;justify-content:space-between;gap:6px;">
+            <b style="color:#fde68a;">#${_esc(b.id)} • ${_esc(b.nama)}</b>
+            <span style="font-size:10px;font-weight:900;padding:2px 7px;border-radius:99px;background:${b.status==='Selesai'?'#059669':'#dc2626'};color:#fff;">${_esc(b.status)}</span>
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">${(b.items||[]).map(x=>_esc(x.n)+' x'+x.q).join(', ')} • ${rupiah(b.total)}</div>
+          <div style="font-size:10.5px;color:#93c5fd;">WA: ${_esc(b.wa||'-')} • ${cfg.hasDist?('Jarak '+b.jarakKm+' km'):('Mulai '+_esc(b.tgl||''))}</div>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            ${b.status!=='Selesai'?`<button type="button" class="btn btn-green btn-sm" data-rp-ret="${i}">✅ Selesai (Kembalikan Stok)</button>`:''}
+            ${b.wa?`<a class="btn btn-cyan btn-sm" href="https://wa.me/${String(b.wa).replace(/[^0-9]/g,'')}?text=${encodeURIComponent(`Halo ${b.nama}, terkait sewa di ${data.bizName} (#${b.id}) total ${rupiah(b.total)}. Terima kasih!`)}" target="_blank" rel="noopener">WA Penyewa</a>`:''}
+          </div>
+        </div>`).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada booking masuk.</p>'}
+      </div>
+      <div class="panel">
+        <h3>⚙️ Pengaturan Usaha</h3>
+        <div class="row">
+          <div><label>Nama Usaha</label><input id="rpSetBiz" value="${_esc(data.bizName)}" /></div>
+          <div><label>No. WA Pemilik (628...)</label><input id="rpSetWa" value="${_esc(data.waNum)}" placeholder="62812..." /></div>
+        </div>
+        <div class="row">
+          ${cfg.hasDist?`<div><label>Gratis Ongkir (km)</label><input id="rpSetFree" type="number" value="${data.freeKm}" /></div><div><label>Tarif per km (Rp)</label><input id="rpSetRate" type="number" value="${data.rateKm}" /></div>`:''}
+          <div><label>PIN Pemilik Baru</label><input id="rpSetPin" type="password" inputmode="numeric" value="${_esc(data.ownerPin)}" maxlength="6" /></div>
+        </div>
+        <button type="button" class="btn btn-gold btn-block" id="rpSetSave" style="margin-top:8px;">💾 Simpan Pengaturan</button>
+      </div>
+    `;
+
+    body.querySelectorAll('[data-rp-sold]').forEach(b => b.onclick = () => {
+      const it = data.items[Number(b.dataset.rpSold)];
+      if (!it) return;
+      it.rented = isSold(it) ? 0 : Number(it.stok || 1);
+      save(); render();
+    });
+    body.querySelectorAll('[data-rp-del]').forEach(b => b.onclick = () => {
+      data.items.splice(Number(b.dataset.rpDel), 1); save(); render();
+    });
+    body.querySelector('#rpNewAdd').onclick = () => {
+      const n = (body.querySelector('#rpNewN').value || '').trim();
+      const h = Number(body.querySelector('#rpNewH').value || 0);
+      const spec = (body.querySelector('#rpNewS').value || '').trim();
+      const stok = Math.max(1, Number(body.querySelector('#rpNewSt').value || 1));
+      if (!n || h <= 0) return toast('Isi nama & harga yang valid.', true);
+      data.items.push({ id:'it_' + Date.now(), n, h, spec, stok, rented:0, cat:'Umum' });
+      save(); render(); toast('✅ Unit ditambahkan!');
+    };
+    body.querySelectorAll('[data-rp-ret]').forEach(b => b.onclick = () => {
+      const bk = data.bookings[Number(b.dataset.rpRet)];
+      if (!bk || bk.status === 'Selesai') return;
+      (bk.items || []).forEach(x => {
+        const it = data.items.find(z => z.id === x.id);
+        if (it) it.rented = Math.max(0, Number(it.rented || 0) - Number(x.q || 1));
+      });
+      bk.status = 'Selesai';
+      save(); render(); toast('✅ Unit dikembalikan & kembali Tersedia!');
+    });
+    body.querySelector('#rpSetSave').onclick = () => {
+      data.bizName = (body.querySelector('#rpSetBiz').value || '').trim() || data.bizName;
+      data.waNum = (body.querySelector('#rpSetWa').value || '').trim();
+      const np = (body.querySelector('#rpSetPin').value || '').trim();
+      if (/^\d{4,6}$/.test(np)) data.ownerPin = np;
+      if (body.querySelector('#rpSetFree')) data.freeKm = Math.max(0, Number(body.querySelector('#rpSetFree').value || 0));
+      if (body.querySelector('#rpSetRate')) data.rateKm = Math.max(0, Number(body.querySelector('#rpSetRate').value || 0));
+      save(); render(); toast('✅ Pengaturan disimpan!');
+    };
+  }
+  render();
+}
+
 // 12. ANEKA TEMPLETE (Exact THEMES & DEFAULT_TEMPLATES + Canvas Generator)
 function mountAnekaTemplete(host){
   const cats = ['Semua', ...Array.from(new Set(ORIG_AT_TEMPLATES.map(t => t.category)))];
@@ -12733,6 +13236,13 @@ const MOUNTERS = {
   resep_kecantikan: mountResepKecantikan,
   resep_makanan_murah: mountResepMakananMurah,
   doorsmeer: mountDoorsmeer,
+  sewa_alat_pesta: (h) => mountRentalPro(h, 'sewa_alat_pesta'),
+  jasa_pindahan: (h) => mountRentalPro(h, 'jasa_pindahan'),
+  sewa_pondok_pantai: (h) => mountRentalPro(h, 'sewa_pondok_pantai'),
+  sewa_kamar_kost: (h) => mountRentalPro(h, 'sewa_kamar_kost'),
+  sewa_stand_pameran: (h) => mountRentalPro(h, 'sewa_stand_pameran'),
+  sewa_studio_ruang: (h) => mountRentalPro(h, 'sewa_studio_ruang'),
+  sewa_outdoor_camping: (h) => mountRentalPro(h, 'sewa_outdoor_camping'),
   aneka_templete: mountAnekaTemplete,
   catatan_uang_harian: mountCatatanUangHarian,
   catatan_terapis: mountCatatanTerapis,
@@ -13196,7 +13706,7 @@ function openTool(id){
     'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
     'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-    'weton_online','aneka_templete','doorsmeer','catatan_uang_harian',
+    'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','catatan_uang_harian',
     'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada',
     'promosi_dagangan','manajemen_organisasi','magnet_uang','pabrik_aplikasi'
   ]);
