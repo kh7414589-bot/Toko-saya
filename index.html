@@ -18641,6 +18641,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   let cfgUnsub = null;
   let userUnsub = null;
   let adminUnsub = null;
+  let lastAdminQrisRows = null;
   let selectedQrisDataUrl = '';
   let activeCamStream = null;
   function stopActiveCam() {
@@ -19280,8 +19281,75 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
     startAdminListener();
   }
 
+  function renderAdminQrisOrders(rows) {
+    const safeRows = Array.isArray(rows) ? rows : [];
+    const pendingCount = safeRows.filter(r => r.status === 'Menunggu Eksekusi').length;
+    const badge = document.getElementById('tmAdmQbPendingBadge');
+    if (badge) badge.textContent = String(pendingCount);
+    const badge2 = document.getElementById('tmAdmCntQris');
+    if (badge2) badge2.textContent = String(pendingCount);
+    const listEl = document.getElementById('admQbList');
+    if (!listEl) return;
+    if (!safeRows.length) { listEl.innerHTML = '<div>Belum ada permintaan bayar QRIS.</div>'; return; }
+
+    listEl.innerHTML = safeRows.slice(0, 30).map(o => {
+      const pending = o.status === 'Menunggu Eksekusi';
+      return `<div style="border:1.5px solid ${pending ? '#ea580c' : '#cbd5e1'};border-radius:11px;padding:10px;background:${pending ? '#fff7ed' : '#f8fafc'};">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <b>${esc(o.userName || '-')} (${esc(o.userPhone || '-')})</b>
+          <b style="color:${pending ? '#c2410c' : (o.status === 'Berhasil' ? '#166534' : '#991b1b')};">${esc(o.status)}</b>
+        </div>
+        <div>Toko: <b>${esc(o.merchantName || 'QRIS Tujuan')}</b> • Nominal: <b>${fmtRp(o.nominal)}</b> (Total: <b>${fmtRp(o.totalCharge || o.nominal)}</b>)</div>
+        <div style="font-size:11px;color:#64748b;margin-bottom:6px;">${fmtDate(o.createdAt)}${o.refNumber ? ' • Ref: ' + esc(o.refNumber) : ''}</div>
+        ${o.qrisImage ? `<div style="text-align:center;margin-bottom:7px;"><img src="${o.qrisImage}" style="max-width:170px;max-height:170px;border-radius:8px;border:1px solid #cbd5e1;"></div>` : ''}
+        ${pending ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
+          <button type="button" class="qb-dl" data-id="${esc(o.id)}" style="padding:7px;border:0;border-radius:7px;background:#0284c7;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">📥 Unduh QRIS</button>
+          <button type="button" class="qb-sp" style="padding:7px;border:0;border-radius:7px;background:#ea580c;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">🧡 Buka ShopeePay</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:6px;">
+          <button type="button" class="qb-ok" data-id="${esc(o.id)}" style="padding:8px;border:0;border-radius:7px;background:#16a34a;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">✅ Selesai (Tempel Ref)</button>
+          <button type="button" class="qb-no" data-id="${esc(o.id)}" style="padding:8px;border:0;border-radius:7px;background:#dc2626;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">❌ Tolak</button>
+        </div>` : (o.replyMessage ? `<div style="margin-top:4px;font-size:11.5px;color:#0f2447;">${esc(o.replyMessage)}</div>` : '')}
+      </div>`;
+    }).join('');
+
+    const byId = new Map(safeRows.map(r => [r.id, r]));
+    listEl.querySelectorAll('.qb-dl').forEach(b => b.onclick = () => {
+      const o = byId.get(b.dataset.id);
+      if (o && o.qrisImage) downloadDataUrl(o.qrisImage, `qris-${o.id.slice(0, 6)}.jpg`);
+    });
+    listEl.querySelectorAll('.qb-sp').forEach(b => b.onclick = openShopeePay);
+    listEl.querySelectorAll('.qb-ok').forEach(b => b.onclick = () => {
+      const o = byId.get(b.dataset.id);
+      if (o) openReplyModal(o);
+    });
+    listEl.querySelectorAll('.qb-no').forEach(b => b.onclick = async () => {
+      const o = byId.get(b.dataset.id);
+      if (!o) return;
+      const reason = prompt('Alasan penolakan (opsional):', 'Transaksi dibatalkan / QRIS tidak terbaca');
+      if (reason === null) return;
+      await _getDb().collection('qrisBayarOrders').doc(o.id).update({
+        status: 'Ditolak',
+        replyMessage: `Permintaan bayar QRIS ditolak: ${reason || '-'}. Saldo Utama tidak dipotong.`,
+        completedAt: Date.now()
+      });
+    });
+  }
+
   function startAdminListener() {
-    if (!_getDb() || adminUnsub || !_getUser() || _getUser().role !== 'admin') return;
+    if (!_getDb() || !_getUser() || _getUser().role !== 'admin') return;
+    if (adminUnsub) {
+      if (lastAdminQrisRows !== null) {
+        renderAdminQrisOrders(lastAdminQrisRows);
+      } else {
+        _getDb().collection('qrisBayarOrders').get().then(snap => {
+          const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+          lastAdminQrisRows = rows;
+          renderAdminQrisOrders(rows);
+        }).catch(() => {});
+      }
+      return;
+    }
     adminUnsub = _getDb().collection('qrisBayarOrders').onSnapshot(snap => {
       if (!adminFirstLoad) {
         const added = snap.docChanges().some(ch => ch.type === 'added' && ch.doc.data()?.status === 'Menunggu Eksekusi');
@@ -19290,57 +19358,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       adminFirstLoad = false;
 
       const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-      const pendingCount = rows.filter(r => r.status === 'Menunggu Eksekusi').length;
-      const badge = document.getElementById('tmAdmQbPendingBadge');
-      if (badge) badge.textContent = String(pendingCount);
-      const badge2 = document.getElementById('tmAdmCntQris');
-      if (badge2) badge2.textContent = String(pendingCount);
-      const listEl = document.getElementById('admQbList');
-      if (!listEl) return;
-      if (!rows.length) { listEl.innerHTML = '<div>Belum ada permintaan bayar QRIS.</div>'; return; }
-
-      listEl.innerHTML = rows.slice(0, 30).map(o => {
-        const pending = o.status === 'Menunggu Eksekusi';
-        return `<div style="border:1.5px solid ${pending ? '#ea580c' : '#cbd5e1'};border-radius:11px;padding:10px;background:${pending ? '#fff7ed' : '#f8fafc'};">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-            <b>${esc(o.userName || '-')} (${esc(o.userPhone || '-')})</b>
-            <b style="color:${pending ? '#c2410c' : (o.status === 'Berhasil' ? '#166534' : '#991b1b')};">${esc(o.status)}</b>
-          </div>
-          <div>Toko: <b>${esc(o.merchantName || 'QRIS Tujuan')}</b> • Nominal: <b>${fmtRp(o.nominal)}</b> (Total: <b>${fmtRp(o.totalCharge || o.nominal)}</b>)</div>
-          <div style="font-size:11px;color:#64748b;margin-bottom:6px;">${fmtDate(o.createdAt)}${o.refNumber ? ' • Ref: ' + esc(o.refNumber) : ''}</div>
-          ${o.qrisImage ? `<div style="text-align:center;margin-bottom:7px;"><img src="${o.qrisImage}" style="max-width:170px;max-height:170px;border-radius:8px;border:1px solid #cbd5e1;"></div>` : ''}
-          ${pending ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
-            <button type="button" class="qb-dl" data-id="${esc(o.id)}" style="padding:7px;border:0;border-radius:7px;background:#0284c7;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">📥 Unduh QRIS</button>
-            <button type="button" class="qb-sp" style="padding:7px;border:0;border-radius:7px;background:#ea580c;color:#fff;font-weight:800;font-size:11.5px;cursor:pointer;">🧡 Buka ShopeePay</button>
-          </div>
-          <div style="display:grid;grid-template-columns:1.3fr 0.7fr;gap:6px;">
-            <button type="button" class="qb-ok" data-id="${esc(o.id)}" style="padding:8px;border:0;border-radius:7px;background:#16a34a;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">✅ Selesai (Tempel Ref)</button>
-            <button type="button" class="qb-no" data-id="${esc(o.id)}" style="padding:8px;border:0;border-radius:7px;background:#dc2626;color:#fff;font-weight:800;font-size:12px;cursor:pointer;">❌ Tolak</button>
-          </div>` : (o.replyMessage ? `<div style="margin-top:4px;font-size:11.5px;color:#0f2447;">${esc(o.replyMessage)}</div>` : '')}
-        </div>`;
-      }).join('');
-
-      const byId = new Map(rows.map(r => [r.id, r]));
-      listEl.querySelectorAll('.qb-dl').forEach(b => b.onclick = () => {
-        const o = byId.get(b.dataset.id);
-        if (o && o.qrisImage) downloadDataUrl(o.qrisImage, `qris-${o.id.slice(0, 6)}.jpg`);
-      });
-      listEl.querySelectorAll('.qb-sp').forEach(b => b.onclick = openShopeePay);
-      listEl.querySelectorAll('.qb-ok').forEach(b => b.onclick = () => {
-        const o = byId.get(b.dataset.id);
-        if (o) openReplyModal(o);
-      });
-      listEl.querySelectorAll('.qb-no').forEach(b => b.onclick = async () => {
-        const o = byId.get(b.dataset.id);
-        if (!o) return;
-        const reason = prompt('Alasan penolakan (opsional):', 'Transaksi dibatalkan / QRIS tidak terbaca');
-        if (reason === null) return;
-        await _getDb().collection('qrisBayarOrders').doc(o.id).update({
-          status: 'Ditolak',
-          replyMessage: `Permintaan bayar QRIS ditolak: ${reason || '-'}. Saldo Utama tidak dipotong.`,
-          completedAt: Date.now()
-        });
-      });
+      lastAdminQrisRows = rows;
+      renderAdminQrisOrders(rows);
     }, () => {});
   }
 
