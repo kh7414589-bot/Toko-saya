@@ -504,6 +504,7 @@ const TOOLS = [
   { id:'sewa_outdoor_camping', ico:'⛺', name:'Sewa Alat Outdoor & Camping Pro', price:25000, flag:'ownedTool_sewa_outdoor_camping', desc:'Sewa tenda dome, matras, kompor & paket rombongan, hitung durasi hari & otomatis SOLD OUT saat habis.' },
   { id:'florist_pro', ico:'💐', name:'Florist & Papan Bunga Pro', price:25000, flag:'ownedTool_florist_pro', desc:'Katalog buket, papan bunga ucapan, standing flower, input teks papan, ongkir jarak/km, WA pemilik & status SOLD OUT.' },
   { id:'cek_no_baru', ico:'🔍', name:'Cek No Baru (Cek Tag & Laporan Nomor)', price:20000, flag:'ownedTool_cek_no_baru', desc:'Cari nomor HP/WA ala komunitas, lihat tag aman/spam/penipuan, deteksi operator otomatis & pintasan cek WA/Google.' },
+  { id:'absensi_barcode', ico:'📷', name:'Absensi Scan QR/Barcode Pro (Karyawan & Murid)', price:25000, flag:'ownedTool_absensi_barcode', desc:'Owner buat & cetak QR/Barcode absensi, karyawan/murid scan dari HP masing-masing tanpa sidik jari, lengkap rekap hadir/telat & CSV.' },
   { id:'pabrik_aplikasi', ico:'🏭', name:'Pabrik Aplikasi Online (32 Builder)', price:25000, flag:'ownedTool_pabrik_aplikasi', desc:'32 generator aplikasi bisnis asli siap pakai & ekspor HTML tanpa coding.' },
   { id:'obat_tradisional', ico:'🌿', name:'Panduan Meramu Obat Tradisional', price:55000, flag:'ownedTool_obat_tradisional', desc:'12+ ramuan herbal Nusantara lengkap takaran, cara meramu & daftar pustaka.' },
   { id:'audio_penarik_rezeki', ico:'🎧', name:'Audio Afirmasi Menarik Keberlimpahan', price:99000, flag:'ownedTool_audio_penarik_rezeki', desc:'3 audio afirmasi & meditasi keberlimpahan asli + frekuensi relaksasi offline.' },
@@ -703,7 +704,7 @@ const SHAREABLE_APP_IDS = new Set([
   'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-  'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','cek_no_baru','catatan_uang_harian',
+  'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','cek_no_baru','absensi_barcode','catatan_uang_harian',
   'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan','manajemen_organisasi','magnet_uang'
 ]);
 
@@ -9482,6 +9483,322 @@ function mountCekNoBaru(host){
   loadRecent();
 }
 
+// 11D. ABSENSI SCAN QR / BARCODE PRO (Karyawan, Murid & Jamaah — Tanpa Sidik Jari)
+function mountAbsensiBarcode(host){
+  const _qs = new URLSearchParams(location.search || '');
+  const _pubTitle = (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__).trim() : '') || (_qs.get('title') || '').trim();
+  const _slug = (_pubTitle || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,28) || 'default';
+  const KEY = 'tm_absensi_qr_v1_' + _slug;
+
+  let data = {
+    bizName: _pubTitle || 'Absensi QR Pintar',
+    modeLbl: 'Karyawan / Murid',
+    ownerPin: '1234',
+    jamMasuk: '08:00',
+    qrCode: 'ABS-' + Math.random().toString(36).replace(/[^a-z0-9]/g,'').toUpperCase().slice(0,6),
+    members: [
+      { id:'m1', nama:'Budi Santoso', dept:'Divisi Umum / Kelas A' },
+      { id:'m2', nama:'Siti Aminah', dept:'Divisi Umum / Kelas A' }
+    ],
+    logs: []
+  };
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (s) {
+      data = Object.assign(data, s);
+      if (!Array.isArray(data.members)) data.members = [];
+      if (!Array.isArray(data.logs)) data.logs = [];
+    }
+  } catch(e){}
+  if (_pubTitle && data.bizName === 'Absensi QR Pintar') data.bizName = _pubTitle;
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e){} };
+  let tab = 'scan'; // 'scan' | 'rekap' | 'owner'
+  let ownerOk = false;
+  let camStream = null;
+  let scanTimer = null;
+
+  const stopCam = () => {
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (camStream) { try { camStream.getTracks().forEach(t => t.stop()); } catch(_){} camStream = null; }
+  };
+
+  const qrImgUrl = (code, sz=320) => `https://api.qrserver.com/v1/create-qr-code/?size=${sz}x${sz}&margin=10&data=${encodeURIComponent(code)}`;
+
+  const recordCheckIn = (namaRaw, deptRaw, jenis, scannedCode) => {
+    const cleanScan = String(scannedCode || '').trim().toUpperCase();
+    if (!cleanScan) return toast('Scan atau masukkan kode QR absensi dulu.', true);
+    if (cleanScan !== String(data.qrCode || '').trim().toUpperCase()) {
+      return toast('❌ Kode QR tidak cocok / sudah diganti Owner!', true);
+    }
+    const nama = String(namaRaw || '').trim();
+    if (!nama) return toast('Pilih atau ketik nama Anda terlebih dahulu.', true);
+    const now = new Date();
+    const tgl = now.toISOString().slice(0,10);
+    const jam = now.toTimeString().slice(0,5);
+    let status = jenis;
+    if (jenis === 'Masuk') status = jam > String(data.jamMasuk || '08:00') ? 'Terlambat' : 'Tepat Waktu';
+    data.logs.unshift({
+      id: 'L' + Date.now().toString().slice(-6),
+      tgl, jam, nama, dept: deptRaw || '-', jenis, status
+    });
+    save();
+    stopCam();
+    toast(`✅ Absen ${jenis} berhasil (${status}) — ${nama} pukul ${jam}`);
+    render();
+  };
+
+  function render(){
+    stopCam();
+    const today = new Date().toISOString().slice(0,10);
+    const todayLogs = data.logs.filter(x => x.tgl === today);
+    const cHadir = todayLogs.filter(x => x.jenis === 'Masuk' && x.status === 'Tepat Waktu').length;
+    const cTelat = todayLogs.filter(x => x.jenis === 'Masuk' && x.status === 'Terlambat').length;
+    const cPulang = todayLogs.filter(x => x.jenis === 'Pulang').length;
+
+    host.innerHTML = `
+      ${_previewBannerHtml('Scan absensi, cetak QR/Barcode & kelola daftar terkunci sampai produk ini dibeli.')}
+      <div class="panel" style="padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:16px;font-weight:900;color:#fde68a;">📷 ${_esc(data.bizName)}</div>
+            <div style="font-size:11px;color:#cbd5e1;">Absensi QR/Barcode Tanpa Sidik Jari • Batas Masuk: <b>${_esc(data.jamMasuk)}</b></div>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${tab==='scan'?'btn-gold':''}" id="abTabScan" style="${tab==='scan'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">📷 Scan</button>
+            <button type="button" class="btn btn-sm ${tab==='rekap'?'btn-gold':''}" id="abTabRek" style="${tab==='rekap'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">📋 Rekap</button>
+            <button type="button" class="btn btn-sm ${tab==='owner'?'btn-gold':''}" id="abTabOwn" style="${tab==='owner'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">👑 Owner</button>
+          </div>
+        </div>
+      </div>
+      <div id="abBody"></div>
+    `;
+    host.querySelector('#abTabScan').onclick = () => { tab = 'scan'; render(); };
+    host.querySelector('#abTabRek').onclick = () => { tab = 'rekap'; render(); };
+    host.querySelector('#abTabOwn').onclick = () => { tab = 'owner'; render(); };
+    const body = host.querySelector('#abBody');
+
+    if (tab === 'scan') {
+      body.innerHTML = `
+        <div class="panel">
+          <h3>🙋 Scan Absensi dari HP</h3>
+          <div class="row">
+            <div>
+              <label>Pilih ${_esc(data.modeLbl)}</label>
+              <select id="abSelMem">
+                <option value="">— Ketik nama manual di bawah —</option>
+                ${data.members.map(m => `<option value="${_esc(m.id)}">${_esc(m.nama)} (${_esc(m.dept||'-')})</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label>Jenis Absensi</label>
+              <select id="abJenis">
+                <option value="Masuk">🟢 Absen Masuk</option>
+                <option value="Pulang">🔵 Absen Pulang</option>
+                <option value="Izin">🟡 Izin / Sakit</option>
+              </select>
+            </div>
+          </div>
+          <label>Nama Lengkap (otomatis terisi jika pilih di atas)</label>
+          <input id="abNama" placeholder="Ketik nama lengkap Anda..." />
+          <div style="margin:10px 0;text-align:center;">
+            <video id="abVideo" playsinline autoplay muted style="display:none;width:100%;max-width:340px;border-radius:12px;border:2px solid #22c55e;background:#000;"></video>
+            <div id="abCamHint" style="font-size:11px;color:#94a3b8;margin-top:4px;"></div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" class="btn btn-green" id="abOpenCam">📷 Buka Kamera &amp; Scan QR</button>
+              <button type="button" class="btn btn-red" id="abStopCam" style="display:none;">⏹ Stop Kamera</button>
+            </div>
+          </div>
+          <div style="border-top:1px dashed #334155;padding-top:10px;margin-top:6px;">
+            <label>Atau masukkan Kode QR yang tercetak (jika kamera tidak mendukung)</label>
+            <div class="row" style="gap:8px;">
+              <input id="abManualCode" placeholder="Contoh: ABS-XXXXXX" style="flex:1;text-transform:uppercase;" />
+              <button type="button" class="btn btn-gold" id="abManualBtn" style="white-space:nowrap;">✅ Kirim Absen</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel">
+          <div style="font-size:12px;color:#6ee7b7;font-weight:800;">Hari ini (${today}): Tepat Waktu ${cHadir} • Terlambat ${cTelat} • Pulang ${cPulang}</div>
+        </div>
+      `;
+      const selEl = body.querySelector('#abSelMem');
+      const namaEl = body.querySelector('#abNama');
+      selEl.onchange = () => {
+        const m = data.members.find(x => x.id === selEl.value);
+        if (m) namaEl.value = m.nama;
+      };
+      const getPickedDept = () => {
+        const m = data.members.find(x => x.id === selEl.value);
+        return m ? (m.dept || '-') : 'Manual';
+      };
+      body.querySelector('#abManualBtn').onclick = () => {
+        recordCheckIn(namaEl.value, getPickedDept(), body.querySelector('#abJenis').value, body.querySelector('#abManualCode').value);
+      };
+      const vid = body.querySelector('#abVideo');
+      const hint = body.querySelector('#abCamHint');
+      const openBtn = body.querySelector('#abOpenCam');
+      const stopBtn = body.querySelector('#abStopCam');
+      stopBtn.onclick = () => { stopCam(); vid.style.display='none'; stopBtn.style.display='none'; openBtn.style.display='inline-block'; hint.textContent=''; };
+      openBtn.onclick = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          hint.textContent = 'Kamera tidak tersedia di browser ini. Gunakan kolom Kode QR di bawah.';
+          return;
+        }
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          vid.srcObject = camStream;
+          vid.style.display = 'inline-block';
+          openBtn.style.display = 'none';
+          stopBtn.style.display = 'inline-block';
+          hint.textContent = 'Arahkan kamera ke Poster QR/Barcode absensi...';
+          if ('BarcodeDetector' in window) {
+            const det = new BarcodeDetector({ formats: ['qr_code','code_128','ean_13'] });
+            scanTimer = setInterval(async () => {
+              try {
+                const codes = await det.detect(vid);
+                if (codes && codes.length && codes[0].rawValue) {
+                  const val = codes[0].rawValue;
+                  body.querySelector('#abManualCode').value = val;
+                  recordCheckIn(namaEl.value, getPickedDept(), body.querySelector('#abJenis').value, val);
+                }
+              } catch(_) {}
+            }, 450);
+          } else {
+            hint.textContent = 'Kamera aktif — browser ini belum mendukung auto-deteksi QR. Ketik Kode QR dari poster di kolom bawah.';
+          }
+        } catch(err) {
+          hint.textContent = 'Izin kamera ditolak/gagal. Gunakan kolom Kode QR manual di bawah.';
+        }
+      };
+      return;
+    }
+
+    if (tab === 'rekap') {
+      const qRows = data.logs.slice(0, 80);
+      body.innerHTML = `
+        <div class="panel">
+          <h3>📊 Rekap Absensi Hari Ini (${today})</h3>
+          <div style="font-size:12.5px;font-weight:900;color:#6ee7b7;margin-bottom:8px;">Tepat Waktu: ${cHadir} • Terlambat: ${cTelat} • Pulang: ${cPulang} • Total Log: ${data.logs.length}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            <button type="button" class="btn btn-cyan btn-sm" id="abCsv">⬇️ Ekspor CSV (Excel)</button>
+            <button type="button" class="btn btn-green btn-sm" id="abWa">📲 Kirim Rekap WA</button>
+          </div>
+          ${qRows.map(l => `<div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div>
+              <div style="font-size:12.5px;font-weight:800;color:#fef3c7;">${_esc(l.nama)} <span style="font-size:10.5px;color:#93c5fd;">(${_esc(l.dept||'-')})</span></div>
+              <div style="font-size:11px;color:#cbd5e1;">${_esc(l.tgl)} • Pukul <b>${_esc(l.jam)}</b> • ${_esc(l.jenis)}</div>
+            </div>
+            <span style="font-size:10px;font-weight:900;padding:3px 8px;border-radius:99px;background:${l.status==='Terlambat'?'#d97706':(l.status==='Tepat Waktu'?'#059669':'#0284c7')};color:#fff;white-space:nowrap;">${_esc(l.status)}</span>
+          </div>`).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada data absensi.</p>'}
+        </div>
+      `;
+      body.querySelector('#abCsv').onclick = () => {
+        const csv = ['Tanggal,Jam,Nama,Bagian/Kelas,Jenis,Status'].concat(
+          data.logs.map(l => [l.tgl, l.jam, `"${String(l.nama).replace(/"/g,'""')}"`, `"${String(l.dept||'').replace(/"/g,'""')}"`, l.jenis, l.status].join(','))
+        ).join('\n');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8;' }));
+        a.download = 'rekap-absensi-' + today + '.csv';
+        a.click();
+      };
+      body.querySelector('#abWa').onclick = () => {
+        const txt = `REKAP ABSENSI ${data.bizName} (${today})\nTepat Waktu: ${cHadir}\nTerlambat: ${cTelat}\nPulang: ${cPulang}\n\nTerbaru:\n` +
+          todayLogs.slice(0,15).map(l => `- ${l.jam} ${l.nama} (${l.jenis} - ${l.status})`).join('\n');
+        window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+      };
+      return;
+    }
+
+    // TAB OWNER
+    if (!ownerOk) {
+      body.innerHTML = `<div class="panel" style="max-width:420px;margin:0 auto;">
+        <h3>👑 Masuk Panel Owner</h3>
+        <div class="row" style="gap:8px;">
+          <input id="abPinIn" type="password" inputmode="numeric" placeholder="PIN Owner (default: 1234)" style="flex:1;" />
+          <button type="button" class="btn btn-gold" id="abPinGo">Masuk</button>
+        </div>
+      </div>`;
+      body.querySelector('#abPinGo').onclick = () => {
+        if ((body.querySelector('#abPinIn').value || '').trim() !== String(data.ownerPin || '1234')) return toast('PIN salah!', true);
+        ownerOk = true; render();
+      };
+      return;
+    }
+
+    body.innerHTML = `
+      <div class="panel" style="text-align:center;">
+        <h3>🖨️ QR / Barcode Absensi Resmi</h3>
+        <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:8px;">Cetak QR ini &amp; tempel di pintu masuk / ruang kelas. Karyawan/murid tinggal scan dengan HP masing-masing!</div>
+        <div style="display:inline-block;background:#fff;padding:12px;border-radius:14px;border:3px solid #f59e0b;">
+          <img src="${qrImgUrl(data.qrCode, 260)}" alt="QR Absensi" style="width:210px;height:210px;display:block;" />
+          <div style="color:#0f172a;font-size:16px;font-weight:900;letter-spacing:1.2px;margin-top:6px;">${_esc(data.qrCode)}</div>
+          <div style="color:#475569;font-size:11px;font-weight:700;">${_esc(data.bizName)}</div>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;">
+          <button type="button" class="btn btn-gold" id="abPrintQr">🖨️ Cetak Poster QR</button>
+          <button type="button" class="btn btn-cyan" id="abRegenQr">🔄 Ganti Kode QR Baru</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>👥 Daftar ${_esc(data.modeLbl)} (${data.members.length})</h3>
+        <div class="row">
+          <div><input id="abNewNm" placeholder="Nama karyawan / murid..." /></div>
+          <div><input id="abNewDp" placeholder="Bagian / Kelas..." /></div>
+        </div>
+        <button type="button" class="btn btn-green btn-block" id="abAddMem" style="margin-top:6px;">+ Tambah Nama</button>
+        <div style="margin-top:8px;display:grid;gap:5px;">
+          ${data.members.map((m,i) => `<div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;">
+            <span><b style="color:#fde68a;">${_esc(m.nama)}</b> <span style="font-size:11px;color:#cbd5e1;">(${_esc(m.dept||'-')})</span></span>
+            <button type="button" class="btn btn-red btn-sm" data-ab-del="${i}">Hapus</button>
+          </div>`).join('')}
+        </div>
+      </div>
+      <div class="panel">
+        <h3>⚙️ Pengaturan Absensi</h3>
+        <div class="row">
+          <div><label>Nama Usaha / Sekolah</label><input id="abSetBiz" value="${_esc(data.bizName)}" /></div>
+          <div><label>Label Peserta</label><input id="abSetLbl" value="${_esc(data.modeLbl)}" placeholder="Karyawan / Murid" /></div>
+        </div>
+        <div class="row">
+          <div><label>Batas Jam Tepat Waktu</label><input id="abSetJam" type="time" value="${_esc(data.jamMasuk)}" /></div>
+          <div><label>PIN Owner Baru</label><input id="abSetPin" type="password" inputmode="numeric" value="${_esc(data.ownerPin)}" maxlength="6" /></div>
+        </div>
+        <button type="button" class="btn btn-gold btn-block" id="abSetSave" style="margin-top:8px;">💾 Simpan Pengaturan</button>
+      </div>
+    `;
+    body.querySelector('#abRegenQr').onclick = () => {
+      if (!confirm('Ganti Kode QR baru? Poster QR lama tidak akan bisa dipakai lagi.')) return;
+      data.qrCode = 'ABS-' + Math.random().toString(36).replace(/[^a-z0-9]/g,'').toUpperCase().slice(0,6);
+      save(); render(); toast('✅ Kode QR diperbarui: ' + data.qrCode);
+    };
+    body.querySelector('#abPrintQr').onclick = () => {
+      const w = window.open('', '_blank');
+      if (!w) return toast('Izinkan pop-up untuk mencetak poster QR.', true);
+      w.document.write(`<!doctype html><html><head><title>QR Absensi ${_esc(data.bizName)}</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;"><h1 style="margin:0;color:#0f2447;">${_esc(data.bizName)}</h1><h2 style="color:#475569;margin:8px 0 24px;">SCAN ABSENSI RESMI</h2><img src="${qrImgUrl(data.qrCode, 420)}" style="width:320px;height:320px;border:4px solid #0f2447;border-radius:18px;padding:12px;" /><div style="font-size:28px;font-weight:900;letter-spacing:3px;margin-top:16px;color:#0f2447;">${_esc(data.qrCode)}</div><p style="font-size:15px;color:#334155;margin-top:16px;">Buka aplikasi absensi di HP → Pilih Nama &amp; Jenis (Masuk/Pulang) → Scan QR ini.</p><p style="font-size:13px;color:#64748b;">Batas jam masuk tepat waktu: <b>${_esc(data.jamMasuk)}</b></p><script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script></body></html>`);
+      w.document.close();
+    };
+    body.querySelector('#abAddMem').onclick = () => {
+      const nm = (body.querySelector('#abNewNm').value || '').trim();
+      const dp = (body.querySelector('#abNewDp').value || '').trim() || 'Umum';
+      if (!nm) return toast('Masukkan nama terlebih dahulu.', true);
+      data.members.push({ id:'m_' + Date.now(), nama: nm, dept: dp });
+      save(); render(); toast('✅ Ditambahkan!');
+    };
+    body.querySelectorAll('[data-ab-del]').forEach(b => b.onclick = () => {
+      data.members.splice(Number(b.dataset.abDel), 1); save(); render();
+    });
+    body.querySelector('#abSetSave').onclick = () => {
+      data.bizName = (body.querySelector('#abSetBiz').value || '').trim() || data.bizName;
+      data.modeLbl = (body.querySelector('#abSetLbl').value || '').trim() || 'Karyawan / Murid';
+      data.jamMasuk = body.querySelector('#abSetJam').value || '08:00';
+      const np = (body.querySelector('#abSetPin').value || '').trim();
+      if (/^\d{4,6}$/.test(np)) data.ownerPin = np;
+      save(); render(); toast('✅ Pengaturan disimpan!');
+    };
+  }
+  render();
+}
+
 // 12. ANEKA TEMPLETE (Exact THEMES & DEFAULT_TEMPLATES + Canvas Generator)
 function mountAnekaTemplete(host){
   const cats = ['Semua', ...Array.from(new Set(ORIG_AT_TEMPLATES.map(t => t.category)))];
@@ -13541,6 +13858,7 @@ const MOUNTERS = {
   sewa_outdoor_camping: (h) => mountRentalPro(h, 'sewa_outdoor_camping'),
   florist_pro: (h) => mountRentalPro(h, 'florist_pro'),
   cek_no_baru: mountCekNoBaru,
+  absensi_barcode: mountAbsensiBarcode,
   aneka_templete: mountAnekaTemplete,
   catatan_uang_harian: mountCatatanUangHarian,
   catatan_terapis: mountCatatanTerapis,
@@ -14004,7 +14322,7 @@ function openTool(id){
     'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
     'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-    'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','cek_no_baru','catatan_uang_harian',
+    'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','cek_no_baru','absensi_barcode','catatan_uang_harian',
     'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada',
     'promosi_dagangan','manajemen_organisasi','magnet_uang','pabrik_aplikasi'
   ]);
