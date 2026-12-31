@@ -18640,6 +18640,8 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   let cfg = Object.assign({}, DEFAULT_CFG);
   let cfgUnsub = null;
   let userUnsub = null;
+  let lastUserQrisUid = '';
+  let lastUserQrisRows = null;
   let adminUnsub = null;
   let lastAdminQrisRows = null;
   let selectedQrisDataUrl = '';
@@ -18849,7 +18851,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
   function openReplyModal(order) {
     const old = document.getElementById('tmQbReplyModal');
     if (old) old.remove();
-    const nom = Math.round(Number(order.nominal || 0));
+    const nom = Math.round(Number(order.nominal ?? order.amount ?? order.totalCharge ?? 0));
     const fee = Math.round(Number(order.biayaAdmin || cfg.biayaAdmin || 0));
     const total = nom + fee;
     const m = document.createElement('div');
@@ -18934,8 +18936,9 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
           if (!oSnap.exists) throw new Error('Pesanan tidak ditemukan.');
           const oData = oSnap.data() || {};
           if (oData.status !== 'Menunggu Eksekusi') throw new Error('Pesanan sudah diproses atau ditolak sebelumnya.');
-          const safeNom = Math.round(Number(oData.nominal || 0));
-          const safeFee = Math.max(0, Math.round(Number(oData.biayaAdmin || 0)));
+          const rawNom = Math.round(Number(oData.nominal ?? oData.amount ?? 0));
+          const safeNom = rawNom >= 1000 ? rawNom : n;
+          const safeFee = Math.max(0, Math.round(Number(oData.biayaAdmin ?? f)));
           const safeCharge = safeNom + safeFee;
           if (safeNom < 1000 || safeCharge < 1000) throw new Error('Nominal pesanan tidak valid.');
           const uSnap = await tx.get(userRef);
@@ -18998,7 +19001,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
         </div>
         <div id="qbPreviewWrap" style="display:none;text-align:center;margin-bottom:8px;"><img id="qbPreviewImg" style="max-width:190px;max-height:190px;border-radius:10px;border:1.5px solid #cbd5e1;"></div>
         <label style="font-size:12px;font-weight:700;display:block;margin-bottom:3px;">2. Nominal Pembayaran (Rp)</label>
-        <input id="qbNominal" type="number" min="1000" placeholder="Contoh: 25000" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:6px;box-sizing:border-box;">
+        <input id="qbNominal" type="text" inputmode="numeric" placeholder="Contoh: 25000" style="width:100%;padding:9px 11px;border:1.5px solid #cbd5e1;border-radius:9px;margin-bottom:6px;box-sizing:border-box;">
         <div id="qbBalanceWarn" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:7px 10px;font-size:11.5px;margin-bottom:8px;"></div>
         <button type="button" id="btnAjukanQrisBayar" style="width:100%;padding:11px;border:0;border-radius:10px;background:linear-gradient(135deg,#0f2447,#1b3b7a);color:#fde68a;font-weight:900;font-size:13.5px;cursor:pointer;">🚀 Kirim Permintaan Bayar QRIS</button>
         <div id="qbMsg" style="margin-top:8px;font-size:12px;"></div>
@@ -19069,7 +19072,7 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
       if (!st.open) { msg.innerHTML = `<div style="color:#991b1b;font-weight:700;">${esc(st.label)}</div>`; return; }
       if (!_getUser() || !_getUser().id) { msg.innerHTML = '<div style="color:#991b1b;">Silakan login terlebih dahulu.</div>'; return; }
       if (!selectedQrisDataUrl) { msg.innerHTML = '<div style="color:#991b1b;">Silakan upload foto QRIS tujuan terlebih dahulu.</div>'; return; }
-      const nom = Math.round(Number(overlay.querySelector('#qbNominal').value || 0));
+      const nom = parseInt(String(overlay.querySelector('#qbNominal').value || '').replace(/[^\d]/g, ''), 10) || 0;
       if (nom < 1000) { msg.innerHTML = '<div style="color:#991b1b;">Nominal minimal Rp 1.000.</div>'; return; }
       const fee = Math.round(Number(cfg.biayaAdmin || 0));
       const total = nom + fee;
@@ -19186,26 +19189,71 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
     }
   }
 
+  function renderUserQrisOrders(rows) {
+    const box = document.getElementById('qbUserHistory');
+    if (!box) return;
+    const safeRows = Array.isArray(rows) ? rows : [];
+    if (!safeRows.length) {
+      box.innerHTML = '<div style="color:#64748b;">Belum ada riwayat bayar QRIS.</div>';
+      return;
+    }
+    box.innerHTML = safeRows.slice(0, 20).map(o => {
+      const oNom = Math.round(Number(o.nominal ?? o.amount ?? o.totalCharge ?? 0));
+      const oTot = Math.round(Number(o.totalCharge || oNom));
+      const color = o.status === 'Berhasil' ? '#166534' : (o.status === 'Ditolak' ? '#991b1b' : '#b45309');
+      const bg = o.status === 'Berhasil' ? '#f0fdf4' : (o.status === 'Ditolak' ? '#fef2f2' : '#fff7ed');
+      const bd = o.status === 'Berhasil' ? '#86efac' : (o.status === 'Ditolak' ? '#fca5a5' : '#fdba74');
+      return `<div style="border:1.5px solid ${bd};border-radius:10px;padding:9px 10px;background:${bg};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+          <b style="color:#0f2447;">${esc(o.merchantName || 'Bayar QRIS')}</b>
+          <b style="color:${color};font-size:11.5px;">${esc(o.status || 'Menunggu Eksekusi')}</b>
+        </div>
+        <div style="font-size:12px;color:#0f172a;">Nominal: <b>${fmtRp(oTot)}</b>${oTot !== oNom ? ' (QRIS ' + fmtRp(oNom) + ')' : ''} • <span style="color:#64748b;">${fmtDate(o.completedAt || o.createdAt)}</span></div>
+        ${o.refNumber ? `<div style="margin-top:4px;font-size:11.5px;color:#0f2447;background:#ffffff;border:1px dashed #94a3b8;border-radius:6px;padding:4px 7px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span>No. Ref: <b>${esc(o.refNumber)}</b></span>
+          <button type="button" class="qb-copy-ref" data-ref="${esc(o.refNumber)}" style="border:0;background:#0f2447;color:#fde68a;border-radius:5px;padding:2px 7px;font-size:10.5px;font-weight:800;cursor:pointer;">Salin</button>
+        </div>` : ''}
+        ${o.replyMessage ? `<div style="margin-top:4px;font-size:11.5px;color:#0f2447;line-height:1.4;">${esc(o.replyMessage)}</div>` : ''}
+      </div>`;
+    }).join('');
+    box.querySelectorAll('.qb-copy-ref').forEach(btn => {
+      btn.onclick = () => {
+        const ref = btn.dataset.ref || '';
+        if (navigator.clipboard && ref) navigator.clipboard.writeText(ref).catch(() => {});
+        const orig = btn.textContent;
+        btn.textContent = '✓ Tersalin';
+        setTimeout(() => { btn.textContent = orig; }, 1200);
+      };
+    });
+  }
+
   function startUserListener() {
-    if (!_getDb() || !_getUser() || !_getUser().id || userUnsub) return;
+    if (!_getDb() || !_getUser() || !_getUser().id) return;
+    const uid = String(_getUser().id);
+    if (lastUserQrisUid && lastUserQrisUid !== uid) {
+      try { if (typeof userUnsub === 'function') userUnsub(); } catch (_) {}
+      userUnsub = null;
+      lastUserQrisRows = null;
+    }
+    lastUserQrisUid = uid;
+    if (userUnsub) {
+      if (lastUserQrisRows !== null) {
+        renderUserQrisOrders(lastUserQrisRows);
+      } else {
+        _getDb().collection('qrisBayarOrders').where('userId', '==', uid).get().then(snap => {
+          const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+          lastUserQrisRows = rows;
+          renderUserQrisOrders(rows);
+        }).catch(() => {});
+      }
+      return;
+    }
     userUnsub = _getDb().collection('qrisBayarOrders')
-      .where('userId', '==', _getUser().id)
+      .where('userId', '==', uid)
       .onSnapshot(snap => {
-        const box = document.getElementById('qbUserHistory');
-        if (!box) return;
         const rows = snap.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
-        if (!rows.length) { box.innerHTML = '<div>Belum ada riwayat bayar QRIS.</div>'; return; }
-        box.innerHTML = rows.slice(0, 15).map(o => {
-          const color = o.status === 'Berhasil' ? '#166534' : (o.status === 'Ditolak' ? '#991b1b' : '#b45309');
-          return `<div style="border:1px solid #cbd5e1;border-radius:9px;padding:8px 10px;background:#f8fafc;">
-            <div style="display:flex;justify-content:space-between;gap:6px;">
-              <b>${esc(o.merchantName || 'QRIS Tujuan')}</b>
-              <b style="color:${color};">${esc(o.status)}</b>
-            </div>
-            <div>Nominal: <b>${fmtRp(o.totalCharge || o.nominal)}</b> • ${fmtDate(o.createdAt)}</div>
-            ${o.replyMessage ? `<div style="margin-top:3px;color:#0f2447;">${esc(o.replyMessage)}</div>` : ''}
-          </div>`;
-        }).join('');
+        lastUserQrisRows = rows;
+        renderUserQrisOrders(rows);
       }, () => {});
   }
 
@@ -19294,12 +19342,25 @@ window.closeAdminUserHistoryModal = closeAdminUserHistoryModal;
 
     listEl.innerHTML = safeRows.slice(0, 30).map(o => {
       const pending = o.status === 'Menunggu Eksekusi';
+      const oNom = Math.round(Number(o.nominal ?? o.amount ?? o.totalCharge ?? 0));
+      const oFee = Math.max(0, Math.round(Number(o.biayaAdmin || 0)));
+      const oTot = Math.round(Number(o.totalCharge || (oNom + oFee)));
       return `<div style="border:1.5px solid ${pending ? '#ea580c' : '#cbd5e1'};border-radius:11px;padding:10px;background:${pending ? '#fff7ed' : '#f8fafc'};">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;">
           <b>${esc(o.userName || '-')} (${esc(o.userPhone || '-')})</b>
           <b style="color:${pending ? '#c2410c' : (o.status === 'Berhasil' ? '#166534' : '#991b1b')};">${esc(o.status)}</b>
         </div>
-        <div>Toko: <b>${esc(o.merchantName || 'QRIS Tujuan')}</b> • Nominal: <b>${fmtRp(o.nominal)}</b> (Total: <b>${fmtRp(o.totalCharge || o.nominal)}</b>)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;padding:7px 9px;border-radius:8px;background:#ffffff;border:1px solid ${pending ? '#fdba74' : '#cbd5e1'};">
+          <div>
+            <div style="font-size:10.5px;color:#64748b;font-weight:700;">Nominal Bayar Pembeli</div>
+            <div style="font-size:15.5px;font-weight:900;color:#c2410c;">${fmtRp(oNom)}</div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:10.5px;color:#64748b;font-weight:700;">Total Potong Saldo</div>
+            <div style="font-size:13px;font-weight:900;color:#0f2447;">${fmtRp(oTot)}${oFee > 0 ? ' (+' + fmtRp(oFee) + ')' : ''}</div>
+          </div>
+        </div>
+        ${o.merchantName ? `<div style="font-size:11.5px;margin-bottom:3px;">Tujuan: <b>${esc(o.merchantName)}</b></div>` : ''}
         <div style="font-size:11px;color:#64748b;margin-bottom:6px;">${fmtDate(o.createdAt)}${o.refNumber ? ' • Ref: ' + esc(o.refNumber) : ''}</div>
         ${o.qrisImage ? `<div style="text-align:center;margin-bottom:7px;"><img src="${o.qrisImage}" style="max-width:170px;max-height:170px;border-radius:8px;border:1px solid #cbd5e1;"></div>` : ''}
         ${pending ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px;">
