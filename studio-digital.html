@@ -9486,10 +9486,50 @@ function mountCekNoBaru(host){
 // 11D. ABSENSI SCAN QR / BARCODE PRO (Owner + Link Pribadi Peserta + Sync Firestore Real-Time)
 function mountAbsensiBarcode(host){
   const _qs = new URLSearchParams(location.search || '');
-  const isPeserta = _qs.get('mode') === 'peserta';
   const _pubTitle = (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__).trim() : '') || (_qs.get('title') || '').trim();
   const _appKeyRaw = (_qs.get('app') || window.__TM_APP_CODE__ || _pubTitle || 'default').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,36) || 'default';
   const KEY = 'tm_absensi_qr_v2_' + _appKeyRaw;
+  const LOCK_PESERTA_KEY = 'tm_abs_locked_peserta_v1_' + _appKeyRaw;
+  let _lockedPeserta = null;
+  try { _lockedPeserta = JSON.parse(localStorage.getItem(LOCK_PESERTA_KEY) || 'null'); } catch(_) { _lockedPeserta = null; }
+  const _urlIsPeserta = _qs.get('mode') === 'peserta';
+  if (_urlIsPeserta) {
+    _lockedPeserta = {
+      mid: (_qs.get('mid') || 'peserta').trim(),
+      nm: (_qs.get('nm') || 'Peserta').trim(),
+      hp: (_qs.get('hp') || '-').trim(),
+      dp: (_qs.get('dp') || '-').trim(),
+      biz: (_qs.get('biz') || _pubTitle || 'Absensi QR Pintar').trim(),
+      qr: (_qs.get('qr') || '').trim().toUpperCase(),
+      jm: (_qs.get('jm') || '08:00').trim(),
+      owa: (_qs.get('owa') || '').trim(),
+      lat: _qs.get('lat') ? Number(_qs.get('lat')) : null,
+      lng: _qs.get('lng') ? Number(_qs.get('lng')) : null,
+      rad: _qs.get('rad') ? Number(_qs.get('rad')) : 100
+    };
+    try { localStorage.setItem(LOCK_PESERTA_KEY, JSON.stringify(_lockedPeserta)); } catch(_) {}
+    // Override manifest start_url agar ikon Install di HP murid SELALU membuka link pribadi (bukan panel Owner!)
+    try {
+      const mObj = {
+        id: location.pathname + '?mode=peserta&mid=' + encodeURIComponent(_lockedPeserta.mid),
+        name: _lockedPeserta.nm + ' — ' + _lockedPeserta.biz,
+        short_name: _lockedPeserta.nm.slice(0, 12),
+        start_url: location.href,
+        scope: location.pathname,
+        display: 'standalone',
+        background_color: '#0b1220',
+        theme_color: '#0f2447'
+      };
+      if (window.__TM_STANDALONE_ICON__) mObj.icons = [{ src: window.__TM_STANDALONE_ICON__, sizes: '192x192', type: 'image/jpeg', purpose: 'any maskable' }];
+      const ml = document.querySelector('link[rel="manifest"]');
+      if (ml) ml.remove();
+      const nl = document.createElement('link');
+      nl.rel = 'manifest';
+      nl.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(mObj));
+      document.head.appendChild(nl);
+    } catch(_) {}
+  }
+  const isPeserta = _urlIsPeserta || !!(_lockedPeserta && _lockedPeserta.mid);
   const getDb = () => (typeof db !== 'undefined' && db && typeof db.collection === 'function') ? db : (window.db && typeof window.db.collection === 'function' ? window.db : null);
   const normWa = (p) => {
     const d = String(p || '').replace(/[^0-9]/g, '');
@@ -9522,17 +9562,18 @@ function mountAbsensiBarcode(host){
 
   // ================= MODE PESERTA (LINK PRIBADI KARYAWAN / MURID) =================
   if (isPeserta) {
-    const pMid = (_qs.get('mid') || 'peserta').trim();
-    const pNama = (_qs.get('nm') || 'Peserta').trim();
-    const pHp = (_qs.get('hp') || '-').trim();
-    const pDept = (_qs.get('dp') || '-').trim();
-    const pBiz = (_qs.get('biz') || _pubTitle || 'Absensi QR Pintar').trim();
-    let activeQr = (_qs.get('qr') || '').trim().toUpperCase();
-    let activeJam = (_qs.get('jm') || '08:00').trim();
-    let ownerWa = (_qs.get('owa') || '').trim();
-    let ownerLat = _qs.get('lat') ? Number(_qs.get('lat')) : null;
-    let ownerLng = _qs.get('lng') ? Number(_qs.get('lng')) : null;
-    let radiusM = _qs.get('rad') ? Number(_qs.get('rad')) : 100;
+    const lp = _lockedPeserta || {};
+    const pMid = String(lp.mid || 'peserta');
+    const pNama = String(lp.nm || 'Peserta');
+    const pHp = String(lp.hp || '-');
+    const pDept = String(lp.dp || '-');
+    const pBiz = String(lp.biz || _pubTitle || 'Absensi QR Pintar');
+    let activeQr = String(lp.qr || '').toUpperCase();
+    let activeJam = String(lp.jm || '08:00');
+    let ownerWa = String(lp.owa || '');
+    let ownerLat = (typeof lp.lat === 'number' && !isNaN(lp.lat)) ? lp.lat : null;
+    let ownerLng = (typeof lp.lng === 'number' && !isNaN(lp.lng)) ? lp.lng : null;
+    let radiusM = (typeof lp.rad === 'number' && !isNaN(lp.rad)) ? lp.rad : 100;
     const MY_LOG_KEY = KEY + '_my_' + pMid;
     let myLogs = [];
     try { myLogs = JSON.parse(localStorage.getItem(MY_LOG_KEY) || '[]') || []; } catch(_) { myLogs = []; }
@@ -15476,7 +15517,14 @@ function openTool(id){
   const isInstalledMode = ((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true);
   const isStandalone = isPublishedApp && isInstalledMode && !isPesertaLink;
   const isDemo = qs.get('demo') === '1';
-  const isPesertaLink = qs.get('mode') === 'peserta';
+  const isPesertaLink = qs.get('mode') === 'peserta' || (() => {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        if (String(localStorage.key(i) || '').startsWith('tm_abs_locked_peserta_v1_')) return true;
+      }
+    } catch(_) {}
+    return false;
+  })();
   const DEMO_KEY_CODE = 'tm_demo_custom_code_v1';
   const DEFAULT_CODE = (qs.get('code') || '').trim().toUpperCase() || 'DEMO2027';
 
