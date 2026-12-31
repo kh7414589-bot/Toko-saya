@@ -11671,9 +11671,18 @@ function mountPromosiDagangan(host){
 // APLIKASI MANAJEMEN ORGANISASI PRO (Ketua • Sekretaris • Bendahara)
 // =========================================================================
 function mountManajemenOrganisasi(host){
-  const KEY = 'tm_org_pro_v1';
+  const _rawPubTitle = (
+    (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__) : '') ||
+    (new URLSearchParams(location.search).get('title') || '') ||
+    ''
+  ).trim();
+  const _isGenericOrgTitle = !_rawPubTitle || /aplikasi manajemen organisasi|organisasi maju bersama/i.test(_rawPubTitle);
+  const _resolvedOrgTitle = _isGenericOrgTitle ? '' : _rawPubTitle;
+  const _slugOrg = _resolvedOrgTitle ? _resolvedOrgTitle.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'').slice(0,32) : '';
+  const KEY = _slugOrg ? ('tm_org_pro_' + _slugOrg) : 'tm_org_pro_v1';
+
   const defaultState = {
-    orgName: 'Organisasi Maju Bersama',
+    orgName: _resolvedOrgTitle || 'Organisasi Maju Bersama',
     ketuaName: 'Ketua Umum',
     ketuaPin: '1234',
     officers: [
@@ -11683,15 +11692,285 @@ function mountManajemenOrganisasi(host){
     members: [],
     letters: [],
     events: [],
-    ledger: []
+    ledger: [],
+    mediaPosts: []
   };
 
-  let data = defaultState;
+  let data = Object.assign({}, defaultState);
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) data = Object.assign({}, defaultState, JSON.parse(raw));
   } catch(_) {}
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(_) {} };
+  if (!Array.isArray(data.mediaPosts)) data.mediaPosts = [];
+  // Bila diterbitkan dengan nama khusus, ganti otomatis judul default 'Organisasi Maju Bersama'
+  if (_resolvedOrgTitle && (!data.orgName || /^organisasi maju bersama$/i.test(String(data.orgName).trim()))) {
+    data.orgName = _resolvedOrgTitle;
+  }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch(e) { if (typeof toast === 'function') toast('Penyimpanan penuh — gunakan foto lebih kecil / video lebih singkat.', true); } };
+  let _publicNewsMode = false;
+  let _mediaDraft = null; // { type:'image'|'video', dataUrl:'' }
+  let _camStream = null;
+  let _rec = null;
+  let _recChunks = [];
+  let _recTimer = null;
+  let _recSec = 0;
+  function _stopOrgCam(){
+    try { if (_rec && _rec.state !== 'inactive') _rec.stop(); } catch(_) {}
+    if (_recTimer) { clearInterval(_recTimer); _recTimer = null; }
+    try { if (_camStream) _camStream.getTracks().forEach(t => t.stop()); } catch(_) {}
+    _camStream = null;
+    _rec = null;
+  }
+  function _compressOrgPhoto(fileOrCanvas, cb){
+    const finish = (canvas) => {
+      const maxW = 900;
+      const scale = Math.min(1, maxW / (canvas.width || maxW));
+      const c2 = document.createElement('canvas');
+      c2.width = Math.max(1, Math.round((canvas.width || 640) * scale));
+      c2.height = Math.max(1, Math.round((canvas.height || 480) * scale));
+      c2.getContext('2d').drawImage(canvas, 0, 0, c2.width, c2.height);
+      cb(c2.toDataURL('image/jpeg', 0.72));
+    };
+    if (fileOrCanvas instanceof HTMLCanvasElement) return finish(fileOrCanvas);
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = img.width; c.height = img.height;
+        c.getContext('2d').drawImage(img, 0, 0);
+        finish(c);
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(fileOrCanvas);
+  }
+  function _openPostViewer(postId){
+    const p = (data.mediaPosts || []).find(x => x.id === postId);
+    if (!p) return;
+    p.views = Number(p.views || 0) + 1;
+    save();
+    const old = document.getElementById('orgMediaViewerModal');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'orgMediaViewerModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:100300;background:rgba(2,6,23,0.88);display:flex;align-items:center;justify-content:center;padding:14px;font-family:system-ui,-apple-system,sans-serif;';
+    ov.innerHTML = `<div style="width:100%;max-width:480px;max-height:92vh;overflow-y:auto;background:#0f172a;color:#f8fafc;border:2px solid #d4af37;border-radius:16px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.7);">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:11px 14px;background:linear-gradient(90deg,#0b1f4d,#1b3b7a);border-bottom:1px solid #334155;">
+        <div style="font-size:13px;font-weight:900;color:#fde68a;">📰 ${esc(p.title)}</div>
+        <button type="button" id="orgMvClose" style="background:#334155;color:#fff;border:0;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;">✕</button>
+      </div>
+      <div style="background:#020617;text-align:center;">
+        ${p.type === 'video'
+          ? `<video src="${p.dataUrl}" controls autoplay playsinline style="width:100%;max-height:52vh;display:block;margin:0 auto;"></video>`
+          : `<img src="${p.dataUrl}" alt="${esc(p.title)}" style="width:100%;max-height:52vh;object-fit:contain;display:block;margin:0 auto;">`}
+      </div>
+      <div style="padding:13px 14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;color:#cbd5e1;margin-bottom:8px;">
+          <span>📅 ${esc(p.date || today())} • ${esc(p.author || 'Pengurus')}</span>
+          <span style="background:#1e3a8a;color:#fde68a;border:1px solid #60a5fa;border-radius:999px;padding:2px 9px;font-weight:800;">👁️ ${p.views} kali dilihat</span>
+        </div>
+        <div style="font-size:13px;line-height:1.55;color:#f1f5f9;white-space:pre-wrap;">${esc(p.desc || '')}</div>
+      </div>
+    </div>`;
+    ov.querySelector('#orgMvClose').onclick = () => { ov.remove(); render(); };
+    ov.onclick = (e) => { if (e.target === ov) { ov.remove(); render(); } };
+    document.body.appendChild(ov);
+  }
+  function _renderMediaTabHtml(canEditMedia){
+    const posts = data.mediaPosts || [];
+    const formHtml = canEditMedia ? `
+      <div style="background:#0f172a;border:1.5px solid #d4af37;border-radius:12px;padding:12px;color:#fff;margin-bottom:12px;">
+        <div style="font-size:13px;font-weight:900;color:#fde68a;margin-bottom:8px;">📸 Posting Foto / Video Kegiatan &amp; Berita</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input id="orgPostTitle" placeholder="Judul berita / kegiatan (mis: Bakti Sosial 2027)" style="width:100%;padding:9px 10px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;">
+          <input id="orgPostDate" type="date" value="${today()}" style="width:100%;padding:9px 10px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;">
+          <textarea id="orgPostDesc" rows="3" placeholder="Tulis deskripsi berita / laporan kegiatan..." style="width:100%;padding:9px 10px;border-radius:9px;border:1px solid #475569;background:#020617;color:#fff;box-sizing:border-box;resize:vertical;"></textarea>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+            <label style="padding:9px 8px;border-radius:9px;background:#1e3a8a;color:#fde68a;border:1px solid #60a5fa;font-size:11.5px;font-weight:800;text-align:center;cursor:pointer;">
+              🖼️ Pilih Galeri
+              <input id="orgMediaGallery" type="file" accept="image/*,video/*" style="display:none;">
+            </label>
+            <button id="orgOpenCamBtn" type="button" style="padding:9px 8px;border-radius:9px;background:#ea580c;color:#fff;border:0;font-size:11.5px;font-weight:800;cursor:pointer;">🎥 Kamera Langsung</button>
+          </div>
+          <div id="orgCamBox" style="display:none;background:#020617;border:1.5px solid #f59e0b;border-radius:10px;padding:8px;">
+            <video id="orgCamVideo" autoplay playsinline muted style="width:100%;max-height:240px;border-radius:8px;background:#000;object-fit:cover;"></video>
+            <div id="orgRecStatus" style="font-size:11px;color:#fca5a5;font-weight:800;text-align:center;margin:4px 0;display:none;">● Merekam: 0 dtk</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px;">
+              <button id="orgSnapPhotoBtn" type="button" style="padding:8px 4px;border-radius:8px;border:0;background:#16a34a;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">📸 Jepret</button>
+              <button id="orgRecVideoBtn" type="button" style="padding:8px 4px;border-radius:8px;border:0;background:#dc2626;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">🔴 Rekam</button>
+              <button id="orgCloseCamBtn" type="button" style="padding:8px 4px;border-radius:8px;border:0;background:#475569;color:#fff;font-size:11px;font-weight:800;cursor:pointer;">Tutup</button>
+            </div>
+          </div>
+          <div id="orgMediaPreview">${_mediaDraft ? (_mediaDraft.type === 'video'
+            ? `<video src="${_mediaDraft.dataUrl}" controls style="width:100%;max-height:190px;border-radius:8px;border:1px solid #38bdf8;"></video>`
+            : `<img src="${_mediaDraft.dataUrl}" style="width:100%;max-height:190px;object-fit:contain;border-radius:8px;border:1px solid #38bdf8;">`) : '<div style="font-size:11px;color:#94a3b8;text-align:center;padding:6px;">Belum ada foto/video dipilih.</div>'}</div>
+          <button id="orgSavePostBtn" type="button" style="padding:10px;border-radius:10px;border:0;background:linear-gradient(135deg,#d4af37,#b45309);color:#0b1630;font-weight:900;font-size:12.5px;cursor:pointer;">✅ Publikasikan Kegiatan</button>
+        </div>
+      </div>` : '';
+    const listHtml = posts.length
+      ? posts.map(p => `
+        <div style="background:#0f172a;border:1px solid #334155;border-radius:12px;overflow:hidden;color:#f8fafc;margin-bottom:10px;">
+          <div data-open-post="${esc(p.id)}" style="cursor:pointer;position:relative;background:#020617;">
+            ${p.type === 'video'
+              ? `<video src="${p.dataUrl}" muted playsinline style="width:100%;max-height:200px;object-fit:cover;display:block;"></video><span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.68);color:#fff;border:1.5px solid #fde68a;border-radius:999px;padding:8px 14px;font-weight:900;font-size:12px;">▶️ Putar Video</span>`
+              : `<img src="${p.dataUrl}" alt="${esc(p.title)}" style="width:100%;max-height:200px;object-fit:cover;display:block;">`}
+            <span style="position:absolute;top:8px;right:8px;background:rgba(15,23,42,0.86);color:#fde68a;border:1px solid #f59e0b;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:800;">👁️ ${Number(p.views || 0)} views</span>
+          </div>
+          <div style="padding:10px 12px;">
+            <div style="font-size:13.5px;font-weight:900;color:#fde68a;">${esc(p.title)}</div>
+            <div style="font-size:11px;color:#94a3b8;margin:2px 0 6px;">📅 ${esc(p.date || '')} • ${esc(p.author || 'Pengurus')} • ${p.type === 'video' ? '🎥 Video' : '🖼️ Foto'}</div>
+            <div style="font-size:12px;color:#e2e8f0;line-height:1.45;margin-bottom:8px;">${esc((p.desc || '').slice(0, 140))}${(p.desc || '').length > 140 ? '…' : ''}</div>
+            <div style="display:flex;gap:7px;">
+              <button type="button" data-open-post="${esc(p.id)}" style="flex:1;padding:7px 10px;border-radius:8px;border:0;background:#1b3b7a;color:#fde68a;font-size:11.5px;font-weight:800;cursor:pointer;">${p.type === 'video' ? '▶️ Tonton & Baca' : '🔍 Lihat & Baca'}</button>
+              ${canEditMedia ? `<button type="button" data-del-post="${esc(p.id)}" style="padding:7px 10px;border-radius:8px;border:0;background:#991b1b;color:#fff;font-size:11.5px;font-weight:800;cursor:pointer;">🗑️</button>` : ''}
+            </div>
+          </div>
+        </div>`).join('')
+      : `<div style="background:#0f172a;border:1px solid #334155;border-radius:12px;padding:18px;color:#94a3b8;text-align:center;font-size:12px;">Belum ada foto/video kegiatan dipublikasikan.</div>`;
+    return formHtml + listHtml;
+  }
+  function _bindMediaEvents(canEditMedia){
+    host.querySelectorAll('[data-open-post]').forEach(el => {
+      el.onclick = () => _openPostViewer(el.getAttribute('data-open-post'));
+    });
+    host.querySelectorAll('[data-del-post]').forEach(btn => {
+      btn.onclick = () => {
+        if (!canEditMedia) return;
+        if (!confirm('Hapus postingan kegiatan ini?')) return;
+        data.mediaPosts = (data.mediaPosts || []).filter(x => x.id !== btn.getAttribute('data-del-post'));
+        save(); render();
+      };
+    });
+    const gal = host.querySelector('#orgMediaGallery');
+    if (gal) gal.onchange = () => {
+      const f = gal.files && gal.files[0];
+      if (!f) return;
+      if (f.type.startsWith('video/')) {
+        if (f.size > 4.5 * 1024 * 1024) {
+          if (typeof toast === 'function') toast('Video terlalu besar untuk simpan lokal (maks ±4,5 MB). Rekam lebih singkat.', true);
+          return;
+        }
+        const fr = new FileReader();
+        fr.onload = () => {
+          _mediaDraft = { type: 'video', dataUrl: fr.result };
+          const pv = host.querySelector('#orgMediaPreview');
+          if (pv) pv.innerHTML = `<video src="${fr.result}" controls style="width:100%;max-height:190px;border-radius:8px;border:1px solid #38bdf8;"></video>`;
+        };
+        fr.readAsDataURL(f);
+      } else {
+        _compressOrgPhoto(f, url => {
+          _mediaDraft = { type: 'image', dataUrl: url };
+          const pv = host.querySelector('#orgMediaPreview');
+          if (pv) pv.innerHTML = `<img src="${url}" style="width:100%;max-height:190px;object-fit:contain;border-radius:8px;border:1px solid #38bdf8;">`;
+        });
+      }
+    };
+    const openCam = host.querySelector('#orgOpenCamBtn');
+    const camBox = host.querySelector('#orgCamBox');
+    const camVid = host.querySelector('#orgCamVideo');
+    const recBtn = host.querySelector('#orgRecVideoBtn');
+    const recStatus = host.querySelector('#orgRecStatus');
+    if (openCam && camBox && camVid) openCam.onclick = async () => {
+      _stopOrgCam();
+      try {
+        _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: true });
+        camVid.srcObject = _camStream;
+        camBox.style.display = 'block';
+      } catch (_) {
+        try {
+          _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+          camVid.srcObject = _camStream;
+          camBox.style.display = 'block';
+        } catch (err) {
+          if (typeof toast === 'function') toast('Kamera tidak dapat dibuka: ' + (err && err.message || ''), true);
+        }
+      }
+    };
+    const closeCam = host.querySelector('#orgCloseCamBtn');
+    if (closeCam && camBox) closeCam.onclick = () => { _stopOrgCam(); camBox.style.display = 'none'; };
+    const snapBtn = host.querySelector('#orgSnapPhotoBtn');
+    if (snapBtn && camVid) snapBtn.onclick = () => {
+      if (!camVid.videoWidth) return;
+      const c = document.createElement('canvas');
+      c.width = camVid.videoWidth; c.height = camVid.videoHeight;
+      c.getContext('2d').drawImage(camVid, 0, 0);
+      _compressOrgPhoto(c, url => {
+        _mediaDraft = { type: 'image', dataUrl: url };
+        const pv = host.querySelector('#orgMediaPreview');
+        if (pv) pv.innerHTML = `<img src="${url}" style="width:100%;max-height:190px;object-fit:contain;border-radius:8px;border:1px solid #38bdf8;">`;
+      });
+      _stopOrgCam();
+      if (camBox) camBox.style.display = 'none';
+    };
+    if (recBtn) recBtn.onclick = () => {
+      if (!_camStream) return;
+      if (_rec && _rec.state === 'recording') {
+        _rec.stop();
+        return;
+      }
+      _recChunks = [];
+      _recSec = 0;
+      try {
+        _rec = new MediaRecorder(_camStream);
+      } catch (e) {
+        if (typeof toast === 'function') toast('Perekaman video tidak didukung browser ini.', true);
+        return;
+      }
+      _rec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) _recChunks.push(ev.data); };
+      _rec.onstop = () => {
+        if (_recTimer) { clearInterval(_recTimer); _recTimer = null; }
+        if (recStatus) recStatus.style.display = 'none';
+        recBtn.textContent = '🔴 Rekam';
+        const blob = new Blob(_recChunks, { type: _rec.mimeType || 'video/webm' });
+        if (blob.size > 4.5 * 1024 * 1024) {
+          if (typeof toast === 'function') toast('Video rekaman terlalu besar (maks ±4,5 MB).', true);
+          return;
+        }
+        const fr = new FileReader();
+        fr.onload = () => {
+          _mediaDraft = { type: 'video', dataUrl: fr.result };
+          const pv = host.querySelector('#orgMediaPreview');
+          if (pv) pv.innerHTML = `<video src="${fr.result}" controls style="width:100%;max-height:190px;border-radius:8px;border:1px solid #38bdf8;"></video>`;
+        };
+        fr.readAsDataURL(blob);
+        _stopOrgCam();
+        if (camBox) camBox.style.display = 'none';
+      };
+      _rec.start();
+      recBtn.textContent = '⏹ Stop';
+      if (recStatus) { recStatus.style.display = 'block'; recStatus.textContent = '● Merekam: 0 dtk'; }
+      _recTimer = setInterval(() => {
+        _recSec++;
+        if (recStatus) recStatus.textContent = `● Merekam: ${_recSec} dtk`;
+        if (_recSec >= 25 && _rec && _rec.state === 'recording') _rec.stop();
+      }, 1000);
+    };
+    const savePost = host.querySelector('#orgSavePostBtn');
+    if (savePost) savePost.onclick = () => {
+      const title = (host.querySelector('#orgPostTitle')?.value || '').trim();
+      const date = host.querySelector('#orgPostDate')?.value || today();
+      const desc = (host.querySelector('#orgPostDesc')?.value || '').trim();
+      if (!title) return toast && toast('Isi judul berita / kegiatan!', true);
+      if (!_mediaDraft || !_mediaDraft.dataUrl) return toast && toast('Pilih atau rekam foto/video terlebih dahulu!', true);
+      data.mediaPosts.unshift({
+        id: uid('mp'),
+        type: _mediaDraft.type,
+        dataUrl: _mediaDraft.dataUrl,
+        title,
+        date,
+        desc,
+        author: (session && session.name) || 'Pengurus',
+        views: 0,
+        createdAt: Date.now()
+      });
+      _mediaDraft = null;
+      _stopOrgCam();
+      save();
+      if (typeof toast === 'function') toast('✅ Berita & foto/video kegiatan berhasil dipublikasikan!');
+      render();
+    };
+  }
 
   let session = null; // { role:'ketua'|'sekretaris'|'bendahara', name, id, canInput }
   let activeSubTab = 'ringkasan';
@@ -11742,6 +12021,22 @@ function mountManajemenOrganisasi(host){
   }
 
   function render(){
+    if (!session && _publicNewsMode) {
+      host.innerHTML = `<div style="display:flex;flex-direction:column;gap:10px;">
+        <div style="background:linear-gradient(135deg,#0b1f4d,#1b3b7a);border:1.5px solid #d4af37;border-radius:14px;padding:12px;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-size:16px;font-weight:900;color:#fde68a;">🏛️ ${esc(data.orgName)}</div>
+            <div style="font-size:11.5px;color:#dbeafe;">📸 Galeri Foto, Video &amp; Berita Kegiatan</div>
+          </div>
+          <button id="orgBackLoginBtn" type="button" style="background:#d4af37;color:#0b1630;border:0;border-radius:8px;padding:7px 12px;font-size:11.5px;font-weight:900;cursor:pointer;">← Masuk PIN</button>
+        </div>
+        ${_renderMediaTabHtml(false)}
+      </div>`;
+      const bl = host.querySelector('#orgBackLoginBtn');
+      if (bl) bl.onclick = () => { _publicNewsMode = false; render(); };
+      _bindMediaEvents(false);
+      return;
+    }
     if (!session) {
       host.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:12px;">
@@ -11759,6 +12054,8 @@ function mountManajemenOrganisasi(host){
             <div style="font-size:11px;color:#94a3b8;margin-top:6px;">Ketua bisa mendaftarkan Sekretaris & Bendahara lebih dari 1 orang dan memilih siapa yang boleh input data.</div>
           </div>
 
+          <button id="orgPublicNewsBtn" type="button" style="width:100%;padding:11px 14px;border-radius:12px;border:1.5px solid #d4af37;background:linear-gradient(135deg,#0f2447,#1e3a8a);color:#fde68a;font-weight:900;font-size:12.5px;cursor:pointer;">📸 Lihat Foto, Video &amp; Berita Kegiatan (${(data.mediaPosts||[]).length})</button>
+
           <div style="background:#0f172a;border:1px solid #334155;border-radius:14px;padding:14px;color:#f8fafc;">
             <div style="font-size:13.5px;font-weight:800;color:#7dd3fc;margin-bottom:8px;">📝 / 💰 Masuk Sekretaris atau Bendahara</div>
             <div style="display:flex;flex-direction:column;gap:8px;">
@@ -11770,6 +12067,8 @@ function mountManajemenOrganisasi(host){
           </div>
         </div>
       `;
+      const pnb = host.querySelector('#orgPublicNewsBtn');
+      if (pnb) pnb.onclick = () => { _publicNewsMode = true; render(); };
       host.querySelector('#orgLoginKetuaBtn').onclick = () => {
         const pin = (host.querySelector('#orgKetuaPin').value||'').trim();
         if (pin !== String(data.ketuaPin)) return toast && toast('❌ PIN Ketua salah!', true);
@@ -11810,19 +12109,22 @@ function mountManajemenOrganisasi(host){
         { k:'pengurus',  l:'👥 Pengurus & Izin' },
         { k:'anggota',   l:'🧑‍🤝‍🧑 Anggota' },
         { k:'kas',       l:'💰 Keuangan' },
+        { k:'kegiatan_media', l:'📸 Kegiatan & Berita' },
         { k:'pengaturan',l:'⚙️ Profil' }
       ];
     } else if (session.role === 'sekretaris') {
       tabs = [
         { k:'anggota',   l:'👥 Anggota Baru' },
         { k:'surat',     l:'📨 Surat Masuk/Keluar' },
-        { k:'agenda',    l:'🗓️ Agenda & Notulensi' }
+        { k:'agenda',    l:'🗓️ Agenda & Notulensi' },
+        { k:'kegiatan_media', l:'📸 Kegiatan & Berita' }
       ];
     } else {
       tabs = [
         { k:'kas',       l:'💰 Input Kas / Iuran' },
         { k:'rekap_keg', l:'📊 Rekap per Kegiatan' },
-        { k:'cek_iuran', l:'✅ Cek Iuran Anggota' }
+        { k:'cek_iuran', l:'✅ Cek Iuran Anggota' },
+        { k:'kegiatan_media', l:'📸 Kegiatan & Berita' }
       ];
     }
 
@@ -11832,7 +12134,9 @@ function mountManajemenOrganisasi(host){
 
     let body = '';
 
-    if (activeSubTab === 'ringkasan') {
+    if (activeSubTab === 'kegiatan_media') {
+      body = _renderMediaTabHtml(canEdit);
+    } else if (activeSubTab === 'ringkasan') {
       body = `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
           <div style="background:#0f172a;border:1px solid #38bdf8;border-radius:12px;padding:11px;color:#fff;"><div style="font-size:11px;color:#bae6fd;">Anggota Aktif</div><div style="font-size:20px;font-weight:900;">${data.members.filter(m=>m.status!=='Nonaktif').length}</div></div>
@@ -12150,6 +12454,7 @@ function mountManajemenOrganisasi(host){
       if (typeof toast === 'function') toast('✅ Pengaturan organisasi disimpan!');
       render();
     };
+    _bindMediaEvents(canEdit);
   }
 
   render();
