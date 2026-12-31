@@ -20451,6 +20451,15 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     if (quick) quick.textContent = _rpShort(kBerjalan);
 
     const { chainRows, directRows, ksdRows } = _buildUserLists();
+    // Hitung saldo KSD sebelumnya + tambahan KSD = saldo sesudah (mundur dari saldo KSD live)
+    let _ksdRunAfter = Math.max(0, Math.round(Number(u.saldoVoucherDigital || 0)));
+    ksdRows.forEach(r => {
+      const addAmt = Math.max(0, Math.round(Number(r.amt || 0)));
+      const afterBal = _ksdRunAfter;
+      const beforeBal = Math.max(0, afterBal - addAmt);
+      r.sub = `Saldo KSD: ${_rpShort(beforeBal)} + ${_rpShort(addAmt)} → ${_rpShort(afterBal)}` + (r.sub ? ` • ${r.sub}` : '');
+      _ksdRunAfter = beforeBal;
+    });
     const allIncome = [...chainRows, ...directRows, ...ksdRows].filter(x => x.amt > 0);
     const monthlyMap = _aggregateMonthly(allIncome);
     const mLabels = Array.from(monthlyMap.keys());
