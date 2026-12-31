@@ -20290,6 +20290,7 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       <div class="tm-live-row">
         <div>
           <div style="font-weight:700;">${_esc(r.title)}</div>
+          ${r.balLine ? `<div style="font-size:10.5px;font-weight:800;color:#0369a1;background:#e0f2fe;border:1px solid #bae6fd;border-radius:6px;padding:2px 6px;display:inline-block;margin:3px 0;">${_esc(r.balLine)}</div>` : ''}
           <div style="font-size:10.5px;opacity:0.82;">${_esc(r.sub)}</div>
         </div>
         <div class="${cls}">${r.amt >= 0 ? '+' : '-'}${_rpShort(Math.abs(r.amt))}</div>
@@ -20434,27 +20435,6 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     directRows.sort((a,b) => b.ts - a.ts);
     ksdRows.sort((a,b) => b.ts - a.ts);
 
-    const _applyRunningBal = (rows, fieldName, labelTxt, adminLiveVal) => {
-      const balMap = {};
-      if (adminLiveVal != null) balMap['ADMIN'] = Math.max(0, Math.round(Number(adminLiveVal || 0)));
-      (_state.allUsers || []).forEach(uu => {
-        if (!uu || !uu.id) return;
-        balMap[String(uu.id)] = Math.max(0, Math.round(Number(uu[fieldName] || 0)));
-      });
-      rows.forEach(r => {
-        const rid = String(r.recId || '').trim();
-        const addAmt = Math.max(0, Math.round(Number(r.amt || 0)));
-        if (rid && Object.prototype.hasOwnProperty.call(balMap, rid)) {
-          const afterBal = balMap[rid];
-          const beforeBal = Math.max(0, afterBal - addAmt);
-          r.sub = `${labelTxt}: ${_rpShort(beforeBal)} + ${_rpShort(addAmt)} → ${_rpShort(afterBal)}` + (r.sub ? ` • ${r.sub}` : '');
-          balMap[rid] = beforeBal;
-        }
-      });
-    };
-    _applyRunningBal(chainRows, 'komisiReferral', 'Saldo Chain', _state.adminSaldoDoc.komisiReferral || 0);
-    _applyRunningBal(directRows, 'komisiAfiliasi', 'Saldo KPL', _state.adminSaldoDoc.komisiAfiliasi || 0);
-    _applyRunningBal(ksdRows, 'saldoVoucherDigital', 'Saldo KSD', null);
     return { chainRows, directRows, ksdRows };
   }
 
@@ -20840,6 +20820,28 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     chainRows.sort((a,b) => b.ts - a.ts);
     directRows.sort((a,b) => b.ts - a.ts);
     ksdRows.sort((a,b) => b.ts - a.ts);
+
+    const _applyRunningBal = (rows, fieldName, labelTxt, adminLiveVal) => {
+      const balMap = {};
+      if (adminLiveVal != null) balMap['ADMIN'] = Math.max(0, Math.round(Number(adminLiveVal || 0)));
+      (_state.allUsers || []).forEach(uu => {
+        if (!uu || !uu.id) return;
+        balMap[String(uu.id)] = Math.max(0, Math.round(Number(uu[fieldName] || 0)));
+      });
+      rows.forEach(r => {
+        const rid = String(r.recId || '').trim();
+        const addAmt = Math.max(0, Math.round(Number(r.amt || 0)));
+        if (rid && Object.prototype.hasOwnProperty.call(balMap, rid)) {
+          const afterBal = balMap[rid];
+          const beforeBal = Math.max(0, afterBal - addAmt);
+          r.balLine = `${labelTxt}: ${_rpShort(beforeBal)} + ${_rpShort(addAmt)} → ${_rpShort(afterBal)}`;
+          balMap[rid] = beforeBal;
+        }
+      });
+    };
+    _applyRunningBal(chainRows, 'komisiReferral', 'Saldo Chain', _state.adminSaldoDoc.komisiReferral || 0);
+    _applyRunningBal(directRows, 'komisiAfiliasi', 'Saldo KPL', _state.adminSaldoDoc.komisiAfiliasi || 0);
+    _applyRunningBal(ksdRows, 'saldoVoucherDigital', 'Saldo KSD', null);
 
     const allIncome = [...chainRows, ...directRows, ...ksdRows].filter(x => x.amt > 0);
     const monthlyMap = _aggregateMonthly(allIncome);
