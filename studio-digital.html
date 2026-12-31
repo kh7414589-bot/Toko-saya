@@ -13624,10 +13624,16 @@ function openTool(id){
              'var ml=document.createElement("link");ml.rel="manifest";ml.href="data:application/manifest+json;base64,"+btoa(unescape(encodeURIComponent(JSON.stringify(m))));h.appendChild(ml);})();')
           : '';
         const manifestHrefTag = customIcon192 ? '' : '<link rel="manifest" href="./' + slug + '.webmanifest">';
+        const _codePref = String(toolId || 'AP').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 3) || 'APP';
+        const _codeRand = Math.random().toString(36).replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 4).padEnd(4, 'X');
+        const appCode = 'TM-' + _codePref + '-' + _codeRand;
+        const appVersion = 'v1.0';
         const injectTag =
           '<' + 'script>' +
           'window.__TM_STANDALONE_TOOL__=' + JSON.stringify(toolId) + ';' +
           'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(customTitle) + ';' +
+          'window.__TM_APP_CODE__=' + JSON.stringify(appCode) + ';' +
+          'window.__TM_APP_VERSION__=' + JSON.stringify(appVersion) + ';' +
           (customIcon192 ? ('window.__TM_STANDALONE_ICON__=' + JSON.stringify(customIcon192) + ';') : '') +
           'window.__TM_LOCKED_RESELL__=true;' +
           runtimeIconScript +
@@ -13652,13 +13658,41 @@ function openTool(id){
         const r = await fetch('/api/publish-app', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slug, title: customTitle, html: rawHtml, allowOverwrite: false })
+          body: JSON.stringify({ slug, title: customTitle, html: rawHtml, allowOverwrite: false, appCode, iconUrl: customIcon192 || '' })
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok || !data || !data.ok) {
           throw new Error((data && data.error) || ('Gagal menerbitkan (status ' + r.status + ')'));
         }
         const url = String(data.url || '');
+        const realSlug = String(data.slug || slug);
+        const realFile = String(data.fileName || (realSlug + '.html'));
+        // Simpan registry Kode APK ke Firestore publishedApps agar Admin mudah upgrade / perbaiki
+        try {
+          if (typeof db !== 'undefined' && db && typeof db.collection === 'function') {
+            const _sUid = String(
+              (typeof currentUserData !== 'undefined' && currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) ||
+              (new URLSearchParams(window.location.search).get('uid') || '')
+            ).trim();
+            const _sName = String((typeof currentUserData !== 'undefined' && currentUserData && (currentUserData.name || currentUserData.nama || currentUserData.username)) || (typeof isAdmin !== 'undefined' && isAdmin ? 'Admin' : 'Mitra')).trim();
+            await db.collection('publishedApps').doc(appCode).set({
+              appCode,
+              toolId,
+              title: customTitle,
+              slug: realSlug,
+              fileName: realFile,
+              url,
+              version: appVersion,
+              sellerId: _sUid || 'admin',
+              sellerName: _sName,
+              iconData: (customIcon192 && customIcon192.length <= 22000) ? customIcon192 : '',
+              customNotes: '',
+              status: 'active',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            });
+          }
+        } catch (_regErr) { console.warn('publishedApps save warn:', _regErr); }
         // Tandai sudah diterbitkan 1x agar tidak bisa diduplikat / diterbitkan ulang (non-Admin)
         try {
           const _pubUid = String(
@@ -13682,6 +13716,7 @@ function openTool(id){
         res.style.borderColor = '#22c55e';
         res.innerHTML =
           '<div style="color:#86efac;font-weight:900;font-size:12.5px;">✅ "' + escHtml(customTitle) + '" Berhasil Online Mandiri!</div>' +
+          '<div style="margin-top:4px;font-size:11.5px;color:#e0f2fe;">🏷️ Kode APK (simpan untuk upgrade): <b style="color:#fde047;letter-spacing:0.5px;">' + escHtml(appCode) + '</b> • ' + escHtml(appVersion) + '</div>' +
           '<div class="tm-ready-note" style="margin-top:3px;color:#fde68a;">⏳ Sedang menayangkan ke server...</div>' +
           '<div style="margin-top:6px;padding:7px 9px;background:#0f172a;border:1px solid #334155;border-radius:8px;word-break:break-all;color:#fde68a;font-weight:700;">' + escHtml(url) + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
@@ -14350,6 +14385,21 @@ function openTool(id){
         fab.textContent = '📤 Link Demo';
         fab.onclick = openDemoShareModal;
         document.body.appendChild(fab);
+      }
+      if (window.__TM_APP_CODE__ && !document.getElementById('tmAppCodePill')) {
+        const cp = document.createElement('button');
+        cp.type = 'button';
+        cp.id = 'tmAppCodePill';
+        cp.textContent = '🏷️ ' + window.__TM_APP_CODE__ + (window.__TM_APP_VERSION__ ? ' • ' + window.__TM_APP_VERSION__ : '');
+        cp.style.cssText = 'position:fixed;left:10px;bottom:14px;z-index:9900;background:rgba(15,23,42,0.82);color:#cbd5e1;border:1px solid rgba(148,163,184,0.45);border-radius:999px;padding:5px 10px;font-size:10px;font-weight:700;cursor:pointer;font-family:system-ui,-apple-system,sans-serif;backdrop-filter:blur(4px);';
+        cp.onclick = async () => {
+          const code = String(window.__TM_APP_CODE__ || '');
+          try { await navigator.clipboard.writeText(code); } catch (_) {}
+          const m = '🏷️ Kode APK: ' + code + '\nVersi: ' + (window.__TM_APP_VERSION__ || 'v1.0') + '\n(Kode sudah disalin — kirim kode ini ke Admin saat butuh perbaikan atau upgrade.)';
+          if (typeof toast === 'function') toast('Kode disalin: ' + code);
+          alert(m);
+        };
+        document.body.appendChild(cp);
       }
     } else if (isPublishedApp) {
       showInstallFab();
