@@ -6916,7 +6916,7 @@ function mountPabrikAplikasi(host){
       name: nm || b.title,
       short_name: (nm || b.title).slice(0, 14),
       start_url: './' + _appSlug + '.html',
-      scope: './',
+      scope: './' + _appSlug + '.html',
       display: 'standalone',
       background_color: '#0b1220',
       theme_color: col,
