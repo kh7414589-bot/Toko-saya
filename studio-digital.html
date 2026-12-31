@@ -13283,7 +13283,7 @@ function openTool(id){
           <input type="file" id="tmSoloPubLogo" accept="image/*" ${alreadyPub ? 'disabled' : ''} style="display:none;">
         </label>
       </div>
-      <div style="font-size:10.5px;color:#94a3b8;margin:-3px 0 8px;">Opsional — logo yang di-upload otomatis menjadi ikon saat aplikasi di-install di layar HP (bukan huruf saja).</div>
+      <div style="font-size:10.5px;color:#94a3b8;margin:-3px 0 8px;">Bebas ukuran file asli — otomatis dikompres rapi agar tetap ringan &amp; menjadi ikon saat aplikasi di-install di HP.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         <input type="text" id="tmSoloPubTitle" value="${escHtml(defTitle)}" ${alreadyPub ? 'disabled' : ''} maxlength="60" placeholder="Judul aplikasi buatan Anda..." style="flex:1;min-width:180px;padding:9px 11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#f8fafc;font-size:12.5px;${alreadyPub ? 'opacity:0.55;' : ''}">
         <button type="button" id="tmSoloPubBtn" ${alreadyPub ? 'disabled' : ''} class="btn ${alreadyPub ? '' : 'btn-green'}" style="font-weight:900;white-space:nowrap;padding:10px 14px;${alreadyPub ? 'background:#475569;color:#e2e8f0;cursor:not-allowed;' : ''}">${alreadyPub ? '🔒 Sudah Diterbitkan' : '🚀 Terbitkan Online'}</button>
@@ -13304,7 +13304,7 @@ function openTool(id){
     let customIconMime = 'image/png';
     try {
       const savedDraft = JSON.parse(localStorage.getItem(_logoDraftKey) || 'null');
-      if (savedDraft && savedDraft.i192 && savedDraft.i512) {
+      if (savedDraft && savedDraft.i192 && savedDraft.i192.length <= 22000) {
         customIcon192 = savedDraft.i192;
         customIcon512 = savedDraft.i512;
         customIconMime = savedDraft.mime || 'image/png';
@@ -13319,7 +13319,7 @@ function openTool(id){
         fr.onload = () => {
           const img = new Image();
           img.onload = () => {
-            const makeSquare = (sz) => {
+            const makeCompactIcon = (sz, q) => {
               const c = document.createElement('canvas');
               c.width = sz; c.height = sz;
               const ctx = c.getContext('2d');
@@ -13328,13 +13328,19 @@ function openTool(id){
               const s = Math.max(sz / img.width, sz / img.height);
               const dw = img.width * s, dh = img.height * s;
               ctx.drawImage(img, (sz - dw) / 2, (sz - dh) / 2, dw, dh);
-              let url = c.toDataURL('image/png');
-              if (url.length > 140000) url = c.toDataURL('image/jpeg', 0.86);
-              return url;
+              return c.toDataURL('image/jpeg', q);
             };
-            customIcon192 = makeSquare(192);
-            customIcon512 = makeSquare(512);
-            customIconMime = customIcon512.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png';
+            // Bebas ukuran file asli: kompres otomatis agar selalu muat di bawah batas 900 KB server
+            let q = 0.78;
+            let url = makeCompactIcon(192, q);
+            while (url.length > 18000 && q > 0.35) {
+              q -= 0.1;
+              url = makeCompactIcon(192, q);
+            }
+            if (url.length > 18000) url = makeCompactIcon(160, 0.65);
+            customIcon192 = url;
+            customIcon512 = url;
+            customIconMime = 'image/jpeg';
             try { localStorage.setItem(_logoDraftKey, JSON.stringify({ i192: customIcon192, i512: customIcon512, mime: customIconMime })); } catch (_) {}
             if (logoPrev) logoPrev.innerHTML = `<img src="${customIcon192}" style="width:100%;height:100%;object-fit:cover;display:block;">`;
           };
@@ -13364,37 +13370,24 @@ function openTool(id){
         if (!srcRes.ok) throw new Error('Gagal membaca template aplikasi (' + srcRes.status + ')');
         let rawHtml = await srcRes.text();
 
-        // Injeksi flag aplikasi mandiri + logo custom (manifest & ikon HP) tepat setelah <head>
-        let manifestHrefTag = '<link rel="manifest" href="./' + slug + '.webmanifest">';
-        let iconTags = '';
-        if (customIcon192 && customIcon512) {
-          const manifestObj = {
-            name: customTitle,
-            short_name: customTitle.slice(0, 12),
-            start_url: './' + slug + '.html',
-            display: 'standalone',
-            background_color: '#0b1630',
-            theme_color: '#0b1630',
-            icons: [
-              { src: customIcon192, sizes: '192x192', type: customIcon192.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png', purpose: 'any maskable' },
-              { src: customIcon512, sizes: '512x512', type: customIconMime, purpose: 'any maskable' }
-            ]
-          };
-          const manifestB64 = btoa(unescape(encodeURIComponent(JSON.stringify(manifestObj))));
-          manifestHrefTag = '<link rel="manifest" href="data:application/manifest+json;base64,' + manifestB64 + '">';
-          iconTags =
-            '<link rel="icon" type="' + (customIcon192.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png') + '" href="' + customIcon192 + '">' +
-            '<link rel="apple-touch-icon" sizes="192x192" href="' + customIcon192 + '">' +
-            '<link rel="apple-touch-icon" sizes="512x512" href="' + customIcon512 + '">';
-        }
+        // Injeksi flag aplikasi mandiri + 1 salinan logo ringkas (ikon & manifest dibuat otomatis saat halaman dibuka)
+        const runtimeIconScript = customIcon192
+          ? ('(function(){var ic=window.__TM_STANDALONE_ICON__,nm=window.__TM_STANDALONE_TITLE__||"Aplikasi";' +
+             'var h=document.head;if(!h||!ic)return;' +
+             '[["icon","image/jpeg",""],["apple-touch-icon","image/jpeg","192x192"]].forEach(function(a){' +
+             'var l=document.createElement("link");l.rel=a[0];l.type=a[1];if(a[2])l.sizes=a[2];l.href=ic;h.appendChild(l);});' +
+             'var m={name:nm,short_name:nm.slice(0,12),start_url:"./' + slug + '.html",display:"standalone",background_color:"#0b1630",theme_color:"#0b1630",icons:[{src:ic,sizes:"192x192",type:"image/jpeg",purpose:"any maskable"},{src:ic,sizes:"512x512",type:"image/jpeg",purpose:"any maskable"}]};' +
+             'var ml=document.createElement("link");ml.rel="manifest";ml.href="data:application/manifest+json;base64,"+btoa(unescape(encodeURIComponent(JSON.stringify(m))));h.appendChild(ml);})();')
+          : '';
+        const manifestHrefTag = customIcon192 ? '' : '<link rel="manifest" href="./' + slug + '.webmanifest">';
         const injectTag =
           '<' + 'script>' +
           'window.__TM_STANDALONE_TOOL__=' + JSON.stringify(toolId) + ';' +
           'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(customTitle) + ';' +
-          (customIcon512 ? ('window.__TM_STANDALONE_ICON__=' + JSON.stringify(customIcon192) + ';') : '') +
+          (customIcon192 ? ('window.__TM_STANDALONE_ICON__=' + JSON.stringify(customIcon192) + ';') : '') +
           'window.__TM_LOCKED_RESELL__=true;' +
+          runtimeIconScript +
           '</' + 'script>' +
-          iconTags +
           manifestHrefTag;
 
         // Pastikan <title> memakai judul buatan user
