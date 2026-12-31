@@ -363,7 +363,7 @@
   </div>
   <div style="display:flex;gap:6px;align-items:center;">
     <button type="button" class="btn btn-sm btn-green hidden" id="pwaInstallBtn" title="Install tool ini saja ke layar utama HP">📲 Install</button>
-    <button id="topHubBtn" class="btn btn-sm btn-gold" onclick="showHub()">Semua Tool (31)</button>
+    <button id="topHubBtn" class="btn btn-sm btn-gold" id="btnAllToolsCount" onclick="showHub()">Semua Tool</button>
   </div>
 </div>
 
@@ -372,7 +372,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" onclick="toggleGlobalLogoBar()">
       <div style="display:flex;align-items:center;gap:8px;min-width:0;">
         <img id="glLogoMini" class="hidden" style="width:28px;height:28px;object-fit:cover;border:1.5px solid #f59e0b;border-radius:999px;flex-shrink:0;" alt="Logo">
-        <div style="font-size:12.5px;font-weight:800;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏷️ Logo Usaha (Opsional — Semua 31 Produk)</div>
+        <div style="font-size:12.5px;font-weight:800;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">🏷️ <span id="glLogoCountLbl">Logo Usaha (Opsional — Semua Produk)</span></div>
       </div>
       <span id="glLogoToggleTxt" style="font-size:11px;color:#38bdf8;font-weight:800;white-space:nowrap;">▾ Atur</span>
     </div>
@@ -13737,7 +13737,7 @@ function openTool(id){
         cfg.dataUrl = c.toDataURL('image/png', 0.92);
         saveCfg();
         loadLogoImage(cfg.dataUrl);
-        if (typeof toast === 'function') toast('✅ Logo tersimpan & aktif di semua 31 produk!');
+        if (typeof toast === 'function') toast('✅ Logo tersimpan & aktif di semua ' + (typeof TOOLS !== 'undefined' ? TOOLS.length : '') + ' produk!');
       };
       im.src = r.result;
     };
@@ -14985,5 +14985,30 @@ function openTool(id){
 })();
 </script>
 
+
+<script id="tmAutoToolCountSync">
+(function(){
+  window._tmSyncToolCounts = function(){
+    try {
+      var n = (typeof TOOLS !== 'undefined' && Array.isArray(TOOLS)) ? TOOLS.length : 0;
+      if (!n) return;
+      var b = document.getElementById('btnAllToolsCount');
+      if (b) b.textContent = 'Semua Tool (' + n + ')';
+      var l = document.getElementById('glLogoCountLbl');
+      if (l) l.textContent = 'Logo Usaha (Opsional — Semua ' + n + ' Produk)';
+      document.querySelectorAll('[data-tm-tool-count]').forEach(function(el){
+        el.textContent = String(n);
+      });
+    } catch(_){}
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window._tmSyncToolCounts);
+  } else {
+    window._tmSyncToolCounts();
+  }
+  setTimeout(window._tmSyncToolCounts, 300);
+  setTimeout(window._tmSyncToolCounts, 1200);
+})();
+</script>
 </body>
 </html>
