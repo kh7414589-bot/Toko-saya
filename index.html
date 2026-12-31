@@ -20433,6 +20433,28 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     chainRows.sort((a,b) => b.ts - a.ts);
     directRows.sort((a,b) => b.ts - a.ts);
     ksdRows.sort((a,b) => b.ts - a.ts);
+
+    const _applyRunningBal = (rows, fieldName, labelTxt, adminLiveVal) => {
+      const balMap = {};
+      if (adminLiveVal != null) balMap['ADMIN'] = Math.max(0, Math.round(Number(adminLiveVal || 0)));
+      (_state.allUsers || []).forEach(uu => {
+        if (!uu || !uu.id) return;
+        balMap[String(uu.id)] = Math.max(0, Math.round(Number(uu[fieldName] || 0)));
+      });
+      rows.forEach(r => {
+        const rid = String(r.recId || '').trim();
+        const addAmt = Math.max(0, Math.round(Number(r.amt || 0)));
+        if (rid && Object.prototype.hasOwnProperty.call(balMap, rid)) {
+          const afterBal = balMap[rid];
+          const beforeBal = Math.max(0, afterBal - addAmt);
+          r.sub = `${labelTxt}: ${_rpShort(beforeBal)} + ${_rpShort(addAmt)} → ${_rpShort(afterBal)}` + (r.sub ? ` • ${r.sub}` : '');
+          balMap[rid] = beforeBal;
+        }
+      });
+    };
+    _applyRunningBal(chainRows, 'komisiReferral', 'Saldo Chain', _state.adminSaldoDoc.komisiReferral || 0);
+    _applyRunningBal(directRows, 'komisiAfiliasi', 'Saldo KPL', _state.adminSaldoDoc.komisiAfiliasi || 0);
+    _applyRunningBal(ksdRows, 'saldoVoucherDigital', 'Saldo KSD', null);
     return { chainRows, directRows, ksdRows };
   }
 
@@ -20721,7 +20743,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         ts,
         title: `${n.productName || kind || 'Komisi'} (${recLbl})`,
         sub: `Sumber: ${kind || 'Komisi'} • Pembeli: ${n.fromUserName || n.buyerName || '-'} • Penerima ID: ${_shortId(n.recipientId)} • ${_fmtDate(ts)} • Via: commissionNotifs`,
-        amt
+        amt,
+        recId: String(n.recipientId || '').trim()
       };
       const kText = `${kind} ${n.title || ''}`;
       if (/chain|referral|omzet/i.test(kText)) {
@@ -20744,7 +20767,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
           ts,
           title: `KPL 10% — ${prodTitle} (${regName})`,
           sub: `Pembeli: ${buyerName} • Penerima: ${regName} (${_shortId(regId)}) • ${_fmtDate(ts)} • Via: orders`,
-          amt: kplAmt
+          amt: kplAmt,
+          recId: regId
         });
       }
       const chTotal = Number(o.totalReferralDistributed || o.totalKomisiChain || 0);
@@ -20779,7 +20803,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
             ts,
             title: `Komisi Chain ${label} — ${prodTitle}`,
             sub: `Pembeli: ${buyerName} • Total chain: ${_rpShort(totalDist)}${recParts.length ? ` (${recParts.join(', ')})` : ''} • ${_fmtDate(ts)} • Via: ${label === 'e-Wallet' ? 'ewalletOrders' : 'ppobOrders'}`,
-            amt: adminShare > 0 ? adminShare : totalDist
+            amt: adminShare > 0 ? adminShare : totalDist,
+            recId: adminShare > 0 ? 'ADMIN' : ''
           });
         }
       });
@@ -20800,7 +20825,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
         ts,
         title: `Reward KSD Misi Ke-1 → ${spName}${isSpill ? ' (Limpahan)' : ''}`,
         sub: `User: ${u.name || u.id} • Link/KSD ke: ${spName} (${_shortId(sp)}) • Chain di bawah: ${parName} (${_shortId(parId)}) • ${_fmtDate(ts)}`,
-        amt: 10000
+        amt: 10000,
+        recId: String(sp || '').trim()
       });
     });
     _state.allKsd.forEach(k => {
@@ -20808,8 +20834,8 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
       const vid = k.title || k.videoTitle || 'Video Motivasi';
       const vAmt = Number(k.amount || k.reward || 0);
       const rAmt = Number(k.referrerKsd || k.referrerReward || 0);
-      if (vAmt > 0) ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `User: ${k.userName || k.userId || '-'} • ${_fmtDate(ts)}`, amt: vAmt });
-      if (rAmt > 0) ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari ${k.userName || '-'} • Pengajak: ${k.referrerId || '-'} • ${_fmtDate(ts)}`, amt: rAmt });
+      if (vAmt > 0) ksdRows.push({ ts, title: `KSD Video Motivasi — ${vid}`, sub: `User: ${k.userName || k.userId || '-'} • ${_fmtDate(ts)}`, amt: vAmt, recId: String(k.userId || '').trim() });
+      if (rAmt > 0) ksdRows.push({ ts, title: `KSD 10% Link Video — ${vid}`, sub: `Dari ${k.userName || '-'} • Pengajak: ${k.referrerId || '-'} • ${_fmtDate(ts)}`, amt: rAmt, recId: String(k.referrerId || '').trim() });
     });
     chainRows.sort((a,b) => b.ts - a.ts);
     directRows.sort((a,b) => b.ts - a.ts);
