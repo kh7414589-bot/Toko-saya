@@ -6339,10 +6339,19 @@ function renderChainTableHTML(rows, isAdminView, searchInputId){
     const found = userList.find(x => x.id === rid);
     return found ? (found.name || fallback) : fallback;
   };
+  const maskLast4Html = (p) => {
+    const s = String(p || '').trim();
+    if (!s || s === '-') return '-';
+    if (isAdminView) return s;
+    const head = s.length > 4 ? s.slice(0, -4) : '';
+    return head + '<span style="filter:blur(4px);user-select:none;display:inline-block;margin-left:1px;" aria-hidden="true">••••</span>';
+  };
   const filtered = q ? rows.filter(r => {
     const regNm = resolveRegName(r.user, r.uplineName || '');
+    const phRaw = String(r.user.phone || '').trim();
+    const phSearch = isAdminView ? phRaw.toLowerCase() : (phRaw.length > 4 ? phRaw.slice(0, -4).toLowerCase() : '');
     return (r.user.name||'').toLowerCase().includes(q)
-      || (r.user.phone||'').toLowerCase().includes(q)
+      || phSearch.includes(q)
       || (r.uplineName||'').toLowerCase().includes(q)
       || regNm.toLowerCase().includes(q);
   }) : rows;
@@ -6368,7 +6377,7 @@ function renderChainTableHTML(rows, isAdminView, searchInputId){
       html += `<tr>
         <td>${idx + 1}</td>
         <td><b>${u.name}</b> <span class="badge ${u.role}">${u.role}</span><div style="font-size:10px;color:#0369a1;margin-top:2px;">👤 Pendaftar: <b>${regName}</b></div></td>
-        <td>${u.phone || '-'}</td>
+        <td>${maskLast4Html(u.phone)}</td>
         <td><span class="badge active">Chain ${r.chain}</span></td>
         <td>${r.uplineName}</td>
         <td>${r.slots}/5</td>
@@ -6401,9 +6410,11 @@ function nodeHTML(u, isAdminView=false){
   const kids = userList.filter(x=>x.parentId===u.id && (x.role==='user' || x.role==='stockist'));
   const delBtn = isAdminView ? `<button class="danger tiny" onclick="hapusUser('${u.id}')">Hapus</button>` : '';
   const blkBadge = u.blocked ? ` <span class="badge blocked">BLOCKED</span>` : '';
+  const phRaw = String(u.phone || '').trim();
+  const phDisp = (!phRaw || phRaw === '-') ? '-' : (isAdminView ? phRaw : ((phRaw.length > 4 ? phRaw.slice(0, -4) : '') + '<span style="filter:blur(4px);user-select:none;display:inline-block;margin-left:1px;" aria-hidden="true">••••</span>'));
   return `<div class="tree-node">
     <b>${u.name}</b> <span class="badge ${u.role}">${u.role}</span>${blkBadge}
-    <span style="font-size:11px;color:#64748b;">${u.phone}</span>${delBtn}
+    <span style="font-size:11px;color:#64748b;">${phDisp}</span>${delBtn}
     ${kids.length?kids.map(k=>nodeHTML(k, isAdminView)).join(''):''}
   </div>`;
 }
