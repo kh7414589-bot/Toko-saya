@@ -138,7 +138,7 @@ module.exports = async (req, res) => {
       name: title,
       short_name: title.slice(0, 14).trim() || 'Aplikasi',
       start_url: `./${filePath}`,
-      scope: `./`,
+      scope: `./${filePath}`,
       display: 'standalone',
       background_color: '#0b1220',
       theme_color: themeColor,
