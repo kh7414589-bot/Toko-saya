@@ -502,6 +502,7 @@ const TOOLS = [
   { id:'sewa_stand_pameran', ico:'🏪', name:'Sewa Stand Pameran & Foodcourt Pro', price:25000, flag:'ownedTool_sewa_stand_pameran', desc:'Pilih blok booth/kios foodcourt, ukuran, listrik, harga event/bulanan & otomatis SOLD OUT saat disewa.' },
   { id:'sewa_studio_ruang', ico:'📸', name:'Sewa Studio Foto, Podcast & Ruang Meeting', price:25000, flag:'ownedTool_sewa_studio_ruang', desc:'Booking ruangan per jam/sesi lengkap sewa alat kamera/mic/proyektor & otomatis SOLD OUT saat terisi.' },
   { id:'sewa_outdoor_camping', ico:'⛺', name:'Sewa Alat Outdoor & Camping Pro', price:25000, flag:'ownedTool_sewa_outdoor_camping', desc:'Sewa tenda dome, matras, kompor & paket rombongan, hitung durasi hari & otomatis SOLD OUT saat habis.' },
+  { id:'florist_pro', ico:'💐', name:'Florist & Papan Bunga Pro', price:25000, flag:'ownedTool_florist_pro', desc:'Katalog buket, papan bunga ucapan, standing flower, input teks papan, ongkir jarak/km, WA pemilik & status SOLD OUT.' },
   { id:'pabrik_aplikasi', ico:'🏭', name:'Pabrik Aplikasi Online (32 Builder)', price:25000, flag:'ownedTool_pabrik_aplikasi', desc:'32 generator aplikasi bisnis asli siap pakai & ekspor HTML tanpa coding.' },
   { id:'obat_tradisional', ico:'🌿', name:'Panduan Meramu Obat Tradisional', price:55000, flag:'ownedTool_obat_tradisional', desc:'12+ ramuan herbal Nusantara lengkap takaran, cara meramu & daftar pustaka.' },
   { id:'audio_penarik_rezeki', ico:'🎧', name:'Audio Afirmasi Menarik Keberlimpahan', price:99000, flag:'ownedTool_audio_penarik_rezeki', desc:'3 audio afirmasi & meditasi keberlimpahan asli + frekuensi relaksasi offline.' },
@@ -701,7 +702,7 @@ const SHAREABLE_APP_IDS = new Set([
   'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-  'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','catatan_uang_harian',
+  'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','catatan_uang_harian',
   'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan','manajemen_organisasi','magnet_uang'
 ]);
 
@@ -8826,6 +8827,27 @@ const RENTAL_PRO_CFG = {
       { id:'oc4', n:'Kompor Portable + Nesting Set', h:35000, spec:'Panci, wajan & pemantik', stok:4, rented:0, cat:'Masak' },
       { id:'oc5', n:'Paket Camping Rombongan (8 org)', h:290000, spec:'2 tenda + 8 matras + kompor + lampu', stok:2, rented:0, cat:'Paket' }
     ]
+  },
+  florist_pro: {
+    ico:'💐', defBiz:'Florist & Papan Bunga Elegan', sub:'Pesan Buket, Papan Bunga Ucapan & Standing Flower • Hitung Jarak',
+    unitLbl:'Paket', hasDist:true, freeKm:3, rateKm:10000, multiQty:true,
+    soldLbl:'SOLD OUT', availLbl:'Tersedia', hasAddon:true, isFlorist:true,
+    addonTitle:'🎀 Tambahan Hiasan & Kartu Ucapan',
+    multiAddon:true,
+    addons:[
+      { id:'fl_a1', n:'Kartu Ucapan Eksklusif (Cetak)', h:15000 },
+      { id:'fl_a2', n:'Pita Satin Gold / Custom Nama', h:25000 },
+      { id:'fl_a3', n:'Cokelat / Boneka Mini di Buket', h:45000 },
+      { id:'fl_a4', n:'Pengiriman Cepat (Same Day)', h:50000 }
+    ],
+    items:[
+      { id:'fl1', n:'Papan Bunga Ucapan Standar (2×1,5m)', h:350000, spec:'Pernikahan / Grand Opening / Selamat', stok:6, rented:0, cat:'Papan' },
+      { id:'fl2', n:'Papan Bunga Gandeng VIP (4×1,5m)', h:650000, spec:'Desain mewah + bunga segar/artificial', stok:3, rented:0, cat:'Papan' },
+      { id:'fl3', n:'Papan Bunga Duka Cita (2×1,5m)', h:325000, spec:'Nuansa putih/kuning sopan • siap cepat', stok:4, rented:0, cat:'Papan' },
+      { id:'fl4', n:'Buket Mawar Segar (15 Tangkai)', h:185000, spec:'Wrapping Korea premium + pita', stok:5, rented:0, cat:'Buket' },
+      { id:'fl5', n:'Buket Uang / Snack Custom', h:150000, spec:'Jasa rangkai + wrapping estetik', stok:5, rented:0, cat:'Buket' },
+      { id:'fl6', n:'Standing Flower Grand Opening', h:450000, spec:'Rangkaian bunga tinggi elegan', stok:3, rented:0, cat:'Standing' }
+    ]
   }
 };
 
@@ -8863,6 +8885,7 @@ function mountRentalPro(host, toolId){
   let durasi = 1;
   let jarakKm = 0;
   let isWeekend = false;
+  let idPhoto = '';
 
   const isSold = (it) => Number(it.rented || 0) >= Number(it.stok || 1);
   const availQty = (it) => Math.max(0, Number(it.stok || 1) - Number(it.rented || 0));
@@ -8907,6 +8930,7 @@ function mountRentalPro(host, toolId){
               <span style="color:#6ee7b7;">✅ ${cfg.availLbl}: ${availCount}</span> •
               <span style="color:#fca5a5;">🚫 ${cfg.soldLbl}: ${soldCount}</span>
             </div>
+            ${data.waNum ? `<div style="margin-top:5px;"><a href="https://wa.me/${String(data.waNum).replace(/[^0-9]/g,'')}?text=${encodeURIComponent('Halo '+data.bizName+', saya mau tanya info/ketersediaan unit.')}" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;gap:5px;background:#16a34a;color:#fff;text-decoration:none;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;">💬 WA Pemilik: ${_esc(data.waNum)}</a></div>` : `<div style="font-size:10px;color:#94a3b8;margin-top:4px;">📞 No. WA Pemilik: belum diatur (atur di tab Pemilik)</div>`}
           </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="btn btn-sm ${tab==='katalog'?'btn-gold':''}" id="rpTabKat" style="${tab==='katalog'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">🛍️ Katalog</button>
@@ -8983,8 +9007,22 @@ function mountRentalPro(host, toolId){
             <div><label>Nama Penyewa</label><input id="rpNama" placeholder="Nama lengkap Anda" /></div>
             <div><label>No. WhatsApp</label><input id="rpWa" placeholder="0812..." /></div>
           </div>
+          ${cfg.isFlorist ? `
+            <label>✍️ Teks Ucapan di Papan / Kartu Bunga</label>
+            <input id="rpUcapan" placeholder="Contoh: Selamat & Sukses Pembukaan Toko Berkah — Dari: Budi" />
+          ` : ''}
           <label>Alamat / Catatan Acara</label>
           <input id="rpNote" placeholder="Contoh: Jl. Merdeka No. 10 / acara resepsi" />
+          <div style="margin:8px 0;padding:9px;background:#0f172a;border:1px dashed #f59e0b;border-radius:10px;">
+            <label style="color:#fde68a;font-size:11.5px;font-weight:800;margin-bottom:4px;display:block;">🪪 Foto Identitas Penyewa (KTP / SIM / Dokumen Jaminan)</label>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label style="padding:7px 11px;background:#1e3a8a;color:#fff;border-radius:8px;font-size:11px;font-weight:800;cursor:pointer;">
+                📷 Upload / Foto Identitas
+                <input type="file" id="rpIdFile" accept="image/*" capture="environment" style="display:none;" />
+              </label>
+              <span id="rpIdPrev" style="font-size:11px;color:#cbd5e1;">${idPhoto ? '<img src="'+idPhoto+'" style="width:68px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #22c55e;vertical-align:middle;" /> <span style="color:#6ee7b7;font-weight:800;">✅ Tersimpan</span>' : 'Opsional / sesuai syarat pemilik'}</span>
+            </div>
+          </div>
           <div style="background:#020617;border:1.5px solid #22c55e;border-radius:12px;padding:11px;margin:10px 0;font-size:12px;line-height:1.6;">
             <div>Sewa Unit: <b style="color:#e2e8f0;">${rupiah(c.base)}</b></div>
             ${c.subAddon>0?`<div>Tambahan / Pelaminan: <b style="color:#fde68a;">${rupiah(c.subAddon)}</b></div>`:''}
@@ -9023,12 +9061,36 @@ function mountRentalPro(host, toolId){
       const wkEl = body.querySelector('#rpWknd');
       if (wkEl) wkEl.onchange = (e) => { isWeekend = e.target.checked; render(); };
 
+      const idFileEl = body.querySelector('#rpIdFile');
+      if (idFileEl) {
+        idFileEl.onchange = () => {
+          const f = idFileEl.files && idFileEl.files[0];
+          if (!f) return;
+          const fr = new FileReader();
+          fr.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const maxW = 560;
+              const s = Math.min(1, maxW / img.width);
+              const c = document.createElement('canvas');
+              c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+              c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+              idPhoto = c.toDataURL('image/jpeg', 0.62);
+              const p = body.querySelector('#rpIdPrev');
+              if (p) p.innerHTML = '<img src="'+idPhoto+'" style="width:68px;height:44px;object-fit:cover;border-radius:6px;border:1px solid #22c55e;vertical-align:middle;" /> <span style="color:#6ee7b7;font-weight:800;">✅ Siap dilampirkan</span>';
+            };
+            img.src = fr.result;
+          };
+          fr.readAsDataURL(f);
+        };
+      }
       body.querySelector('#rpBookBtn').onclick = () => {
         const picked = data.items.filter(it => Number(selQty[it.id] || 0) > 0 && !isSold(it));
         if (!picked.length) return toast('Pilih minimal 1 unit / paket terlebih dahulu.', true);
         const nama = (body.querySelector('#rpNama').value || '').trim();
         const wa = (body.querySelector('#rpWa').value || '').trim();
         const note = (body.querySelector('#rpNote').value || '').trim();
+        const ucapan = (body.querySelector('#rpUcapan') ? body.querySelector('#rpUcapan').value.trim() : '');
         const tgl = (body.querySelector('#rpTgl') ? body.querySelector('#rpTgl').value : new Date().toISOString().slice(0,10));
         if (!nama) return toast('Masukkan nama penyewa.', true);
         const tot = calcTotal();
@@ -9040,7 +9102,7 @@ function mountRentalPro(host, toolId){
         const addonPicked = cfg.addons ? (cfg.multiAddon ? cfg.addons.filter(a => selAddon[a.id]) : cfg.addons.filter(a => a.id === selAddon && a.h > 0)) : [];
         const bk = {
           id: 'BK' + Date.now().toString().slice(-6),
-          nama, wa, note, tgl,
+          nama, wa, note, ucapan, tgl, idPhoto: idPhoto || '',
           durasi, jarakKm,
           items: picked.map(it => ({ id: it.id, n: it.n, q: Number(selQty[it.id] || 1) })),
           addons: addonPicked.map(a => a.n),
@@ -9049,7 +9111,7 @@ function mountRentalPro(host, toolId){
           createdAt: new Date().toISOString()
         };
         data.bookings.unshift(bk);
-        selQty = {};
+        selQty = {}; idPhoto = '';
         save(); render();
         const lines = [
           `BOOKING ${data.bizName} (#${bk.id})`,
@@ -9057,6 +9119,8 @@ function mountRentalPro(host, toolId){
           `Unit: ${bk.items.map(x => x.n + ' x' + x.q).join(', ')}`,
           addonPicked.length ? `Tambahan: ${bk.addons.join(', ')}` : '',
           `Durasi: ${durasi} ${cfg.unitLbl}` + (cfg.hasDist ? ` • Jarak: ${jarakKm} km` : ` • Mulai: ${tgl}`),
+          ucapan ? `Teks Ucapan: ${ucapan}` : '',
+          bk.idPhoto ? `Dokumen Identitas: Terlampir di aplikasi` : '',
           note ? `Catatan: ${note}` : '',
           `TOTAL: ${rupiah(tot.total)}`
         ].filter(Boolean).join('\n');
@@ -9125,6 +9189,8 @@ function mountRentalPro(host, toolId){
           </div>
           <div style="font-size:11px;color:#cbd5e1;margin-top:2px;">${(b.items||[]).map(x=>_esc(x.n)+' x'+x.q).join(', ')} • ${rupiah(b.total)}</div>
           <div style="font-size:10.5px;color:#93c5fd;">WA: ${_esc(b.wa||'-')} • ${cfg.hasDist?('Jarak '+b.jarakKm+' km'):('Mulai '+_esc(b.tgl||''))}</div>
+          ${b.ucapan ? `<div style="font-size:10.5px;color:#fde68a;margin-top:2px;">✍️ Ucapan: ${_esc(b.ucapan)}</div>` : ''}
+          ${b.idPhoto ? `<div style="margin-top:5px;"><div style="font-size:10px;color:#6ee7b7;font-weight:700;">🪪 Dokumen Identitas Penyewa:</div><img src="${b.idPhoto}" style="max-width:160px;max-height:110px;border-radius:7px;border:1px solid #38bdf8;margin-top:2px;" /></div>` : ''}
           <div style="display:flex;gap:6px;margin-top:6px;">
             ${b.status!=='Selesai'?`<button type="button" class="btn btn-green btn-sm" data-rp-ret="${i}">✅ Selesai (Kembalikan Stok)</button>`:''}
             ${b.wa?`<a class="btn btn-cyan btn-sm" href="https://wa.me/${String(b.wa).replace(/[^0-9]/g,'')}?text=${encodeURIComponent(`Halo ${b.nama}, terkait sewa di ${data.bizName} (#${b.id}) total ${rupiah(b.total)}. Terima kasih!`)}" target="_blank" rel="noopener">WA Penyewa</a>`:''}
@@ -13243,6 +13309,7 @@ const MOUNTERS = {
   sewa_stand_pameran: (h) => mountRentalPro(h, 'sewa_stand_pameran'),
   sewa_studio_ruang: (h) => mountRentalPro(h, 'sewa_studio_ruang'),
   sewa_outdoor_camping: (h) => mountRentalPro(h, 'sewa_outdoor_camping'),
+  florist_pro: (h) => mountRentalPro(h, 'florist_pro'),
   aneka_templete: mountAnekaTemplete,
   catatan_uang_harian: mountCatatanUangHarian,
   catatan_terapis: mountCatatanTerapis,
@@ -13706,7 +13773,7 @@ function openTool(id){
     'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
     'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-    'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','catatan_uang_harian',
+    'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','catatan_uang_harian',
     'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada',
     'promosi_dagangan','manajemen_organisasi','magnet_uang','pabrik_aplikasi'
   ]);
