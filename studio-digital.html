@@ -7276,6 +7276,16 @@ render();
     if (/<\/body>/i.test(html)) html = html.replace(/<\/body>/i, _lockScript + '</body>');
     else html += _lockScript;
 
+    const _paCode = 'TM-PA-' + Math.random().toString(36).replace(/[^a-z0-9]/g, '').toUpperCase().slice(0, 4).padEnd(4, 'X');
+    const _paVer = 'v1.0';
+    const _paCodeScript = '<' + 'script>window.__TM_APP_CODE__=' + JSON.stringify(_paCode) + ';window.__TM_APP_VERSION__=' + JSON.stringify(_paVer) + ';' +
+      'setTimeout(function(){var isDemo=/[?&]demo=1/.test(location.search);var isInst=(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||window.navigator.standalone===true;' +
+      'if(!isDemo&&isInst&&!document.getElementById("tmAppCodePill")){var cp=document.createElement("button");cp.type="button";cp.id="tmAppCodePill";cp.textContent="\uD83C\uDFF7\uFE0F "+window.__TM_APP_CODE__+" \u2022 "+window.__TM_APP_VERSION__;' +
+      'cp.style.cssText="position:fixed;left:10px;bottom:14px;z-index:9900;background:rgba(15,23,42,0.82);color:#cbd5e1;border:1px solid rgba(148,163,184,0.45);border-radius:999px;padding:5px 10px;font-size:10px;font-weight:700;cursor:pointer;font-family:system-ui,sans-serif;";' +
+      'cp.onclick=function(){try{navigator.clipboard.writeText(window.__TM_APP_CODE__);}catch(e){}alert("Kode APK: "+window.__TM_APP_CODE__+"\nVersi: "+window.__TM_APP_VERSION__+"\n(Sudah disalin — kirim kode ini ke Admin saat butuh upgrade/perbaikan.)");};' +
+      'document.body.appendChild(cp);}},500);</' + 'script>';
+    html += _paCodeScript;
+
     if (resBox) {
       resBox.classList.remove('hidden');
       resBox.style.borderColor = '#38bdf8';
@@ -7288,7 +7298,7 @@ render();
       const r = await fetch('/api/publish-app', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slug, title: nm, html, allowOverwrite: false })
+        body: JSON.stringify({ slug, title: nm, html, allowOverwrite: false, appCode: _paCode })
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok || !data || !data.ok) {
@@ -7301,6 +7311,21 @@ render();
         return;
       }
       const url = String(data.url || '');
+      const _paRealSlug = String(data.slug || slug);
+      const _paRealFile = String(data.fileName || (_paRealSlug + '.html'));
+      try {
+        if (typeof db !== 'undefined' && db && typeof db.collection === 'function') {
+          const _sUid = String((typeof currentUserData !== 'undefined' && currentUserData && (currentUserData.id || currentUserData.uid || currentUserData.userId)) || (new URLSearchParams(location.search).get('uid') || '')).trim();
+          const _sName = String((typeof currentUserData !== 'undefined' && currentUserData && (currentUserData.name || currentUserData.nama || currentUserData.username)) || (typeof isAdmin !== 'undefined' && isAdmin ? 'Admin' : 'Mitra')).trim();
+          await db.collection('publishedApps').doc(_paCode).set({
+            appCode: _paCode, toolId: 'pabrik_aplikasi', title: nm,
+            slug: _paRealSlug, fileName: _paRealFile, url, version: _paVer,
+            sellerId: _sUid || 'admin', sellerName: _sName, iconData: '',
+            customNotes: '', status: 'active',
+            createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+          });
+        }
+      } catch (_paRegErr) { console.warn('publishedApps PA warn:', _paRegErr); }
       const safeNm = String(nm).replace(/[<>&"]/g,'');
       const safeUrl = url.replace(/[<>&"]/g,'');
       const waMsg = 'Halo! Aplikasi *' + nm + '* Anda sudah online & siap dipakai.\n\nBuka link ini di Chrome lalu ketuk *Install App*:\n' + url;
@@ -7309,6 +7334,7 @@ render();
         resBox.style.borderColor = '#22c55e';
         resBox.innerHTML =
           '<div style="color:#86efac;font-weight:900;font-size:13px;">✅ "' + safeNm + '" Berhasil Online!</div>' +
+          '<div style="margin-top:4px;font-size:11.5px;color:#e0f2fe;">🏷️ Kode APK (simpan untuk upgrade): <b style="color:#fde047;letter-spacing:0.5px;">' + _paCode + '</b> • ' + _paVer + '</div>' +
           '<div class="tm-ready-note" style="margin-top:4px;font-size:11px;color:#fde68a;">⏳ Sedang menayangkan ke server...</div>' +
           '<div style="margin-top:6px;padding:7px 9px;background:#020617;border:1px solid #334155;border-radius:8px;word-break:break-all;font-size:11.5px;color:#fde68a;font-weight:700;">' + safeUrl + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">' +
