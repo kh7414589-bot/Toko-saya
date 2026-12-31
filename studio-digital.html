@@ -9597,9 +9597,18 @@ function mountAbsensiBarcode(host){
       } catch(_) {}
     })();
 
+    let _scanBusy = false;
     const submitMyScan = async (jenis, scannedRaw) => {
+      if (_scanBusy) return;
+      _scanBusy = true;
+      stopCam();
+      try {
       const sc = String(scannedRaw || '').trim().toUpperCase();
       if (!sc) return toast('Scan atau masukkan kode QR absensi dulu.', true);
+      const todayChk = new Date().toISOString().slice(0, 10);
+      if (myLogs.some(x => x.mid === pMid && x.tgl === todayChk && x.jenis === jenis)) {
+        return toast(`ℹ️ Anda sudah absen ${jenis} hari ini (${todayChk}).`);
+      }
       const _db = getDb();
       if (_db) {
         try {
@@ -9631,7 +9640,7 @@ function mountAbsensiBarcode(host){
       const jam = now.toTimeString().slice(0, 5);
       const status = jenis === 'Masuk' ? (jam > activeJam ? 'Terlambat' : 'Tepat Waktu') : jenis;
       const entry = {
-        id: 'L' + Date.now().toString().slice(-6) + Math.floor(Math.random()*99),
+        id: String(pMid + '_' + tgl + '_' + jenis).replace(/[^a-zA-Z0-9_-]/g, ''),
         mid: pMid, tgl, jam, nama: pNama, hp: pHp, dept: pDept, jenis, status, jarakM,
         createdAt: now.toISOString()
       };
@@ -9644,6 +9653,7 @@ function mountAbsensiBarcode(host){
       stopCam();
       toast(`✅ Absen ${jenis} berhasil (${status}) pukul ${jam}!`);
       renderPeserta();
+      } finally { _scanBusy = false; }
     };
 
     function renderPeserta(){
@@ -9749,10 +9759,13 @@ function mountAbsensiBarcode(host){
           if ('BarcodeDetector' in window) {
             const det = new BarcodeDetector({ formats: ['qr_code','code_128','ean_13'] });
             scanTimer = setInterval(async () => {
+              if (_scanBusy) return;
               try {
                 const codes = await det.detect(vid);
                 if (codes && codes.length && codes[0].rawValue) {
-                  submitMyScan(jEl.value, codes[0].rawValue);
+                  const foundVal = codes[0].rawValue;
+                  stopCam();
+                  submitMyScan(jEl.value, foundVal);
                 }
               } catch(_) {}
             }, 450);
@@ -9840,7 +9853,12 @@ function mountAbsensiBarcode(host){
       const map = {};
       data.logs.forEach(l => { map[l.id] = l; });
       snap.forEach(doc => { const d = doc.data() || {}; map[doc.id] = Object.assign({ id: doc.id }, d); });
-      data.logs = Object.values(map).sort((a,b) => String(b.createdAt || (b.tgl+b.jam)).localeCompare(String(a.createdAt || (a.tgl+a.jam))));
+      const _dedup = {};
+      Object.values(map).sort((a,b) => String(b.createdAt || (b.tgl+b.jam)).localeCompare(String(a.createdAt || (a.tgl+a.jam)))).forEach(l => {
+        const dk = String((l.mid || l.nama || '') + '|' + (l.tgl || '') + '|' + (l.jenis || ''));
+        if (!_dedup[dk]) _dedup[dk] = l;
+      });
+      data.logs = Object.values(_dedup);
       logsLoaded = true;
       if (tab === 'rekap') render();
     } catch(_) {}
