@@ -503,6 +503,7 @@ const TOOLS = [
   { id:'sewa_studio_ruang', ico:'📸', name:'Sewa Studio Foto, Podcast & Ruang Meeting', price:25000, flag:'ownedTool_sewa_studio_ruang', desc:'Booking ruangan per jam/sesi lengkap sewa alat kamera/mic/proyektor & otomatis SOLD OUT saat terisi.' },
   { id:'sewa_outdoor_camping', ico:'⛺', name:'Sewa Alat Outdoor & Camping Pro', price:25000, flag:'ownedTool_sewa_outdoor_camping', desc:'Sewa tenda dome, matras, kompor & paket rombongan, hitung durasi hari & otomatis SOLD OUT saat habis.' },
   { id:'florist_pro', ico:'💐', name:'Florist & Papan Bunga Pro', price:25000, flag:'ownedTool_florist_pro', desc:'Katalog buket, papan bunga ucapan, standing flower, input teks papan, ongkir jarak/km, WA pemilik & status SOLD OUT.' },
+  { id:'cek_no_baru', ico:'🔍', name:'Cek No Baru (Cek Tag & Laporan Nomor)', price:20000, flag:'ownedTool_cek_no_baru', desc:'Cari nomor HP/WA ala komunitas, lihat tag aman/spam/penipuan, deteksi operator otomatis & pintasan cek WA/Google.' },
   { id:'pabrik_aplikasi', ico:'🏭', name:'Pabrik Aplikasi Online (32 Builder)', price:25000, flag:'ownedTool_pabrik_aplikasi', desc:'32 generator aplikasi bisnis asli siap pakai & ekspor HTML tanpa coding.' },
   { id:'obat_tradisional', ico:'🌿', name:'Panduan Meramu Obat Tradisional', price:55000, flag:'ownedTool_obat_tradisional', desc:'12+ ramuan herbal Nusantara lengkap takaran, cara meramu & daftar pustaka.' },
   { id:'audio_penarik_rezeki', ico:'🎧', name:'Audio Afirmasi Menarik Keberlimpahan', price:99000, flag:'ownedTool_audio_penarik_rezeki', desc:'3 audio afirmasi & meditasi keberlimpahan asli + frekuensi relaksasi offline.' },
@@ -702,7 +703,7 @@ const SHAREABLE_APP_IDS = new Set([
   'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
   'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
   'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-  'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','catatan_uang_harian',
+  'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','cek_no_baru','catatan_uang_harian',
   'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada','pabrik_aplikasi','promosi_dagangan','manajemen_organisasi','magnet_uang'
 ]);
 
@@ -9252,6 +9253,235 @@ function mountRentalPro(host, toolId){
   render();
 }
 
+// 11C. CEK NO BARU (Database Tag & Laporan Nomor Komunitas + Deteksi Operator)
+function mountCekNoBaru(host){
+  const _qs = new URLSearchParams(location.search || '');
+  const _pubTitle = (window.__TM_STANDALONE_TITLE__ ? String(window.__TM_STANDALONE_TITLE__).trim() : '') || (_qs.get('title') || '').trim();
+  const appTitle = _pubTitle || 'Cek No Baru';
+  const LS_KEY = 'tm_ceknobaru_cache_v1';
+
+  const normPhone = (raw) => {
+    let d = String(raw || '').replace(/[^0-9]/g, '');
+    if (!d) return { p0: '', p62: '' };
+    if (d.startsWith('62')) return { p0: '0' + d.slice(2), p62: d };
+    if (d.startsWith('0')) return { p0: d, p62: '62' + d.slice(1) };
+    if (d.startsWith('8')) return { p0: '0' + d, p62: '62' + d };
+    return { p0: d, p62: d };
+  };
+
+  const detectOp = (p0) => {
+    const p4 = p0.slice(0, 4);
+    const ops = [
+      { n:'Telkomsel', p:['0811','0812','0813','0821','0822','0823','0851','0852','0853'] },
+      { n:'Indosat Ooredoo', p:['0814','0815','0816','0855','0856','0857','0858'] },
+      { n:'XL Axiata', p:['0817','0818','0819','0859','0877','0878'] },
+      { n:'Axis', p:['0831','0832','0833','0838'] },
+      { n:'Tri (3)', p:['0895','0896','0897','0898','0899'] },
+      { n:'Smartfren', p:['0881','0882','0883','0884','0885','0886','0887','0888','0889'] }
+    ];
+    for (const o of ops) if (o.p.includes(p4)) return o.n;
+    return p0.startsWith('08') ? 'Operator Indonesia' : 'Nomor Internasional / Khusus';
+  };
+
+  const loadCache = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}') || {}; } catch(_) { return {}; } };
+  const saveCache = (obj) => { try { localStorage.setItem(LS_KEY, JSON.stringify(obj)); } catch(_) {} };
+  const getDb = () => (typeof db !== 'undefined' && db && typeof db.collection === 'function') ? db : (window.db && typeof window.db.collection === 'function' ? window.db : null);
+
+  let curResult = null;
+  let recentList = [];
+
+  host.innerHTML = `
+    ${_previewBannerHtml('Pencarian tag & tambah laporan nomor terkunci sampai produk ini dibeli.')}
+    <div class="panel">
+      <h2 style="margin-bottom:4px;">🔍 ${_esc(appTitle)}</h2>
+      <div style="font-size:11.5px;color:#cbd5e1;margin-bottom:10px;">Cek reputasi &amp; tag nomor HP/WA dari laporan komunitas, deteksi operator otomatis, dan pintasan cek cepat.</div>
+      <div class="row" style="gap:8px;align-items:center;">
+        <input id="cnInput" type="tel" inputmode="tel" placeholder="Masukkan nomor HP/WA (mis: 081234567890)" style="flex:1;" />
+        <button type="button" class="btn btn-gold" id="cnSearchBtn" style="white-space:nowrap;">🔎 Cek Nomor</button>
+      </div>
+      <div id="cnResult" style="margin-top:12px;"></div>
+    </div>
+    <div class="panel">
+      <h3>🕒 Nomor Terbaru Dilaporkan Komunitas</h3>
+      <div id="cnRecent" style="display:grid;gap:6px;"><p style="font-size:12px;color:#94a3b8;">Memuat data terbaru...</p></div>
+    </div>
+    <div class="panel" style="font-size:11px;color:#94a3b8;line-height:1.5;">
+      ℹ️ Catatan: <b>${_esc(appTitle)}</b> bekerja berbasis laporan komunitas &amp; pencarian cepat (tidak membaca buku kontak HP pengguna lain demi keamanan privasi).
+    </div>
+  `;
+
+  const statusMeta = (rec) => {
+    const safe = Number(rec.safeCount || 0);
+    const warn = Number(rec.warnCount || 0);
+    const scam = Number(rec.scamCount || 0);
+    if (scam > 0 && scam >= safe) return { lbl:'🔴 Terindikasi Penipuan / Bahaya', col:'#dc2626', bg:'rgba(220,38,38,0.18)' };
+    if (warn > 0 && warn >= safe) return { lbl:'🟡 Waspada / Marketing / Spam', col:'#d97706', bg:'rgba(217,119,6,0.18)' };
+    if (safe > 0) return { lbl:'🟢 Dilaporkan Aman / Terpercaya', col:'#059669', bg:'rgba(5,150,105,0.18)' };
+    return { lbl:'⚪ Belum Ada Laporan Komunitas', col:'#64748b', bg:'rgba(100,116,139,0.18)' };
+  };
+
+  const renderRecent = () => {
+    const el = host.querySelector('#cnRecent');
+    if (!el) return;
+    if (!recentList.length) {
+      el.innerHTML = '<p style="font-size:12px;color:#94a3b8;">Belum ada laporan nomor. Jadilah yang pertama menambahkan tag nomor!</p>';
+      return;
+    }
+    el.innerHTML = recentList.slice(0, 12).map(r => {
+      const m = statusMeta(r);
+      const topTag = (r.tags && r.tags[0] && r.tags[0].text) || 'Tanpa tag';
+      return `<div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;" data-cn-pick="${_esc(r.p0)}">
+        <div>
+          <div style="font-size:12.5px;font-weight:900;color:#fde68a;">${_esc(r.p0)} <span style="font-size:10.5px;color:#93c5fd;font-weight:700;">• ${_esc(r.operator||'')}</span></div>
+          <div style="font-size:11px;color:#cbd5e1;">Tag: <b>${_esc(topTag)}</b> • ${Number(r.totalReports||0)} laporan</div>
+        </div>
+        <span style="font-size:10px;font-weight:900;padding:3px 7px;border-radius:99px;background:${m.col};color:#fff;white-space:nowrap;">${m.lbl.split(' ')[0]}</span>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('[data-cn-pick]').forEach(card => card.onclick = () => {
+      host.querySelector('#cnInput').value = card.dataset.cnPick;
+      doSearch();
+    });
+  };
+
+  const loadRecent = async () => {
+    const _db = getDb();
+    const cache = loadCache();
+    let arr = Object.values(cache);
+    if (_db) {
+      try {
+        const snap = await _db.collection('cekNoReports').limit(40).get();
+        const remote = [];
+        snap.forEach(doc => remote.push(Object.assign({ p62: doc.id }, doc.data() || {})));
+        if (remote.length) arr = remote;
+      } catch(_) {}
+    }
+    arr.sort((a,b) => String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+    recentList = arr;
+    renderRecent();
+  };
+
+  const renderResult = () => {
+    const box = host.querySelector('#cnResult');
+    if (!curResult) { box.innerHTML = ''; return; }
+    const r = curResult;
+    const m = statusMeta(r);
+    const valid = r.p0.length >= 9 && r.p0.length <= 15;
+    const gUrl = 'https://www.google.com/search?q=' + encodeURIComponent('"' + r.p0 + '" OR "' + r.p62 + '" penipuan');
+    box.innerHTML = `
+      <div style="background:${m.bg};border:1.5px solid ${m.col};border-radius:14px;padding:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:17px;font-weight:900;color:#fef3c7;letter-spacing:0.4px;">${_esc(r.p0)}</div>
+            <div style="font-size:11.5px;color:#cbd5e1;">Format WA: <b>${_esc(r.p62)}</b> • Operator: <b>${_esc(r.operator)}</b>${!valid?' • <span style="color:#fca5a5;">Panjang digit tidak biasa</span>':''}</div>
+          </div>
+          <span style="font-size:11px;font-weight:900;background:${m.col};color:#fff;padding:4px 10px;border-radius:99px;">${m.lbl}</span>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:9px;font-size:11.5px;font-weight:800;flex-wrap:wrap;">
+          <span style="color:#6ee7b7;">🟢 Aman: ${Number(r.safeCount||0)}</span>
+          <span style="color:#fde68a;">🟡 Waspada/Spam: ${Number(r.warnCount||0)}</span>
+          <span style="color:#fca5a5;">🔴 Penipuan: ${Number(r.scamCount||0)}</span>
+        </div>
+        <div style="margin-top:9px;">
+          <div style="font-size:11.5px;font-weight:800;color:#e2e8f0;margin-bottom:5px;">🏷️ Tag Komunitas (${(r.tags||[]).length}):</div>
+          ${(r.tags||[]).length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;">${r.tags.map(t => `<span style="background:#0f172a;border:1px solid #475569;color:#fde68a;font-size:11px;font-weight:800;padding:4px 9px;border-radius:99px;">#${_esc(t.text)} (${Number(t.count||1)})</span>`).join('')}</div>` : '<div style="font-size:11.5px;color:#cbd5e1;">Belum ada tag tersimpan untuk nomor ini.</div>'}
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">
+          <a href="https://wa.me/${_esc(r.p62)}" target="_blank" rel="noopener" class="btn btn-green btn-sm" style="text-decoration:none;">💬 Cek di WhatsApp</a>
+          <a href="${gUrl}" target="_blank" rel="noopener" class="btn btn-cyan btn-sm" style="text-decoration:none;">🌐 Cek di Google</a>
+          <button type="button" class="btn btn-sm" id="cnCopyBtn" style="background:#334155;color:#fff;">📋 Salin</button>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;background:#0f172a;border:1.5px solid #334155;border-radius:12px;padding:11px;">
+        <div style="font-size:12.5px;font-weight:900;color:#fde68a;margin-bottom:6px;">➕ Tambah Tag / Laporkan Nomor Ini</div>
+        <div class="row">
+          <div><label>Tag / Sebutan</label><input id="cnTagTxt" placeholder="Mis: Kurir JNE, Penjual Amanah, Spam Pinjol" maxlength="40" /></div>
+          <div><label>Kategori Keamanan</label><select id="cnTagCat">
+            <option value="safe">🟢 Aman / Terpercaya</option>
+            <option value="warn">🟡 Waspada / Marketing / Spam</option>
+            <option value="scam">🔴 Penipuan / Bahaya</option>
+          </select></div>
+        </div>
+        <label>Catatan Singkat (Opsional)</label>
+        <input id="cnTagNote" placeholder="Contoh: Pernah transaksi lancar / modus transfer palsu" maxlength="120" />
+        <button type="button" class="btn btn-gold btn-block" id="cnSaveTag" style="margin-top:8px;">💾 Simpan Tag ke Database Komunitas</button>
+      </div>
+
+      ${(r.notes||[]).length ? `<div style="margin-top:9px;">
+        <div style="font-size:11.5px;font-weight:800;color:#93c5fd;margin-bottom:4px;">📝 Catatan Terbaru</div>
+        ${r.notes.slice(0,5).map(n => `<div class="card-mini" style="font-size:11px;color:#e2e8f0;"><b>${_esc(n.cat==='scam'?'🔴':(n.cat==='warn'?'🟡':'🟢'))} ${_esc(n.tag)}:</b> ${_esc(n.note||'-')} <span style="color:#94a3b8;">(${_esc(String(n.at||'').slice(0,10))})</span></div>`).join('')}
+      </div>` : ''}
+    `;
+
+    box.querySelector('#cnCopyBtn').onclick = async () => {
+      try { await navigator.clipboard.writeText(r.p0); toast('✅ Nomor disalin: ' + r.p0); } catch(_) { toast(r.p0); }
+    };
+    box.querySelector('#cnSaveTag').onclick = async () => {
+      const tag = (box.querySelector('#cnTagTxt').value || '').trim();
+      const cat = box.querySelector('#cnTagCat').value;
+      const note = (box.querySelector('#cnTagNote').value || '').trim();
+      if (!tag) return toast('Masukkan tag / sebutan nomor terlebih dahulu.', true);
+      const updated = Object.assign({ tags:[], notes:[], safeCount:0, warnCount:0, scamCount:0, totalReports:0 }, r);
+      updated.tags = Array.isArray(updated.tags) ? updated.tags.slice() : [];
+      updated.notes = Array.isArray(updated.notes) ? updated.notes.slice() : [];
+      const ex = updated.tags.find(t => String(t.text||'').toLowerCase() === tag.toLowerCase());
+      if (ex) ex.count = Number(ex.count || 1) + 1;
+      else updated.tags.unshift({ text: tag, count: 1, cat });
+      updated.tags.sort((a,b) => Number(b.count||1) - Number(a.count||1));
+      if (cat === 'safe') updated.safeCount = Number(updated.safeCount || 0) + 1;
+      else if (cat === 'warn') updated.warnCount = Number(updated.warnCount || 0) + 1;
+      else updated.scamCount = Number(updated.scamCount || 0) + 1;
+      updated.totalReports = updated.safeCount + updated.warnCount + updated.scamCount;
+      if (note || tag) updated.notes.unshift({ tag, cat, note, at: new Date().toISOString() });
+      updated.notes = updated.notes.slice(0, 20);
+      updated.updatedAt = new Date().toISOString();
+
+      const cache = loadCache();
+      cache[updated.p62] = updated;
+      saveCache(cache);
+      const _db = getDb();
+      if (_db) {
+        try { await _db.collection('cekNoReports').doc(updated.p62).set(updated); }
+        catch(e) { console.warn('cekNoReports save warn:', e); }
+      }
+      curResult = updated;
+      renderResult();
+      loadRecent();
+      toast('✅ Tag berhasil ditambahkan ke ' + updated.p0 + '!');
+    };
+  };
+
+  const doSearch = async () => {
+    const raw = (host.querySelector('#cnInput').value || '').trim();
+    const np = normPhone(raw);
+    if (!np.p62 || np.p62.length < 7) return toast('Masukkan nomor HP/WA yang valid.', true);
+    const cache = loadCache();
+    let rec = cache[np.p62] || {
+      p0: np.p0, p62: np.p62, operator: detectOp(np.p0),
+      safeCount:0, warnCount:0, scamCount:0, totalReports:0, tags:[], notes:[]
+    };
+    const _db = getDb();
+    if (_db) {
+      try {
+        const doc = await _db.collection('cekNoReports').doc(np.p62).get();
+        if (doc && doc.exists) {
+          rec = Object.assign(rec, doc.data() || {});
+          cache[np.p62] = rec;
+          saveCache(cache);
+        }
+      } catch(_) {}
+    }
+    rec.operator = rec.operator || detectOp(np.p0);
+    curResult = rec;
+    renderResult();
+  };
+
+  host.querySelector('#cnSearchBtn').onclick = doSearch;
+  host.querySelector('#cnInput').onkeydown = (e) => { if (e.key === 'Enter') doSearch(); };
+  loadRecent();
+}
+
 // 12. ANEKA TEMPLETE (Exact THEMES & DEFAULT_TEMPLATES + Canvas Generator)
 function mountAnekaTemplete(host){
   const cats = ['Semua', ...Array.from(new Set(ORIG_AT_TEMPLATES.map(t => t.category)))];
@@ -13310,6 +13540,7 @@ const MOUNTERS = {
   sewa_studio_ruang: (h) => mountRentalPro(h, 'sewa_studio_ruang'),
   sewa_outdoor_camping: (h) => mountRentalPro(h, 'sewa_outdoor_camping'),
   florist_pro: (h) => mountRentalPro(h, 'florist_pro'),
+  cek_no_baru: mountCekNoBaru,
   aneka_templete: mountAnekaTemplete,
   catatan_uang_harian: mountCatatanUangHarian,
   catatan_terapis: mountCatatanTerapis,
@@ -13773,7 +14004,7 @@ function openTool(id){
     'poster_promo','menu_digital','nota_digital','stiker_label','undangan_digital',
     'twibbon','kolase_slideshow','sertifikat','cv_lamaran','kasir_pembukuan',
     'kalkulator_hpp','jadwal_planner','doa_harian','kalender_konten','kartu_nama_qr',
-    'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','catatan_uang_harian',
+    'weton_online','aneka_templete','doorsmeer','sewa_alat_pesta','jasa_pindahan','sewa_pondok_pantai','sewa_kamar_kost','sewa_stand_pameran','sewa_studio_ruang','sewa_outdoor_camping','florist_pro','cek_no_baru','catatan_uang_harian',
     'catatan_terapis','daftar_arisan','buku_hutang','surat_jalan','rental_kendaraan','kas_jalan_armada',
     'promosi_dagangan','manajemen_organisasi','magnet_uang','pabrik_aplikasi'
   ]);
