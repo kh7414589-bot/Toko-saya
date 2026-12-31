@@ -60,12 +60,14 @@ module.exports = async (req, res) => {
     const title = String(body.title || 'Aplikasi Usaha').trim().slice(0, 80);
     let html = String(body.html || '');
     const allowOverwrite = body.allowOverwrite === true;
+    const appCode = String(body.appCode || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+    const bodyIcon = String(body.iconUrl || '').trim();
 
     if (!html || html.length < 100 || !/<!doctype html>|<html/i.test(html)) {
       return res.status(400).json({ ok: false, error: 'Isi HTML aplikasi tidak valid.' });
     }
-    if (html.length > 900 * 1024) {
-      return res.status(413).json({ ok: false, error: 'Ukuran file aplikasi terlalu besar (maks 900 KB).' });
+    if (html.length > 1100 * 1024) {
+      return res.status(413).json({ ok: false, error: 'Ukuran file aplikasi terlalu besar (maks 1.1 MB).' });
     }
 
     let slug = sanitizeSlug(body.slug || title);
@@ -125,7 +127,11 @@ module.exports = async (req, res) => {
     const themeColor = (colorMatch && colorMatch[1]) || '#059669';
     const initial = (title.replace(/[^a-zA-Z0-9]/g, '')[0] || 'A').toUpperCase();
     const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="${themeColor}"/><text x="50%" y="56%" dominant-baseline="middle" text-anchor="middle" fill="#fff" font-size="96" font-weight="900" font-family="sans-serif">${initial}</text></svg>`;
-    const iconUrl = 'data:image/svg+xml;base64,' + Buffer.from(iconSvg, 'utf8').toString('base64');
+    const embeddedIconMatch = html.match(/window\.__TM_STANDALONE_ICON__\s*=\s*"((?:data:image\/[a-zA-Z0-9+.-]+;base64,)[^"]+)"/);
+    const customLogoUrl = (bodyIcon && /^data:image\//i.test(bodyIcon)) ? bodyIcon : (embeddedIconMatch ? embeddedIconMatch[1] : '');
+    const iconUrl = customLogoUrl || ('data:image/svg+xml;base64,' + Buffer.from(iconSvg, 'utf8').toString('base64'));
+    const iconTypeMatch = iconUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);/);
+    const iconType = iconTypeMatch ? iconTypeMatch[1] : 'image/svg+xml';
 
     const manifestJson = JSON.stringify({
       id: `/${filePath}`,
@@ -136,7 +142,7 @@ module.exports = async (req, res) => {
       display: 'standalone',
       background_color: '#0b1220',
       theme_color: themeColor,
-      icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' }]
+      icons: [{ src: iconUrl, sizes: '192x192', type: iconType, purpose: 'any maskable' }]
     }, null, 2);
 
     // Ganti <link rel="manifest" href="data:..."> di HTML agar menunjuk ke ./<slug>.webmanifest
@@ -145,8 +151,9 @@ module.exports = async (req, res) => {
       `<link rel="manifest" href="./${manifestPath}">`
     );
 
-    await putFile(manifestPath, manifestJson, `Manifest: ${title} (${manifestPath})`);
-    await putFile(filePath, html, `Publish app: ${title} (${filePath})`);
+    const tag = appCode ? ` [${appCode}]` : '';
+    await putFile(manifestPath, manifestJson, `Manifest: ${title}${tag} (${manifestPath})`);
+    await putFile(filePath, html, `${allowOverwrite ? 'Upgrade app' : 'Publish app'}: ${title}${tag} (${filePath})`);
 
     const publicUrl = baseUrlRaw
       ? `${baseUrlRaw}/${filePath}`
@@ -159,7 +166,11 @@ module.exports = async (req, res) => {
       manifestFile: manifestPath,
       url: publicUrl,
       title,
-      message: 'Aplikasi berhasil diterbitkan online. Tunggu sekitar 15–45 detik sampai link aktif sepenuhnya.'
+      appCode: appCode || '',
+      upgraded: allowOverwrite,
+      message: allowOverwrite
+        ? 'Aplikasi berhasil di-upgrade di link yang sama. Tunggu sekitar 15–45 detik lalu muat ulang aplikasi.'
+        : 'Aplikasi berhasil diterbitkan online. Tunggu sekitar 15–45 detik sampai link aktif sepenuhnya.'
     });
   } catch (err) {
     return res.status(500).json({
