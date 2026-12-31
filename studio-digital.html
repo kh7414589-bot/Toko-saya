@@ -9528,6 +9528,10 @@ function mountAbsensiBarcode(host){
       biz: (_qs.get('biz') || _pubTitle || 'Absensi QR Pintar').trim(),
       qr: (_qs.get('qr') || '').trim().toUpperCase(),
       jm: (_qs.get('jm') || '08:00').trim(),
+      sh: (_qs.get('sh') || '').trim(),
+      sn: (_qs.get('sn') || '').trim(),
+      ss: (_qs.get('ss') || '').trim(),
+      se: (_qs.get('se') || '').trim(),
       owa: (_qs.get('owa') || '').trim(),
       lat: _qs.get('lat') ? Number(_qs.get('lat')) : null,
       lng: _qs.get('lng') ? Number(_qs.get('lng')) : null,
@@ -9579,6 +9583,21 @@ function mountAbsensiBarcode(host){
     );
   });
 
+  const DEFAULT_SHIFTS = [
+    { id: 'S1', name: 'Shift 1 (Pagi)', start: '07:00', end: '15:00' },
+    { id: 'S2', name: 'Shift 2 (Sore)', start: '15:00', end: '23:00' },
+    { id: 'S3', name: 'Shift 3 (Malam)', start: '23:00', end: '07:00' }
+  ];
+  const toMin = (hhmm) => {
+    const m = String(hhmm || '08:00').match(/(\d{1,2}):(\d{2})/);
+    return m ? (Number(m[1]) * 60 + Number(m[2])) : 480;
+  };
+  const isLateForShift = (nowJam, startJam, endJam) => {
+    const nM = toMin(nowJam), sM = toMin(startJam), eM = toMin(endJam || startJam);
+    if (!endJam || sM <= eM) return nM > sM;
+    // Shift malam lintas tengah malam (mis. 23:00 -> 07:00)
+    return (nM > sM) || (nM < eM);
+  };
   let camStream = null;
   let scanTimer = null;
   const stopCam = () => {
@@ -9596,6 +9615,10 @@ function mountAbsensiBarcode(host){
     const pBiz = String(lp.biz || _pubTitle || 'Absensi QR Pintar');
     let activeQr = String(lp.qr || '').toUpperCase();
     let activeJam = String(lp.jm || '08:00');
+    let pShiftId = String(lp.sh || '').trim();
+    let pShiftName = String(lp.sn || '').trim();
+    let pShiftStart = String(lp.ss || lp.jm || '08:00').trim();
+    let pShiftEnd = String(lp.se || '').trim();
     let ownerWa = String(lp.owa || '');
     let ownerLat = (typeof lp.lat === 'number' && !isNaN(lp.lat)) ? lp.lat : null;
     let ownerLng = (typeof lp.lng === 'number' && !isNaN(lp.lng)) ? lp.lng : null;
@@ -9615,6 +9638,15 @@ function mountAbsensiBarcode(host){
           const d = doc.data() || {};
           if (d.qrCode) activeQr = String(d.qrCode).trim().toUpperCase();
           if (d.jamMasuk) activeJam = String(d.jamMasuk).trim();
+          if (pShiftId && Array.isArray(d.shifts)) {
+            const sf = d.shifts.find(x => x && x.id === pShiftId);
+            if (sf) {
+              pShiftName = String(sf.name || pShiftName).trim();
+              pShiftStart = String(sf.start || pShiftStart).trim();
+              pShiftEnd = String(sf.end || pShiftEnd).trim();
+              activeJam = pShiftStart;
+            }
+          }
           if (d.ownerWa) ownerWa = String(d.ownerWa).trim();
           if (typeof d.ownerLat === 'number') ownerLat = d.ownerLat;
           if (typeof d.ownerLng === 'number') ownerLng = d.ownerLng;
@@ -9664,10 +9696,13 @@ function mountAbsensiBarcode(host){
       const now = new Date();
       const tgl = now.toISOString().slice(0, 10);
       const jam = now.toTimeString().slice(0, 5);
-      const status = jenis === 'Masuk' ? (jam > activeJam ? 'Terlambat' : 'Tepat Waktu') : jenis;
+      const status = jenis === 'Masuk'
+        ? ((pShiftId && pShiftEnd) ? (isLateForShift(jam, pShiftStart, pShiftEnd) ? 'Terlambat' : 'Tepat Waktu') : (jam > activeJam ? 'Terlambat' : 'Tepat Waktu'))
+        : jenis;
       const entry = {
         id: String(pMid + '_' + tgl + '_' + jenis).replace(/[^a-zA-Z0-9_-]/g, ''),
         mid: pMid, tgl, jam, nama: pNama, hp: pHp, dept: pDept, jenis, status, jarakM,
+        shiftId: pShiftId || '', shiftName: pShiftName || '',
         createdAt: now.toISOString()
       };
       myLogs.unshift(entry);
@@ -9693,6 +9728,7 @@ function mountAbsensiBarcode(host){
               <div>👤 Nama: <b style="color:#fde68a;">${_esc(pNama)}</b></div>
               <div>📱 No. HP: <b style="color:#93c5fd;">${_esc(pHp)}</b></div>
               <div>🏷️ Kelas / Bagian: <b style="color:#6ee7b7;">${_esc(pDept)}</b></div>
+              ${pShiftName ? `<div>🕒 Shift: <b style="color:#fcd34d;">${_esc(pShiftName)} (${_esc(pShiftStart)}${pShiftEnd?'–'+_esc(pShiftEnd):''})</b></div>` : ''}
               ${(ownerLat !== null && radiusM > 0) ? `<div>📍 Kunci Lokasi GPS: <b style="color:#fde68a;">Maks radius ${radiusM} m</b></div>` : ''}
             </div>
           </div>
@@ -9754,6 +9790,7 @@ function mountAbsensiBarcode(host){
         const entry = {
           id: 'L' + Date.now().toString().slice(-6) + Math.floor(Math.random()*99),
           mid: pMid, tgl, jam, nama: pNama, hp: pHp, dept: pDept, jenis: jns, status: jns, alasan,
+          shiftId: pShiftId || '', shiftName: pShiftName || '',
           createdAt: now.toISOString()
         };
         myLogs.unshift(entry); saveMyLogs();
@@ -9813,6 +9850,8 @@ function mountAbsensiBarcode(host){
     modeLbl: 'Karyawan / Murid',
     ownerPin: '1234',
     jamMasuk: '08:00',
+    useShifts: true,
+    shifts: DEFAULT_SHIFTS.map(x => Object.assign({}, x)),
     ownerWa: '',
     ownerLat: null,
     ownerLng: null,
@@ -9827,8 +9866,11 @@ function mountAbsensiBarcode(host){
       data = Object.assign(data, s);
       if (!Array.isArray(data.members)) data.members = [];
       if (!Array.isArray(data.logs)) data.logs = [];
+      if (!Array.isArray(data.shifts) || data.shifts.length < 3) data.shifts = DEFAULT_SHIFTS.map(x => Object.assign({}, x));
+      if (typeof data.useShifts !== 'boolean') data.useShifts = true;
     }
   } catch(e){}
+  const getShiftById = (sid) => (Array.isArray(data.shifts) ? data.shifts.find(x => x.id === sid) : null) || data.shifts[0];
   if (_pubTitle && data.bizName === 'Absensi QR Pintar') data.bizName = _pubTitle;
 
   const save = async () => {
@@ -9837,7 +9879,9 @@ function mountAbsensiBarcode(host){
     if (_db) {
       try {
         await _db.collection('absensiApps').doc(_appKeyRaw).set({
-          bizName: data.bizName, modeLbl: data.modeLbl, jamMasuk: data.jamMasuk, ownerWa: data.ownerWa || '', ownerLat: data.ownerLat, ownerLng: data.ownerLng, radiusM: Number(data.radiusM || 0),
+          bizName: data.bizName, modeLbl: data.modeLbl, jamMasuk: data.jamMasuk,
+          useShifts: !!data.useShifts, shifts: data.shifts,
+          ownerWa: data.ownerWa || '', ownerLat: data.ownerLat, ownerLng: data.ownerLng, radiusM: Number(data.radiusM || 0),
           qrCode: data.qrCode, updatedAt: new Date().toISOString()
         }, { merge: true });
       } catch(_) {}
@@ -9854,7 +9898,14 @@ function mountAbsensiBarcode(host){
     u.searchParams.set('dp', m.dept || '');
     u.searchParams.set('qr', data.qrCode);
     u.searchParams.set('biz', data.bizName);
-    u.searchParams.set('jm', data.jamMasuk);
+    const _sf = data.useShifts ? getShiftById(m.shiftId || 'S1') : null;
+    u.searchParams.set('jm', _sf ? _sf.start : data.jamMasuk);
+    if (_sf) {
+      u.searchParams.set('sh', _sf.id);
+      u.searchParams.set('sn', _sf.name);
+      u.searchParams.set('ss', _sf.start);
+      u.searchParams.set('se', _sf.end);
+    }
     if (data.ownerWa) u.searchParams.set('owa', data.ownerWa);
     if (typeof data.ownerLat === 'number' && typeof data.ownerLng === 'number') {
       u.searchParams.set('lat', String(data.ownerLat));
@@ -9868,6 +9919,7 @@ function mountAbsensiBarcode(host){
   };
 
   let tab = 'peserta'; // 'peserta' | 'qr' | 'rekap' | 'set'
+  let rekapShiftFilter = 'ALL';
   let lastCreatedLink = null;
   let logsLoaded = false;
 
@@ -9905,7 +9957,7 @@ function mountAbsensiBarcode(host){
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <div>
             <div style="font-size:16px;font-weight:900;color:#fde68a;">📷 ${_esc(data.bizName)}</div>
-            <div style="font-size:11px;color:#cbd5e1;">Panel Owner / Ketua Kelas • Batas Masuk: <b>${_esc(data.jamMasuk)}</b></div>
+            <div style="font-size:11px;color:#cbd5e1;">Panel Owner / Ketua Kelas • ${data.useShifts ? '<b>Mode 3 Shift Kerja</b>' : `Batas Masuk: <b>${_esc(data.jamMasuk)}</b>`}</div>
           </div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm ${tab==='peserta'?'btn-gold':''}" data-abtab="peserta" style="${tab==='peserta'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">👥 Peserta</button>
@@ -9932,8 +9984,10 @@ function mountAbsensiBarcode(host){
             <div><label>Nama Lengkap</label><input id="abNewNm" placeholder="Contoh: Budi Santoso" /></div>
             <div><label>No. HP / WhatsApp</label><input id="abNewHp" type="tel" placeholder="0812..." /></div>
           </div>
-          <label>Kelas / Bagian / Divisi</label>
-          <input id="abNewDp" placeholder="Contoh: Kelas XII-A / Kasir" />
+          <div class="row" style="gap:8px;">
+            <div style="flex:1;"><label>Kelas / Bagian / Divisi</label><input id="abNewDp" placeholder="Contoh: Kasir / Gudang" /></div>
+            ${data.useShifts ? `<div style="flex:1;"><label>Shift Kerja</label><select id="abNewSh">${data.shifts.map(s => `<option value="${_esc(s.id)}">${_esc(s.name)} (${_esc(s.start)}–${_esc(s.end)})</option>`).join('')}</select></div>` : ''}
+          </div>
           <button type="button" class="btn btn-green btn-block" id="abAddMem" style="margin-top:8px;">💾 Simpan &amp; Buat Link Pribadi</button>
           ${lastCreatedLink ? `<div style="margin-top:10px;background:#020617;border:1.5px solid #22c55e;border-radius:10px;padding:10px;font-size:11.5px;">
             <div style="color:#86efac;font-weight:900;">✅ Link Pribadi ${_esc(lastCreatedLink.nama)} Siap!</div>
@@ -9948,11 +10002,18 @@ function mountAbsensiBarcode(host){
           <h3>👥 Daftar ${_esc(data.modeLbl)} (${data.members.length})</h3>
           ${data.members.map((m,i) => {
             const link = makePersonalLink(m);
+            const msf = data.useShifts ? getShiftById(m.shiftId || 'S1') : null;
             return `<div class="card-mini">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;">
                 <div>
                   <b style="color:#fde68a;font-size:13px;">${_esc(m.nama)}</b>
                   <div style="font-size:11px;color:#cbd5e1;">HP: ${_esc(m.hp||'-')} • ${_esc(m.dept||'-')}</div>
+                  ${msf ? `<div style="margin-top:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                    <span style="font-size:10px;font-weight:900;background:#1e3a8a;color:#fde68a;padding:2px 7px;border-radius:99px;">🕒 ${_esc(msf.name)} (${_esc(msf.start)}–${_esc(msf.end)})</span>
+                    <select data-ab-chgsh="${i}" style="font-size:10.5px;padding:2px 6px;border-radius:6px;background:#0f172a;color:#e2e8f0;border:1px solid #475569;width:auto;">
+                      ${data.shifts.map(s => `<option value="${_esc(s.id)}" ${(m.shiftId||'S1')===s.id?'selected':''}>${_esc(s.name)}</option>`).join('')}
+                    </select>
+                  </div>` : ''}
                 </div>
                 <button type="button" class="btn btn-red btn-sm" data-ab-del="${i}">Hapus</button>
               </div>
@@ -9970,9 +10031,11 @@ function mountAbsensiBarcode(host){
         const nm = (body.querySelector('#abNewNm').value || '').trim();
         const hp = (body.querySelector('#abNewHp').value || '').trim();
         const dp = (body.querySelector('#abNewDp').value || '').trim() || 'Umum';
+        const shEl = body.querySelector('#abNewSh');
+        const shiftId = shEl ? shEl.value : 'S1';
         if (!nm) return toast('Masukkan nama terlebih dahulu.', true);
         if (!hp) return toast('Masukkan No. HP peserta terlebih dahulu.', true);
-        const m = { id:'m' + Date.now().toString(36), nama: nm, hp, dept: dp };
+        const m = { id:'m' + Date.now().toString(36), nama: nm, hp, dept: dp, shiftId };
         data.members.unshift(m);
         save();
         lastCreatedLink = { nama: nm, hp, dept: dp, url: makePersonalLink(m) };
@@ -9996,6 +10059,7 @@ function mountAbsensiBarcode(host){
           id: 'L' + Date.now().toString().slice(-6) + Math.floor(Math.random()*99),
           mid: m.id, tgl: now.toISOString().slice(0,10), jam: now.toTimeString().slice(0,5),
           nama: m.nama, hp: m.hp || '', dept: m.dept || '-', jenis: jns, status: jns,
+          shiftId: m.shiftId || '', shiftName: (data.useShifts ? (getShiftById(m.shiftId || 'S1') || {}).name : '') || '',
           alasan: alasan || ('Ditandai ' + jns + ' oleh Owner'), createdAt: now.toISOString()
         };
         data.logs.unshift(entry);
@@ -10005,6 +10069,14 @@ function mountAbsensiBarcode(host){
         }
         save();
         toast(`✅ ${m.nama} ditandai ${jns} untuk hari ini!`);
+      });
+      body.querySelectorAll('[data-ab-chgsh]').forEach(sel => sel.onchange = () => {
+        const idx = Number(sel.dataset.abChgsh);
+        if (!data.members[idx]) return;
+        data.members[idx].shiftId = sel.value;
+        save(); render();
+        const sf = getShiftById(sel.value);
+        toast('✅ Shift ' + data.members[idx].nama + ' diubah ke ' + (sf ? sf.name : sel.value));
       });
       body.querySelectorAll('[data-ab-del]').forEach(b => b.onclick = () => {
         data.members.splice(Number(b.dataset.abDel), 1); save(); render();
@@ -10036,38 +10108,49 @@ function mountAbsensiBarcode(host){
       body.querySelector('#abPrintQr').onclick = () => {
         const w = window.open('', '_blank');
         if (!w) return toast('Izinkan pop-up untuk mencetak poster QR.', true);
-        w.document.write(`<!doctype html><html><head><title>QR Absensi ${_esc(data.bizName)}</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;"><h1 style="margin:0;color:#0f2447;">${_esc(data.bizName)}</h1><h2 style="color:#475569;margin:8px 0 24px;">SCAN ABSENSI RESMI</h2><img src="${qrImgUrl(data.qrCode, 420)}" style="width:320px;height:320px;border:4px solid #0f2447;border-radius:18px;padding:12px;" /><div style="font-size:28px;font-weight:900;letter-spacing:3px;margin-top:16px;color:#0f2447;">${_esc(data.qrCode)}</div><p style="font-size:15px;color:#334155;margin-top:16px;">Buka link absensi pribadi di HP → Pilih Masuk/Pulang → Scan QR ini.</p><p style="font-size:13px;color:#64748b;">Batas jam masuk tepat waktu: <b>${_esc(data.jamMasuk)}</b></p><script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script></body></html>`);
+        w.document.write(`<!doctype html><html><head><title>QR Absensi ${_esc(data.bizName)}</title></head><body style="font-family:sans-serif;text-align:center;padding:40px;"><h1 style="margin:0;color:#0f2447;">${_esc(data.bizName)}</h1><h2 style="color:#475569;margin:8px 0 24px;">SCAN ABSENSI RESMI</h2><img src="${qrImgUrl(data.qrCode, 420)}" style="width:320px;height:320px;border:4px solid #0f2447;border-radius:18px;padding:12px;" /><div style="font-size:28px;font-weight:900;letter-spacing:3px;margin-top:16px;color:#0f2447;">${_esc(data.qrCode)}</div><p style="font-size:15px;color:#334155;margin-top:16px;">Buka link absensi pribadi di HP → Pilih Masuk/Pulang → Scan QR ini.</p>${data.useShifts ? `<div style="margin-top:14px;font-size:14px;color:#0f2447;"><b>Jadwal Shift Kerja:</b><br>${data.shifts.map(s => `${_esc(s.name)}: <b>${_esc(s.start)} – ${_esc(s.end)}</b>`).join(' &nbsp;|&nbsp; ')}</div>` : `<p style="font-size:13px;color:#64748b;">Batas jam masuk tepat waktu: <b>${_esc(data.jamMasuk)}</b></p>`}<script>window.onload=function(){setTimeout(function(){window.print();},400);};<\/script></body></html>`);
         w.document.close();
       };
       return;
     }
 
     if (tab === 'rekap') {
+      const fLogs = rekapShiftFilter === 'ALL' ? data.logs : data.logs.filter(l => (l.shiftId || 'S1') === rekapShiftFilter);
+      const fToday = fLogs.filter(x => x.tgl === today);
+      const fHadir = fToday.filter(x => x.jenis === 'Masuk' && x.status === 'Tepat Waktu').length;
+      const fTelat = fToday.filter(x => x.jenis === 'Masuk' && x.status === 'Terlambat').length;
+      const fPulang = fToday.filter(x => x.jenis === 'Pulang').length;
+      const fIzin = fToday.filter(x => x.jenis === 'Izin' || x.jenis === 'Sakit').length;
       body.innerHTML = `
         <div class="panel">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
             <h3 style="margin:0;">📊 Rekap Absensi (${today})</h3>
             <button type="button" class="btn btn-sm btn-cyan" id="abRefLog">🔄 Muat Ulang</button>
           </div>
-          <div style="font-size:12.5px;font-weight:900;color:#6ee7b7;margin:8px 0;">Tepat Waktu: ${cHadir} • Terlambat: ${cTelat} • Izin/Sakit: ${cIzin} • Pulang: ${cPulang} • Total: ${data.logs.length}</div>
+          ${data.useShifts ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn btn-sm ${rekapShiftFilter==='ALL'?'btn-gold':''}" data-shflt="ALL" style="${rekapShiftFilter==='ALL'?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">Semua</button>
+            ${data.shifts.map(s => `<button type="button" class="btn btn-sm ${rekapShiftFilter===s.id?'btn-gold':''}" data-shflt="${_esc(s.id)}" style="${rekapShiftFilter===s.id?'':'background:#0f172a;color:#cbd5e1;border:1px solid #334155;'}">${_esc(s.name)}</button>`).join('')}
+          </div>` : ''}
+          <div style="font-size:12.5px;font-weight:900;color:#6ee7b7;margin:8px 0;">Tepat Waktu: ${fHadir} • Terlambat: ${fTelat} • Izin/Sakit: ${fIzin} • Pulang: ${fPulang} • Total: ${fLogs.length}</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
             <button type="button" class="btn btn-cyan btn-sm" id="abCsv">⬇️ Ekspor CSV</button>
             <button type="button" class="btn btn-green btn-sm" id="abWa">📲 Kirim Rekap WA</button>
           </div>
-          ${data.logs.slice(0, 80).map(l => `<div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          ${fLogs.slice(0, 80).map(l => `<div class="card-mini" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
             <div>
               <div style="font-size:12.5px;font-weight:800;color:#fef3c7;">${_esc(l.nama)} <span style="font-size:10.5px;color:#93c5fd;">(${_esc(l.dept||'-')})</span></div>
-              <div style="font-size:11px;color:#cbd5e1;">${_esc(l.tgl)} • <b>${_esc(l.jam)}</b> • ${_esc(l.jenis)}${l.hp?` • ${_esc(l.hp)}`:''}${typeof l.jarakM==='number'?` • 📍 ${l.jarakM} m`:''}</div>
+              <div style="font-size:11px;color:#cbd5e1;">${_esc(l.tgl)} • <b>${_esc(l.jam)}</b> • ${_esc(l.jenis)}${l.shiftName?` • <b style="color:#fcd34d;">${_esc(l.shiftName)}</b>`:''}${l.hp?` • ${_esc(l.hp)}`:''}${typeof l.jarakM==='number'?` • 📍 ${l.jarakM} m`:''}</div>
               ${l.alasan?`<div style="font-size:10.5px;color:#fde68a;margin-top:2px;">📝 ${_esc(l.alasan)}</div>`:''}
             </div>
             <span style="font-size:10px;font-weight:900;padding:3px 8px;border-radius:99px;background:${l.status==='Terlambat'?'#d97706':(l.status==='Tepat Waktu'?'#059669':'#0284c7')};color:#fff;white-space:nowrap;">${_esc(l.status)}</span>
-          </div>`).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada data absensi masuk.</p>'}
+          </div>`).join('') || '<p style="font-size:12px;color:#94a3b8;">Belum ada data absensi pada filter ini.</p>'}
         </div>
       `;
+      body.querySelectorAll('[data-shflt]').forEach(b => b.onclick = () => { rekapShiftFilter = b.dataset.shflt; render(); });
       body.querySelector('#abRefLog').onclick = () => { syncCloudLogs(); toast('Memuat log terbaru...'); };
       body.querySelector('#abCsv').onclick = () => {
-        const csv = ['Tanggal,Jam,Nama,NoHP,Kelas/Bagian,Jenis,Status'].concat(
-          data.logs.map(l => [l.tgl, l.jam, `"${String(l.nama).replace(/"/g,'""')}"`, l.hp||'', `"${String(l.dept||'').replace(/"/g,'""')}"`, l.jenis, l.status].join(','))
+        const csv = ['Tanggal,Jam,Nama,NoHP,Kelas/Bagian,Shift,Jenis,Status'].concat(
+          fLogs.map(l => [l.tgl, l.jam, `"${String(l.nama).replace(/"/g,'""')}"`, l.hp||'', `"${String(l.dept||'').replace(/"/g,'""')}"`, `"${String(l.shiftName||'').replace(/"/g,'""')}"`, l.jenis, l.status].join(','))
         ).join('\n');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8;' }));
@@ -10075,8 +10158,9 @@ function mountAbsensiBarcode(host){
         a.click();
       };
       body.querySelector('#abWa').onclick = () => {
-        const txt = `REKAP ABSENSI ${data.bizName} (${today})\nTepat Waktu: ${cHadir}\nTerlambat: ${cTelat}\nPulang: ${cPulang}\n\nTerbaru:\n` +
-          todayLogs.slice(0,15).map(l => `- ${l.jam} ${l.nama} (${l.jenis} - ${l.status})`).join('\n');
+        const shLbl = rekapShiftFilter === 'ALL' ? '' : ' — ' + ((getShiftById(rekapShiftFilter)||{}).name || rekapShiftFilter);
+        const txt = `REKAP ABSENSI ${data.bizName}${shLbl} (${today})\nTepat Waktu: ${fHadir}\nTerlambat: ${fTelat}\nIzin/Sakit: ${fIzin}\nPulang: ${fPulang}\n\nTerbaru:\n` +
+          fToday.slice(0,15).map(l => `- ${l.jam} ${l.nama}${l.shiftName?' ['+l.shiftName+']':''} (${l.jenis} - ${l.status})`).join('\n');
         window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
       };
       return;
@@ -10090,8 +10174,22 @@ function mountAbsensiBarcode(host){
         <div><label>Label Peserta</label><input id="abSetLbl" value="${_esc(data.modeLbl)}" placeholder="Karyawan / Murid" /></div>
       </div>
       <div class="row">
-        <div><label>Batas Jam Masuk Tepat Waktu</label><input id="abSetJam" type="time" value="${_esc(data.jamMasuk)}" /></div>
+        <div><label>Batas Jam Masuk (Non-Shift)</label><input id="abSetJam" type="time" value="${_esc(data.jamMasuk)}" /></div>
         <div><label>No. WA Owner / Ketua Kelas (628...)</label><input id="abSetWa" type="tel" value="${_esc(data.ownerWa||'')}" placeholder="62812..." /></div>
+      </div>
+      <div style="margin-top:10px;background:#0f172a;border:1.5px solid #f59e0b;border-radius:10px;padding:10px;">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;font-weight:900;color:#fde68a;margin:0 0 6px;">
+          <input id="abSetUseSh" type="checkbox" ${data.useShifts?'checked':''} style="width:17px;height:17px;" />
+          🕒 Aktifkan 3 Shift Kerja (Karyawan)
+        </label>
+        <div id="abShiftInputs" style="display:${data.useShifts?'grid':'none'};gap:6px;">
+          ${data.shifts.map((s, idx) => `<div style="background:#020617;border:1px solid #334155;border-radius:8px;padding:7px;display:grid;grid-template-columns:1.3fr 0.85fr 0.85fr;gap:5px;align-items:end;">
+            <div><label style="font-size:10px;color:#94a3b8;">Nama Shift ${idx+1}</label><input id="abShNm_${idx}" value="${_esc(s.name)}" /></div>
+            <div><label style="font-size:10px;color:#86efac;">Masuk</label><input id="abShSt_${idx}" type="time" value="${_esc(s.start)}" /></div>
+            <div><label style="font-size:10px;color:#93c5fd;">Pulang</label><input id="abShEn_${idx}" type="time" value="${_esc(s.end)}" /></div>
+          </div>`).join('')}
+        </div>
+        <div style="font-size:10px;color:#94a3b8;margin-top:5px;">Shift malam lintas tengah malam (mis. 23:00–07:00) didukung otomatis.</div>
       </div>
       <div style="margin-top:10px;background:#0f172a;border:1.5px solid #22c55e;border-radius:10px;padding:10px;">
         <div style="font-size:12px;font-weight:900;color:#86efac;margin-bottom:4px;">📍 Kunci Lokasi GPS (Anti Foto QR di 2 HP)</div>
@@ -10122,14 +10220,26 @@ function mountAbsensiBarcode(host){
         gpsBtn.disabled = false; gpsBtn.textContent = '📍 Ambil Lokasi Sekarang';
       }
     };
+    const useShCb = body.querySelector('#abSetUseSh');
+    if (useShCb) useShCb.onchange = () => {
+      const box = body.querySelector('#abShiftInputs');
+      if (box) box.style.display = useShCb.checked ? 'grid' : 'none';
+    };
     body.querySelector('#abSetSave').onclick = () => {
       data.bizName = (body.querySelector('#abSetBiz').value || '').trim() || data.bizName;
       data.modeLbl = (body.querySelector('#abSetLbl').value || '').trim() || 'Karyawan / Murid';
       data.jamMasuk = body.querySelector('#abSetJam').value || '08:00';
       data.ownerWa = (body.querySelector('#abSetWa').value || '').trim();
+      data.useShifts = !!(useShCb && useShCb.checked);
+      data.shifts = data.shifts.map((s, idx) => ({
+        id: s.id || ('S' + (idx + 1)),
+        name: ((body.querySelector('#abShNm_' + idx)||{}).value || s.name).trim() || s.name,
+        start: ((body.querySelector('#abShSt_' + idx)||{}).value || s.start).trim() || s.start,
+        end: ((body.querySelector('#abShEn_' + idx)||{}).value || s.end).trim() || s.end
+      }));
       const radEl = body.querySelector('#abSetRad');
       if (radEl) data.radiusM = Math.max(0, Number(radEl.value || 0));
-      save(); render(); toast('✅ Pengaturan disimpan!');
+      save(); render(); toast('✅ Pengaturan & 3 Shift disimpan!');
     };
   }
 
