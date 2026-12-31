@@ -1417,7 +1417,7 @@
       <button data-tab="tabTopup" onclick="switchTab('tabTopup')">💳 Top Up QRIS</button>
       <button data-tab="tabTransfer" onclick="switchTab('tabTransfer')">💸 Transfer Saldo</button>
       <button data-tab="tabQrisSesama" onclick="switchTab('tabQrisSesama')">📲 QRIS Sesama</button>
-      <button data-tab="tabKomisi" onclick="switchTab('tabKomisi')">⚙️ Mesin Semua Komisi</button>
+      <!-- Mesin Semua Komisi dipindah ke tombol melayang atas (khusus User) -->
       <button data-tab="tabJaringan" onclick="switchTab('tabJaringan')">🌳 Chain Afiliasi</button>
       <button data-tab="tabQna" onclick="switchTab('tabQna')">❓ Tanya Jawab</button>
         <button data-tab="tabFasilitasGratis" onclick="switchTab('tabFasilitasGratis')">🎁 Fasilitas Gratis</button>
@@ -21081,12 +21081,37 @@ window.tmAskPayMethod = function(title, price, saldoUtama, saldoKsd){
     if (typeof currentUser !== 'undefined' && currentUser && currentUser.id) {
       const curMin = Math.floor(Date.now() / 60000);
       if (currentUser.role === 'admin') {
+        const uf = document.getElementById('tmUserKomisiFab');
+        if (uf) uf.style.display = 'none';
         _bootAdmin();
         if (curMin !== _lastAdminMin) { _lastAdminMin = curMin; if (document.activeElement?.id !== 'tmAdmAuditSearch') _renderAdmin(); }
       } else {
+        let uf = document.getElementById('tmUserKomisiFab');
+        if (!uf) {
+          uf = document.createElement('button');
+          uf.type = 'button';
+          uf.id = 'tmUserKomisiFab';
+          uf.textContent = '💰 Mesin Komisi';
+          uf.style.cssText = 'position:fixed;right:12px;top:64px;z-index:9995;background:linear-gradient(135deg,#0f172a,#1e3a8a);color:#fde68a;border:1.5px solid #f59e0b;border-radius:999px;padding:8px 13px;font-size:11.5px;font-weight:900;box-shadow:0 6px 18px rgba(0,0,0,0.45);cursor:pointer;display:inline-flex;align-items:center;gap:5px;letter-spacing:0.2px;';
+          uf.onclick = () => {
+            if (typeof switchTab === 'function') switchTab('tabKomisi');
+            setTimeout(() => {
+              const r = document.getElementById('tmMesinKomisiUserRoot');
+              if (r) r.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              else window.scrollTo({ top: 0, behavior: 'smooth' });
+            }, 80);
+          };
+          document.body.appendChild(uf);
+        }
+        const pageUser = document.getElementById('pageUser');
+        const userVisible = pageUser && !pageUser.classList.contains('hidden');
+        uf.style.display = userVisible ? 'inline-flex' : 'none';
         _bootUser();
         if (curMin !== _lastUserMin) { _lastUserMin = curMin; _renderUser(); }
       }
+    } else {
+      const uf = document.getElementById('tmUserKomisiFab');
+      if (uf) uf.style.display = 'none';
     }
   }, 1500);
 })();
