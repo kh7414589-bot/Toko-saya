@@ -437,7 +437,7 @@
             btn.disabled = true; btn.textContent = '⏳ Meng-upgrade...';
             statusEl.textContent = '⏳ Mengambil template terbaru studio-digital.html...';
             try {
-              const srcRes = await fetch('./studio-digital.html', { cache: 'no-store' });
+              const srcRes = await fetch('./studio-digital.html?_t=' + Date.now(), { cache: 'no-store' });
               if (!srcRes.ok) throw new Error('Gagal membaca studio-digital.html (' + srcRes.status + ')');
               let rawHtml = await srcRes.text();
               const iconStr = a.iconData || '';
@@ -483,7 +483,10 @@
             const nextVer = bumpVer(a.version);
             statusEl.textContent = '⏳ Meng-upload revisi khusus untuk ' + code + '...';
             try {
-              const customHtml = await f.text();
+              let customHtml = await f.text();
+              if (!/http-equiv=["']Cache-Control["']/i.test(customHtml) && /<head[^>]*>/i.test(customHtml)) {
+                customHtml = customHtml.replace(/<head[^>]*>/i, m0 => m0 + '\n<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">');
+              }
               const r = await fetch('/api/publish-app', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ slug: a.slug, title: a.title, html: customHtml, allowOverwrite: true, appCode: a.appCode, iconUrl: a.iconData || '' })
