@@ -14419,8 +14419,44 @@ function openTool(id){
   // === 1. PER-TOOL STANDALONE PWA INSTALL (ONLY 1 SELECTED TOOL) ===
   let _activeInstallTool = null;
   let _deferredInstall = null;
+  const _isStandaloneApp = !!(window.__TM_STANDALONE_TOOL__ || window.__TM_LOCKED_RESELL__);
   if ('serviceWorker' in navigator) {
-    try { navigator.serviceWorker.register('./sw.js').catch(()=>{}); } catch(e){}
+    if (_isStandaloneApp) {
+      // Standalone APK: bersihkan cache/SW lama agar selalu terima update otomatis dari server
+      try {
+        navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister().catch(()=>{}))).catch(()=>{});
+        if (window.caches && caches.keys) {
+          caches.keys().then(ks => ks.forEach(k => caches.delete(k).catch(()=>{}))).catch(()=>{});
+        }
+      } catch(e){}
+    } else {
+      try { navigator.serviceWorker.register('./sw.js').catch(()=>{}); } catch(e){}
+    }
+  }
+  if (_isStandaloneApp && window.__TM_APP_VERSION__ && navigator.onLine !== false) {
+    setTimeout(async () => {
+      try {
+        const res = await fetch(location.pathname + '?_tmc=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const txt = await res.text();
+        const m = txt.match(/window\.__TM_APP_VERSION__\s*=\s*["']([^"']+)["']/);
+        const srvVer = m && m[1];
+        const curVer = String(window.__TM_APP_VERSION__ || '');
+        const key = 'tm_auto_upd_' + (window.__TM_APP_CODE__ || location.pathname) + '_' + srvVer;
+        if (srvVer && srvVer !== curVer && !sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          if (window.caches && caches.keys) {
+            const ks = await caches.keys().catch(()=>[]);
+            await Promise.all(ks.map(k => caches.delete(k).catch(()=>{})));
+          }
+          if (navigator.serviceWorker) {
+            const regs = await navigator.serviceWorker.getRegistrations().catch(()=>[]);
+            await Promise.all(regs.map(r => r.unregister().catch(()=>{})));
+          }
+          const u = new URL(location.href); u.searchParams.set('_tm', String(Date.now())); location.replace(u.toString());
+        }
+      } catch(_) {}
+    }, 1500);
   }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
