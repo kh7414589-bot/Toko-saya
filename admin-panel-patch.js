@@ -442,7 +442,8 @@
               let rawHtml = await srcRes.text();
               const iconStr = a.iconData || '';
               const runtimeIconScript = iconStr ? '(function(){var ic=window.__TM_STANDALONE_ICON__;if(!ic)return;var s=function(r,t){var l=document.createElement("link");l.rel=r;if(t)l.type=t;l.href=ic;document.head.appendChild(l);};s("icon","image/jpeg");s("apple-touch-icon");})();' : '';
-              const injectTag = '<' + 'script>' +
+              const noCacheMeta = '<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">';
+              const injectTag = noCacheMeta + '<' + 'script>' +
                 'window.__TM_STANDALONE_TOOL__=' + JSON.stringify(a.toolId || 'doorsmeer') + ';' +
                 'window.__TM_STANDALONE_TITLE__=' + JSON.stringify(a.title || a.slug) + ';' +
                 'window.__TM_APP_CODE__=' + JSON.stringify(a.appCode) + ';' +
