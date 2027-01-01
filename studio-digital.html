@@ -14435,10 +14435,15 @@ function openTool(id){
       try { navigator.serviceWorker.register('./sw.js').catch(()=>{}); } catch(e){}
     }
   }
-  if (_isStandaloneApp && window.__TM_APP_VERSION__ && navigator.onLine !== false) {
-    setTimeout(async () => {
+  if (_isStandaloneApp && window.__TM_APP_VERSION__) {
+    let _lastVerChk = 0;
+    const _tmCheckUpdate = async () => {
+      if (navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - _lastVerChk < 30000) return;
+      _lastVerChk = now;
       try {
-        const res = await fetch(location.pathname + '?_tmc=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch(location.pathname + '?_tmc=' + now, { cache: 'no-store' });
         if (!res.ok) return;
         const txt = await res.text();
         const m = txt.match(/window\.__TM_APP_VERSION__\s*=\s*["']([^"']+)["']/);
@@ -14458,7 +14463,11 @@ function openTool(id){
           const u = new URL(location.href); u.searchParams.set('_tm', String(Date.now())); location.replace(u.toString());
         }
       } catch(_) {}
-    }, 1500);
+    };
+    setTimeout(_tmCheckUpdate, 1500);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') _tmCheckUpdate();
+    });
   }
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
