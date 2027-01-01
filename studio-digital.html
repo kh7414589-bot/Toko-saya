@@ -7883,12 +7883,10 @@ function mountMagnetUang(host){
             <span style="font-size:10px;font-weight:700;color:#052e23;background:#34d399;padding:2px 8px;border-radius:99px;white-space:nowrap;">${badgeTxt}${sizeTxt}</span>
           </div>
           ${noteHtml}
-          <audio ${owned ? 'controls' : ''} ${!isAdmin ? 'controlsList="nodownload noplaybackrate" disableRemotePlayback oncontextmenu="return false;"' : ''} preload="metadata" src="${_esc(item.url)}" style="width:100%;height:38px;margin-bottom:${owned ? '8px' : '2px'};border-radius:8px;"></audio>
+          <audio ${owned ? 'controls' : ''} controlsList="nodownload noplaybackrate" disableRemotePlayback oncontextmenu="return false;" preload="metadata" src="${_esc(item.url)}" style="width:100%;height:38px;margin-bottom:${owned ? '8px' : '2px'};border-radius:8px;"></audio>
           ${owned ? `
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            ${isAdmin
-              ? `<a href="${_esc(item.url)}" target="_blank" rel="noopener noreferrer" download style="background:#d4af37;color:#0b1630;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:800;text-decoration:none;">⬇️ Unduh MP3</a>`
-              : '<span style="font-size:10.5px;color:#93c5fd;font-weight:700;">🎧 Putar langsung di aplikasi ini (unduh MP3 dinonaktifkan)</span>'}
+            <span style="font-size:10.5px;color:#93c5fd;font-weight:700;">🎧 Putar langsung di aplikasi ini (unduh MP3 dinonaktifkan)</span>
             ${isAdmin ? `
             <button type="button" data-bra-edit="${_esc(item.id)}" style="background:#0284c7;color:#fff;border:0;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">✏️ Edit Keterangan</button>
             <button type="button" data-bra-del="${_esc(item.id)}" style="background:#dc2626;color:#fff;border:0;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">🗑️ Hapus</button>` : ''}
