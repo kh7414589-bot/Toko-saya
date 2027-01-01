@@ -146,10 +146,17 @@ module.exports = async (req, res) => {
     }, null, 2);
 
     // Ganti <link rel="manifest" href="data:..."> di HTML agar menunjuk ke ./<slug>.webmanifest
-    html = html.replace(
-      /<link\s+rel=["']manifest["']\s+href=["'][^"']*["']\s*>/i,
-      `<link rel="manifest" href="./${manifestPath}">`
-    );
+    const manifestTag = `<link rel="manifest" href="./${manifestPath}">`;
+    if (/<link\s+rel=["']manifest["']\s+href=["'][^"']*["']\s*>/i.test(html)) {
+      html = html.replace(
+        /<link\s+rel=["']manifest["']\s+href=["'][^"']*["']\s*>/i,
+        manifestTag
+      );
+    } else if (/<head[^>]*>/i.test(html)) {
+      html = html.replace(/<head[^>]*>/i, (m0) => `${m0}\n${manifestTag}`);
+    } else {
+      html = manifestTag + '\n' + html;
+    }
 
     const tag = appCode ? ` [${appCode}]` : '';
     await putFile(manifestPath, manifestJson, `Manifest: ${title}${tag} (${manifestPath})`);
