@@ -262,6 +262,8 @@
   .modal-ov{position:fixed;inset:0;background:rgba(2,6,23,0.82);z-index:100;display:flex;align-items:center;justify-content:center;padding:14px;}
   .modal-box{background:#0f172a;border:1px solid rgba(245,158,11,0.45);border-radius:16px;max-width:640px;width:100%;max-height:86vh;overflow:auto;padding:16px;color:#f8fafc;box-shadow:0 18px 48px rgba(0,0,0,0.65);}
 
+audio::-internal-media-controls-download-button{display:none!important;}
+audio::-webkit-media-controls-enclosure{overflow:hidden;}
 </style>
 
 
@@ -7435,7 +7437,7 @@ function mountAudioRezeki(host){
         <div style="font-size:10px;color:#38bdf8;font-weight:800;">TRACK ${t.id} • ${t.freq} Hz</div>
         <h3 style="margin:4px 0 6px;color:#fef3c7;">${_esc(t.title)}</h3>
         <p style="font-size:12px;color:#cbd5e1;margin:0 0 10px;">${_esc(t.desc)}</p>
-        <audio id="aud_${t.id}" src="${t.src}" preload="metadata" controlsList="nodownload noplaybackrate" disableRemotePlayback style="width:100%;margin-bottom:8px;"></audio>
+        <audio id="aud_${t.id}" src="${t.src}" preload="metadata" controlsList="nodownload noplaybackrate" disableRemotePlayback oncontextmenu="return false;" style="width:100%;margin-bottom:8px;"></audio>
         <div id="audSrcStat_${t.id}" style="font-size:10.5px;color:#94a3b8;margin-bottom:8px;">Sumber: Default (${t.src})</div>
         <div class="row">
           <button type="button" class="btn btn-gold btn-sm" data-synth="${t.freq}">🎵 Putar Frekuensi Offline (${t.freq} Hz)</button>
